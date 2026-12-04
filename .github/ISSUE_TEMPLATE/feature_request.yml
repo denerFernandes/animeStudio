@@ -1,0 +1,30 @@
+name: Feature request
+description: A motion, a format field, a character option or a tool the engine should have.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to make
+      description: The shot or the result you are after, and what stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: A sketch of the format (the JSON an author would write) or of the API.
+      render: ts
+  - type: textarea
+    id: reference
+    attributes:
+      label: Reference
+      description: A drawing, a frame from an animation, an animator's guide — what it should look like.
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Fit with the engine
+      options:
+        - label: It works for every character and view, not only one scene (see CONTRIBUTING.md, Principles).
+          required: true
+        - label: I'd like to work on it myself.

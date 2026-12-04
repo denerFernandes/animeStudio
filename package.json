@@ -1,13 +1,16 @@
 {
   "name": "animestudio",
   "private": true,
+  "version": "0.2.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "schemas": "tsx packages/cli/src/bin.ts schema --out schemas",
     "examples": "tsx examples/build.ts",
-    "promo": "tsx examples/promo/render.ts video"
+    "promo": "tsx examples/promo/render.ts video",
+    "whats-new": "tsx examples/whats-new/render.ts video"
   },
   "devDependencies": {
     "@animestudio/core": "workspace:*",
@@ -20,6 +23,9 @@
     "@animestudio/lipsync": "workspace:*",
     "@animestudio/rigid": "workspace:*",
     "@animestudio/kit": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "packageManager": "pnpm@9.8.0"
 }

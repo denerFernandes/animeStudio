@@ -1,6 +1,13 @@
 # animeStudio
 
 <p align="center">
+  <a href="https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml"><img src="https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/denerFernandes/animeStudio/releases/latest"><img src="https://img.shields.io/github/v/release/denerFernandes/animeStudio" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="Pull requests welcome"></a>
+</p>
+
+<p align="center">
   <a href="https://www.youtube.com/watch?v=Drc0mmkj6pA">
     <img src="examples/promo/poster.jpg" alt="animeStudio feature promo on YouTube — click to play (29 s)" width="720">
   </a>
@@ -16,6 +23,26 @@ script. Everything renders to SVG and plugs straight into **Remotion** to produc
 ```
 pose = f(document, time)   // every frame is a pure function → parallel, out-of-order rendering is safe
 ```
+
+## What's new in 0.2
+
+<p align="center">
+  <a href="https://github.com/denerFernandes/animeStudio/releases/tag/v0.2.0">
+    <img src="examples/whats-new/poster.jpg" alt="What's new in animeStudio 0.2 — click to watch (26 s)" width="720">
+  </a>
+  <br>
+  <sub>▶ <a href="https://github.com/denerFernandes/animeStudio/releases/tag/v0.2.0">Watch what's new in 0.2</a> — made with animeStudio (<a href="examples/whats-new">source</a>, <a href="examples/whats-new/whats-new.mp4">mp4</a>).</sub>
+</p>
+
+- **A modern TV-cartoon look**, now the default: one ink and one thin line, natural proportions,
+  hands the right way round from every side, a classic profile face.
+- **Longer walks that turn round** through the front instead of flipping, and longer steps when seen
+  at an angle.
+- **Arms that never go through the head**: waves, cheers and reaches clear of any head, hair or hat.
+- **Cartoon runs and knock-downs**: runner's arms, a trip or a punch that lands the back on the
+  floor, and `getUp`.
+
+The full list is in the [changelog](CHANGELOG.md).
 
 ## Highlights
 
@@ -127,6 +154,9 @@ npx tsx examples/promo/render.ts preview 2:2.6,4:3  # contact sheet of shot:time
 npx tsx examples/promo/sound.ts                     # voice, effects and music (cached in audio/; ELEVENLABS_API_SECRET in .env.test)
 ```
 
+[`examples/whats-new`](examples/whats-new) is the same kind of video for a release: what changed in
+0.2, with the promo's cast, sets and sounds (`pnpm whats-new` → `examples/whats-new/whats-new.mp4`).
+
 ## Using it in a Remotion project
 
 ```tsx
@@ -210,6 +240,7 @@ uses a system Chrome when present, or the browser in `REMOTION_BROWSER`.
 - [Director: staging whole episodes](docs/DIRECTOR.md)
 - [Editor guide](docs/EDITOR.md)
 - [Architecture & roadmap](PLAN.md)
+- [Changelog](CHANGELOG.md)
 
 ## Contributing
 
@@ -217,3 +248,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, principles, tests and pull req
 documentation is part of every change: new functions go in [docs/API.md](docs/API.md), new
 format fields, channels and actions in [docs/FORMAT.md](docs/FORMAT.md). A test
 (`packages/core/test/docs.test.ts`) fails when a public export is missing from the API reference.
+
+Every pull request runs the CI (typecheck, tests, schemas up to date) and is reviewed before it is
+merged into `master`. Please read the [code of conduct](CODE_OF_CONDUCT.md); report security issues
+privately as described in [SECURITY.md](SECURITY.md). Questions and ideas are welcome in
+[Discussions](https://github.com/denerFernandes/animeStudio/discussions).
+
+## License
+
+[MIT](LICENSE) © 2026 Dener Fernandes

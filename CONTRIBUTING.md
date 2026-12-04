@@ -103,6 +103,18 @@ A change is not done until it is documented, in English:
 - Do not commit generated media other than the documented examples, local sandboxes, secrets
   (`.env*`) or editor settings.
 
+## Review, merging and releases
+
+- `master` is protected: changes land only through pull requests, with the CI green (typecheck,
+  tests, schemas up to date) and an approving review from a code owner. Pull requests are squash
+  merged, so the pull request's title becomes the commit summary.
+- Add a line under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for anything a user of the
+  library would notice.
+- Releases are tagged `vX.Y.Z` from `master` with every package at the same version, the changelog
+  section moved under the new version, and a short video of what changed (see `examples/whats-new`).
+- By contributing you agree that your work is released under the [MIT license](LICENSE) and to follow
+  the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Reporting bugs and proposing features
 
 Open an issue with:

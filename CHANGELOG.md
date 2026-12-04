@@ -1,0 +1,67 @@
+# Changelog
+
+All notable changes to animeStudio. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and the project uses [Semantic Versioning](https://semver.org/) — before 1.0, a minor version may
+change defaults and drawings; documents written for an earlier version keep validating.
+
+## [Unreleased]
+
+## [0.2.0] — 2026-12-04
+
+▶ [What's new in 0.2 — the video](examples/whats-new/whats-new.mp4) (26 s, made with animeStudio).
+
+### Added
+
+- **Modern TV-cartoon style** for `cartoonCharacter` (`style: "modern"`): one dark ink and one thin
+  2.4 line, flat colours, a natural figure about five heads tall (`proportions: "tv"`), straight
+  trousers, slim tapering limbs, simple shoes on a flat sole, four-finger hands welded into the
+  forearm, big round eyes (`eyes: "round"`), a long skirt with a flat hem, a straight neck, and a
+  classic cartoon profile side-on (the face keeps its eye, brow, mouth, moustache and glasses).
+- Switch parts take `alt`: other drawings of some variants while another switch part shows a given
+  variant — hands drawn mirrored by view, so the thumbs point the right way from the front and back.
+- Solid bodies take `join`: no outline where two volumes of one material meet (a sleeve out of a
+  shirt, a trouser leg out of the seat).
+- **Cartoon runs**: a flight-phase gait (heel kick, knee drive, toe-off), runner's arms designed in 3D,
+  a panic `scaredRun`, runs cut to skirts.
+- **Knock-downs**: scene actions `fall` (thrown on an arc or tripping where it stands, the back landing
+  on the floor from any view) and `getUp`; kit clips `knocked`, `down`, `rise`.
+- `ClipInstance.stride`: a `walkTo` seen at an angle takes longer steps instead of whirling the legs.
+- A tweened `scale` may go from a number to `[sx, sy]` and back.
+- Open-source project files: CI (typecheck, tests, schemas), issue and pull request templates,
+  code of conduct, security policy, CODEOWNERS, Dependabot, MIT license in every package.
+
+### Changed
+
+- **`modern` is the default style** when `style` is left out (was `painted`). Pass
+  `style: "painted"` or `"flat"` to keep the earlier look.
+- Walks for the modern proportions take real strides (feet 0.46 of the leg apart at the contact,
+  0.84 s a cycle, the hips dropping into each step, the head a touch late).
+- The `wave` gesture lifts the upper arm out at shoulder height and swings the forearm twice a cycle,
+  clear of the head.
+- Raised arms go up beside the head for any proportions and never through it, big hair and hats
+  included; the face clearance covers the whole arm.
+- A walk that reverses turns through the front (or back) view instead of flipping in one frame; a
+  `view` change with a duration steps through the drawn angles in between.
+- Hats sit on the hair: an ordinary haircut shows only below the band.
+- 2.5D legs use soft IK near full reach (no knee pop as a planted leg straightens).
+- The sneak is a classic cartoon creep (toe first, high knee, hands up in front of the chest).
+- `toon render` and `toon debug` simulate rigid bodies like a video render; a malformed time argument
+  is an error.
+
+### Fixed
+
+- Zoom never reaches 0; blink intervals and durations are validated; an actor at scale 0 walks at the
+  clip's own rate.
+- Smoothed outlines no longer bow out along thin, nearly straight limbs.
+
+## [0.1.0] — 2026-10-19
+
+First public version, shown in the [feature promo](examples/promo): the JSON character, scene and
+sequence formats; skeletons with IK, physics and squash & stretch; 2.5D characters drawn from volumes
+at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; personality walks;
+rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
+React and Remotion renderers.
+
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/denerFernandes/animeStudio/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/denerFernandes/animeStudio/releases/tag/v0.1.0

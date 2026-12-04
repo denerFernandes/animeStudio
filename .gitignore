@@ -7,3 +7,6 @@ out
 .env*
 # Local experiments (never committed)
 apps/video/sandbox/
+# Patch leftovers
+*.orig
+*.rej

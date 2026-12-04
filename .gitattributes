@@ -1,0 +1,11 @@
+* text=auto eol=lf
+
+# Generated files: collapsed in diffs, not counted as source.
+pnpm-lock.yaml linguist-generated=true -diff
+schemas/*.schema.json linguist-generated=true
+
+# Media
+*.png binary
+*.jpg binary
+*.mp4 binary
+*.wav binary

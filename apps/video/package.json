@@ -1,6 +1,8 @@
 {
   "name": "@animestudio/video",
   "private": true,
+  "version": "0.2.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "studio": "remotion studio",

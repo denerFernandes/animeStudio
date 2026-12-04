@@ -1,0 +1,47 @@
+name: Bug report
+description: Something renders, moves or validates wrongly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. The smaller the document that shows the problem, the faster it gets fixed.
+        Questions and ideas go to [Discussions](https://github.com/denerFernandes/animeStudio/discussions).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Smallest reproduction
+      description: A character or scene document (JSON or code) and the time or frame where it shows.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: Frames or clip
+      description: A rendered frame or a short clip, ideally before/after. Drag files here.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: For render problems, the output of `toon debug <doc>`; for flickers in a video, `toon doctor <video> <doc>`.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: e.g. master @ cf08360
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: e.g. Node 24, macOS 15, Remotion 4
