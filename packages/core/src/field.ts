@@ -20,51 +20,81 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Closed outlines (grid units) where a field crosses zero (marching squares). */
 export function contours(val: ArrayLike<number>, w: number, h: number): P2[][] {
-  const at = (i: number, j: number) => (i < 0 || j < 0 || i >= w || j >= h ? 1 : val[j * w + i]);
-  const pts = new Map<string, P2>();
-  const links = new Map<string, string[]>();
-  const point = (key: string, p: P2) => (pts.has(key) ? key : (pts.set(key, p), key));
-  const link = (a: string, b: string) => {
-    (links.get(a) ?? links.set(a, []).get(a)!).push(b);
-    (links.get(b) ?? links.set(b, []).get(b)!).push(a);
+  // The field with a border of 1 (outside) all round: one lookup per corner, no bounds tests.
+  const W = w + 2;
+  const pad = new Float64Array(W * (h + 2)).fill(1);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) pad[(j + 1) * W + i + 1] = val[j * w + i];
+  // Crossing points are keyed by their cell edge — a number: (row, column) of the edge's first
+  // corner, times two, plus 1 for a vertical edge — and kept in insertion order (the order the
+  // outlines are walked in, so the paths come out the same).
+  const hKey = (i: number, j: number) => ((j + 1) * W + (i + 1)) * 2;
+  const vKey = (i: number, j: number) => ((j + 1) * W + (i + 1)) * 2 + 1;
+  const pts = new Map<number, P2>();
+  const links = new Map<number, number[]>();
+  const point = (key: number, x: number, y: number) => {
+    if (!pts.has(key)) pts.set(key, [x, y]);
+    return key;
+  };
+  const link = (a: number, b: number) => {
+    const la = links.get(a);
+    if (la) la.push(b);
+    else links.set(a, [b]);
+    const lb = links.get(b);
+    if (lb) lb.push(a);
+    else links.set(b, [a]);
   };
   const lerp = (a: number, b: number) => (a === b ? 0.5 : clamp(a / (a - b), 0, 1));
-  for (let j = -1; j < h; j++) {
-    for (let i = -1; i < w; i++) {
-      const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1);
+  // The current cell (column i, row j; corners a b / d c) and its edges' points: top, right,
+  // bottom, left. (Each edge's point is made the first time the edge is named, in the order named.)
+  let i = 0, j = 0, a = 0, b = 0, c = 0, d = 0;
+  const pt = (e: number) =>
+    e === 0 ? point(hKey(i, j), i + lerp(a, b), j)
+    : e === 1 ? point(vKey(i + 1, j), i + 1, j + lerp(b, c))
+    : e === 2 ? point(hKey(i, j + 1), i + lerp(d, c), j + 1)
+    : point(vKey(i, j), i, j + lerp(a, d));
+  const two = (e: number, f: number) => {
+    const p = pt(e);
+    link(p, pt(f));
+  };
+  const T = 0, R = 1, B = 2, L = 3;
+  for (j = -1; j < h; j++) {
+    const row = (j + 1) * W;
+    for (i = -1; i < w; i++) {
+      const o = row + i + 1;
+      a = pad[o];
+      b = pad[o + 1];
+      c = pad[o + W + 1];
+      d = pad[o + W];
       const code = (a < 0 ? 1 : 0) | (b < 0 ? 2 : 0) | (c < 0 ? 4 : 0) | (d < 0 ? 8 : 0);
       if (code === 0 || code === 15) continue;
-      const top = () => point(`h${i},${j}`, [i + lerp(a, b), j]);
-      const right = () => point(`v${i + 1},${j}`, [i + 1, j + lerp(b, c)]);
-      const bottom = () => point(`h${i},${j + 1}`, [i + lerp(d, c), j + 1]);
-      const left = () => point(`v${i},${j}`, [i, j + lerp(a, d)]);
       const centre = (a + b + c + d) / 4;
       switch (code) {
-        case 1: case 14: link(left(), top()); break;
-        case 2: case 13: link(top(), right()); break;
-        case 4: case 11: link(right(), bottom()); break;
-        case 8: case 7: link(bottom(), left()); break;
-        case 3: case 12: link(left(), right()); break;
-        case 6: case 9: link(top(), bottom()); break;
+        case 1: case 14: two(L, T); break;
+        case 2: case 13: two(T, R); break;
+        case 4: case 11: two(R, B); break;
+        case 8: case 7: two(B, L); break;
+        case 3: case 12: two(L, R); break;
+        case 6: case 9: two(T, B); break;
         case 5:
-          if (centre < 0) { link(left(), bottom()); link(top(), right()); } else { link(left(), top()); link(right(), bottom()); }
+          if (centre < 0) { two(L, B); two(T, R); } else { two(L, T); two(R, B); }
           break;
         case 10:
-          if (centre < 0) { link(left(), top()); link(right(), bottom()); } else { link(left(), bottom()); link(top(), right()); }
+          if (centre < 0) { two(L, T); two(R, B); } else { two(L, B); two(T, R); }
           break;
       }
     }
   }
-  const seen = new Set<string>();
+  const seen = new Uint8Array(W * (h + 2) * 2);
   const loops: P2[][] = [];
   for (const start of links.keys()) {
-    if (seen.has(start)) continue;
+    if (seen[start]) continue;
     const loop: P2[] = [];
-    let prev = "", cur = start;
-    while (cur && !seen.has(cur)) {
-      seen.add(cur);
+    let prev = -1, cur = start;
+    while (cur >= 0 && !seen[cur]) {
+      seen[cur] = 1;
       loop.push(pts.get(cur)!);
-      const next = (links.get(cur) ?? []).find((k) => k !== prev && !seen.has(k)) ?? "";
+      let next = -1;
+      for (const k of links.get(cur) ?? []) if (k !== prev && !seen[k]) { next = k; break; }
       prev = cur;
       cur = next;
     }
@@ -123,16 +153,14 @@ export function refineEdges(val: Float32Array, w: number, h: number, step: numbe
   const at = (i: number, j: number) => (i < 0 || j < 0 || i >= w || j >= h ? step : val[j * w + i]);
   const inside = new Uint8Array(val.length);
   for (let c = 0; c < val.length; c++) inside[c] = val[c] < 0 ? 1 : 0;
+  const edge = (d: number, ii: number, jj: number) =>
+    ii >= 0 && jj >= 0 && ii < w && jj < h && inside[jj * w + ii] ? d : Math.max(d, Math.min(at(ii, jj), step) - step);
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
       const c = j * w + i;
       if (!inside[c]) continue;
-      let d = -Infinity;
-      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        const ii = i + di, jj = j + dj;
-        if (ii >= 0 && jj >= 0 && ii < w && jj < h && inside[jj * w + ii]) continue;
-        d = Math.max(d, Math.min(at(ii, jj), step) - step);
-      }
+      // (The outside neighbours, right, left, below, above.)
+      const d = edge(edge(edge(edge(-Infinity, i + 1, j), i - 1, j), i, j + 1), i, j - 1);
       if (d > -Infinity) val[c] = Math.min(d, -0.02 * step);
     }
 }

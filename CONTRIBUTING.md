@@ -30,6 +30,7 @@ Useful commands:
 | `pnpm schemas` | Regenerates `schemas/*.schema.json` after a change to the format (`packages/core/src/format/schema.ts`) |
 | `pnpm examples` | Rebuilds the example character, scene, audio and lip sync |
 | `pnpm promo` | Renders the feature promo (`examples/promo`) |
+| `pnpm bench` | Per-frame cost of `evaluateScene` and `frameToSVG` on shots of the example videos (see [Performance](#performance)) |
 | `pnpm --dir apps/playground dev` | Live playground |
 | `pnpm --dir apps/editor dev` | Visual editor |
 | `npx tsx packages/cli/src/bin.ts --help` | The `toon` CLI from source |
@@ -96,6 +97,24 @@ A change is not done until it is documented, in English:
   back), both facings, consecutive frames to catch pops. Render with `frameToSVG` and
   `rsvg-convert` (see `examples/promo/render.ts`), and attach before/after images to the pull
   request.
+
+## Performance
+
+`pnpm bench` (`scripts/bench.ts`) times `evaluateScene` and `frameToSVG` separately — median and
+95th percentile in ms per frame, no rasterising — over 60 frames of representative shots of the
+example videos (a two-character dialogue, walks, lighting and FX, a fight, a run, a five-character
+turnaround). Options: `--frames <n>`, `--only <text>` (shots whose name contains it) and `--json`
+(the results as JSON, to compare runs). Run it before and after a change to anything evaluated per
+frame, on an otherwise idle machine, and quote both tables in the pull request. To find the hot
+spots, profile it: `node --import tsx --cpu-prof scripts/bench.ts` and open the `.cpuprofile` in
+Chrome DevTools.
+
+A speed-up must never change a frame. Caches are keyed on everything their result depends on (at
+full precision, or on immutable compiled objects), never on the time or on what was rendered
+before, and are bounded. `packages/core/test/perf-determinism.test.ts` renders the benchmark shots
+in order, in reverse and shuffled and checks every SVG against hashes captured before the caches
+(`packages/core/test/fixtures/perf-golden.json`); regenerate them (`UPDATE_GOLDEN=1`) only for a
+change meant to alter the pictures.
 
 ## Commits and pull requests
 

@@ -29,6 +29,12 @@ change defaults and drawings; documents written for an earlier version keep vali
   `svgBounds`, `nodeBounds`, `unionBounds`, `Bounds` in core (the kit re-exports `svgBounds` and
   `Bounds`); `PreviewOptions.fit` and `.margin`.
 - README: an "Assets and licences" section.
+- `pnpm bench` (`scripts/bench.ts`): the per-frame cost of `evaluateScene` and `frameToSVG` on shots
+  of the example videos (median and p95, `--json`); see CONTRIBUTING, Performance.
+- fx `layer` for `speedLines` and `focusLines`: `behind` (default: over the set, under the actors),
+  `replace` (a plain backdrop under the lines) or `over`. A `body` anchor (the chest) for every fx;
+  `FX_LAYERS`, `LAYERED_FX`, `FX_DEFAULT_LAYER`, `FX_DEFAULT_ANCHOR`, `BODY_ANCHOR_AT` in core.
+- Golden-image visual regression tests (`pnpm test:visual:update` after an intended change).
 
 ### Changed
 
@@ -44,6 +50,15 @@ change defaults and drawings; documents written for an earlier version keep vali
 - The director leaves out the emotion poses a character does not have (its automatic choices) and
   warns about staged ones (`emotion` beats, a cast's `emotion`).
 - `walkTo`'s missing-clip error lists the clips.
+- Frames evaluate 2–8× faster (a two-character dialogue ≈ 13 ms instead of ≈ 31 ms, a fight ≈ 54 ms
+  instead of ≈ 131 ms, in Node on one core) with byte-identical SVG: the 2.5D solids' ray caster
+  works out each column's terms once, skips shapes and rays that provably cannot change the drawing,
+  keeps the columns of bodies that did not move, and uses a faster `Math.hypot` equal to it bit for
+  bit; outlines are traced with numeric keys. A test pins the frames of the benchmark shots, rendered
+  in any order, to hashes captured before the change.
+- Speed and focus lines are drawn behind the actors by default (they used to streak over faces).
+- `burst` is smaller and defaults to the `body` anchor instead of the head; `aura` is drawn as
+  smooth, flickering flame with a soft glow, anchored at the feet.
 
 ## [0.2.1] — 2026-12-04
 

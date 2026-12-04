@@ -44,6 +44,11 @@ jobs:
       - name: Test
         run: pnpm test
 
+      # ms per frame on the benchmark shots, in the job summary (informative: shared runners are noisy).
+      - name: Benchmark
+        run: |
+          { echo '### Frame cost (ms, evaluateScene + frameToSVG)'; echo '```'; pnpm -s bench --frames 10; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Visual regression images on failure
         if: failure()
         uses: actions/upload-artifact@v7

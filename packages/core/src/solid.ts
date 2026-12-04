@@ -11,6 +11,7 @@
  * solid shows there (the torso drawn by the rig, with the legs' solid over it only where they are
  * nearer than the torso).
  */
+import { hypot3 } from "./fastmath";
 import { type Grid, fieldPath, fieldStroke, refineEdges } from "./field";
 import type { CompiledRig3d, Rig3dFrame, V3 } from "./pose3d";
 
@@ -89,11 +90,11 @@ function shapeSdf(s: ViewShape): (x: number, y: number, z: number) => number {
     const { a, b, ra, rb } = s;
     const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2];
     const ll = bx * bx + by * by + bz * bz;
-    if (ll < 1e-9) return (x, y, z) => Math.hypot(x - a[0], y - a[1], z - a[2]) - ra;
+    if (ll < 1e-9) return (x, y, z) => hypot3(x - a[0], y - a[1], z - a[2]) - ra;
     return (x, y, z) => {
       const px = x - a[0], py = y - a[1], pz = z - a[2];
       const h = Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / ll));
-      return Math.hypot(px - bx * h, py - by * h, pz - bz * h) - (ra + (rb - ra) * h);
+      return hypot3(px - bx * h, py - by * h, pz - bz * h) - (ra + (rb - ra) * h);
     };
   }
   if (s.kind === "ellipsoid") {
@@ -111,7 +112,7 @@ function shapeSdf(s: ViewShape): (x: number, y: number, z: number) => number {
     const qx = Math.abs(m[0] * px + m[1] * py + m[2] * pz) - h[0] + round;
     const qy = Math.abs(m[3] * px + m[4] * py + m[5] * pz) - h[1] + round;
     const qz = Math.abs(m[6] * px + m[7] * py + m[8] * pz) - h[2] + round;
-    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - round;
+    return hypot3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - round;
   };
 }
 
@@ -131,6 +132,219 @@ function bodySdf(shapes: ViewShape[], k: number): (x: number, y: number, z: numb
     }
     return d;
   };
+}
+
+/**
+ * A body's SDF along one screen column (the ray of a grid cell), for the ray caster: the same
+ * numbers as `bodySdf` bit for bit, only cheaper. The terms of each shape that depend on the
+ * column's x and y alone are worked out once per column, with a lower bound of the shape's distance
+ * anywhere on the ray (from the column's distance to the shape's picture). A shape is skipped at a
+ * sample where it provably cannot change the result: where its bound already exceeds the running
+ * union by the blend, the smooth minimum gives back the running value unchanged (exactly: its
+ * correction term is 0). The union starts from +Infinity, which the first shape kept replaces
+ * exactly by its own value.
+ */
+class ColumnSdf {
+  private readonly n: number;
+  private readonly kind: Int8Array;
+  /** Per shape: 16 parameters (see `constructor`). */
+  private readonly p: Float64Array;
+  /** Per box: the capsule bounding it (radius, unused, half its axis on screen). */
+  private readonly box: Float64Array;
+  /** Per shape: whether its lower bound holds (an ellipsoid's or a box's needs an unscaled rotation). */
+  private readonly bounded: Uint8Array;
+  /** Per shape, per column: lower bound of the distance, and the x/y partial terms. */
+  private readonly lb: Float64Array;
+  private readonly cx: Float64Array;
+  constructor(shapes: ViewShape[], private readonly k: number) {
+    const n = (this.n = shapes.length);
+    this.kind = new Int8Array(n);
+    this.p = new Float64Array(n * 16);
+    this.box = new Float64Array(n * 4);
+    this.bounded = new Uint8Array(n);
+    this.lb = new Float64Array(n);
+    this.cx = new Float64Array(n * 5);
+    shapes.forEach((s, i) => {
+      const o = i * 16, p = this.p;
+      if (s.kind === "box") {
+        // (Its longest axis in view space — half of it, on screen — and the capsule's radius.)
+        const h = s.h, L = h[0] >= h[1] && h[0] >= h[2] ? 0 : h[1] >= h[2] ? 1 : 2;
+        const r = Math.hypot(...h.filter((_, a) => a !== L));
+        this.box.set([r, 0, s.m[L * 3] * h[L], s.m[L * 3 + 1] * h[L]], i * 4);
+      }
+      if (s.kind === "cone") {
+        const { a, b: e, ra, rb } = s;
+        const bx = e[0] - a[0], by = e[1] - a[1], bz = e[2] - a[2];
+        const ll = bx * bx + by * by + bz * bz;
+        this.kind[i] = ll < 1e-9 ? 3 : 0;
+        p.set([a[0], a[1], a[2], bx, by, bz, ll, ra, rb], o);
+        this.bounded[i] = 1;
+      } else {
+        this.kind[i] = s.kind === "ellipsoid" ? 1 : 2;
+        p.set([s.c[0], s.c[1], s.c[2], ...s.m, ...s.h, s.kind === "box" ? s.round : 0], o);
+        // (A bound needs the rotation to be one: a scaled bone would make the SDF no distance.)
+        const m = s.m;
+        const ortho = [0, 1, 2].every((r) => [0, 1, 2].every((c) => Math.abs(m[r * 3] * m[c * 3] + m[r * 3 + 1] * m[c * 3 + 1] + m[r * 3 + 2] * m[c * 3 + 2] - (r === c ? 1 : 0)) < 1e-9));
+        this.bounded[i] = ortho ? 1 : 0;
+      }
+    });
+  }
+  /**
+   * How far the column passes outside the body for sure (the least lower bound of its shapes, less
+   * what the smooth union can add): where positive, no sample of the ray is inside it. −Infinity
+   * when nothing is known (the column crosses an ellipsoid's bounding sphere, or a shape on a scaled
+   * bone); NaN propagates (no skipping).
+   */
+  miss = -Infinity;
+  /** Sets the column (screen x, y). */
+  column(X: number, Y: number): void {
+    const p = this.p, cx = this.cx;
+    let least = Infinity;
+    for (let i = 0; i < this.n; i++) {
+      const o = i * 16, q = i * 5;
+      // A lower bound of the shape's distance anywhere along the ray, shrunk by a margin far above any
+      // rounding error, so it holds in floating point too.
+      if (this.kind[i] === 0 || this.kind[i] === 3) {
+        // A cone: its distance is at least the column's distance to the segment's picture, less its
+        // larger radius (the nearest point of a cone's axis is on the segment, and a radius at most that).
+        const px = X - p[o], py = Y - p[o + 1], bx = this.kind[i] === 0 ? p[o + 3] : 0, by = this.kind[i] === 0 ? p[o + 4] : 0;
+        const l2 = bx * bx + by * by;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, (px * bx + py * by) / l2)) : 0;
+        const dx = px - bx * t, dy = py - by * t;
+        this.lb[i] = Math.sqrt(dx * dx + dy * dy) * (1 - 1e-7) - 1e-4 - Math.max(p[o + 7], p[o + 8]);
+      } else if (this.bounded[i] && this.kind[i] === 1) {
+        // An ellipsoid (half axes h): outside its bounding sphere, at a distance D from its centre, its
+        // SDF k0 (k0 − 1) / k1 is at least (D / hmax − 1) · hmin (k1 ≤ k0 / hmin, k0 ≥ D / hmax), and
+        // D is at least the column's distance to the centre's picture.
+        const h0 = p[o + 12], h1 = p[o + 13], h2 = p[o + 14];
+        const hmax = Math.max(h0, h1, h2), hmin = Math.min(h0, h1, h2);
+        const dx = X - p[o], dy = Y - p[o + 1], D = Math.sqrt(dx * dx + dy * dy) * (1 - 1e-7) - 1e-4;
+        this.lb[i] = D > hmax && hmin > 0 ? (D / hmax - 1) * hmin * (1 - 1e-7) - 1e-4 : -Infinity;
+      } else if (this.bounded[i]) {
+        // A box: it lies in the capsule round its longest axis (radius: the half diagonal across it),
+        // and its SDF, a true distance, is at least the capsule's — at least the column's distance to
+        // the axis's picture, less that radius.
+        const b = i * 4, bx = this.box;
+        const sx = bx[b + 2], sy = bx[b + 3], r = bx[b];
+        const qx = X - (p[o] - sx), qy = Y - (p[o + 1] - sy), ex = 2 * sx, ey = 2 * sy;
+        const l2 = ex * ex + ey * ey;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, (qx * ex + qy * ey) / l2)) : 0;
+        const dx = qx - ex * t, dy = qy - ey * t;
+        this.lb[i] = Math.sqrt(dx * dx + dy * dy) * (1 - 1e-7) - 1e-4 - r * (1 + 1e-7);
+      } else this.lb[i] = -Infinity;
+      // (A NaN bound — a NaN pose — makes the least NaN: nothing is skipped.)
+      if (!(this.lb[i] >= least)) least = least === least ? this.lb[i] : least;
+      const px = X - p[o], py = Y - p[o + 1];
+      cx[q] = px;
+      cx[q + 1] = py;
+      if (this.kind[i] === 0) cx[q + 2] = px * p[o + 3] + py * p[o + 4];
+      else if (this.kind[i] === 1 || this.kind[i] === 2) {
+        cx[q + 2] = p[o + 3] * px + p[o + 4] * py;
+        cx[q + 3] = p[o + 6] * px + p[o + 7] * py;
+        cx[q + 4] = p[o + 9] * px + p[o + 10] * py;
+      }
+    }
+    // (Each smooth union step goes at most k/4 below the smaller of its two distances.)
+    this.miss = least - ((this.n - 1) * Math.max(this.k, 0)) / 4 - 1e-4;
+  }
+  /** Depth of the first hit of the last `march` (−Infinity where it missed). */
+  hitZ = -Infinity;
+  /**
+   * Ray marches the current column from the front (`zmax`) to the back (`zmin`): the silhouette
+   * value — negative inside (how deep the ray goes), else its closest miss — and `hitZ`. With
+   * `firstHit`, it stops at the first hit (−0.05: only the sign and the depth are right).
+   */
+  march(zmin: number, zmax: number, minStep: number, firstHit = false): number {
+    let Z = zmax + 1, closest = Infinity, deepest = 0, entered = false;
+    this.hitZ = -Infinity;
+    while (Z > zmin - 1) {
+      const d = this.at(Z);
+      if (d < closest) closest = d;
+      if (d <= 0) {
+        if (!entered) {
+          entered = true;
+          this.hitZ = Z;
+          // (Inside, and only that and the depth are asked for: where the ray would go on from.)
+          if (firstHit) {
+            this.resumeZ = Z - Math.max(minStep, -d * 0.8);
+            this.resumeDeep = -d > 0 ? -d : 0;
+            return -0.05;
+          }
+        }
+        if (-d > deepest) deepest = -d;
+        Z -= Math.max(minStep, -d * 0.8);
+      } else {
+        if (entered) break;
+        Z -= Math.max(minStep, d * 0.9);
+      }
+    }
+    return entered ? -Math.max(deepest, 0.05) : closest;
+  }
+  /** Where a `march` with `firstHit` stopped: the next depth and the deepest point so far. */
+  resumeZ = 0;
+  resumeDeep = 0;
+  /**
+   * Goes on with a march stopped at its first hit (from `resumeZ`, `resumeDeep`): the same steps the
+   * whole march takes after it, so the same value.
+   */
+  resume(zmin: number, minStep: number, Z: number, deepest: number): number {
+    while (Z > zmin - 1) {
+      const d = this.at(Z);
+      if (d > 0) break;
+      if (-d > deepest) deepest = -d;
+      Z -= Math.max(minStep, -d * 0.8);
+    }
+    return -Math.max(deepest, 0.05);
+  }
+  /** The body's SDF at depth Z on the current column. */
+  at(Z: number): number {
+    const p = this.p, cx = this.cx, k = this.k, n = this.n, lb = this.lb, kind = this.kind;
+    let d = Infinity;
+    for (let i = 0; i < n; i++) {
+      if (k <= 0 ? lb[i] > d : lb[i] >= d + k) continue;
+      let e: number;
+      if (kind[i] === 0) {
+        const o = i * 16, q = i * 5, px = cx[q], py = cx[q + 1], pz = Z - p[o + 2];
+        const bx = p[o + 3], by = p[o + 4], bz = p[o + 5], ra = p[o + 7], rb = p[o + 8];
+        const h = Math.max(0, Math.min(1, (cx[q + 2] + pz * bz) / p[o + 6]));
+        e = hypot3(px - bx * h, py - by * h, pz - bz * h) - (ra + (rb - ra) * h);
+      } else e = this.shape(i, Z, p, cx);
+      if (n === 1) return e;
+      const x = k - Math.abs(d - e);
+      // (Past the blend the smooth minimum is the minimum — its correction term is 0 exactly.)
+      if (k <= 0 || x <= 0) d = Math.min(d, e);
+      else {
+        const hh = x / k;
+        d = Math.min(d, e) - hh * hh * k * 0.25;
+      }
+    }
+    return d;
+  }
+  private shape(i: number, Z: number, p: Float64Array, cx: Float64Array): number {
+    const o = i * 16, q = i * 5, px = cx[q], py = cx[q + 1], pz = Z - p[o + 2];
+    switch (this.kind[i]) {
+      case 0: {
+        const bx = p[o + 3], by = p[o + 4], bz = p[o + 5], ra = p[o + 7], rb = p[o + 8];
+        const h = Math.max(0, Math.min(1, (cx[q + 2] + pz * bz) / p[o + 6]));
+        return hypot3(px - bx * h, py - by * h, pz - bz * h) - (ra + (rb - ra) * h);
+      }
+      case 3:
+        return hypot3(px, py, pz) - p[o + 7];
+      case 1: {
+        const h0 = p[o + 12], h1 = p[o + 13], h2 = p[o + 14];
+        const lx = (cx[q + 2] + p[o + 5] * pz) / h0, ly = (cx[q + 3] + p[o + 8] * pz) / h1, lz = (cx[q + 4] + p[o + 11] * pz) / h2;
+        const k0 = Math.sqrt(lx * lx + ly * ly + lz * lz), k1 = Math.sqrt((lx / h0) ** 2 + (ly / h1) ** 2 + (lz / h2) ** 2);
+        return k1 === 0 ? -Math.min(h0, h1, h2) : (k0 * (k0 - 1)) / k1;
+      }
+      default: {
+        const round = p[o + 15];
+        const qx = Math.abs(cx[q + 2] + p[o + 5] * pz) - p[o + 12] + round;
+        const qy = Math.abs(cx[q + 3] + p[o + 8] * pz) - p[o + 13] + round;
+        const qz = Math.abs(cx[q + 4] + p[o + 11] * pz) - p[o + 14] + round;
+        return hypot3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - round;
+      }
+    }
+  }
 }
 
 /** Screen box (x0, y0, x1, y1) and depth range of a view shape. */
@@ -190,15 +404,17 @@ const CACHE_SIZE = 256;
  * keys, so a frame is the same drawing whatever was drawn before it (`pose = f(doc, t)`; parallel
  * renders match byte for byte).
  */
-function cacheKey(bodies: SolidBody[], posed: ViewShape[][], step: number): string {
+function cacheKey(bodies: SolidBody[], shapes: string[], step: number): string {
   const body = (b: SolidBody) => [b.fill ?? "", b.shade ?? "", b.stroke ?? "", b.strokeWidth, b.blend, b.seamless ? 1 : 0, b.over ?? 0, b.margin ?? 0, (b.join ?? []).join(",")].join("\u0001");
   const under = (b: SolidBody) => b.shapes.map((x) => (x.under ? 1 : 0)).join("");
-  const shape = (s: ViewShape): string => {
-    const nums = s.kind === "cone" ? [...s.a, ...s.b, s.ra, s.rb] : [...s.c, ...s.m, ...s.h, s.kind === "box" ? s.round : -1];
-    return s.kind + ":" + nums.join(",");
-  };
-  return step + "|" + bodies.map((b, i) => body(b) + under(b) + "\u0002" + posed[i].map(shape).join(";")).join("/");
+  return step + "|" + bodies.map((b, i) => body(b) + under(b) + "\u0002" + shapes[i]).join("/");
 }
+
+/** A posed shape at full precision, as a key. */
+const shapeKey = (s: ViewShape): string => {
+  const nums = s.kind === "cone" ? [...s.a, ...s.b, s.ra, s.rb] : [...s.c, ...s.m, ...s.h, s.kind === "box" ? s.round : -1];
+  return s.kind + ":" + nums.join(",");
+};
 
 /**
  * The paths drawing a solid for this frame (character space). Deterministic, and cached: a pose
@@ -206,16 +422,100 @@ function cacheKey(bodies: SolidBody[], posed: ViewShape[][], step: number): stri
  */
 export function drawSolid(bodies: SolidBody[], step: number, r3: CompiledRig3d, frame: Rig3dFrame): SolidPath[] {
   const posed = bodies.map((b) => poseShapes(b, r3, frame));
-  const key = cacheKey(bodies, posed, step);
+  const shapes = posed.map((ss) => ss.map(shapeKey).join(";"));
+  const key = cacheKey(bodies, shapes, step);
   const hit = cache.get(key);
   if (hit) {
     cache.delete(key);
     cache.set(key, hit);
     return hit;
   }
-  const out = castSolid(bodies, posed, step);
+  const out = castSolid(bodies, posed, step, shapes);
   cache.set(key, out);
   if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
+  return out;
+}
+
+/**
+ * Ray cast columns of a body, kept between solids and frames: a body's cast at a screen column — its
+ * silhouette value and its depth before any edge refinement — depends only on its posed shapes, its
+ * blend, the grid step and the column, so the casts of a body that did not move (the legs of a
+ * character talking, a head occluder held still) are worked out once. Keyed on all of those at full
+ * precision, so a frame is the same whatever was drawn before it. Only for whole-number steps, where
+ * every grid's columns fall exactly on one lattice (the multiples of the step), and only for a body
+ * seen before (in another solid of the frame, or an earlier frame). Bounded: the least recently used
+ * bodies are dropped past `COLUMN_CELLS` cells in all.
+ */
+interface ColumnMemo {
+  ox: number;
+  oy: number;
+  w: number;
+  h: number;
+  val: Float32Array;
+  depth: Float32Array;
+  done: Uint8Array;
+  /** Where the ray of a column known only by its sign (inside) goes on from (`ColumnSdf.resume`). */
+  rz: Float64Array;
+  rd: Float64Array;
+}
+/** A memo cell: worked out in full, or only its sign and depth (an occluder's). */
+const FULL = 1, SIGN = 2;
+const columnMemos = new Map<string, ColumnMemo>();
+let columnCells = 0;
+const COLUMN_CELLS = 2_000_000;
+/** Bodies seen once (keys only), the last `SEEN_BODIES`: a memo is made on the second sight. */
+const seenBodies = new Map<string, true>();
+const SEEN_BODIES = 1024;
+
+/** The memo of a body (its posed shapes' key, its blend), on the lattice of a step; `b`: its bounds. */
+function columnMemo(shapes: string, blend: number, step: number, b: number[]): ColumnMemo | undefined {
+  if (!Number.isInteger(step) || step <= 0) return undefined;
+  const key = step + "|" + blend + "|" + shapes;
+  const hit = columnMemos.get(key);
+  if (hit) {
+    columnMemos.delete(key);
+    columnMemos.set(key, hit);
+    return hit;
+  }
+  // (A body seen for the first time gets no memo: most move on every frame, never to be seen again.)
+  if (!seenBodies.delete(key)) {
+    seenBodies.set(key, true);
+    if (seenBodies.size > SEEN_BODIES) seenBodies.delete(seenBodies.keys().next().value!);
+    return undefined;
+  }
+  // The lattice columns a cast can visit: within two cells of the body's screen box.
+  const ox = Math.floor((b[0] - step * 2) / step) * step, oy = Math.floor((b[1] - step * 2) / step) * step;
+  const w = Math.floor((b[2] + step * 2 - ox) / step) + 1, h = Math.floor((b[3] + step * 2 - oy) / step) + 1;
+  if (!(w > 0 && h > 0) || !Number.isSafeInteger(ox) || !Number.isSafeInteger(oy) || w * h > COLUMN_CELLS / 4) return undefined;
+  const memo: ColumnMemo = { ox, oy, w, h, val: new Float32Array(w * h), depth: new Float32Array(w * h), done: new Uint8Array(w * h), rz: new Float64Array(w * h), rd: new Float64Array(w * h) };
+  columnMemos.set(key, memo);
+  columnCells += w * h;
+  for (const [k, m] of columnMemos) {
+    if (columnCells <= COLUMN_CELLS) break;
+    columnMemos.delete(k);
+    columnCells -= m.w * m.h;
+  }
+  return memo;
+}
+
+/** A 1D dilation (radius r cells) of a mask along rows or columns: set within r cells of a set cell. */
+function dilate(src: Uint8Array, w: number, h: number, r: number, horizontal: boolean): Uint8Array {
+  const out = new Uint8Array(src.length);
+  const lines = horizontal ? h : w, len = horizontal ? w : h, stride = horizontal ? 1 : w, next = horizontal ? w : 1;
+  for (let l = 0; l < lines; l++) {
+    const base = l * next;
+    // The last set cell seen; each cell is set when one is within r behind it or r ahead of it.
+    let last = -Infinity;
+    for (let i = 0; i < len; i++) {
+      if (src[base + i * stride]) last = i;
+      if (i - last <= r) out[base + i * stride] = 1;
+    }
+    last = Infinity;
+    for (let i = len - 1; i >= 0; i--) {
+      if (src[base + i * stride]) last = i;
+      if (last - i <= r) out[base + i * stride] = 1;
+    }
+  }
   return out;
 }
 
@@ -234,7 +534,7 @@ function maxFilter(src: Float32Array, w: number, h: number, r: number, horizonta
   return out;
 }
 
-function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number): SolidPath[] {
+function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shapes: string[]): SolidPath[] {
   const bounds = posed.map((ss) => {
     const b = ss.map(shapeBounds);
     return [Math.min(...b.map((q) => q[0])), Math.min(...b.map((q) => q[1])), Math.max(...b.map((q) => q[2])), Math.max(...b.map((q) => q[3])), Math.min(...b.map((q) => q[4])), Math.max(...b.map((q) => q[5]))];
@@ -249,9 +549,37 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number): Sol
   const sdfs = bodies.map((b, i) => bodySdf(posed[i], b.blend));
   const minStep = step * 0.25;
   const vals: Float32Array[] = [], depths: Float32Array[] = [];
+  // Inside cells of the drawn bodies whose value is not worked out yet (only their sign and depth):
+  // how deep a ray goes counts only near the outline (see `finishBody`).
+  const rough: Uint8Array[] = [], resumeZ: Float64Array[] = [], resumeDeep: Float64Array[] = [];
+  const memos: (ColumnMemo | undefined)[] = [];
+  /** The column at a grid cell in a body's memo (−1: none). */
+  const memoCell = (memo: ColumnMemo | undefined, X: number, Y: number) => {
+    if (!memo) return -1;
+    const mi = (X - memo.ox) / step, mj = (Y - memo.oy) / step;
+    return mi >= 0 && mj >= 0 && mi < memo.w && mj < memo.h && Number.isInteger(mi) && Number.isInteger(mj) ? mj * memo.w + mi : -1;
+  };
+  /**
+   * How far (cells) from where a drawn body's field changes sign its values are read: the corners of
+   * a traced outline's edges (one cell), and for a `seamless` body the neighbours its seam test reads
+   * the outline's direction from (two more).
+   */
+  const reach = (k: number) => (bodies[k].seamless ? 3 : 1);
+  /**
+   * Casts a body on the grid (an occluder only on the cells of `only`). Exact where it counts: a
+   * column the body surely misses, farther from it than its values are read (`reach`), counts only
+   * by its sign and is left out, as the columns outside the body's box are; an occluder's columns
+   * count only by their sign and depth, so a miss is left out anywhere and a hit ends its ray; a
+   * drawn body's hit ends its ray too, its depth inside worked out later where it counts
+   * (`finishBody`).
+   */
   const castBody = (k: number, only?: Uint8Array) => {
-    const f = sdfs[k], [bx0, by0, bx1, by1, zmin, zmax] = bounds[k];
+    const [bx0, by0, bx1, by1, zmin, zmax] = bounds[k];
+    const memo = (memos[k] = columnMemo(shapes[k], bodies[k].blend, step, bounds[k]));
+    let f: ColumnSdf | undefined;
     const val = new Float32Array(n).fill(step * 4), depth = new Float32Array(n).fill(-Infinity);
+    const rk = only ? undefined : (rough[k] = new Uint8Array(n));
+    const rz = only ? undefined : (resumeZ[k] = new Float64Array(n)), rd = only ? undefined : (resumeDeep[k] = new Float64Array(n));
     for (let j = 0; j < g.h; j++) {
       const Y = g.y0 + j * step;
       if (Y < by0 - step * 2 || Y > by1 + step * 2) continue;
@@ -260,45 +588,98 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number): Sol
         if (X < bx0 - step * 2 || X > bx1 + step * 2) continue;
         const c = j * g.w + i;
         if (only && !only[c]) continue;
-        let Z = zmax + 1, closest = Infinity, deepest = 0, entered = false;
-        while (Z > zmin - 1) {
-          const d = f(X, Y, Z);
-          if (d < closest) closest = d;
-          if (d <= 0) {
-            if (!entered) {
-              entered = true;
-              depth[c] = Z;
+        const m = memoCell(memo, X, Y);
+        // (A drawn body takes a column known only by its sign when it is inside: its value there is
+        // worked out later if it counts. A miss known only by its sign may lie near its outline.)
+        if (m >= 0 && (memo!.done[m] === FULL || (memo!.done[m] === SIGN && (only || memo!.val[m] < 0)))) {
+          val[c] = memo!.val[m];
+          depth[c] = memo!.depth[m];
+          if (rk && memo!.done[m] === SIGN && val[c] < 0) {
+            rk[c] = 1;
+            rz![c] = memo!.rz[m];
+            rd![c] = memo!.rd[m];
+          }
+          continue;
+        }
+        f ??= new ColumnSdf(posed[k], bodies[k].blend);
+        f.column(X, Y);
+        let done = FULL;
+        if (f.miss > (only ? 0 : reach(k) * step * 1.001)) done = only ? SIGN : FULL;
+        else {
+          val[c] = f.march(zmin, zmax, minStep, true);
+          // (Left at −Infinity where the ray missed.)
+          if (f.hitZ !== -Infinity) depth[c] = f.hitZ;
+          if (val[c] < 0) {
+            done = SIGN;
+            if (rk) {
+              rk[c] = 1;
+              rz![c] = f.resumeZ;
+              rd![c] = f.resumeDeep;
             }
-            if (-d > deepest) deepest = -d;
-            Z -= Math.max(minStep, -d * 0.8);
-          } else {
-            if (entered) break;
-            Z -= Math.max(minStep, d * 0.9);
           }
         }
-        val[c] = entered ? -Math.max(deepest, 0.05) : closest;
+        if (m >= 0) {
+          memo!.val[m] = val[c];
+          memo!.depth[m] = depth[c];
+          memo!.done[m] = done;
+          memo!.rz[m] = f.resumeZ;
+          memo!.rd[m] = f.resumeDeep;
+        }
       }
     }
-    // (The crossing put on the silhouette: a clean outline.)
-    if (!only) refineEdges(val, g.w, g.h, step);
+    if (rk) {
+      // (The crossing put on the silhouette: a clean outline. An inside cell next to an outside one
+      // gets its value from that one, whatever its own.)
+      refineEdges(val, g.w, g.h, step);
+      for (let j = 0; j < g.h; j++)
+        for (let i = 0; i < g.w; i++) {
+          const c = j * g.w + i;
+          if (rk[c] && (i === 0 || j === 0 || i === g.w - 1 || j === g.h - 1 || val[c - 1] >= 0 || val[c + 1] >= 0 || val[c - g.w] >= 0 || val[c + g.w] >= 0)) rk[c] = 0;
+        }
+    }
     vals[k] = val;
     depths[k] = depth;
   };
-  for (const k of drawn) castBody(k);
-  // Occluders only where a drawn body is (and a few cells around: where a seam is looked for).
-  const covered = new Uint8Array(n);
-  const R = 7;
-  for (const k of drawn)
+  /**
+   * The inside values of a drawn body that count: within `reach` of where it is not the nearest body
+   * (its outline is traced from `field`, outside there), each worked out in full as the ray caster
+   * gives it (−how deep the ray goes).
+   */
+  const finishBody = (k: number, near: Uint8Array) => {
+    const rk = rough[k], val = vals[k], memo = memos[k];
+    const zmin = bounds[k][4];
+    let f: ColumnSdf | undefined;
     for (let c = 0; c < n; c++) {
-      if (vals[k][c] >= 0) continue;
-      const ci = c % g.w, cj = Math.floor(c / g.w);
-      for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
-        const i = ci + di, j = cj + dj;
-        if (i >= 0 && j >= 0 && i < g.w && j < g.h) covered[j * g.w + i] = 1;
+      if (!rk[c] || !near[c]) continue;
+      const X = g.x0 + (c % g.w) * step, Y = g.y0 + Math.floor(c / g.w) * step;
+      const m = memoCell(memo, X, Y);
+      if (m >= 0 && memo!.done[m] === FULL) {
+        val[c] = memo!.val[m];
+        continue;
+      }
+      f ??= new ColumnSdf(posed[k], bodies[k].blend);
+      f.column(X, Y);
+      val[c] = f.resume(zmin, minStep, resumeZ[k][c], resumeDeep[k][c]);
+      if (m >= 0) {
+        memo!.val[m] = val[c];
+        memo!.depth[m] = depths[k][c];
+        memo!.done[m] = FULL;
       }
     }
+  };
+  for (const k of drawn) castBody(k);
+  // Occluders only where a drawn body is (and a few cells around: where a seam is looked for).
+  // (Every cell within R cells — a square — of an inside cell: a dilation, done along rows, then columns.)
+  const R = 7;
+  const seed = new Uint8Array(n);
+  for (const k of drawn) for (let c = 0; c < n; c++) if (vals[k][c] < 0) seed[c] = 1;
+  const covered = dilate(dilate(seed, g.w, g.h, R, true), g.w, g.h, R, false);
+  // (An occluder counts only where a drawn body is — which one is nearest there — unless its edge is
+  // grown by a `margin` or a `seamless` body's line looks for it around its outline: then over all
+  // of `covered`, as everything reads it.)
+  const nearOutline = drawn.some((k) => bodies[k].seamless);
   bodies.forEach((b, k) => {
-    if (!b.fill && posed[k].length) castBody(k, covered);
+    if (!b.fill && posed[k].length) castBody(k, b.margin || nearOutline ? covered : seed);
   });
   // An occluder's `margin`: its edge grown in the picture, each new cell as deep as its edge there
   // (the depth of its silhouette cells around it: the middle of the volume, not its near surface)
@@ -381,6 +762,12 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number): Sol
   };
   const fills: SolidPath[] = [], lines: SolidPath[] = [];
   for (const k of drawn) {
+    // (Where body k is not the nearest, its field is outside: its inside values near there count.)
+    const notK = new Uint8Array(n);
+    for (let c = 0; c < n; c++) if (nearest[c] !== k) notK[c] = 1;
+    finishBody(k, dilate(dilate(notK, g.w, g.h, reach(k), true), g.w, g.h, reach(k), false));
+  }
+  for (const k of drawn) {
     const b = bodies[k], val = vals[k], f = sdfs[k];
     const field = new Float32Array(n);
     for (let c = 0; c < n; c++) field[c] = val[c] < 0 ? (nearest[c] === k ? val[c] : 1) : val[c];
@@ -395,7 +782,7 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number): Sol
         if (nearest[c] !== k) continue;
         const X = g.x0 + (c % g.w) * step, Y = g.y0 + Math.floor(c / g.w) * step, Z = depths[k][c];
         const nx = f(X + e, Y, Z) - f(X - e, Y, Z), ny = f(X, Y + e, Z) - f(X, Y - e, Z), nz = f(X, Y, Z + e) - f(X, Y, Z - e);
-        const l = Math.hypot(nx, ny, nz) || 1;
+        const l = hypot3(nx, ny, nz) || 1;
         light[c] = ((nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / l - SHADE_AT) * 20;
       }
       const d = fieldPath(light, g, 6);
