@@ -1,0 +1,13 @@
+{
+  "format": "toon-sequence",
+  "version": 1,
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "scenes": { "hello": "hello.scene.json" },
+  "shots": [
+    { "scene": "hello", "duration": 1.8 },
+    { "scene": "hello", "from": 1.8, "transition": { "type": "crossfade", "duration": 0.4 } },
+    { "scene": "hello", "from": 0, "duration": 1.2, "transition": { "type": "iris", "target": "maya", "duration": 0.8 } }
+  ]
+}

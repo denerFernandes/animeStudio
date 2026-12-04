@@ -1,7 +1,7 @@
 {
   "name": "animestudio",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -15,15 +15,18 @@
   },
   "devDependencies": {
     "@anime-studio/core": "workspace:*",
-    "@types/node": "^24.0.0",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vitest": "^5.0.3",
-    "@types/react": "^19.3.0",
-    "react": "19.3.0",
+    "@anime-studio/kit": "workspace:*",
     "@anime-studio/lipsync": "workspace:*",
     "@anime-studio/rigid": "workspace:*",
-    "@anime-studio/kit": "workspace:*"
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "react": "19.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "@anime-studio/director": "workspace:*",
+    "@anime-studio/import-svg": "workspace:*",
+    "@anime-studio/cli": "workspace:*"
   },
   "engines": {
     "node": ">=22"

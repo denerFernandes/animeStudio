@@ -21,6 +21,7 @@ import { type LipsyncEngine, lipsyncFile } from "@anime-studio/lipsync/node";
 import { describeCharacter } from "./describe";
 import { debugDocument, doctor } from "./doctor";
 import { loadSceneAssets, readJson, tryLoadSceneAssets } from "./load";
+import { installSkills, listSkills } from "./skills";
 
 const ENGINES = ["auto", "rhubarb", "align", "amplitude"] as const satisfies readonly LipsyncEngine[];
 
@@ -35,6 +36,8 @@ Usage:
   toon render <file> [--time 1.5] [--clip walk] [-o frame.svg]   Render one frame to SVG
   toon debug <scene|sequence> [--from s] [--to s] [--json]   Diagnose library output frame by frame (exit 1 on errors)
   toon doctor <video.mp4> <scene|sequence> [--json]           Find flickers / unpainted nodes in a render
+  toon skills list                                    The agent skills shipped with animeStudio
+  toon skills install [name...] [--project] [--dir d] Install them for Claude Code (~/.claude/skills; --project: ./.claude/skills)
   toon --help | -h                                    This text
 `;
 
@@ -92,6 +95,8 @@ async function main() {
       from: { type: "string" },
       to: { type: "string" },
       json: { type: "boolean" },
+      project: { type: "boolean" },
+      dir: { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -101,6 +106,18 @@ async function main() {
   }
 
   switch (cmd) {
+    case "skills": {
+      const [sub = "list", ...names] = positionals;
+      if (sub === "list") {
+        for (const s of listSkills()) console.log(`${s.name}\n  ${s.description}\n`);
+        return;
+      }
+      if (sub !== "install") throw new Error(`toon skills: unknown subcommand "${sub}" (list | install)`);
+      const dirs = installSkills({ only: names, project: values.project, dir: values.dir });
+      for (const d of dirs) console.log(`installed ${d}`);
+      console.log("Restart your agent (or start a new session) to load them.");
+      return;
+    }
     case "validate": {
       let failed = false;
       for (const file of positionals) {

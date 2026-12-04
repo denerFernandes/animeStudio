@@ -1,0 +1,21 @@
+{
+  "name": "anime-studio",
+  "version": "0.2.1",
+  "displayName": "animeStudio",
+  "description": "Skills to make cartoons with animeStudio: using the engine and rendering, characters, sets, scripts and dialogue, and animation.",
+  "author": {
+    "name": "Dener Fernandes",
+    "url": "https://github.com/denerFernandes"
+  },
+  "homepage": "https://github.com/denerFernandes/animeStudio",
+  "repository": "https://github.com/denerFernandes/animeStudio",
+  "license": "MIT",
+  "keywords": [
+    "animation",
+    "cartoon",
+    "anime",
+    "svg",
+    "remotion",
+    "skills"
+  ]
+}

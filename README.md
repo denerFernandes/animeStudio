@@ -168,6 +168,37 @@ const scene = compileScene({
 writeFileSync("frame.svg", frameToSVG(evaluateScene(scene, 1.2)));   // Maya mid-wave
 ```
 
+## Agent skills
+
+animeStudio ships [Agent Skills](skills) that teach an AI agent (Claude Code and other agents that
+read `SKILL.md`) to make cartoons with the library — every example in them runs and is checked:
+
+| Skill | Use it to |
+|---|---|
+| [`animestudio`](skills/animestudio/SKILL.md) | Start here: install, the pipeline, validate and debug documents, render frames and videos |
+| [`animestudio-characters`](skills/animestudio-characters/SKILL.md) | Design a cast: `cartoonCharacter` looks and styles, turnarounds, custom rigs, SVG import |
+| [`animestudio-sets`](skills/animestudio-sets/SKILL.md) | Build sets (cenários): layers, props, rigid bodies, lighting, camera, FX |
+| [`animestudio-script`](skills/animestudio-script/SKILL.md) | Turn a story into a script (roteiro), shots and scenes, dialogue and lip sync, the director |
+| [`animestudio-animation`](skills/animestudio-animation/SKILL.md) | Make characters act: clips, walks and runs, gestures, emotions, holding props, falls, timing |
+
+Install them in one of these ways:
+
+```bash
+# Claude Code plugin (from this repository)
+claude plugin marketplace add denerFernandes/animeStudio
+claude plugin install anime-studio@anime-studio
+
+# Or copy them into ~/.claude/skills with the toon CLI (--project for ./.claude/skills)
+npx @anime-studio/cli skills install
+
+# Or with the skills CLI, for any agent that reads SKILL.md
+npx skills add denerFernandes/animeStudio
+```
+
+Inside Claude Code the plugin is also `/plugin marketplace add denerFernandes/animeStudio`, then
+`/plugin install anime-studio@anime-studio`. Start a new session afterwards; the skills load when a
+request matches them (for example "make a 10-second cartoon of two friends at a bus stop").
+
 ## Quick start (from source)
 
 ```bash

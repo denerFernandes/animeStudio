@@ -78,6 +78,9 @@ A change is not done until it is documented, in English:
 - New **director beats or options** → [docs/DIRECTOR.md](docs/DIRECTOR.md); things an AI author
   should know → [docs/AI_GUIDE.md](docs/AI_GUIDE.md).
 - User-visible features → a line in the [README](README.md) highlights.
+- Changes to how the library is used (a new action, a renamed option, a new clip) → the matching
+  agent skill in [skills/](skills) and its examples; `packages/cli/test/skills.test.ts` checks their
+  frontmatter and links, and every example must still run.
 - JSDoc on every export. Comments explain *why*, not just *what*, in the dense style of the existing
   code.
 
@@ -111,7 +114,7 @@ A change is not done until it is documented, in English:
   merged, so the pull request's title becomes the commit summary.
 - Add a line under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for anything a user of the
   library would notice.
-- Releases are tagged `vX.Y.Z` from `master` with every package at the same version, the changelog
+- Releases are tagged `vX.Y.Z` from `master` with every package (and `.claude-plugin/plugin.json`) at the same version, the changelog
   section moved under the new version, and a short video of what changed (see `examples/whats-new`).
 - Publishing to npm (maintainers): with every package at the new version and the tag pushed,
   `pnpm build` then `pnpm -r publish --access public` (pnpm turns the `workspace:*` dependencies

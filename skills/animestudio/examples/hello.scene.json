@@ -1,0 +1,50 @@
+{
+  "format": "toon-scene",
+  "version": 1,
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "duration": 4,
+  "background": "#cfeaf5",
+  "characters": {
+    "maya": "out/maya.toon.json",
+    "kai": "out/kai.toon.json"
+  },
+  "camera": { "x": 640, "y": 360, "zoom": 1 },
+  "layers": [
+    {
+      "id": "sky",
+      "parallax": 0,
+      "z": -100,
+      "art": "<defs><linearGradient id='sky' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#8fd3f4'/><stop offset='1' stop-color='#e6f6fb'/></linearGradient></defs><rect x='-200' y='-200' width='1680' height='1120' fill='url(#sky)'/>"
+    },
+    {
+      "id": "hills",
+      "parallax": 0.5,
+      "z": -80,
+      "art": "<path d='M-300 600 Q 200 430 640 560 T 1600 540 L 1600 900 L -300 900 Z' fill='#9ad27c'/>"
+    },
+    {
+      "id": "ground",
+      "z": -60,
+      "art": "<rect x='-400' y='660' width='2080' height='400' fill='#6db84f'/><path d='M-400 660 H1680' stroke='#4f9a3a' stroke-width='6'/>"
+    }
+  ],
+  "actors": [
+    { "id": "maya", "character": "maya", "x": 260, "y": 660, "scale": 0.8 },
+    { "id": "kai", "character": "kai", "x": 980, "y": 660, "scale": 0.8, "flip": true }
+  ],
+  "script": [
+    { "at": 0, "actor": "maya", "action": "play", "clip": "idle", "loop": true, "layer": -1, "fadeIn": 0 },
+    { "at": 0, "actor": "kai", "action": "play", "clip": "idle", "loop": true, "layer": -1, "fadeIn": 0 },
+    { "at": 0, "actor": "kai", "action": "lookAt", "target": "maya" },
+    { "at": 0.2, "actor": "maya", "action": "walkTo", "x": 560, "duration": 1.6 },
+    { "at": 1.0, "actor": "maya", "action": "lookAt", "target": "kai" },
+    { "at": 1.7, "actor": "maya", "action": "play", "clip": "wave", "duration": 1.8, "fadeIn": 0.25, "fadeOut": 0.35 },
+    { "at": 1.8, "actor": "maya", "action": "pose", "control": "emotion", "value": "happy", "duration": 0.3 },
+    { "at": 1.8, "actor": "maya", "action": "say", "text": "Hi Kai! Ready to animate?", "duration": 1.6 },
+    { "at": 2.35, "action": "fx", "type": "surprise", "actor": "kai" },
+    { "at": 2.4, "actor": "kai", "action": "pose", "control": "emotion", "value": "joy", "duration": 0.3 },
+    { "at": 2.0, "action": "camera", "zoom": 1.12, "y": 380, "duration": 1.8 }
+  ]
+}

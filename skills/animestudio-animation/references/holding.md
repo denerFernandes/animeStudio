@@ -1,0 +1,106 @@
+# Holding and carrying props
+
+Reference: [FORMAT.md §2.6 anchors and `fit`](https://github.com/denerFernandes/animeStudio/blob/master/docs/FORMAT.md#26-anchors),
+[§3.3 `grab` / `release` / `put` / hung props](https://github.com/denerFernandes/animeStudio/blob/master/docs/FORMAT.md#33-script-actions),
+[API.md → `HOLD`, `holdFit`, `holdBoth`, `boxFit`](https://github.com/denerFernandes/animeStudio/blob/master/docs/API.md#anime-studiokit).
+Worked example: [examples/hold.ts](../examples/hold.ts).
+
+## Actions
+
+| Action | Fields | Effect |
+|---|---|---|
+| `grab` | `prop`, `anchor`, `also?`, `fit?`, `hang?` | Attaches the prop to the anchor every frame; the hand closes (`grip`) and is drawn over it |
+| `release` | `prop`, `velocity?`, `keep?` | Lets go. A body prop flies with the hand's velocity; `keep: true` leaves a body-less prop where the hand put it |
+| `put` | `prop`, `on` | The prop rides on another prop (cup on a tray); `null` leaves it there |
+| `reach` | `chain`, `target`, `duration` | An IK chain (`handF`, `handB`, `footF`, `footB`) to an anchor, a prop point or a scene point |
+
+`cartoonCharacter` anchors: `hand` (near), `handB` (far), `fist`, `head`, `face`, `ear`, `earB`,
+`mouth`, `eye`, `top`. The head ones move with each drawn angle.
+
+## Draw props for the hand
+
+- Draw the prop the way it looks in the hand at rest, in its own coordinates; the `fit` points
+  are in those coordinates (scaled and mirrored with the prop).
+- Two-sided flat props (phone, book, card): give `art` (front) and `back` (seen from behind). With
+  `face`, the engine shows the back to the camera when the front faces away and foreshortens it.
+- Hung props: draw them hanging straight down from the handle at `[0, 0]`.
+
+## Recipes
+
+**Phone, one hand, texting**
+
+```ts
+import { HOLD, holdFit } from "@anime-studio/kit";
+props: [{ id: "phone", art: SCREEN, back: CASE, x: 0, y: 0, scale: HOLD.phone.scale * actorScale }],
+{ at: 3.2, actor: "ana", action: "grab", prop: "phone", anchor: "hand", fit: holdFit("phone", [0, 0], [0, -100]) },
+{ at: 3.2, actor: "ana", action: "play", clip: HOLD.phone.clip, loop: true, layer: 1, fadeIn: 0.35 },
+```
+
+The phone is drawn upright, grip at `[0, 0]`, top at `[0, -100]`. Seen from the front or the side
+you see the case (correct: the screen faces her eyes). Hide the prop until it is taken
+(`props.<id>.opacity` track) — a prop at opacity 0 is not drawn.
+
+**Two thumbs / a book**: `textingTwo` or `read`, `fit: holdFit("phone" | "book", grip, top)`,
+`also: holdBoth` (the far hand wraps it too).
+
+**A box in both hands**
+
+```ts
+import { HOLD, boxFit, holdBoth } from "@anime-studio/kit";
+{ at: 0, actor: "ben", action: "grab", prop: "box", anchor: "hand", fit: boxFit([-55, 0], [55, 0]), also: holdBoth },
+{ at: 0, actor: "ben", action: "play", clip: HOLD.box.clip, loop: true, layer: 1, fadeIn: 0, duration: 3.1, fadeOut: 0.3 },
+{ at: 0.2, actor: "ben", action: "walkTo", x: 840, duration: 2.4 },     // carry pose on layer 1 over the walk
+{ at: 3.0, actor: "ben", action: "release", prop: "box", keep: true },  // put down where the hands are
+```
+
+`boxFit(left, right)`: the box's left point on `hand`, turned so its right point is on `handB`.
+Give the `carry` clip a `duration` that ends just after the release, or the arms keep carrying air.
+
+**A bag swinging from the hand**
+
+```ts
+{ at: 0, actor: "ana", action: "grab", prop: "bag", anchor: "handB", hang: { point: [0, 0], damping: 0.25 } },
+```
+
+`hang`: `point` (the handle), `length`, `damping` (0.25 loose … 1 no overshoot), `limit` (70°),
+`gravity`. It swings back on setting off and forward on the stop; it restarts at rest on a flip.
+`hang` and `fit` cannot be combined. Use the far hand for carried bags so the near hand stays free
+for gestures.
+
+**Held to the face** (phone at the ear, cigarette, bottle): `fit` with two anchors
+(`[{ point: EAR_PT, anchor: "ear" }, { point: MOUTH_PT, anchor: "mouth" }]`) or a 3D `dir`, then
+play `phone`, `smoke` or `drink`. In a staging, the director's `use` beat and the `phone` / `smoke`
+/ `drink` gestures do this when the prop kind declares its points.
+
+## Putting something down on a table
+
+The hand lets go where it is; the prop does not fall unless it has a `body`. So:
+
+1. Stage the walk and the release.
+2. Measure: `propPlacement(compileScene(doc, assets), prop, tRelease)` → `x`, `y`.
+3. Put the table's top under the prop's bottom edge (`y + half its height`), and its body under
+   the prop's `x` — or move where the character stops.
+
+`examples/hold.ts --measure` prints it.
+
+## Physics props
+
+A prop with `body` (`dynamic`) follows the hand while held and leaves with the hand's velocity on
+`release` (or `velocity`). Bake with `prepareScene` from `@anime-studio/rigid` (it runs the
+Rapier simulation); add a static floor prop so it lands.
+
+## Director beats for props
+
+`pick`, `drop`, `give`, `throw`, `hold` (a prop), `use`, `take`, `putBack`, `dribble`, `carry`
+(piggyback), `cradle` (a baby): the director walks the character over, chooses the free hand and
+keeps props in the same hand when the holder turns round. Prefer them in stagings.
+
+## Pitfalls
+
+- A prop popping in: an object held in a scene is grabbed from `at: 0`.
+- Two props in one hand: use `hand` and `handB`.
+- `walkTo`, `fall` and `getUp` play their clips on layer 0. A held-prop clip (`carry`, `texting`,
+  `read`) on layer 0 competes with the gait: put it on layer 1. End it (a `duration`) before a
+  `fall`, or it overrides the falling limbs.
+- `fit` without `face` on a flat prop: one side is drawn from every angle.
+- Validate twice: look at the sheet and zoom into the hands (`magick f.png -crop … -resize 400%`).

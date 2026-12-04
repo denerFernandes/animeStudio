@@ -141,16 +141,16 @@ function arms(): SceneDoc {
   const xs = [560, 960, 1360];
   const clips = ["cheer", "pointUp", "wave"];
   return scene("arms", S4, stage(), {
-    actors: ids.map((id, i) => ({ id, character: id, x: xs[i], y: GROUND, scale: 1.0, z: 1 })),
+    actors: ids.map((id, i) => ({ id, character: id, x: xs[i], y: GROUND, scale: 1.0, z: 1, flip: id === "otto" })),
     props: [c.prop],
     tracks: c.tracks,
     script: [
       wipeIn(),
       ...idle(...ids),
       emo(0, "pip", "joy", 0), emo(0, "nell", "happy", 0), emo(0, "otto", "joy", 0),
-      view(0, "pip", "half"), view(0, "nell", "front"), view(0, "otto", "~half"),
+      view(0, "pip", "half"), view(0, "nell", "front"), view(0, "otto", "half"),
       ...ids.map((id, i) => play(0.6 + i * 0.15, id, clips[i], { duration: 2.6, fadeIn: 0.2 })),
-      view(2.0, "pip", "q24", 0.3), view(2.0, "otto", "~q24", 0.3),
+      view(2.0, "pip", "q24", 0.3), view(2.0, "otto", "q24", 0.3),
       fx(1.0, "sparkle", { actor: "nell" }),
       wipeOut(S4),
     ] as ActionDef[],

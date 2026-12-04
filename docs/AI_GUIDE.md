@@ -148,7 +148,7 @@ Lessons from converting a 66-shot storyboard into an episode:
 ## Writing characters
 
 - **TV-cartoon humans: `cartoonCharacter(look)`** (kit) — the family-sitcom look: long thin
-  limbs, big sneakers, oval eyes, thick brows, cel shading and coloured lines, six drawn angles
+  limbs, big sneakers, oval eyes, thick brows, cel shading and coloured lines, twelve drawn angles
   (turns are in-betweened), follow-through and hand-drawn timing built in. Clothes, prints,
   hats and accessories are fields of the look; anything that belongs to one series (props, sets,
   names) stays in the series, never in the kit.

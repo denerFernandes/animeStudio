@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 260" width="200" height="260">
+  <!-- A desk-lamp creature drawn for @anime-studio/import-svg. Names are ids (Inkscape labels and
+       data-name work too). Facing right; the origin circle marks the ground point between the feet. -->
+  <circle id="origin" cx="100" cy="250" r="2" fill="none"/>
+
+  <!-- Bones: a <line> from joint to tip; "@parent" links it. Parents may come in any order. -->
+  <line id="bone:root" x1="100" y1="250" x2="100" y2="236" stroke="none"/>
+  <line id="bone:neck1@root" x1="100" y1="236" x2="92" y2="170" stroke="none"/>
+  <line id="bone:neck2@neck1" x1="92" y1="170" x2="112" y2="110" stroke="none"/>
+  <line id="bone:shade@neck2" x1="112" y1="110" x2="150" y2="96" stroke="none"/>
+
+  <!-- A skin: one path bent by two bones (weights by distance to each bone). -->
+  <path id="skin:neck@neck1,neck2" d="M96 236 L88 170 L108 110 L116 112 L96 170 L104 236 Z" fill="#9aa3b5" stroke="#2b2633" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- Rigid parts: any element or group, attached to one bone. Later = drawn on top. -->
+  <g id="part:base@root">
+    <ellipse cx="100" cy="244" rx="46" ry="10" fill="#4b5470" stroke="#2b2633" stroke-width="3"/>
+  </g>
+  <g id="part:head@shade">
+    <path d="M104 92 L150 70 L176 112 L124 124 Z" fill="#f2c14e" stroke="#2b2633" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="112" cy="110" r="8" fill="#4b5470" stroke="#2b2633" stroke-width="3"/>
+  </g>
+
+  <!-- A switch: variants of one part ("switch:<part>/<variant>@<bone>", the first is the default). -->
+  <g id="switch:eyes/open@shade">
+    <circle cx="140" cy="90" r="7" fill="#fff" stroke="#2b2633" stroke-width="2.5"/>
+    <circle cx="142" cy="90" r="3" fill="#2b2633"/>
+  </g>
+  <g id="switch:eyes/closed@shade">
+    <path d="M133 91 Q140 95 147 91" fill="none" stroke="#2b2633" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- Anchors: a <circle> marking a named point on a bone. -->
+  <circle id="anchor:head@shade" cx="140" cy="96" r="2" fill="none"/>
+  <circle id="anchor:light@shade" cx="160" cy="118" r="2" fill="none"/>
+</svg>

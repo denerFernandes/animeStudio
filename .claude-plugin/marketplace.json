@@ -1,0 +1,14 @@
+{
+  "name": "anime-studio",
+  "owner": { "name": "Dener Fernandes", "url": "https://github.com/denerFernandes" },
+  "description": "Agent skills for making cartoon animation with animeStudio.",
+  "plugins": [
+    {
+      "name": "anime-studio",
+      "source": "./",
+      "description": "Skills to make cartoons with animeStudio: using the engine and rendering, characters, sets, scripts and dialogue, and animation.",
+      "category": "creative",
+      "tags": ["animation", "cartoon", "video", "svg"]
+    }
+  ]
+}

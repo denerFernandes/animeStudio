@@ -1,0 +1,116 @@
+{
+  "format": "toon",
+  "version": 1,
+  "name": "sprout",
+  "meta": { "description": "A small plant creature with a leaf on its head, hand-written to show the format. Facing right, ground at y = 0, about 230 px tall." },
+  "palette": {
+    "ink": "#2b2633",
+    "body": "#8fcf6a",
+    "bodyShade": "#6fae4e",
+    "leaf": "#3f9a4a",
+    "white": "#ffffff",
+    "mouth": "#7a2e3b",
+    "shoe": "#e0703a"
+  },
+  "art": {
+    "body": "<ellipse cx='0' cy='-95' rx='32' ry='42' fill='palette(body)' stroke='palette(ink)' stroke-width='3'/>",
+    "head": "<circle cx='4' cy='-160' r='34' fill='palette(body)' stroke='palette(ink)' stroke-width='3'/>",
+    "leafBlade": "<path d='M18 -232 C30 -250 50 -248 56 -240 C46 -230 30 -226 18 -232 Z' fill='palette(leaf)' stroke='palette(ink)' stroke-width='2.5'/>",
+    "eyesOpen": "<g fill='palette(white)' stroke='palette(ink)' stroke-width='2.5'><ellipse cx='12' cy='-168' rx='7' ry='9'/><ellipse cx='30' cy='-166' rx='7' ry='9'/></g>",
+    "eyesClosed": "<g fill='none' stroke='palette(ink)' stroke-width='3' stroke-linecap='round'><path d='M5 -167 Q12 -163 19 -167'/><path d='M23 -165 Q30 -161 37 -165'/></g>",
+    "eyesHappy": "<g fill='none' stroke='palette(ink)' stroke-width='3' stroke-linecap='round'><path d='M5 -166 Q12 -175 19 -166'/><path d='M23 -164 Q30 -173 37 -164'/></g>",
+    "pupils": "<g fill='palette(ink)'><circle cx='14' cy='-167' r='3'/><circle cx='32' cy='-165' r='3'/></g>",
+    "footF": "<ellipse cx='13' cy='-4' rx='12' ry='5' fill='palette(shoe)' stroke='palette(ink)' stroke-width='2.5'/>",
+    "footB": "<ellipse cx='-5' cy='-4' rx='12' ry='5' fill='palette(shoe)' stroke='palette(ink)' stroke-width='2.5'/>"
+  },
+  "skeleton": [
+    { "id": "root" },
+    { "id": "hips", "parent": "root", "from": [0, -60], "to": [0, -70], "mass": 2 },
+    { "id": "body", "parent": "hips", "from": [0, -60], "to": [0, -130], "mass": 2 },
+    { "id": "head", "parent": "body", "from": [0, -130], "to": [0, -194], "limits": { "rotation": [-30, 30] } },
+    { "id": "pupils", "parent": "head", "from": [23, -166] },
+    { "id": "leaf1", "parent": "head", "from": [2, -193], "to": [8, -215], "mass": 0.3 },
+    { "id": "leaf2", "parent": "leaf1", "from": [8, -215], "to": [18, -232], "mass": 0.3 },
+    { "id": "armF1", "parent": "body", "from": [10, -112], "to": [20, -88] },
+    { "id": "armF2", "parent": "armF1", "from": [20, -88], "to": [26, -64] },
+    { "id": "armB1", "parent": "body", "from": [-10, -112], "to": [-20, -88] },
+    { "id": "armB2", "parent": "armB1", "from": [-20, -88], "to": [-26, -64] },
+    { "id": "legF1", "parent": "hips", "from": [8, -60], "to": [12, -31] },
+    { "id": "legF2", "parent": "legF1", "from": [12, -31], "to": [9, -4] },
+    { "id": "legB1", "parent": "hips", "from": [-8, -60], "to": [-4, -31] },
+    { "id": "legB2", "parent": "legB1", "from": [-4, -31], "to": [-7, -4] }
+  ],
+  "parts": [
+    { "id": "armB", "type": "hose", "bones": ["armB1", "armB2"], "width": [9, 7], "fill": "palette(bodyShade)", "stroke": "palette(ink)", "strokeWidth": 2.5 },
+    { "id": "legB", "type": "hose", "bones": ["legB1", "legB2"], "width": [11, 9], "fill": "palette(bodyShade)", "stroke": "palette(ink)", "strokeWidth": 2.5 },
+    { "id": "footB", "type": "rigid", "bone": "legB2", "art": "footB" },
+    { "id": "legF", "type": "hose", "bones": ["legF1", "legF2"], "width": [11, 9], "fill": "palette(body)", "stroke": "palette(ink)", "strokeWidth": 2.5 },
+    { "id": "footF", "type": "rigid", "bone": "legF2", "art": "footF" },
+    { "id": "body", "type": "rigid", "bone": "body", "art": "body" },
+    { "id": "leaf", "type": "hose", "bones": ["leaf1", "leaf2"], "width": [5, 3], "fill": "palette(leaf)", "stroke": "palette(ink)", "strokeWidth": 2 },
+    { "id": "leafBlade", "type": "rigid", "bone": "leaf2", "art": "leafBlade" },
+    { "id": "head", "type": "rigid", "bone": "head", "art": "head" },
+    { "id": "eyes", "type": "switch", "bone": "head", "variants": { "open": "eyesOpen", "closed": "eyesClosed", "happy": "eyesHappy" }, "default": "open" },
+    { "id": "pupils", "type": "rigid", "bone": "pupils", "art": "pupils", "visibleWhen": { "part": "eyes", "variant": ["open"] } },
+    {
+      "id": "mouth", "type": "morph", "bone": "head", "fill": "palette(mouth)", "stroke": "palette(ink)", "strokeWidth": 2.5,
+      "base": "M12 -146 C17 -145 27 -145 32 -146 C27 -145 17 -145 12 -146 Z",
+      "shapes": {
+        "A": "M12 -146 C17 -145 27 -145 32 -146 C27 -145 17 -145 12 -146 Z",
+        "B": "M12 -146 C16 -142 28 -142 32 -146 C27 -148 17 -148 12 -146 Z",
+        "C": "M13 -147 C16 -140 28 -140 31 -147 C27 -150 17 -150 13 -147 Z",
+        "D": "M11 -148 C14 -134 30 -134 33 -148 C27 -152 17 -152 11 -148 Z",
+        "E": "M15 -147 C17 -140 27 -140 29 -147 C26 -151 18 -151 15 -147 Z",
+        "F": "M17 -146 C18 -139 26 -139 27 -146 C25 -151 19 -151 17 -146 Z",
+        "smile": "M10 -150 C16 -138 28 -138 34 -150 C27 -144 17 -144 10 -150 Z",
+        "frown": "M12 -142 C17 -148 27 -148 32 -142 C27 -146 17 -146 12 -142 Z"
+      }
+    },
+    { "id": "armF", "type": "hose", "bones": ["armF1", "armF2"], "width": [9, 7], "fill": "palette(body)", "stroke": "palette(ink)", "strokeWidth": 2.5 }
+  ],
+  "anchors": {
+    "head": { "bone": "head", "at": [10, -160] },
+    "hand": { "bone": "armF2", "at": [26, -64] },
+    "handB": { "bone": "armB2", "at": [-26, -64] }
+  },
+  "ik": [
+    { "id": "footF", "bones": ["legF1", "legF2"], "bend": 1 },
+    { "id": "footB", "bones": ["legB1", "legB2"], "bend": 1 }
+  ],
+  "physics": [
+    { "type": "spring", "bones": ["leaf1", "leaf2"], "stiffness": 0.4, "damping": 0.25, "gravity": [0, 200] },
+    { "type": "jiggle", "bone": "body", "stiffness": 0.6, "damping": 0.4, "translate": 0.3, "squash": 0.3 }
+  ],
+  "controls": {
+    "mouth": { "type": "viseme", "part": "mouth" },
+    "look": { "type": "aim", "targets": [
+      { "bone": "head", "weight": 0.4, "forward": 90, "maxAngle": 15 },
+      { "bone": "pupils", "mode": "translate", "radius": 3 }
+    ] },
+    "emotion": { "type": "pose", "poses": {
+      "neutral": {},
+      "happy": { "parts.eyes.variant": "happy", "parts.mouth.morph.smile": 1, "bones.head.rotation": -4, "bones.leaf1.rotation": -10 },
+      "sad": { "parts.mouth.morph.frown": 1, "bones.head.rotation": 10, "bones.leaf1.rotation": 60, "bones.body.rotation": 3 },
+      "surprised": { "parts.mouth.morph.F": 1, "bones.head.rotation": -6, "bones.leaf1.rotation": -20, "bones.pupils.scaleX": 0.7, "bones.pupils.scaleY": 0.7 }
+    } }
+  },
+  "behaviors": [
+    { "type": "blink", "id": "blink", "part": "eyes", "open": "open", "closed": "closed", "interval": [2, 5], "duration": 0.14 },
+    { "type": "breathe", "id": "breathe", "bone": "body", "amount": 0.015, "period": 3.2 }
+  ],
+  "clips": {
+    "idle": { "duration": 3, "loop": true, "tracks": {
+      "bones.armF1.rotation": [[0, 0], [1.5, 4], [3, 0]],
+      "bones.armB1.rotation": [[0, 0], [1.5, -3], [3, 0]],
+      "bones.head.rotation": [[0, 0], [1.5, 2], [3, 0]]
+    } },
+    "wave": { "duration": 1.2, "loop": true, "tracks": {
+      "bones.armF1.rotation": [[0, 0], [0.25, -100, "backOut"], [0.95, -100], [1.2, 0]],
+      "bones.armF2.rotation": [[0, 0], [0.25, -60], [0.45, -20], [0.65, -60], [0.85, -20], [1.2, 0]]
+    } },
+    "hop": { "duration": 0.8, "tracks": {
+      "bones.hips.squash": [[0, 0], [0.12, -0.15, "easeOut"], [0.3, 0.12], [0.6, 0], [0.68, -0.1], [0.8, 0]],
+      "bones.root.y": [[0, 0], [0.12, 0], [0.35, -60, "easeOut"], [0.6, 0, "easeIn"], [0.8, 0]]
+    } }
+  }
+}

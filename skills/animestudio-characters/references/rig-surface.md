@@ -1,0 +1,62 @@
+# What a kit character can do (controls, views, clips, anchors)
+
+Read this when you script a character built by `cartoonCharacter` or `humanCharacter`, or when you
+need exact names. The lists below were printed from the built documents (kit 0.2.x); confirm on your
+version with `toon describe <file>.toon.json` — that output is the authority.
+
+## `cartoonCharacter` controls
+
+| Control | Type | Values |
+|---|---|---|
+| `view` | pose | `front` `half` `q24` `profile` `q50` `q64` `q77` `side` `q112` `away` `q158` `back` |
+| `head` | pose | any drawn angle, or a mirrored one: `~half` `~q24` `~profile` `~q50` `~q64` `~q77` `~side` `~q112` `~away` `~q158` (looks the other way); `null` follows the body's `view` |
+| `emotion` | pose | `neutral` `sleep` `happy` `joy` `surprised` `sad` `smug` `scared` `angry` `dead` `determined` `calm` `excited` `annoyed` `gape` — or a weight blend `{ "happy": 0.5, "surprised": 0.5 }` |
+| `jaw` | pose | `shut`, `gape`; weighted `{ "gape": 1 }` (big) to `{ "gape": 2 }` (unhinged, `GAPE_FULL`) |
+| `mouth` | viseme | `A` `B` `C` `D` `E` `F` `G` `H` `X`, plus `gape` / `{ "gape": w }` (morphs only) — driven by `say` |
+| `look` | aim | `[x, y]`, an actor or prop id, or `null` — driven by `lookAt` |
+| `side` | pose | `right` / `left`, set by the scene from the actor's facing (only on rigs with asymmetric details) |
+
+Views, in turning order. `profile` (36°, a three-quarter view facing right) is the main view; a
+`view` change with a duration steps through the in-betweens, and the director plays the kit's
+`turn` clip (a quick squeeze) on every view change.
+
+| `front` | `half` | `q24` | `profile` | `q50` | `q64` | `q77` | `side` | `q112` | `away` | `q158` | `back` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0° | 12° | 24° | 36° | 50° | 64° | 77° | 90° | 112° | 135° | 158° | 180° |
+
+Use `front` for talking to the audience (clear the gaze with `lookAt: null`), `profile` for two
+people talking, `side` / `q64` for runs (`q64` is the rig's `travel` view), `back` / `away` for
+walking off. Facing left is the actor's `flip`, not a view.
+
+## Clips (`cartoonCharacter`)
+
+- Locomotion (loop, with `stride`): `walk` `run` `sneak` `strut` `tired` `march` `scaredRun`
+- Base: `idle` (loop it on `layer: -1`), `turn`
+- Talk and gesture: `talk` `wave` `point` `pointUp` `present` `shrug` `think` `facepalm` `laugh`
+  `cry` `scared` `clap` `cheer` `dance` `groove` `sing`
+- Props in the hands: `drink` `smoke` `phone` `texting` `textingTwo` `read` `carry` `hold`
+  `gamepad` `cue` `dribble` `toss`
+- Body: `jump` `teeter` `flap` `roll` `ride`
+- Fighting and falls: `stance` `power` `punch` `knocked` `down` `rise` (the last three are timed for
+  the scene's `fall` / `getUp` — use those actions, not the clips)
+
+`humanCharacter` has the same set except `texting`, `carry`, `textingTwo`, `gamepad`, `cue`,
+`groove`; its `view` has only `profile` and `front`; its emotions lack `annoyed` and `gape`.
+
+## Anchors (`cartoonCharacter`)
+
+`head`, `face`, `top` (top of the head: hats, halos), `eye`, `ear`, `earB`, `mouth` (move with each
+drawn angle and with the `head` control), `hand`, `handB`, `fist` (the hand anchors have `turn: 1`:
+held props turn with the hand). `hip` defaults to the leg chains' joints.
+
+## Measuring for the director: `cartoonInfo(doc, look, opts?)`
+
+Returns `RigInfo`: `height` (as drawn at rest in `profile`, hair and hats included), `extent`
+(`front` / `back` reach from the origin: space neighbours by this, not by their feet), `depth`
+(`front` / `back`, for lying down; `front` grows with `heavy`), `hand`, `shoulder`, `armLength`,
+`backShoulder`, `hip`, `legLength`. Pass the same `style` you built with.
+
+## Gape (swallowing, screaming, yawning big)
+
+`{ "action": "pose", "control": "jaw", "value": { "gape": 2 } }`, then `"shut"` (0.1 s closes
+cleanly); or `emotion: "gape"`. Visemes add on top up to gape ≈ 1; keep `say` off while unhinged.

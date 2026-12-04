@@ -6,10 +6,30 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-04
+
 ### Added
 
+- Agent skills in `skills/`: `animestudio` (start here), `animestudio-characters`,
+  `animestudio-sets`, `animestudio-script` and `animestudio-animation`, with runnable examples;
+  installable as a Claude Code plugin (`.claude-plugin/`), with `npx skills add`, or with
+  `toon skills install` (the CLI ships them; `listSkills`, `installSkills` in the library).
 - The packages are published on npm (`@anime-studio/*`): built to `dist/` (ES modules, types, source
   maps) by `pnpm build`, each with a README and install instructions.
+
+### Changed
+
+- Dependencies updated: zod 4.6, fast-xml-parser 5.12, React 19.3.1, Remotion 4.0.548, Vite 8.4,
+  Vitest 5.1, @types/node 26; CI on actions/checkout v7, actions/setup-node v6, pnpm/action-setup v6.
+- The npm scope is `@anime-studio` (the published packages); `@anime-studio/lipsync@0.2.0` never
+  became available on npm, so 0.2.1 is the first complete set.
+
+### Fixed
+
+- The what's-new video mirrors a character with `flip` instead of an unknown `~half` view (which
+  rendered the default view).
+- Docs: `modern` is the default style everywhere in the API reference; twelve drawn angles; the full
+  list of cartoon emotions.
 
 ## [0.2.0] — 2026-12-04
 
@@ -67,6 +87,7 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/denerFernandes/animeStudio/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/denerFernandes/animeStudio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/denerFernandes/animeStudio/releases/tag/v0.1.0

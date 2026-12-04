@@ -12,7 +12,7 @@
  * on its own and in order.
  */
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -70,6 +70,11 @@ function build(name: string) {
   fixSpecifiers(dir);
   // npm ships the package's own LICENSE file.
   copyFileSync(join(root, "LICENSE"), join(dir, "LICENSE"));
+  // The CLI ships the agent skills (`toon skills install`), without rendered example output.
+  if (name === "cli") {
+    rmSync(join(dir, "skills"), { recursive: true, force: true });
+    cpSync(join(root, "skills"), join(dir, "skills"), { recursive: true, filter: (src) => !/[\\/](out|node_modules)$/.test(src) });
+  }
   console.log(`built @anime-studio/${name}`);
 }
 

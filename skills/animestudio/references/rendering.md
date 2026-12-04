@@ -1,0 +1,127 @@
+# Rendering: stills, MP4 without a browser, Remotion
+
+Read this before producing any picture or video. Every path below was run on the examples in
+`../examples/`.
+
+## Contents
+
+1. Still frames
+2. MP4 without a browser (recommended for scripts and agents)
+3. Sequences
+4. Remotion
+5. Quality and performance
+6. Pitfalls
+
+## 1. Still frames
+
+```ts
+const scene = await prepareScene(doc, assets);          // @anime-studio/rigid
+writeFileSync("f.svg", frameToSVG(evaluateScene(scene, 2.6)));
+```
+
+```bash
+rsvg-convert -w 1280 f.svg -o f.png                     # librsvg renders the engine's SVG faithfully
+toon render my.scene.json --time 2.6 -o f.svg           # the same from the CLI (rigid bodies simulated)
+toon render hero.toon.json --clip wave --time 0.4 -o f.svg   # one character alone, one clip (preview scene)
+```
+
+Always open the PNG and check it shows what the script says at that time (who is where, facing
+whom, which gesture). For several moments at once, render each and tile them
+(`magick a.png b.png c.png -resize 640x +append sheet.png`), as the promo's `render.ts preview` does.
+
+`frameToSVG` returns a standalone SVG document. Without a scene `background` (or a full-frame
+layer) the picture is transparent.
+
+## 2. MP4 without a browser
+
+The repo's own promo videos are rendered this way (`examples/promo/render.ts`). Steps:
+
+1. Load the scene and its assets, `validateScene(doc, assets)`, `prepareScene(doc, assets)`.
+2. Frame count: `frameCount(scene)` (= ⌈duration × fps⌉ without float noise); time of frame i:
+   `i / fps` (`frameTime(scene, i)`).
+3. For each frame: `frameToSVG(evaluateScene(scene, t))` → write `00042.svg` →
+   `rsvg-convert -w W -h H -o 00042.png 00042.svg`. Run ~8 conversions at once (a small async
+   pool over `execFile`); frames are independent, so order does not matter.
+4. Encode: `ffmpeg -framerate FPS -i %05d.png -c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p`.
+5. Audio: `scene.audio` lists `{ src, start, volume }` events (`say` with `audio`, `sound`). Mix
+   them with one input each, `adelay=<ms>:all=1`, `volume=`, `amix=…:normalize=0`, `apad`, `atrim`
+   to the video length, then mux with `-c:a aac`. Resolve `src` against the scene file's folder.
+
+[`../examples/render-video.ts`](../examples/render-video.ts) does all of it for a scene or a
+sequence:
+
+```bash
+npx tsx render-video.ts hello.scene.json --frames 12      # quick end-to-end check (12 frames)
+npx tsx render-video.ts hello.scene.json                  # whole video → out/video.mp4
+npx tsx render-video.ts hello.sequence.json -o out/seq.mp4
+```
+
+Measured on the 1280×720 example: about 0.2 s per frame with 8 jobs on a laptop. Lit actors
+(`lighting.shading`), blur and many characters cost more.
+
+## 3. Sequences
+
+A `toon-sequence` lists `scenes` (id → path) and `shots` (`scene`, `from?`, `duration?`,
+`transition?`: `cut`, `crossfade`, `fade`, `iris`, `wipe`, `flash`). In code:
+
+```ts
+const seq = compileSequence(seqDoc, { scenes: { hello: compiledHello } }); // compiled scenes, or { doc, assets }
+const frame = evaluateSequence(seq, t);   // global time; crossfades composite two shots
+const audio = sequenceAudio(seq);         // events with start, trimStart, maxDuration (cut at shot ends)
+```
+
+Pass scenes already run through `prepareScene` if they have rigid bodies. A shot that replays a
+window of a scene (`from`) makes a cut: `toon debug` reports it as an `info` jump, which is
+expected. Total length = sum of shot durations minus crossfade overlaps.
+
+## 4. Remotion
+
+```tsx
+import { ToonComposition, toonMetadata } from "@anime-studio/remotion";
+<Composition id="Hello" component={ToonComposition} {...toonMetadata(scene)}
+  defaultProps={{ scene, assets: { characters: { maya, kai }, lipsync: {} } }} />
+```
+
+- `scene` is the **document** (not compiled); the component compiles it and bakes rigid bodies
+  with `delayRender`. Characters and lip sync cues go in `assets` as parsed JSON.
+- Audio paths in the scene resolve with `staticFile()` (put files in `public/`), or pass
+  `resolveAudio`.
+- Sequences: `<ToonSequenceComposition sequence scenes>` with
+  `scenes: { id: { doc, assets } }` and `toonSequenceMetadata(sequence, scenes)`.
+- Options: `raster` (draw each frame to a canvas before capture: no half-painted frames in heavy
+  scenes at high concurrency), `paintSettle`, `debug` (an instrumentation strip that
+  `toon doctor video.mp4 doc.json` reads), `muted`.
+- Remotion's CLI needs a `tsconfig.json` at the project root. Use PNG frames and CRF 14 in
+  `remotion.config.ts` (`Config.setVideoImageFormat("png")`, `Config.setCrf(14)`).
+- On some macOS setups the bundled headless Chrome crashes at GPU init ("browser has
+  disconnected"): pass a system Chrome (`--browser-executable=… --chrome-mode=chrome-for-testing`
+  or `Config.setBrowserExecutable`).
+
+Runnable root: [`../examples/remotion/`](../examples/remotion/) —
+`npx remotion still remotion/index.ts Hello still.png --frame=78` gives the same picture as
+`first-frame.ts` at 2.6 s.
+
+Choose Remotion when you need its timeline UI, React overlays or its cloud rendering; choose the
+browserless pipeline for scripted, reproducible renders (no Chrome, no paint glitches).
+
+## 5. Quality and performance
+
+- PNG frames, x264 `-crf 14 -preset slow`, `yuv420p`. JPEG frames ring around flat colours and
+  hard lines.
+- For video sites, render at 2× (`rsvg-convert -w 3840` for a 1920 scene, or Remotion
+  `--scale 2`): a 4K upload gets a far higher bitrate.
+- Fonts: text in layers/props is drawn with installed fonts (rsvg and Chrome alike). Use fonts
+  present on the render machine, or convert text to paths.
+- Character shading is the most expensive part of a frame; with many lit actors set
+  `lighting.shading.crowd`.
+
+## 6. Pitfalls
+
+| Symptom | Cause / fix |
+|---|---|
+| Ball or crate never moves | Scene compiled with `compileScene` only: use `prepareScene` (rigid bake) |
+| `cannot load "…toon.json"` from the CLI | Paths in `characters` are relative to the scene file; write the character files first |
+| Video shorter/longer than expected | Frame count must be ⌈duration × fps⌉; sequence crossfades overlap shots |
+| Silent video | `scene.audio` is empty (text-only `say` has no sound) or audio `src` not resolved against the scene folder |
+| A frame differs between runs | Never: frames are pure. Look for your own non-determinism (random, Date) in the build script |
+| Remotion: elements missing in a few frames | Browser capture glitch: `raster: true`, more `paintSettle`, or render those frames again; `toon doctor` pinpoints them |

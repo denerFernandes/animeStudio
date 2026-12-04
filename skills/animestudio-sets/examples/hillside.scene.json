@@ -1,0 +1,93 @@
+{
+  "$schema": "../../../schemas/scene.schema.json",
+  "format": "toon-scene",
+  "version": 1,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "duration": 6,
+  "background": "#f7c59f",
+  "characters": { "pip": "../../../examples/characters/pip.toon.json" },
+  "world": {
+    "gravity": [0, 2000],
+    "surfaces": [
+      { "id": "hill", "path": "M-500 930 C 200 930 700 820 1150 830 S 1900 900 2500 880" }
+    ]
+  },
+  "camera": { "x": 960, "y": 540, "zoom": 1, "bounds": [-500, 0, 2500, 1080] },
+  "layers": [
+    {
+      "id": "sky", "z": -100, "parallax": 0,
+      "art": "<defs><linearGradient id='dusk' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#6f7fd1'/><stop offset='0.7' stop-color='#f7a98b'/><stop offset='1' stop-color='#ffd59e'/></linearGradient></defs><rect x='0' y='0' width='1920' height='1080' fill='url(#dusk)'/>"
+    },
+    {
+      "id": "sun", "z": -95, "parallax": 0.05,
+      "art": "<circle cx='1480' cy='640' r='110' fill='#ffe08a'/>"
+    },
+    {
+      "id": "clouds", "z": -90, "parallax": 0.2,
+      "art": "<g fill='#fde3d2'><ellipse cx='300' cy='200' rx='140' ry='40'/><ellipse cx='380' cy='180' rx='80' ry='40'/><ellipse cx='1150' cy='140' rx='160' ry='36'/><ellipse cx='2000' cy='230' rx='130' ry='38'/></g>"
+    },
+    {
+      "id": "farHills", "z": -80, "parallax": 0.45,
+      "art": "<path d='M-900 760 Q -300 560 300 740 T 1500 700 T 2800 740 V1400 H-900 Z' fill='#9a7fb8'/>"
+    },
+    {
+      "id": "ground", "z": -60,
+      "art": "<path d='M-500 930 C 200 930 700 820 1150 830 S 1900 900 2500 880 V1500 H-500 Z' fill='#7fb36a'/><path d='M-500 930 C 200 930 700 820 1150 830 S 1900 900 2500 880' fill='none' stroke='#2b2238' stroke-width='3'/><path d='M-500 1000 C 200 1000 700 900 1150 910 S 1900 980 2500 960' fill='none' stroke='#6c9e58' stroke-width='8'/>"
+    },
+    {
+      "id": "grassFront", "z": 50, "parallax": 1.25,
+      "art": "<path d='M1700 1080 q20 -120 40 0 q20 -160 45 0 q15 -110 35 0 Z' fill='#4f8a4a' stroke='#2b2238' stroke-width='3' stroke-linejoin='round'/>"
+    }
+  ],
+  "actors": [
+    {
+      "id": "pip", "character": "pip", "x": 260, "y": 930, "scale": 1.2,
+      "ground": { "surface": "hill", "offset": 4, "feet": ["footNear", "footFar"] }
+    }
+  ],
+  "props": [
+    {
+      "id": "crate", "x": 1350, "y": -500, "z": 5,
+      "art": "<g stroke='#2b2238' stroke-width='3' stroke-linejoin='round'><rect x='-45' y='-45' width='90' height='90' fill='#d9a46a'/><path d='M-45 -45 L45 45 M45 -45 L-45 45' fill='none'/></g>",
+      "body": { "type": "dynamic", "shape": { "box": [90, 90] }, "restitution": 0.25, "friction": 0.7 }
+    },
+    {
+      "id": "ball", "x": 820, "y": 600, "z": 5,
+      "art": "<g stroke='#2b2238' stroke-width='3'><circle r='30' fill='#ff6b5b'/><path d='M-30 0 Q0 -14 30 0' fill='none'/></g>",
+      "body": { "type": "dynamic", "shape": { "circle": 30 }, "restitution": 0.55 }
+    },
+    {
+      "id": "badge", "x": 40, "y": 40, "z": 200, "parallax": 0,
+      "art": "<g font-family='Avenir Next, Helvetica, Arial' font-weight='700'><rect width='250' height='56' rx='28' fill='#2b2238' opacity='0.85'/><text x='125' y='37' text-anchor='middle' font-size='26' fill='#fff7e6'>Hillside, dusk</text></g>"
+    }
+  ],
+  "lighting": {
+    "ambient": { "color": "#6a4a8c", "opacity": 0.15 },
+    "lights": [
+      { "id": "sun", "type": "point", "x": 1480, "y": 640, "radius": 700, "glow": 0.45, "color": "#ffc46b", "parallax": 0.05 },
+      { "id": "key", "type": "directional", "angle": 170, "glow": 0 }
+    ],
+    "shading": { "light": "key", "color": "#5b3f86", "opacity": 0.25, "rim": "#ffc46b", "rimOpacity": 0.6, "offset": 6 },
+    "grade": { "color": "#ffb86b", "opacity": 0.12, "blend": "soft-light" },
+    "vignette": { "color": "#2b2238", "opacity": 0.25 }
+  },
+  "script": [
+    { "at": 0, "actor": "pip", "action": "play", "clip": "idle", "loop": true, "layer": -1, "fadeIn": 0 },
+    { "at": 0, "action": "transition", "type": "fade", "mode": "in", "duration": 0.5, "color": "#2b2238" },
+    { "at": 0.2, "actor": "pip", "action": "walkTo", "x": 1000, "duration": 2.6 },
+    { "at": 0.2, "action": "camera", "follow": "pip", "offset": [160, 0], "deadZone": [80, 0], "lookAhead": 0.3 },
+    { "at": 0.9, "action": "fx", "type": "caption", "text": "The hill", "style": "place", "duration": 2 },
+    { "at": 1.1, "action": "fx", "type": "dust", "prop": "crate", "scale": 1.4 },
+    { "at": 1.1, "action": "shake", "duration": 0.3, "amount": 6 },
+    { "at": 1.15, "actor": "pip", "action": "lookAt", "target": "crate" },
+    { "at": 1.2, "actor": "pip", "action": "fx", "type": "surprise" },
+    { "at": 3.0, "action": "camera", "frame": ["pip", "crate"], "padding": 160, "maxZoom": 1.3, "blend": 0.8 },
+    { "at": 3.2, "action": "light", "channel": "lights.sun.intensity", "value": 0.4, "duration": 2.5 },
+    { "at": 3.2, "action": "light", "channel": "lighting.ambient.opacity", "value": 0.4, "duration": 2.5 },
+    { "at": 3.6, "action": "camera", "punch": 0.12 },
+    { "at": 3.6, "actor": "pip", "action": "fx", "type": "sparkle" },
+    { "at": 5.0, "action": "transition", "type": "iris", "mode": "out", "duration": 1.0, "target": "pip" }
+  ]
+}
