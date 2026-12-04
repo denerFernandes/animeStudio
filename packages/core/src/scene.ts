@@ -58,19 +58,39 @@ import {
   shadingMarkup,
   unknownKeyLight,
 } from "./lighting";
+import { sanitizeSvg } from "./sanitize";
 import { type CharacterInput, type ClipInstance, type EvaluatedPose, applyPhysicsSample, evaluatePose } from "./pose";
 import { type RenderFrame, type RenderNode, nodeToString, renderCharacter } from "./render";
 import { type ChannelRef, type Rig, type RigPart, type RigTrack, RigError, compileRig, namespaceIds, resolveChannel } from "./rig";
 
+/** A problem found compiling a scene: where (`script[12] (pose)`) and what. */
+export interface SceneProblem {
+  path: string;
+  message: string;
+}
+
 export class SceneError extends Error {
+  /** The message without the path in front. */
+  readonly detail: string;
+  /**
+   * Every problem found. A script is compiled to the end, so a scene with several bad actions
+   * throws one SceneError listing them all (one per action); otherwise this is the error itself.
+   */
+  readonly problems: SceneProblem[];
   constructor(
     message: string,
     public path?: string,
+    problems?: SceneProblem[],
   ) {
     super(path ? `${path}: ${message}` : message);
     this.name = "SceneError";
+    this.detail = message;
+    this.problems = problems ?? [{ path: path ?? "(root)", message }];
   }
 }
+
+/** A scene that compiles but is probably not what was meant (`compileScene` → `warnings`). */
+export type SceneWarning = SceneProblem;
 
 /** Placement channels; `flip` and `z` are stepped (a side, a depth order: nothing in between). */
 const PLACEMENT = ["x", "y", "rotation", "scale", "opacity", "flip", "z"] as const;
@@ -280,6 +300,11 @@ export interface CompiledScene {
    */
   animation: { twos: number; holds: number; smear?: number; arcs?: number; boil?: number };
   rigid?: RigidBodySampler;
+  /**
+   * What compiles but is probably a mistake (two `walkTo` of one actor overlapping in time), for
+   * `validateScene` to report as warnings. Only present when there is something to say.
+   */
+  warnings?: SceneWarning[];
 }
 
 export const CAMERA_CHANNELS = ["x", "y", "zoom", "rotation", "handheld", "dolly", "focus", "blur", "focusRange", "motionBlur"] as const;
@@ -453,6 +478,36 @@ function initialPlacement(def: { x?: number; y?: number; rotation?: number; scal
 const framesPerDrawing = (v: boolean | number | undefined, fallback: number): number =>
   v === undefined ? fallback : v === true ? 2 : v === false ? 1 : Math.max(1, Math.round(v));
 
+/**
+ * The names a pose control accepts: its poses (a 2.5D rig's `view`: its drawn views too). An
+ * unknown name would draw the default in silence, so it is an error naming the valid ones.
+ */
+export function poseNames(rig: Rig, control: string): string[] | undefined {
+  const c = rig.controls[control];
+  if (!c || c.type !== "pose") return undefined;
+  const names = Object.keys(c.poses);
+  if (control === "view" && rig.rig3d) for (const v of Object.keys(rig.rig3d.views)) if (!names.includes(v)) names.push(v);
+  return names;
+}
+
+/** Throws a SceneError when a pose control's value (a name or `{ name: weight }`) is not one of its poses. */
+function checkPoseValue(rig: Rig, control: string, value: unknown, path: string): void {
+  const valid = poseNames(rig, control);
+  if (!valid || value === null || value === undefined) return;
+  const names = typeof value === "string" ? [value] : typeof value === "object" && !Array.isArray(value) ? Object.keys(value) : undefined;
+  const list = valid.join(", ") || "none";
+  if (!names) throw new SceneError(`the "${control}" control takes a pose name or { name: weight } weights, not ${JSON.stringify(value)}. Valid: ${list}.`, path);
+  for (const name of names) {
+    if (valid.includes(name)) continue;
+    // A mirrored view ("~half") exists for a head turned on its own, not for the body.
+    const hint =
+      name.startsWith("~") && valid.includes(name.slice(1))
+        ? ` The "${control}" control has no mirrored drawings: use "${name.slice(1)}" and turn the actor round with its "flip" (or a "face" action).`
+        : "";
+    throw new SceneError(`"${name}" is not a pose of the "${control}" control of "${rig.name}". Valid: ${list}.${hint}`, path);
+  }
+}
+
 /** Compiles a validated scene and its assets into an evaluable scene. */
 export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene {
   const rigCache = new Map<string, Rig>();
@@ -534,7 +589,9 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
       if (!sf) throw new SceneError(`unknown surface "${def.ground.surface}"`, `props[${i}].ground`);
       ground = { surface: sf, offset: def.ground.offset ?? 0 };
     }
-    return { id: def.id, def, markup: def.art, placement: {}, grabs: [], impulses: [], ground };
+    // Art from the document is sanitized here, once (it ends up in the DOM: see `sanitizeSvg`).
+    const safe: PropDef = { ...def, art: sanitizeSvg(def.art), ...(def.back !== undefined ? { back: sanitizeSvg(def.back) } : {}) };
+    return { id: def.id, def: safe, markup: safe.art, placement: {}, grabs: [], impulses: [], ground };
   });
   const propBuffers = new Map(
     props.map((p) => {
@@ -542,7 +599,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
       return [p.id, Object.fromEntries(PLACEMENT.map((k) => [k, new KeyBuffer(init[k])])) as Record<PlacementProp, KeyBuffer>];
     }),
   );
-  const layers: CompiledLayer[] = (doc.layers ?? []).map((def) => ({ id: def.id, def, placement: {} }));
+  const layers: CompiledLayer[] = (doc.layers ?? []).map((def) => ({ id: def.id, def: { ...def, art: sanitizeSvg(def.art) }, placement: {} }));
   const layerBuffers = new Map(
     layers.map((l) => {
       const init = initialPlacement(l.def);
@@ -629,8 +686,12 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
       if ((PLACEMENT as readonly string[]).includes(rest)) actorBuffers.get(seg[1])!.placement[rest as PlacementProp].push(...norm);
       else {
         try {
+          const rig = rigCache.get(seg[1])!;
+          const ref = resolveChannel(rig, rest);
+          if (ref.kind === "control") for (const k of norm) checkPoseValue(rig, ref.name, k.v, path);
           channelBuffer(seg[1], rest).push(...norm);
         } catch (e) {
+          if (e instanceof SceneError) throw e;
           throw new SceneError((e as Error).message, path);
         }
       }
@@ -666,13 +727,39 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
   // walkTo clips of 2.5D rigs, their speed matched to the view at the end (`drawnStride`).
   const walksIn3d: { actor: string; walk: ClipInstance; from: number; to: number }[] = [];
 
+  /** The time span of each actor's walks (`walkTo`), for the overlap warning. */
+  const walkSpans: { actor: string; path: string; start: number; end: number }[] = [];
+  // Every action is compiled, so a script with several mistakes reports them all (one error per
+  // action, in script order); the scene still does not compile.
+  const scriptErrors: { index: number; error: SceneError }[] = [];
   for (const { a, i } of script) {
     const path = `script[${i}] (${a.action})`;
     try {
       compileAction(a, path);
     } catch (e) {
-      if (e instanceof SceneError) throw e;
-      throw new SceneError((e as Error).message, path);
+      scriptErrors.push({ index: i, error: e instanceof SceneError ? e : new SceneError((e as Error).message, path) });
+    }
+  }
+  if (scriptErrors.length === 1) throw scriptErrors[0].error;
+  if (scriptErrors.length > 1) {
+    const problems = scriptErrors.sort((x, y) => x.index - y.index).flatMap((x) => x.error.problems);
+    throw new SceneError(`${problems.length} errors in the script:\n${problems.map((p) => `  - ${p.path}: ${p.message}`).join("\n")}`, undefined, problems);
+  }
+
+  // Two walks of one actor at the same time: the later one takes over where the actor is, which is
+  // rarely what was meant (a walk's length comes from its distance and speed when no duration is given).
+  const warnings: SceneWarning[] = [];
+  const span = (w: (typeof walkSpans)[number]) => `${+w.start.toFixed(3)}–${+w.end.toFixed(3)} s`;
+  for (const [k, w] of walkSpans.entries()) {
+    for (const v of walkSpans.slice(0, k)) {
+      if (v.actor !== w.actor || !(w.start < v.end - 1e-6 && v.start < w.end - 1e-6)) continue;
+      const [first, second] = v.start <= w.start ? [v, w] : [w, v];
+      warnings.push({
+        path: second.path,
+        message:
+          `walkTo of "${w.actor}" (${span(second)}) overlaps ${first.path.replace(/ \(.*\)$/, "")} (${span(first)}): the later walk takes over at ${+second.start.toFixed(3)} s` +
+          ` from wherever the earlier one has got to. Start it when the first one ends, or shorten the first (its "duration", or a higher "speed").`,
+      });
     }
   }
 
@@ -726,6 +813,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
         }
         const ref = resolveChannel(rig, a.channel);
         if (ref.kind === "control" && rig.controls[ref.name].type === "pose") {
+          checkPoseValue(rig, ref.name, a.value, path);
           setPose(a.actor, ref.name, a.value, a.at, duration, ease);
           return;
         }
@@ -735,6 +823,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
       case "pose": {
         const { rig } = requireActor(a.actor, path);
         firstControl(rig, "pose", a.control, path);
+        checkPoseValue(rig, a.control, a.value, path);
         setPose(a.actor, a.control, a.value, a.at, a.duration ?? 0.3, easeOf(a.ease, "sineInOut"));
         return;
       }
@@ -743,7 +832,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
         notDown(a.actor, "walkTo", path);
         const clipName = a.clip ?? "walk";
         const clip = rig.clips[clipName];
-        if (!clip) throw new SceneError(`walkTo needs a "${clipName}" clip on "${rig.name}"`, path);
+        if (!clip) throw new SceneError(`walkTo needs a "${clipName}" clip on "${rig.name}". Known clips: ${Object.keys(rig.clips).join(", ") || "none"}.`, path);
         const x0 = buffers.placement.x.valueAt(a.at) as number;
         const y0 = buffers.placement.y.valueAt(a.at) as number;
         const y1 = a.y ?? y0;
@@ -757,6 +846,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
         const distance = Math.hypot(a.x - x0, y1 - y0);
         if (distance < 1e-6) return;
         const duration = a.duration ?? distance / (a.speed ?? 220);
+        walkSpans.push({ actor: a.actor, path, start: a.at, end: a.at + duration });
         // Trapezoidal velocity profile: accelerate, cruise, decelerate (no foot sliding pops).
         const ramp = Math.min(0.3, duration / 3);
         const v = distance / (duration - ramp);
@@ -1381,6 +1471,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
     fx,
     audio: audio.sort((x, y) => x.start - y.start),
     animation,
+    ...(warnings.length ? { warnings } : {}),
   };
   // Every actor knows its scene: riding resolves the ridden actor, drawings need the frame rate.
   for (const actor of actors) sceneOfActor.set(actor, compiled);
@@ -2955,12 +3046,13 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
       const s = Math.hypot(v[0], v[1]) * e.scale;
       m = [s, 0, 0, s, p[0], p[1]];
     }
-    const markup = fxMarkup(e.type, u, t - e.start, { color: e.color, fill: e.fill, seed: e.seed, text: e.text, variant: e.variant, angle: e.angle, width: scene.width, height: scene.height });
+    // (Colours come from the document: the effect's markup is sanitized like art.)
+    const markup = sanitizeSvg(fxMarkup(e.type, u, t - e.start, { color: e.color, fill: e.fill, seed: e.seed, text: e.text, variant: e.variant, angle: e.angle, width: scene.width, height: scene.height }));
     items.push({ z, order: order++, node: { kind: "markup", key: `fx-${e.seed}-${e.start}`, transform: m, markup } });
   }
 
   if (light) {
-    const markup = overlayMarkup(light, screenLights, scene.width, scene.height);
+    const markup = sanitizeSvg(overlayMarkup(light, screenLights, scene.width, scene.height));
     if (markup) items.push({ z: Infinity, order: order++, node: { kind: "markup", key: "lighting", markup } });
   }
 
@@ -2968,7 +3060,7 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
   scene.transitions.forEach((tr, i) => {
     const u = (t - tr.start) / tr.duration;
     if (u < 0 || u > 1) return;
-    const markup = transitionMarkup({
+    const markup = sanitizeSvg(transitionMarkup({
       type: tr.type,
       coverage: transitionCoverage(tr.mode, u),
       uncovering: tr.mode === "in" || (tr.mode === "outIn" && u > 0.5),
@@ -2978,7 +3070,7 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
       width: scene.width,
       height: scene.height,
       id: String(i),
-    });
+    }));
     if (markup) items.push({ z: Infinity, order: order++ + 1e6, node: { kind: "markup", key: `transition-${i}`, markup } });
   });
 

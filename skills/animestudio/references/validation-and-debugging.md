@@ -34,21 +34,20 @@ error listing all issues. `validateScene` **without assets checks only the schem
 | `script[13].action: Invalid discriminator value. Expected 'play' \| 'set' \| …` | Not an action; use one of the listed ones (a gesture is `play` + `clip`) |
 | `script[11].type: Invalid option: expected one of "surprise"\|"exclaim"\|…` | fx type not in the list |
 | `characters.kai: cannot load "…": ENOENT` | Path is relative to the scene file; the file must exist |
-| `walkTo needs a "walk" clip on "…"` | The rig has no such locomotion clip; pass `clip` or use a kit character |
+| `walkTo needs a "walk" clip on "…". Known clips: …` | The rig has no such locomotion clip; pass `clip` or use a kit character |
+| `script[4] (pose): "glad" is not a pose of the "emotion" control of "…". Valid: neutral, sleep, happy, …` | Use a listed value (`toon describe`); every key of a `{ name: weight }` blend too |
+| `script[2] (pose): "~half" is not a pose of the "view" control of "…". Valid: … use "half" and turn the actor round with its "flip"` | Body views are not mirrored by name: `flip` / `face` the actor (`~` angles exist for the kit's `head` control only) |
+| warn `script[7] (walkTo): walkTo of "maya" (2–3.5 s) overlaps script[5] (1–3 s): …` | Two walks of one actor at once: the later takes over mid-walk. Start it when the first ends |
 | `unknown bone "x". Known bones: …` | (characters) use a listed bone id |
 | `parent "x" is not declared before this bone` | (characters) parents first in `skeleton` |
 
-The compiler stops at the first script error: fix it and validate again until ✓.
+Every bad script action is reported (one error each, at its own `script[i]` path), so fix them all
+before validating again. (`compileScene` itself throws one `SceneError` listing them all.)
 
 ## What validation does NOT catch
 
 These pass `toon validate` and `toon debug` silently; check them yourself:
 
-- **Unknown pose values.** `{ "action": "pose", "control": "emotion", "value": "glad" }` is
-  accepted and does nothing. Only use values `toon describe` lists (kit emotions: `neutral`,
-  `sleep`, `happy`, `joy`, `surprised`, `sad`, `smug`, `scared`, `angry`, `dead`, `determined`,
-  `calm`, `excited`, `annoyed`, `gape`).
-- **Overlapping `walkTo`** for one actor: the second takes over from where the actor is.
 - **Staging mistakes**: actors facing away from whom they talk to, a character walking off the
   set, a gesture that ends before the line it accompanies, a camera that frames nobody. Only
   looking at frames catches these (the director's `check` catches many for staged episodes).

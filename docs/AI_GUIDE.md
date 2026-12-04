@@ -9,8 +9,11 @@ validate on the first try and animate fluidly. Read [FORMAT.md](FORMAT.md) for t
    clips, anchors and every animatable channel.
 2. **Write the scene** as JSON (`*.scene.json`), using the `script` for actions.
 3. **Validate**: `toon validate my.scene.json`. Fix every reported path — messages name the
-   unknown id and list the valid ones.
+   unknown id and list the valid ones (clips, emotions and other poses, views, actors…), and every
+   bad script action is reported at once. Read the warnings too (overlapping walks).
 4. **Preview** a frame (`toon render my.scene.json --time 3 -o f.png`) or open the playground.
+   `toon render character.toon.json` frames the character by its real bounds (a tall one is
+   scaled down to fit, not cut off).
 5. **Export** the video with its sound: `toon video my.scene.json -o my.mp4` (needs ffmpeg).
 
 ## Writing scenes
@@ -239,5 +242,13 @@ Lessons from converting a 66-shot storyboard into an episode:
 | `unknown bone "x". Known bones: …` | Use one of the listed ids |
 | `parent "x" is not declared before this bone` | Reorder `skeleton` so parents come first |
 | `use either setup form (from/to) or local form …` | Pick one form per bone |
-| `unknown clip "x"` | Check `toon describe` output |
+| `unknown clip "x". Known clips: …` / `walkTo needs a "x" clip on "…". Known clips: …` | Use a listed clip (`toon describe`) |
+| `"dizzy" is not a pose of the "emotion" control of "…". Valid: …` | Use a listed emotion (a blend's every key too) |
+| `"~half" is not a pose of the "view" control of "…". Valid: …` | Bodies have no mirrored views: use `"half"` and turn the actor with `flip` or a `face` action (`~` angles are for the kit's `head` control) |
+| `N errors in the script:` (from `compileScene`) | Every bad action is listed — `toon validate` shows each at its own `script[i]` path; fix them all in one go |
+| warning `walkTo of "x" (…) overlaps script[i] (…)` | Two walks of one actor at once: start the second when the first ends (a walk lasts its `duration`, else distance / `speed`, 220 px/s) |
 | `Unrecognized key: "rotaton"` | Typo — the format rejects unknown fields |
+
+Art is sanitized when it is compiled (FORMAT §2.3): scripts, `<foreignObject>`, `on*` attributes and
+external or `javascript:` links are dropped without an error. Keep references local (`href="#id"`)
+and embed images as `data:image/…` URLs.

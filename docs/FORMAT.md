@@ -90,6 +90,16 @@ Map of reusable SVG fragments (markup string, without an outer `<svg>`). Coordin
 **setup space** by default. Wherever a part accepts an art reference, the value may be either an
 art id (`"head"`) or inline markup (any string starting with `<`).
 
+**Markup is sanitized.** Everything a document draws with ends up in the DOM of a browser (the
+React and Remotion renderers inject it), so art, `defs`, switch variants (with the palette
+applied), scene layer and prop `art` / `back`, and imported drawings go through the built-in
+sanitizer when they are compiled: `<script>`, `<foreignObject>`, `<iframe>`, `<object>`,
+`<embed>`, `<meta>`, `<link>` and `<base>` are removed with their content, as are `on*` event
+attributes, `href` / `xlink:href` / `src` links other than a local `#id` or an embedded
+`data:image/…` (no `javascript:` URLs, no external files or pages) and any `javascript:` value.
+Everything else — gradients, patterns, filters, clip paths and masks, `<use href="#…">`, text,
+`<style>` — is kept exactly as written. Embed images as `data:image/…` URLs.
+
 ### 2.4 `skeleton`
 
 An array of bones. Parents must be declared before children. Bones without `parent` are roots.
@@ -437,6 +447,13 @@ on top of the current animation (an emotion layers over a walk); variants overri
 with `override: true` sets its numbers instead (a head turned on its own placing the head's points
 where another control — the body's view — also moved them).
 
+A pose control's value in a scene (a `pose` action, a `set` of `controls.<id>`, a `tracks` key) must
+name its poses — every name of a weight blend too; `null` unsets it. Anything else is a validation
+error listing the valid names (it would draw the default). A 2.5D rig's `view` accepts its drawn
+views (`rig3d.views`) and has no mirrored drawings: a body turned the other way is the same view
+with the actor's `flip` (or a `face` action), so `"~half"` is an error that says so. A control that
+draws mirrored angles of its own lists them as poses (the kit's `head`: `"~q50"`).
+
 **Fluid lip sync:** with a `morph` mouth, the `say` action cross-fades visemes (~60 ms) so the
 mouth flows between shapes. With a `switch` mouth the strongest viseme is shown (classic cut-out).
 Missing visemes fall back to the closest available shape, along a chain (a viseme's fallbacks, then theirs,
@@ -653,7 +670,12 @@ and is gone; `z` (default just behind the prop or whoever holds it).
 ### 3.3 Script actions
 
 Every action has `at` (seconds). Actor actions have `actor`.
-Actions are compiled into clip instances and tracks before rendering.
+Actions are compiled into clip instances and tracks before rendering. Every action is checked
+against the characters: an unknown actor, clip, pose value or view, prop, anchor… is an error at
+the action's path (`script[12] (pose)`) naming the valid choices, and validation reports every bad
+action, one error each, not only the first. Two `walkTo` of one actor whose time spans overlap (a
+walk lasts its `duration`, else its distance / `speed`) are a warning naming both: the later one
+takes over from wherever the first has got to.
 
 | `action` | Fields | Effect |
 |---|---|---|

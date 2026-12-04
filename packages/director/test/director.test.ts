@@ -47,6 +47,26 @@ describe("director", () => {
     expect(() => evaluateSequence(seq, 4)).not.toThrow();
   });
 
+  it("never puts a pose the character cannot draw in a scene; staged ones are warned about", () => {
+    const s: Staging = {
+      blocks: [
+        {
+          id: "x", set: "room", from: 0, to: 3,
+          cast: [{ id: "a" }, { id: "b", emotion: "grumpy" }],
+          beats: [{ line: 0, do: "emotion", who: ["a", "b"], value: "dizzy" }, { line: 1, do: "emotion", who: "a", value: "sad" }],
+        },
+      ],
+    };
+    const out = direct(s, lines, kit);
+    const poses = (out.scenes.x.script as { action: string; actor?: string; control?: string; value?: unknown }[]).filter((x) => x.action === "pose" && x.control === "emotion");
+    // The stick has only "sad": the automatic "happy" start, "grumpy" and "dizzy" are left out.
+    expect(poses.map((p) => [p.actor, p.value])).toEqual([["a", "sad"]]);
+    const warnings = out.issues.filter((i) => i.severity === "warning").map((i) => i.message);
+    expect(warnings).toContain('b has no emotion "grumpy" (did you mean "sad"? valid: sad)');
+    expect(warnings.filter((w) => w.includes('no emotion "dizzy"'))).toHaveLength(2);
+    expect(out.issues.filter((i) => i.severity === "error")).toEqual([]);
+  });
+
   it("lip-syncs the speaker and turns listeners towards them", () => {
     const scene = direct(staging, lines, kit).scenes.inside;
     const script = scene.script as { action: string; actor?: string; at: number }[];

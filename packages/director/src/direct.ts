@@ -386,7 +386,28 @@ class BlockScene {
     return Math.min(1, Math.max(0, Number(this.animation?.anticipation ?? 0) || 0));
   }
   push(a: Action) {
+    // A pose the character does not draw is an error in a scene (it used to draw the default in
+    // silence): the director's own choices (a happy start, a scared face before a fall) are left
+    // out for such a character; staged ones are reported where they are staged (`stagedEmotion`).
+    if (a.action === "pose" && !this.hasPose(String(a.actor), String(a.control), a.value)) return;
     this.script.push(a);
+  }
+  /** Whether the actor's character has this pose (a name or `{ name: weight }`; null: unset) on a pose control. */
+  hasPose(actor: string, control: string, value: unknown): boolean {
+    const doc = this.kit.characters[this.characterOf(actor)];
+    const c = doc?.controls?.[control] as { type?: string; poses?: Record<string, unknown> } | undefined;
+    if (!c || c.type !== "pose" || value === null || value === undefined) return true;
+    const views = control === "view" ? ((doc as { rig3d?: { views?: Record<string, number> } }).rig3d?.views ?? {}) : {};
+    const names = typeof value === "string" ? [value] : typeof value === "object" && !Array.isArray(value) ? Object.keys(value) : [];
+    return names.every((n) => n in (c.poses ?? {}) || n in views);
+  }
+  /** A staged emotion: a warning naming the character's emotions when it has no such pose. */
+  stagedEmotion(actor: string, value: unknown): boolean {
+    if (this.hasPose(actor, "emotion", value)) return true;
+    const poses = Object.keys((this.kit.characters[this.characterOf(actor)]?.controls?.emotion as { poses?: Record<string, unknown> } | undefined)?.poses ?? {});
+    const hint = typeof value === "string" && poses.length ? closest(value, poses) : ` (emotions: ${poses.join(", ") || "none"})`;
+    this.issue("warning", `${actor} has no emotion ${JSON.stringify(value)}${hint}`);
+    return false;
   }
   mark(name: string) {
     if (typeof name !== "string") {
@@ -621,7 +642,8 @@ class BlockScene {
     if (cast) {
       this.present.push(id);
       if (this.hasClip(id, "idle")) this.push({ at: 0, actor: id, action: "play", clip: "idle", loop: true, layer: -1, fadeIn: 0 });
-      if (this.hasControl(id, "emotion")) this.push({ at: 0, actor: id, action: "pose", control: "emotion", value: o.emotion ?? "happy", duration: 0 });
+      if (this.hasControl(id, "emotion") && (o.emotion === undefined || this.stagedEmotion(id, o.emotion)))
+        this.push({ at: 0, actor: id, action: "pose", control: "emotion", value: o.emotion ?? "happy", duration: 0 });
       if (this.hasControl(id, "view")) this.push({ at: 0, actor: id, action: "pose", control: "view", value: "profile", duration: 0 });
     }
   }
@@ -1668,7 +1690,7 @@ class BlockScene {
         break;
       }
       case "emotion":
-        for (const w of who.filter((w) => this.hasControl(w, "emotion"))) this.push({ at: this.t(at), actor: w, action: "pose", control: "emotion", value: b.value, duration: 0.35 });
+        for (const w of who.filter((w) => this.hasControl(w, "emotion") && this.stagedEmotion(w, b.value))) this.push({ at: this.t(at), actor: w, action: "pose", control: "emotion", value: b.value, duration: 0.35 });
         break;
       case "mount":
         for (const w of who) this.mountOn(w, b.vehicle as string, at);

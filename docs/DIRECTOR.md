@@ -460,7 +460,10 @@ evaluated), unknown ids (with the closest valid one),
 unknown actions/marks/props/vehicles/fixtures/furniture, riding or sitting problems (not a
 vehicle of the block, no `seat` anchor, legs that do not reach the pedals, a mark without `seat`,
 dismount/fall when not riding, feet dangling from a high seat as a warning), unknown wardrobe controls or poses (and `view` /
-`emotion` given as wardrobe), a speaker (by id, name or alias) missing from the block where they
+`emotion` given as wardrobe), an emotion the character does not have (a cast's `emotion` or an
+`emotion` beat: a warning naming the closest and the valid ones; the beat is left out for that
+character, as are the director's own emotion choices — a happy start, a scared face before a
+fall — a character without that pose: a scene never gets a pose its character cannot draw), a speaker (by id, name or alias) missing from the block where they
 speak, blocks that do not follow each other, overlapping texts (one at a time; two only during a
 replay cut), and every
 `validateScene` / `validateSequence` issue.

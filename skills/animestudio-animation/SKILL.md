@@ -155,8 +155,9 @@ Nobody walks while seated: `getUp` first (the director does it for you). See
   Stagger them 0.1–0.3 s; one clear action at a time.
 - **Front-view arm swings**: from the front a clip's arm swing reads as flapping; prefer hand
   positions (the director's front gestures are IK reaches to the face).
-- **Unlisted names**: an unknown `view` value is accepted and silently falls back to the default
-  view. Use only the names listed above (or from `toon describe`).
+- **Unlisted names**: an unknown `view` value (or a mirrored one, `"~half"`: flip the actor
+  instead) is a validation error listing the valid views. Use only the names listed above (or
+  from `toon describe`).
 - **Not looking.** A script that validates can still have floating feet or a hand off the prop.
 
 ## Examples (run from the repo root; output in `examples/out/`)

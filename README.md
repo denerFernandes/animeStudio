@@ -351,6 +351,23 @@ merged into `master`. Please read the [code of conduct](CODE_OF_CONDUCT.md); rep
 privately as described in [SECURITY.md](SECURITY.md). Questions and ideas are welcome in
 [Discussions](https://github.com/denerFernandes/animeStudio/discussions).
 
+## Assets and licences
+
+- **Code**: the whole repository's code is MIT licensed (see [License](#license)).
+- **Example voices and sounds** were generated for this project, not taken from elsewhere:
+  - `examples/scenes/audio/*.wav` — the hello scene's three lines, spoken by macOS's `say`
+    text-to-speech and converted with ffmpeg by `pnpm examples` (see
+    [`examples/build.ts`](examples/build.ts); the `*.cues.json` next to them are lip sync cues
+    computed from those files).
+  - `examples/promo/audio/*.mp3` — Maya's line, the effects and the music bed of the promo
+    (also used by `examples/whats-new`), generated with the ElevenLabs text-to-speech and
+    sound-generation APIs from the voice and prompts listed in
+    [`examples/promo/sound.ts`](examples/promo/sound.ts). The terms of those services apply to
+    their output; see them (and `sound.ts`) before reusing these files outside the project.
+- **What you render is your responsibility**: animeStudio draws whatever characters, voices and
+  music you give it. Make sure you have the rights to the characters, voices (real people's
+  voices included), music and other material in your scenes, and to publish the videos you make.
+
 ## License
 
 [MIT](LICENSE) © 2026 Dener Fernandes

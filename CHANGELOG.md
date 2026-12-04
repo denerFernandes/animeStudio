@@ -18,6 +18,32 @@ change defaults and drawings; documents written for an earlier version keep vali
   `duck` (music that dips under every `say` line). `audioGain` and `speechSpans` in core give the
   levels, which `toon video` and both Remotion compositions now play. Audio events carry `kind`,
   and speech carries its spoken `length`.
+- `sanitizeSvg(markup)` (core): strips `<script>`, `<foreignObject>` (and `iframe`, `object`, `embed`,
+  `meta`, `link`, `base`), `on*` attributes and `javascript:` or external links (`#id` and
+  `data:image/…` stay) from document markup, keeping everything else byte for byte. Applied to
+  character parts, variants and `defs` when a rig compiles, to scene layer and prop art when a
+  scene compiles, and to `importSvg`'s output (with warnings).
+- `compileScene` → `warnings`: two `walkTo` of one actor whose time spans overlap; `validateScene`
+  reports them as warnings naming both walks.
+- `poseNames(rig, control)`, `SceneError.problems` / `.detail`, `SceneProblem`, `SceneWarning`;
+  `svgBounds`, `nodeBounds`, `unionBounds`, `Bounds` in core (the kit re-exports `svgBounds` and
+  `Bounds`); `PreviewOptions.fit` and `.margin`.
+- README: an "Assets and licences" section.
+
+### Changed
+
+- A pose value a character does not have (`emotion: "dizzy"`, a view it does not draw, a mirrored
+  body view `"~half"`) in a `pose` action, a `set` of a pose control or a track is now an error naming
+  the valid poses — it used to render the default in silence. Scenes with such values no longer
+  validate or compile; the error says what to use instead.
+- Validation reports every bad script action (one error each, at its own `script[i]` path) instead of
+  the first one; `compileScene` throws one `SceneError` listing them all. Issue messages no longer
+  repeat the path.
+- `previewScene` / `toon render <character>` frame the character by its real bounds: a tall one is
+  scaled down and centred with a margin instead of being cut off at the top.
+- The director leaves out the emotion poses a character does not have (its automatic choices) and
+  warns about staged ones (`emotion` beats, a cast's `emotion`).
+- `walkTo`'s missing-clip error lists the clips.
 
 ## [0.2.1] — 2026-12-04
 

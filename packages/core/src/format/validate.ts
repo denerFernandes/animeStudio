@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { unknownKeyLight } from "../lighting";
 import { compileRig } from "../rig";
-import { compileScene, type SceneAssets } from "../scene";
+import { compileScene, type SceneAssets, SceneError } from "../scene";
 import { type SceneDoc, SceneSchema, type SequenceDoc, SequenceSchema, type ToonDoc, ToonSchema } from "./schema";
 
 export interface Issue {
@@ -72,8 +72,11 @@ export function validateScene(input: unknown, assets?: SceneAssets): ValidationR
   if (issues.length) return { ok: false, issues };
   if (assets) {
     try {
-      compileScene(doc, assets);
+      const compiled = compileScene(doc, assets);
+      for (const w of compiled.warnings ?? []) issues.push({ path: w.path, message: w.message, severity: "warning" });
     } catch (e) {
+      // Every script error (one per action), each at its own path, the message without the path.
+      if (e instanceof SceneError) return { ok: false, issues: e.problems.map((p) => ({ path: p.path, message: p.message, severity: "error" as const })) };
       const err = e as Error & { path?: string };
       return { ok: false, issues: [{ path: err.path ?? "(root)", message: err.message, severity: "error" }] };
     }

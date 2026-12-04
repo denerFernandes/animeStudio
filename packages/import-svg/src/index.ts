@@ -11,6 +11,7 @@ import {
   matToString,
   multiply,
   fromTRS,
+  sanitizeSvg,
 } from "@anime-studio/core";
 
 /**
@@ -31,6 +32,10 @@ import {
  * from enclosing groups, presentation attributes overridden by the `style` attribute (Inkscape and
  * Illustrator write `style="fill:#fc9;stroke:#000"`); a path with no fill anywhere is black, as in
  * SVG. Stylesheet classes are not applied to skins (a warning says so).
+ *
+ * The drawing is untrusted input: every piece of markup copied into the character (parts, switch
+ * variants, `defs`) goes through core's `sanitizeSvg` — scripts, `<foreignObject>`, event
+ * attributes and external or `javascript:` links are removed, with a warning naming the element.
  */
 export interface ImportOptions {
   name?: string;
@@ -248,8 +253,14 @@ export function importSvg(svg: string, opts: ImportOptions = {}): ImportResult {
   let order = 0;
   let unnamed = 0;
 
+  /** Markup copied into the character, sanitized (a warning names what lost something). */
+  const safe = (markup: string, label: string): string => {
+    const clean = sanitizeSvg(markup);
+    if (clean !== markup) warn(`${label}: removed unsafe markup (script, foreignObject, event attributes or external links)`);
+    return clean;
+  };
   const serialize = (n: XmlNode, m: Mat) => {
-    const markup = builder.build([n]) as string;
+    const markup = safe(builder.build([n]) as string, nameOf(n) ?? `<${tagOf(n)}>`);
     return { markup, transform: m };
   };
 
@@ -257,8 +268,12 @@ export function importSvg(svg: string, opts: ImportOptions = {}): ImportResult {
     for (const n of nodes) {
       const tag = tagOf(n);
       if (tag === "#text" || tag === "?xml" || tag === "#comment" || tag.startsWith("sodipodi") || tag === "metadata" || tag === "title") continue;
+      if (/^(?:[\w-]+:)?(?:script|foreignObject)$/i.test(tag)) {
+        warn(`<${tag}> removed (scripts and HTML content are not imported)`);
+        continue;
+      }
       if (tag === "defs" || tag === "style") {
-        defs += builder.build(tag === "defs" ? childrenOf(n) : [n]);
+        defs += safe(builder.build(tag === "defs" ? childrenOf(n) : [n]), `<${tag}>`);
         continue;
       }
       const name = nameOf(n);

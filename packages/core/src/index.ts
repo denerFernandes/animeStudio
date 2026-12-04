@@ -23,3 +23,5 @@ export * from "./transitions";
 export * from "./sequence";
 export * from "./debug";
 export * from "./preview";
+export * from "./sanitize";
+export * from "./bounds";

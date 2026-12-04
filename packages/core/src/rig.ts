@@ -1,4 +1,5 @@
 import { type CompiledRig3d, compileRig3d } from "./pose3d";
+import { sanitizeSvg } from "./sanitize";
 import type { SolidBody, SolidShape } from "./solid";
 import type {
   BehaviorDef,
@@ -359,7 +360,8 @@ function resampleWidths(width: number | number[], count: number): number[] {
 /** Compiles a validated character document into an evaluable rig. */
 export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
   const palette = { ...(doc.palette ?? {}), ...(options.palette ?? {}) };
-  const prep = (markup: string) => namespaceIds(resolvePalette(markup, palette), options.idPrefix);
+  // Markup from the document is sanitized (after the palette: a palette value is document text too).
+  const prep = (markup: string) => namespaceIds(sanitizeSvg(resolvePalette(markup, palette)), options.idPrefix);
   const color = (c: string | undefined) => (c === undefined ? undefined : resolvePalette(c, palette));
 
   // Bones ------------------------------------------------------------------

@@ -110,3 +110,28 @@ describe("import-svg: drawn root (B41)", () => {
     expect(doc.skeleton[0]).toEqual({ id: "root", from: [0, -50] });
   });
 });
+
+describe("import-svg: untrusted drawings are sanitized", () => {
+  it("drops scripts, foreignObject, event attributes and external links, with warnings", () => {
+    const { doc, warnings } = importSvg(
+      svg(
+        `<script>alert(1)</script><foreignObject><div>hi</div></foreignObject>` +
+          `<defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/></linearGradient><script>alert(2)</script></defs>` +
+          `<g id="part:hand@arm" onclick="alert(3)"><circle cx="150" cy="150" r="9" fill="url(#g)"/><a href="javascript:alert(4)"><text x="0" y="0">hi</text></a><image href="https://example.com/x.png" width="5" height="5"/><use href="#g"/></g>`,
+      ),
+    );
+    const all = JSON.stringify(doc);
+    for (const bad of ["<script", "alert", "foreignObject", "onclick", "javascript:", "example.com"]) expect(all).not.toContain(bad);
+    for (const good of ["linearGradient", 'fill=\\"url(#g)\\"', "<text", 'href=\\"#g\\"']) expect(all).toContain(good);
+    expect(warnings).toContain("<script> removed (scripts and HTML content are not imported)");
+    expect(warnings).toContain("<foreignObject> removed (scripts and HTML content are not imported)");
+    expect(warnings.some((w) => w.startsWith("part:hand@arm: removed unsafe markup"))).toBe(true);
+    expect(warnings.some((w) => w.startsWith("<defs>: removed unsafe markup"))).toBe(true);
+    expect(validateToon(doc).ok).toBe(true);
+  });
+
+  it("leaves a clean drawing untouched (no warnings)", () => {
+    const { warnings } = importSvg(svg(`<g id="part:hand@arm"><circle cx="150" cy="150" r="9" fill="#fc9"/></g>`));
+    expect(warnings).toEqual([]);
+  });
+});

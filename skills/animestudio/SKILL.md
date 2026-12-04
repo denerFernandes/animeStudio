@@ -137,8 +137,9 @@ Pipelines, quality settings, sequences, Remotion setup and their pitfalls:
 
 1. **Never invent names.** Clips, emotions, views, fx types, actions and fields come from
    `toon describe`, `toon validate` messages or the docs. The format rejects unknown fields
-   (`Unrecognized key`), but an unknown **pose value** (`emotion: "glad"`) passes validation and
-   silently does nothing — check pose values against `toon describe`.
+   (`Unrecognized key`), and with the characters loaded an unknown **pose value**
+   (`emotion: "glad"`), view or clip is an error listing the valid ones — `toon validate` reports
+   every bad action at once.
 2. **Validate with assets.** `validateScene(doc)` without assets only checks the schema; pass
    `{ characters, lipsync }` (or use `toon validate`, which loads them) to compile the script.
 3. **Render with `prepareScene`** (`@anime-studio/rigid`), not bare `compileScene`, whenever props
