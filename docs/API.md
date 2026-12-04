@@ -269,9 +269,11 @@ Used by `evaluateScene` for the `fx` action; exported for custom renderers.
 
 | Function / constant | Description |
 |---|---|
-| `fxMarkup(type, u, t, { color, fill?, seed }): string` | SVG of an effect at normalized progress `u` (0..1), `t` seconds in. Drawn around the origin (the anchor) in character-sized units |
+| `fxMarkup(type, u, t, { color, fill?, seed, text?, variant?, angle?, width?, height?, backdrop? }): string` | SVG of an effect at normalized progress `u` (0..1), `t` seconds in. Drawn around the origin (the anchor) in character-sized units. Deterministic: the same `type`, `u`, `t` and style give the same markup. `backdrop: { color, box: [x, y, w, h] }` (speedLines/focusLines) paints that box in fx space under the lines (`layer: "replace"`; `evaluateScene` passes the frame's box) |
 | `FX_TYPES` | `surprise`, `exclaim`, `question`, `sweat`, `sparkle`, `dust`, `hearts`, `zzz`, `anger`, `impact`, `gloom`, `notes`, `stars`, `lightbulb`, `birds`, and the anime effects `focusLines`, `speedLines`, `impactFrame`, `burst`, `aura`, `ghost`, `caption` (type `FxType`) |
 | `SCREEN_FX`, `BEHIND_FX` | Effects drawn in screen space (fixed to the frame) / just behind their actor |
+| `FX_LAYERS`, `LAYERED_FX`, `FX_DEFAULT_LAYER` | The `layer` values of a screen-space line effect — `behind` (under the actors, over the set), `replace` (a plain backdrop in place of the set, the actors on top), `over` (on top of everything) — (type `FxLayer`); the effects that take one (`speedLines`, `focusLines`); the default (`behind`) |
+| `FX_DEFAULT_ANCHOR`, `BODY_ANCHOR_AT` | Default actor anchor of effects not drawn at the head (`burst` → `body`, `aura` → `origin`); where the `body` pseudo-anchor sits between the feet (0) and the head anchor (1): `0.6`, the chest |
 | `CAPTION_STYLES` | `caption` looks: `title`, `impact`, `ko`, `place` |
 | `FX_DURATIONS` | Default duration per effect (seconds) |
 

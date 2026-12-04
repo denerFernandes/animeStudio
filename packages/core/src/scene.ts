@@ -4,7 +4,7 @@ import { getEasing } from "./easing";
 import type { ActionDef, ActorDef, LayerDef, LightingDef, LipsyncDoc, MouthCue, PropDef, SceneDoc, ToonDoc, Value } from "./format/schema";
 import { type Key, type Track, makeTrack, normalizeTrack, sampleTrack } from "./keyframes";
 import { cuesFromText } from "./lipsync";
-import { BEHIND_FX, FX_DURATIONS, type FxType, SCREEN_FX, fxMarkup } from "./fx";
+import { BEHIND_FX, BODY_ANCHOR_AT, FX_DEFAULT_ANCHOR, FX_DEFAULT_LAYER, FX_DURATIONS, type FxLayer, type FxType, LAYERED_FX, SCREEN_FX, fxMarkup } from "./fx";
 import {
   cssBlur,
   type CameraBounds,
@@ -244,6 +244,8 @@ export interface CompiledFx {
   text?: string;
   variant?: string;
   angle?: number;
+  /** speedLines/focusLines: behind the actors, replacing the set, or over everything. */
+  layer?: FxLayer;
 }
 
 export interface CompiledTransition {
@@ -1117,11 +1119,12 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
         if (a.actor) {
           requireActor(a.actor, path);
           const rig = rigCache.get(a.actor)!;
-          if (a.anchor && a.anchor !== "origin" && !rig.anchors[a.anchor]) {
-            throw new SceneError(`unknown anchor "${a.anchor}" on actor "${a.actor}". Known anchors: ${Object.keys(rig.anchors).join(", ") || "none"}, origin.`, path);
+          if (a.anchor && a.anchor !== "origin" && a.anchor !== "body" && !rig.anchors[a.anchor]) {
+            throw new SceneError(`unknown anchor "${a.anchor}" on actor "${a.actor}". Known anchors: ${Object.keys(rig.anchors).join(", ") || "none"}, origin, body.`, path);
           }
         }
         if (a.prop && !propIds.has(a.prop)) throw new SceneError(`unknown prop "${a.prop}". Known props: ${[...propIds].join(", ") || "none"}.`, path);
+        if (a.layer && !LAYERED_FX.includes(a.type)) throw new SceneError(`fx "${a.type}" has no layer: only ${LAYERED_FX.join(" and ")} take one (the others are placed by their type).`, path);
         const dflt = fxDefaultPoint(a.type, a.style, doc.width, doc.height);
         fx.push({
           type: a.type,
@@ -1140,6 +1143,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
           ...(a.text !== undefined ? { text: a.text } : {}),
           ...(a.style ? { variant: a.style } : {}),
           ...(a.angle !== undefined ? { angle: a.angle } : {}),
+          ...(LAYERED_FX.includes(a.type) ? { layer: a.layer ?? FX_DEFAULT_LAYER } : {}),
         });
         return;
       }
@@ -3016,18 +3020,40 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
     if (u < 0 || u > 1) continue;
     let m: Mat;
     let z = 100;
+    let backdrop: { color: string; box: [number, number, number, number] } | undefined;
     if (SCREEN_FX.includes(e.type)) {
       // Fixed to the frame: x/y are screen coordinates (defaults resolved when compiled).
       m = [e.scale, 0, 0, e.scale, e.x, e.y];
       z = e.type === "caption" ? 1e6 : e.type === "impactFrame" ? 1e6 + 1 : 999;
+      // Speed / focus lines behind the actors (over the set) or replacing the set: just under the
+      // given actor, else under every actor on screen (and under their auras). Nobody there: on top.
+      if (e.layer && e.layer !== "over") {
+        const under = (e.actor ? scene.actors.filter((a) => a.id === e.actor) : scene.actors)
+          .map((a) => actorPlacementState(a, t))
+          .filter((p) => p.opacity > 0.01)
+          .map((p) => p.z);
+        if (under.length) z = Math.min(...under) - 0.02;
+        if (e.layer === "replace") {
+          // The whole frame, in fx space (the lines' origin and scale).
+          const s = e.scale || 1;
+          backdrop = { color: e.type === "speedLines" ? e.color : (e.fill ?? "#ffffff"), box: [-e.x / s, -e.y / s, scene.width / s, scene.height / s] };
+        }
+      }
     } else if (e.actor) {
       const actor = scene.actors.find((a) => a.id === e.actor)!;
       const pose = poses.get(actor.id)!;
-      const name = e.anchor ?? (actor.rig.anchors.head ? "head" : "origin");
+      const name = e.anchor ?? FX_DEFAULT_ANCHOR[e.type] ?? (actor.rig.anchors.head ? "head" : "origin");
+      const anchorAt = (n: string): Vec2 => {
+        const a = actor.rig.anchors[n];
+        return apply(multiply(pose.world[a.bone], actor.rig.bones[a.bone].setupWorldInv), a.at);
+      };
       let local: Vec2 = [0, 0];
-      if (name !== "origin") {
-        const a = actor.rig.anchors[name];
-        local = apply(multiply(pose.world[a.bone], actor.rig.bones[a.bone].setupWorldInv), a.at);
+      if (name === "body" && !actor.rig.anchors.body) {
+        // The chest: most of the way from the feet up to the head (the feet when there is no head).
+        const head = actor.rig.anchors.head ? anchorAt("head") : ([0, 0] as Vec2);
+        local = [head[0] * BODY_ANCHOR_AT, head[1] * BODY_ANCHOR_AT];
+      } else if (name !== "origin") {
+        local = anchorAt(name);
       }
       const am = multiply(viewMatrix(scene, cam, actor.def.parallax ?? 1), actorPlacement(actor, t));
       const p = apply(am, [local[0] + e.offset[0], local[1] + e.offset[1]]);
@@ -3047,7 +3073,7 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
       m = [s, 0, 0, s, p[0], p[1]];
     }
     // (Colours come from the document: the effect's markup is sanitized like art.)
-    const markup = sanitizeSvg(fxMarkup(e.type, u, t - e.start, { color: e.color, fill: e.fill, seed: e.seed, text: e.text, variant: e.variant, angle: e.angle, width: scene.width, height: scene.height }));
+    const markup = sanitizeSvg(fxMarkup(e.type, u, t - e.start, { color: e.color, fill: e.fill, seed: e.seed, text: e.text, variant: e.variant, angle: e.angle, width: scene.width, height: scene.height, ...(backdrop ? { backdrop } : {}) }));
     items.push({ z, order: order++, node: { kind: "markup", key: `fx-${e.seed}-${e.start}`, transform: m, markup } });
   }
 

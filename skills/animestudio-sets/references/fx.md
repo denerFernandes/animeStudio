@@ -18,7 +18,7 @@ These are the **only** valid `type` values.
 |---|---|
 | `type` | One of the 22 below |
 | `actor` | Attach to an actor: follows, flips and scales with it |
-| `anchor` | Actor anchor (default `head` if the rig has it); `"origin"` = between the feet |
+| `anchor` | Actor anchor (default `head` if the rig has it; `body` for `burst`, `origin` for `aura`); `"origin"` = between the feet, `"body"` = the chest |
 | `offset` | `[x, y]` from the anchor, character setup space |
 | `prop` | At a prop, following it (unknown id = error) |
 | `x`, `y` | Scene point when not attached (screen point for screen-space fx) |
@@ -28,6 +28,7 @@ These are the **only** valid `type` values.
 | `fill` | Secondary colour (drops, hearts, sparkles, flames, speed lines) |
 | `text`, `style` | `caption` only: `style` is `title` \| `impact` \| `ko` \| `place` |
 | `angle` | `speedLines` only: direction of travel, degrees (0 = right) |
+| `layer` | `speedLines` / `focusLines` only: `behind` (default: over the set, under the actors), `replace` (a plain backdrop instead of the set — `color` for speedLines, `fill` for focusLines — the actors on top), `over` (on top of everything). With `actor`: behind that actor only |
 
 Start a reaction fx ~0.05 s before the reaction; time physics fx (`dust`, `impact`) from a rendered
 still of the moment the body lands.
@@ -59,12 +60,12 @@ but stay readable.
 
 | `type` | Space | Look | Use | Default s |
 |---|---|---|---|---|
-| `focusLines` | screen | Wedges converging on the centre, new pattern every 2 frames (`color`) | Shock, reveal, shout | 1.2 |
-| `speedLines` | screen | Streaks across the frame (`angle`, `fill`) | A dash | 0.8 |
+| `focusLines` | screen, behind the actors (`layer`) | Wedges converging on the centre, new pattern every 2 frames (`color`) | Shock, reveal, shout | 1.2 |
+| `speedLines` | screen, behind the actors (`layer`) | Streaks across the frame (`angle`, `fill`) | A dash | 0.8 |
 | `impactFrame` | screen | Whole frame white then black (`fill`, `color`) | The instant a hit lands | 0.14 |
 | `caption` | screen | `text` in a `style`: `title` (big yellow), `impact` (red, shaking), `ko` (huge), `place` (italic name sliding in bottom left) | Title cards, place names | 2 |
-| `burst` | scene | Jagged yellow star, red heart, white core | A punch landing | 0.35 |
-| `aura` | behind actor | Three layers of flickering flames (`fill`; `anchor: "origin"`) | Powering up | 3 |
+| `burst` | scene | Jagged yellow star, red heart, white core, about a head across; default anchor `body` (chest) | A punch landing: on the hitter's `fist` or the target's chest, never the face | 0.35 |
+| `aura` | behind actor | Animated tongues of flame from the feet (default anchor `origin`), smooth flicker, soft glow (`fill`) | Powering up | 3 |
 | `ghost` | scene | Little ghost floating up (`anchor: "origin"`) | Comic K.O. | 4 |
 
 A `place` caption is the cheapest way to name a location when a set first appears.

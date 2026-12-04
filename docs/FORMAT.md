@@ -697,7 +697,7 @@ takes over from wherever the first has got to.
 | `camera` | `x?`, `y?`, `zoom?`, `rotation?`, `duration` (1), `ease` (`sineInOut`) | Camera move |
 | `camera` (rigs, paths, effects) | `follow`, `frame`, `path`, `punch`, `handheld`, `dolly`, `focus`, `blur`, `motionBlur`, … | See 3.5 |
 | `transition` | `type` (`fade` \| `iris` \| `wipe` \| `flash`), `duration`, `mode` (`outIn` default, `out`, `in`), `color`, `direction` (wipe), `target` (iris center: actor id — its posed head —, prop id or scene point) | Screen transition inside a scene (e.g. an iris closing on a character at the end) |
-| `fx` | `type`, `actor?`, `anchor?` (`head` default, `origin` = feet), `offset?`, `prop?` (at a prop, following it; an unknown id is an error), `x?`/`y?` (scene point; one given alone, the other defaults — scene centre, or the caption's place), `duration?`, `scale` (1), `color?`, `fill?` | Cartoon effect (see 3.4) |
+| `fx` | `type`, `actor?`, `anchor?` (`head` default — `body` for `burst`, `origin` for `aura`; `origin` = feet, `body` = the chest), `offset?`, `prop?` (at a prop, following it; an unknown id is an error), `x?`/`y?` (scene point; one given alone, the other defaults — scene centre, or the caption's place), `duration?`, `scale` (1), `color?`, `fill?`, `text?`/`style?` (captions), `angle?` (speedLines), `layer?` (speedLines/focusLines: `behind` default, `replace`, `over`) | Cartoon effect (see 3.4) |
 | `shake` | `duration` (0.5), `amount` (px, 10), `frequency` (Hz, 12) | Seeded camera shake |
 | `sound` | `audio`, `volume` (1), `duration`, `loop`, `fadeIn`, `fadeOut`, `duck` | Plays a sound: an effect, an ambience or a music bed. `duration` stops it (default: the whole file); `loop` repeats the file until `duration`, or the end of the scene / shot; `fadeIn` / `fadeOut` (s) rise from and fall to silence (a fade out needs a stop: `duration`, or a loop, which stops at the scene's end); `duck` (0–1) is the volume factor while anyone speaks (a `say` with `audio`): `0.3` keeps a music bed at 30 % under the lines, going down 0.15 s before each line and back over 0.4 s after it |
 | `light` | `channel` (lighting channel), `value`, `duration` (0), `ease` (`sineInOut`) | Animates lighting (sunrise, lamp switching on, flash) |
@@ -802,23 +802,56 @@ actor they move to the other side but stay readable. Each pops in, animates and 
 | `lightbulb` | Glowing bulb popping up | An idea | 1.2 s |
 | `birds` | Little birds flying across (left → right), wings flapping | A sunny day, birdsong | 3.2 s |
 
+**Anchors.** On an actor, an effect sits at its `anchor`: by default the `head` anchor (or the feet
+without one), except `burst` (the `body`) and `aura` (the feet, `origin`). Besides the rig's own
+anchors, two are always there: `origin`, between the feet, and `body`, the chest — 60 % of the way
+from the feet up to the posed `head` anchor (a rig's own `body` anchor wins). An unknown anchor is an
+error.
+
 **Anime effects.** `focusLines`, `speedLines`, `impactFrame` and `caption` are drawn in **screen
 space** (fixed to the frame, never moved by the camera; `x`/`y` are screen coordinates, each
 defaulting to the centre, captions to their look's place). `aura` is drawn just **behind** its actor.
 
+**Layering speed and focus lines (`layer`).** As in anime, the lines sit behind the characters, who
+stay clean on top:
+
+| `layer` | Where | Use |
+|---|---|---|
+| `behind` (default) | Over the set, just under the actors on screen (and under their auras); foreground layers above the actors stay on top. With `actor`, just under that actor (actors in front of it are drawn over the lines, actors behind it under them) | A dash, a whip pan, a shock, over the background |
+| `replace` | A plain backdrop over the whole frame in place of the set, the lines on it, the actors on top: `speedLines` on `color` (ink, `#1D2833`) with `fill` streaks (white); `focusLines` on `fill` (white) with `color` wedges. Placed like `behind`; fades in and out with the effect | The classic anime action backdrop |
+| `over` | On top of everything (the behaviour before `layer` existed) | A frame-filling rush of motion over the characters |
+
+`layer` is only for `speedLines` and `focusLines` (an error on other effects). With no actor on
+screen, `behind` and `replace` draw on top.
+
+**Burst.** A `burst` belongs at the contact point. On an actor it defaults to the `body` anchor (the
+chest, leaving the face clear); put it on the fist that lands with `actor` (the attacker) and
+`anchor: "fist"` (kit characters; or `hand`), at a scene point with `x`/`y`, or on a prop with
+`prop`. At full size it is about a head across (`scale` to change it).
+
+**Aura.** `aura` is animated flame behind its actor, rising from the feet: tongues of flame in three
+nested layers (`fill`, a hotter middle and a pale core — red, orange and pale yellow by default; a
+custom `fill` lightens towards white) over a soft blurred halo, with a glow inside and little wisps
+breaking off the top. The flicker is continuous in time (smooth sines with seeded phases), so
+consecutive frames move smoothly, never jumping; it flares up as it starts and dies down as it ends.
+It is sized for a figure about 520 units tall (setup space): use `scale` for smaller or bigger
+characters.
+
 | `type` | Look | Typical use | Default duration |
 |---|---|---|---|
-| `focusLines` | Wedges converging on the centre of the frame, a new pattern every two frames (`color`, e.g. `#ffffff` or ink) | A shock, a reveal, a shout | 1.2 s |
-| `speedLines` | Streaks across the frame (`angle`: direction, `fill`: colour) | A dash, a fast move | 0.8 s |
+| `focusLines` | Wedges converging on the centre of the frame, a new pattern every two frames (`color`, e.g. `#ffffff` or ink), behind the actors by default (`layer`) | A shock, a reveal, a shout | 1.2 s |
+| `speedLines` | Streaks across the frame (`angle`: direction, `fill`: colour), behind the actors by default (`layer`) | A dash, a fast move | 0.8 s |
 | `impactFrame` | The whole frame white, then black (`fill`, `color`) | The instant a hit lands | 0.14 s |
-| `burst` | Jagged yellow star with a red heart and a white core, growing and flickering | A punch landing (at the target's head or the fist) | 0.35 s |
-| `aura` | Three layers of flames behind the actor, flickering (`fill`: base colour; use `anchor: "origin"`) | Powering up, a fighting spirit | 3 s |
+| `burst` | Jagged yellow star with a red heart and a white core, growing and flickering, about a head across; at the `body` (chest) by default | A punch landing (on the target's chest or the attacker's `fist`) | 0.35 s |
+| `aura` | Animated tongues of flame behind the actor, rising from the feet (default anchor `origin`), smoothly flickering, with a soft glow (`fill`: outer colour) | Powering up, a fighting spirit | 3 s |
 | `ghost` | A little ghost with a halo floating up from the actor (use `anchor: "origin"`) | A comic death, a knock-out | 4 s |
 | `caption` | Screen text with `text` and `style`: `title` (big, yellow, ink outline), `impact` (red, white outline, shaking), `ko` (huge, yellow, red outline), `place` (italic name sliding in at the bottom left) | Title cards, "CRITICAL FAIL!", "K.O.", place names | 2 s |
 
 ```json
 { "at": 7.8, "actor": "azul", "action": "fx", "type": "surprise" }
 { "at": 8.3, "actor": "azul", "action": "fx", "type": "dust", "anchor": "origin" }
+{ "at": 9.0, "action": "fx", "type": "speedLines", "angle": 0, "layer": "replace" }
+{ "at": 9.6, "actor": "azul", "action": "fx", "type": "burst", "anchor": "fist" }
 ```
 
 ### 3.5 Camera

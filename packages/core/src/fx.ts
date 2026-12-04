@@ -1,4 +1,5 @@
 import { getEasing } from "./easing";
+import { mixColor } from "./keyframes";
 import { clamp, formatNumber as f, seededRandom } from "./math";
 
 /**
@@ -38,6 +39,24 @@ export const FX_TYPES = [
 export const SCREEN_FX: readonly FxType[] = ["focusLines", "speedLines", "impactFrame", "caption"];
 /** Effects drawn just behind their actor. */
 export const BEHIND_FX: readonly FxType[] = ["aura"];
+/**
+ * Where a screen-space line effect (`speedLines`, `focusLines`) is layered: `behind` the actors
+ * (over the set), `replace` (a plain backdrop in place of the set, the actors drawn clean on top)
+ * or `over` everything.
+ */
+export const FX_LAYERS = ["behind", "replace", "over"] as const;
+export type FxLayer = (typeof FX_LAYERS)[number];
+/** Effects that take a `layer` (the others are placed by their type). */
+export const LAYERED_FX: readonly FxType[] = ["speedLines", "focusLines"];
+/** Default `layer` of the effects that take one. */
+export const FX_DEFAULT_LAYER: FxLayer = "behind";
+/**
+ * Default actor anchor of effects that are not drawn at the head: a `burst` lands on the body (a
+ * contact point, never over the face), an `aura` rises from the feet. Others: `head` if present.
+ */
+export const FX_DEFAULT_ANCHOR: Partial<Record<FxType, string>> = { burst: "body", aura: "origin" };
+/** Where the `body` pseudo-anchor sits, from the feet (0) to the head anchor (1). */
+export const BODY_ANCHOR_AT = 0.6;
 /** Caption looks: a title card, a shouted impact word, a big K.O., a place name. */
 export const CAPTION_STYLES = ["title", "impact", "ko", "place"] as const;
 
@@ -83,6 +102,11 @@ export interface FxStyle {
   /** Screen size (screen-space effects). */
   width?: number;
   height?: number;
+  /**
+   * speedLines/focusLines with `layer: "replace"`: a backdrop painted under the lines in place of
+   * the set — its colour and the frame's box `[x, y, width, height]` in fx space.
+   */
+  backdrop?: { color: string; box: [number, number, number, number] };
 }
 
 const backOut = getEasing("backOut");
@@ -102,12 +126,111 @@ const line = (x1: number, y1: number, x2: number, y2: number, color: string, w: 
 
 const g = (content: string, attrs: string) => `<g ${attrs}>${content}</g>`;
 
+const backdropRect = (b: NonNullable<FxStyle["backdrop"]>) =>
+  `<rect x="${f(b.box[0])}" y="${f(b.box[1])}" width="${f(b.box[2])}" height="${f(b.box[3])}" fill="${b.color}"/>`;
+
 /** Four-point sparkle star. */
 const star = (x: number, y: number, r: number, fill: string, stroke: string) =>
   `<path d="M${f(x)} ${f(y - r)} Q${f(x + r * 0.18)} ${f(y - r * 0.18)} ${f(x + r)} ${f(y)} Q${f(x + r * 0.18)} ${f(y + r * 0.18)} ${f(x)} ${f(y + r)} Q${f(x - r * 0.18)} ${f(y + r * 0.18)} ${f(x - r)} ${f(y)} Q${f(x - r * 0.18)} ${f(y - r * 0.18)} ${f(x)} ${f(y - r)} Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>`;
 
 const heart = (s: number, fill: string, stroke: string) =>
   `<path d="M0 ${f(s * 0.35)} C${f(-s)} ${f(-s * 0.35)} ${f(-s * 0.45)} ${f(-s * 1.05)} 0 ${f(-s * 0.45)} C${f(s * 0.45)} ${f(-s * 1.05)} ${f(s)} ${f(-s * 0.35)} 0 ${f(s * 0.35)} Z" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"/>`;
+
+/** Smooth deterministic flicker in [-1, 1]: two incommensurate sines (no frame-to-frame noise). */
+const flicker = (t: number, freq: number, phase: number) => Math.sin(t * freq + phase) * 0.6 + Math.sin(t * freq * 1.73 + phase * 2.1) * 0.4;
+
+/**
+ * A flame tongue: a lens of flame swelling out to `w` either side of (x, y), tapering down to a
+ * root `w × 1.3` below it (so neighbouring tongues melt into one mass, no ledges) and up to a
+ * pointed tip `h` above it, bent sideways by `lean` — an S-curve along its length.
+ */
+function tongue(x: number, y: number, w: number, h: number, lean: number): string {
+  const tx = x + lean, ty = y - h;
+  const bx = x - lean * 0.25, by = y + w * 1.3;
+  return (
+    `M${f(x - w)} ${f(y)}` +
+    ` C${f(x - w)} ${f(y - h * 0.38)} ${f(x - w * 0.5 + lean * 0.55)} ${f(y - h * 0.72)} ${f(tx)} ${f(ty)}` +
+    ` C${f(x + w * 0.5 + lean * 0.55)} ${f(y - h * 0.72)} ${f(x + w)} ${f(y - h * 0.38)} ${f(x + w)} ${f(y)}` +
+    ` C${f(x + w)} ${f(y + w * 0.55)} ${f(bx + w * 0.3)} ${f(by - w * 0.1)} ${f(bx)} ${f(by)}` +
+    ` C${f(bx - w * 0.3)} ${f(by - w * 0.1)} ${f(x - w)} ${f(y + w * 0.55)} ${f(x - w)} ${f(y)} Z`
+  );
+}
+
+/**
+ * The flame tongues of a battle aura in fx space (origin between the feet, y up negative), for a
+ * figure about 520 units tall: a lower row hugging the legs and torso, an upper row around the
+ * shoulders and head, and a crown above it. [x, y, half width, height, outward lean].
+ */
+const AURA_TONGUES: readonly [number, number, number, number, number][] = [
+  // Around the feet and legs: narrow at the ground.
+  [-58, -60, 44, 250, -34],
+  [58, -60, 44, 250, 34],
+  [0, -80, 64, 470, 0],
+  // Flaring out at the waist and the shoulders.
+  [-112, -170, 50, 250, -48],
+  [112, -170, 50, 250, 48],
+  [-52, -190, 58, 300, -18],
+  [52, -190, 58, 300, 18],
+  [-100, -330, 44, 210, -38],
+  [100, -330, 44, 210, 38],
+  // Licking up around the head; the crown above it.
+  [-40, -380, 52, 280, -14],
+  [40, -380, 52, 280, 14],
+  [0, -430, 56, 270, 0],
+];
+
+/**
+ * Battle aura: tongues of flame licking up around the actor, in three nested layers (outer colour,
+ * a hotter middle, a pale core) over a soft blurred halo, with a glow inside and small wisps that
+ * break off the top and rise. Everything moves continuously with `t` (smooth sines with seeded
+ * phases), so consecutive frames flicker smoothly instead of jumping.
+ */
+function auraMarkup(u: number, t: number, style: FxStyle): string {
+  const rnd = seededRandom(style.seed);
+  // Custom colour: the layers lighten towards white; default: red → orange → pale yellow fire.
+  const outer = style.fill ?? "#ff3b4e";
+  const mid = style.fill ? mixColor(style.fill, "#ffffff", 0.45) : "#ffb347";
+  const core = style.fill ? mixColor(style.fill, "#ffffff", 0.85) : "#fff3c8";
+  // Flames shoot up as it starts, die down as it ends.
+  const grow = 0.35 + 0.65 * easeOut(clamp(u / 0.12, 0, 1)) * (0.6 + 0.4 * clamp((1 - u) / 0.1, 0, 1));
+  const alpha = clamp(u / 0.08, 0, 1) * clamp((1 - u) / 0.1, 0, 1);
+  // Per-tongue phases and speeds (fixed by the seed), shared by the layers with an offset each.
+  const tune = AURA_TONGUES.map(() => ({ p: rnd() * Math.PI * 2, q: rnd() * Math.PI * 2, fh: 5 + rnd() * 3, fl: 4 + rnd() * 3, h: 0.9 + rnd() * 0.2 }));
+  const layer = (k: number, salt: number) =>
+    AURA_TONGUES.map(([x, y, w, h, lean], i) => {
+      const c = tune[i];
+      const hh = h * c.h * grow * (1 + 0.13 * flicker(t, c.fh, c.p + salt));
+      const ll = lean * (0.7 + 0.3 * grow) + 16 * flicker(t, c.fl, c.q + salt);
+      const ww = w * (1 + 0.06 * flicker(t, c.fh * 0.8, c.q + salt * 2));
+      // Nested layers shrink towards the middle of the body.
+      return tongue(x * k, -250 + (y + 250) * k, ww * k, hh * k, ll * k);
+    }).join(" ");
+  const id = `aura${style.seed}`;
+  // Wisps: little flames that break off the top, rise, shrink and fade (each on its own cycle).
+  const wisps = Array.from({ length: 5 }, (_, i) => {
+    const v = (t * (0.8 + rnd() * 0.4) + rnd()) % 1;
+    const x0 = (rnd() - 0.5) * 180;
+    const x = x0 + 14 * Math.sin(t * 4 + i * 1.9) + x0 * v * 0.3;
+    const y = (-430 - v * 330) * (0.4 + 0.6 * grow);
+    const s = 34 * (1 - v);
+    return `<path d="${tongue(x, y, s * 0.55, s * 1.9, 6 * Math.sin(t * 6 + i))}" fill="${outer}" opacity="${f(Math.sin(v * Math.PI))}"/>`;
+  }).join("");
+  const outerD = layer(1, 0);
+  return g(
+    `<defs><filter id="${id}-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>` +
+      `<filter id="${id}-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>` +
+      `<radialGradient id="${id}-glow" cx="0.5" cy="0.55" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/><stop offset="0.45" stop-color="${core}" stop-opacity="0.55"/><stop offset="1" stop-color="${core}" stop-opacity="0"/></radialGradient></defs>` +
+      // A soft halo around the flames, then the crisp outer flames, the hotter middle and the core.
+      `<path d="${outerD}" fill="${outer}" opacity="0.55" filter="url(#${id}-soft)" transform="translate(0 -250) scale(1.08) translate(0 250)"/>` +
+      wisps +
+      `<path d="${outerD}" fill="${outer}"/>` +
+      `<path d="${layer(0.76, 1.3)}" fill="${mid}"/>` +
+      `<path d="${layer(0.5, 2.6)}" fill="${core}" filter="url(#${id}-blur)"/>` +
+      // The glow inside: brightest behind the chest, fading out before the flames' edge.
+      `<ellipse cx="0" cy="-260" rx="${f(150 * (0.9 + 0.1 * grow))}" ry="${f(260 * grow)}" fill="url(#${id}-glow)" opacity="${f(0.75 + 0.15 * flicker(t, 9, rnd() * 6))}"/>`,
+    `opacity="${f(alpha)}"`,
+  );
+}
 
 /**
  * SVG markup of an effect at progress `u` (0..1), `t` seconds into the effect.
@@ -310,7 +433,10 @@ export function fxMarkup(type: FxType, u: number, t: number, style: FxStyle): st
         const [cs, sn] = [Math.cos(a), Math.sin(a)];
         return `<path d="M${f(cs * r0)} ${f(sn * r0)} L${f(cs * R - sn * w)} ${f(sn * R + cs * w)} L${f(cs * R + sn * w)} ${f(sn * R - cs * w)} Z" fill="${c}"/>`;
       }).join("");
-      return g(wedges, `opacity="${f(clamp(u / 0.06, 0, 1) * clamp((1 - u) / 0.15, 0, 1) * 0.7)}"`);
+      const fade = clamp(u / 0.06, 0, 1) * clamp((1 - u) / 0.15, 0, 1);
+      // Replacing the set: the backdrop, then the lines at full strength.
+      if (style.backdrop) return g(backdropRect(style.backdrop) + wedges, `opacity="${f(fade)}"`);
+      return g(wedges, `opacity="${f(fade * 0.7)}"`);
     }
     case "speedLines": {
       // Streaks across the frame in the direction of travel, re-drawn every frame and a half.
@@ -321,7 +447,10 @@ export function fxMarkup(type: FxType, u: number, t: number, style: FxStyle): st
         const y = (rr() - 0.5) * H, x = (rr() - 0.7) * W, l = W * (0.15 + rr() * 0.4);
         return `<path d="M${f(x)} ${f(y)} h${f(l)}" stroke="${style.fill ?? "#ffffff"}" stroke-width="${f(2 + rr() * 7)}" stroke-linecap="round"/>`;
       }).join("");
-      return g(streaks, `transform="rotate(${f(style.angle ?? 0)})" opacity="${f(clamp(u / 0.08, 0, 1) * clamp((1 - u) / 0.2, 0, 1) * 0.85)}"`);
+      const fade = clamp(u / 0.08, 0, 1) * clamp((1 - u) / 0.2, 0, 1);
+      const rotated = g(streaks, `transform="rotate(${f(style.angle ?? 0)})"`);
+      if (style.backdrop) return g(backdropRect(style.backdrop) + rotated, `opacity="${f(fade)}"`);
+      return g(rotated, `opacity="${f(fade * 0.85)}"`);
     }
     case "impactFrame": {
       // The flash of a hit: a frame or two of white, then of black.
@@ -329,36 +458,23 @@ export function fxMarkup(type: FxType, u: number, t: number, style: FxStyle): st
       return `<rect x="${f(-W / 2)}" y="${f(-H / 2)}" width="${W}" height="${H}" fill="${u < 0.5 ? (style.fill ?? "#ffffff") : c}"/>`;
     }
     case "burst": {
-      // An anime hit: a jagged star (yellow, red heart, white core) that grows and flickers.
+      // An anime hit at the contact point: a jagged star (yellow, red heart, white core) that grows
+      // and flickers — about a head across at full size, so on the chest it leaves the face clear.
       const k = Math.floor(t / 0.05);
       const rr = seededRandom(style.seed + k * 31);
-      const s = 0.5 + easeOut(clamp(u / 0.4, 0, 1)) * 1.1;
+      const s = 0.6 + easeOut(clamp(u / 0.4, 0, 1)) * 0.6;
       const pts = Array.from({ length: 22 }, (_, i) => {
-        const a = (i / 22) * Math.PI * 2, rad = i % 2 ? 60 + rr() * 30 : 150 + rr() * 120;
+        const a = (i / 22) * Math.PI * 2, rad = i % 2 ? 26 + rr() * 12 : 62 + rr() * 50;
         return [Math.cos(a) * rad, Math.sin(a) * rad];
       });
       const d = (k2: number) => `M${pts.map(([x, y]) => `${f(x * k2)} ${f(y * k2)}`).join(" L")} Z`;
       return g(
-        `<path d="${d(1)}" fill="${style.fill ?? "#ffe14a"}" stroke="${c}" stroke-width="6" stroke-linejoin="round"/><path d="${d(0.55)}" fill="#ff3b4e" opacity="0.75"/><circle r="56" fill="#ffffff"/>`,
+        `<path d="${d(1)}" fill="${style.fill ?? "#ffe14a"}" stroke="${c}" stroke-width="4" stroke-linejoin="round"/><path d="${d(0.55)}" fill="#ff3b4e" opacity="0.75"/><circle r="23" fill="#ffffff"/>`,
         `transform="scale(${f(s)})" opacity="${f(clamp((1 - u) / 0.3, 0, 1))}"`,
       );
     }
-    case "aura": {
-      // Battle aura behind a standing character: three layers of flames, flickering.
-      const k = Math.floor(t / 0.05);
-      const flame = (k2: number, color: string, salt: number) => {
-        const rr = seededRandom(style.seed + k * 13 + salt);
-        const pts = Array.from({ length: 14 }, (_, i) => {
-          const a = Math.PI + (i / 13) * Math.PI;
-          const rx = 150 * k2, ry = 330 * k2 + rr() * 120 * k2;
-          const tip = i % 2 ? 1 : 0.82 + rr() * 0.2;
-          return `${f(Math.cos(a) * rx * tip)} ${f(-200 + Math.sin(a) * ry * tip)}`;
-        });
-        return `<path d="M${f(-150 * k2)} 0 L${pts.join(" L")} L${f(150 * k2)} 0 Z" fill="${color}"/>`;
-      };
-      const base = style.fill ?? "#ff3b4e";
-      return g(flame(1, base, 1) + flame(0.78, "#ffb347", 2) + flame(0.5, "#fff3c8", 3), `opacity="${f(clamp(u / 0.08, 0, 1) * clamp((1 - u) / 0.1, 0, 1) * 0.85)}"`);
-    }
+    case "aura":
+      return auraMarkup(u, t, style);
     case "ghost": {
       // The comic soul leaving the body: a little ghost with a halo, floating up and swaying.
       const rise = sineInOut(clamp(u, 0, 1)) * 480;

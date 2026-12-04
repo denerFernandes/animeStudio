@@ -2670,7 +2670,7 @@
                 "type": "string"
               },
               "anchor": {
-                "description": "Actor anchor (default \"head\" if present); \"origin\" = between the feet",
+                "description": "Actor anchor (default \"head\" if present; \"body\" for burst, \"origin\" for aura); \"origin\" = between the feet, \"body\" = the chest (60% of the way from the feet to the head anchor, unless the rig has its own \"body\" anchor)",
                 "type": "string"
               },
               "offset": {
@@ -2733,6 +2733,15 @@
               "angle": {
                 "description": "speedLines: direction of travel in degrees (0 = to the right)",
                 "type": "number"
+              },
+              "layer": {
+                "description": "speedLines/focusLines: \"behind\" the actors, over the set (default); \"replace\": a plain backdrop (`color` for speedLines, `fill` for focusLines) in place of the set, the actors drawn clean on top; \"over\": on top of everything. With `actor`, behind / replacing up to that actor only",
+                "type": "string",
+                "enum": [
+                  "behind",
+                  "replace",
+                  "over"
+                ]
               }
             },
             "required": [

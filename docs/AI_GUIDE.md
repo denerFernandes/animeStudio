@@ -54,6 +54,12 @@ Rules of thumb for fluid results:
 - Punctuate beats with `fx`: `surprise` on a reaction, `question` when a character notices
   something, `sweat` for nervous laughs, `dust` (anchor `origin`) when landing a hop, `gloom` for
   exhaustion, `sparkle`/`hearts` for delight. Start them ~0.05 s before the reaction line.
+- Anime effects: `speedLines` and `focusLines` sit **behind** the characters by default (`layer:
+  "behind"`, over the set); `layer: "replace"` swaps the set for a plain backdrop with the lines
+  (the classic action background) and `layer: "over"` draws them over everyone. Put a `burst` at
+  the contact point — on the hitter's fist (`actor` = hitter, `anchor: "fist"`) or the target's
+  chest (its default anchor, `body`); never at the head, it would hide the face. `aura` (powering
+  up) is animated flame behind its actor from the feet; give it `scale` for small or big characters.
 - Use `camera` with `follow` to track a walking character; hide what the character hasn't seen
   yet by keeping it out of frame, then reveal it with a camera move when the character notices.
 - Prefer `frame: [ids]` over hand-computed camera coordinates for two-shots — it keeps everyone

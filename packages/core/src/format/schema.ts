@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { EASING_NAMES } from "../easing";
-import { CAPTION_STYLES, FX_TYPES } from "../fx";
+import { CAPTION_STYLES, FX_LAYERS, FX_TYPES } from "../fx";
 
 // ---------------------------------------------------------------------------
 // Shared
@@ -815,7 +815,7 @@ export const ActionSchema = z.discriminatedUnion("action", [
     action: z.literal("fx"),
     type: z.enum(FX_TYPES).describe("Cartoon effect"),
     actor: z.string().optional().describe("Attach to this actor (follows it, flips and scales with it)"),
-    anchor: z.string().optional().describe('Actor anchor (default "head" if present); "origin" = between the feet'),
+    anchor: z.string().optional().describe('Actor anchor (default "head" if present; "body" for burst, "origin" for aura); "origin" = between the feet, "body" = the chest (60% of the way from the feet to the head anchor, unless the rig has its own "body" anchor)'),
     offset: Vec2Schema.optional().describe("Offset from the anchor in the character's setup space"),
     prop: z.string().optional().describe("At this prop (follows it as it moves)"),
     x: z.number().optional().describe("Scene x when not attached to an actor"),
@@ -827,6 +827,10 @@ export const ActionSchema = z.discriminatedUnion("action", [
     text: z.string().optional().describe("caption: the text"),
     style: z.enum(CAPTION_STYLES).optional().describe("caption: title | impact | ko | place"),
     angle: z.number().optional().describe("speedLines: direction of travel in degrees (0 = to the right)"),
+    layer: z
+      .enum(FX_LAYERS)
+      .optional()
+      .describe('speedLines/focusLines: "behind" the actors, over the set (default); "replace": a plain backdrop (`color` for speedLines, `fill` for focusLines) in place of the set, the actors drawn clean on top; "over": on top of everything. With `actor`, behind / replacing up to that actor only'),
   }),
   z.strictObject({
     ...At,
