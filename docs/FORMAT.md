@@ -677,7 +677,7 @@ Actions are compiled into clip instances and tracks before rendering.
 | `transition` | `type` (`fade` \| `iris` \| `wipe` \| `flash`), `duration`, `mode` (`outIn` default, `out`, `in`), `color`, `direction` (wipe), `target` (iris center: actor id — its posed head —, prop id or scene point) | Screen transition inside a scene (e.g. an iris closing on a character at the end) |
 | `fx` | `type`, `actor?`, `anchor?` (`head` default, `origin` = feet), `offset?`, `prop?` (at a prop, following it; an unknown id is an error), `x?`/`y?` (scene point; one given alone, the other defaults — scene centre, or the caption's place), `duration?`, `scale` (1), `color?`, `fill?` | Cartoon effect (see 3.4) |
 | `shake` | `duration` (0.5), `amount` (px, 10), `frequency` (Hz, 12) | Seeded camera shake |
-| `sound` | `audio`, `volume` (1) | Plays a sound effect |
+| `sound` | `audio`, `volume` (1), `duration`, `loop`, `fadeIn`, `fadeOut`, `duck` | Plays a sound: an effect, an ambience or a music bed. `duration` stops it (default: the whole file); `loop` repeats the file until `duration`, or the end of the scene / shot; `fadeIn` / `fadeOut` (s) rise from and fall to silence (a fade out needs a stop: `duration`, or a loop, which stops at the scene's end); `duck` (0–1) is the volume factor while anyone speaks (a `say` with `audio`): `0.3` keeps a music bed at 30 % under the lines, going down 0.15 s before each line and back over 0.4 s after it |
 | `light` | `channel` (lighting channel), `value`, `duration` (0), `ease` (`sineInOut`) | Animates lighting (sunrise, lamp switching on, flash) |
 
 **Knock-downs (`fall`, `getUp`).** A fall moves the whole actor — its `x`, `y`, `rotation` (and,

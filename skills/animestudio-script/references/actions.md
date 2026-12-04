@@ -34,7 +34,7 @@ Every action has `at` (seconds from the scene's start, ≥ 0) and `action`. Acto
 | `transition` | `type` (`fade` \| `iris` \| `wipe` \| `flash`), `duration?`, `mode?` (`outIn` default, `out`, `in`), `color?`, `direction?` (wipe), `target?` (iris centre: id or `[x, y]`) | Inside a scene: an iris out on the last beat, a wipe in at the start |
 | `fx` | `type`, `actor?`, `anchor?` (`head` default, `origin` = feet), `offset?`, `prop?`, `x?`, `y?`, `duration?`, `scale?`, `color?`, `fill?`, `text?` + `style?` (captions), `angle?` (speedLines) | Cartoon accents (list below) |
 | `shake` | `duration?` (0.5), `amount?` (10 px), `frequency?` (12 Hz) | Impacts |
-| `sound` | `audio` (id in the scene's `audio`), `volume?` | Sound effects |
+| `sound` | `audio` (id in the scene's `audio`), `volume?`, `duration?`, `loop?`, `fadeIn?`, `fadeOut?`, `duck?` | Sound effects, ambiences and music beds: `{ "at": 0, "action": "sound", "audio": "music", "loop": true, "fadeIn": 1, "fadeOut": 2, "duck": 0.3 }` plays music under the whole scene, dipping to 30 % under every line |
 | `light` | `channel` (lighting channel), `value`, `duration?`, `ease?` | Lamps on, sunrise (`lights.<id>.intensity`, `lighting.ambient.opacity`) |
 | `impulse` | `prop`, `vector` (`[vx, vy]` px/s) | Kicking a physics prop |
 | `put` | `prop`, `on` (prop id or `null`) | A prop resting on another (a cup on a tray) |

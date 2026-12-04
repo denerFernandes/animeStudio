@@ -10,7 +10,8 @@ validate on the first try and animate fluidly. Read [FORMAT.md](FORMAT.md) for t
 2. **Write the scene** as JSON (`*.scene.json`), using the `script` for actions.
 3. **Validate**: `toon validate my.scene.json`. Fix every reported path — messages name the
    unknown id and list the valid ones.
-4. **Preview** a frame (`toon render my.scene.json --time 3 -o f.svg`) or open the playground.
+4. **Preview** a frame (`toon render my.scene.json --time 3 -o f.png`) or open the playground.
+5. **Export** the video with its sound: `toon video my.scene.json -o my.mp4` (needs ffmpeg).
 
 ## Writing scenes
 
@@ -20,6 +21,7 @@ Prefer high-level actions over raw tracks:
 |---|---|
 | Move somewhere | `walkTo` (stride-matched, eased, faces the direction) |
 | Talk | `say` with `audio` + `lipsync` (best), or `text` + `duration` |
+| Music / ambience | `sound` with `loop`, `fadeIn`, `fadeOut` and `duck: 0.3` (it dips under every line) |
 | Emotion | `pose` with the character's pose control (e.g. `emotion: happy`) |
 | Look at someone / something | `lookAt` with an actor or prop id |
 | React | `fx` (`surprise`, `question`, `sweat`, `dust`, …) |

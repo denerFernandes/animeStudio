@@ -2789,6 +2789,31 @@
               },
               "volume": {
                 "type": "number"
+              },
+              "duration": {
+                "description": "Stop after this many seconds (default: play the whole file, or until the scene ends with loop)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "loop": {
+                "description": "Repeat the file until `duration` or the end of the scene / shot (a music bed, an ambience)",
+                "type": "boolean"
+              },
+              "fadeIn": {
+                "description": "Seconds to rise from silence",
+                "type": "number",
+                "minimum": 0
+              },
+              "fadeOut": {
+                "description": "Seconds to fall to silence before the stop (needs duration, or a loop: it fades out at the scene's end)",
+                "type": "number",
+                "minimum": 0
+              },
+              "duck": {
+                "description": "Volume factor while anyone speaks (a `say` with audio): 0.3 keeps a music bed at 30 % under the lines",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
               }
             },
             "required": [

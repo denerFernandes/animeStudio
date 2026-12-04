@@ -1,3 +1,4 @@
+import type { AudioClip } from "./audio";
 import type { Ease } from "./easing";
 import { getEasing } from "./easing";
 import type { ActionDef, ActorDef, LayerDef, LightingDef, LipsyncDoc, MouthCue, PropDef, SceneDoc, ToonDoc, Value } from "./format/schema";
@@ -196,13 +197,14 @@ export interface CompiledLayer {
   placement: Partial<Record<PlacementProp, Track>>;
 }
 
-export interface AudioEvent {
+export interface AudioEvent extends AudioClip {
   /** Audio id from the scene's `audio` map. */
   id: string;
   /** Path/URL from the scene's `audio` map. */
   src: string;
   start: number;
   volume: number;
+  kind: "speech" | "sound";
 }
 
 export interface CompiledFx {
@@ -655,10 +657,10 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
   const audio: AudioEvent[] = [];
   const script = (doc.script ?? []).map((a, i) => ({ a, i })).sort((x, y) => x.a.at - y.a.at || x.i - y.i);
 
-  const audioEvent = (id: string, at: number, volume: number, path: string) => {
+  const audioEvent = (id: string, at: number, volume: number, path: string, extra: Omit<AudioClip, "start" | "volume"> & { kind: AudioEvent["kind"] }) => {
     const src = doc.audio?.[id];
     if (src === undefined) throw new SceneError(`unknown audio "${id}" (declare it in "audio")`, path);
-    audio.push({ id, src, start: at, volume });
+    audio.push({ id, src, start: at, volume, ...extra });
   };
 
   // walkTo clips of 2.5D rigs, their speed matched to the view at the end (`drawnStride`).
@@ -879,7 +881,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
         } else if (a.text) cues = cuesFromText(a.text, { duration: a.duration });
         else throw new SceneError("say needs one of: cues, lipsync, text", path);
         channelBuffer(a.actor, `controls.${control}`).push(...cuesToVisemeKeys(cues, a.at));
-        if (a.audio) audioEvent(a.audio, a.at, a.volume ?? 1, path);
+        if (a.audio) audioEvent(a.audio, a.at, a.volume ?? 1, path, { kind: "speech", length: cues.length ? cues[cues.length - 1].end : a.duration });
         return;
       }
       case "grab": {
@@ -1015,9 +1017,12 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
           seed: hashString(`shake${shakes.length}`),
         });
         return;
-      case "sound":
-        audioEvent(a.audio, a.at, a.volume ?? 1, path);
+      case "sound": {
+        // A loop without a duration plays to the end of the scene (and fades out there).
+        const maxDuration = a.duration ?? (a.loop ? Math.max(0, doc.duration - a.at) : undefined);
+        audioEvent(a.audio, a.at, a.volume ?? 1, path, { kind: "sound", maxDuration, loop: a.loop, fadeIn: a.fadeIn, fadeOut: a.fadeOut, duck: a.duck });
         return;
+      }
       case "fx": {
         if (a.actor) {
           requireActor(a.actor, path);

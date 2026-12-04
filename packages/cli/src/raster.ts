@@ -1,0 +1,156 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { Resvg } from "@resvg/resvg-js";
+
+/**
+ * SVG → pixels with resvg (a native module, no browser and no system tool). resvg can load every
+ * system font, but that costs about a second per frame; instead the families a frame names are
+ * looked up once with fontconfig (`fc-list` / `fc-match`) and only those files are loaded.
+ */
+
+export interface RasterOptions {
+  /** Output size in pixels (the SVG is scaled to fit `width`). */
+  width: number;
+  height: number;
+  /** Extra font files or folders, searched before the system fonts (for reproducible renders). */
+  fonts?: string[];
+  /** Called once when fontconfig is missing and every system font has to be loaded instead (slow). */
+  onWarning?: (message: string) => void;
+}
+
+const GENERIC = ["sans-serif", "serif", "monospace", "cursive", "fantasy"] as const;
+
+/** Every font family named in an SVG's `font-family` attributes and styles. */
+export function svgFontFamilies(svg: string): string[] {
+  const found = new Set<string>();
+  for (const m of svg.matchAll(/font-family\s*(?:=\s*"([^"]*)"|=\s*'([^']*)'|:\s*([^;"}>]*))/g)) {
+    for (const raw of (m[1] ?? m[2] ?? m[3] ?? "").split(",")) {
+      const name = raw.trim().replace(/^['"]|['"]$/g, "").replace(/&quot;|&apos;|&#39;/g, "").trim();
+      if (name) found.add(name);
+    }
+  }
+  return [...found];
+}
+
+const fontFileRe = /\.(ttf|otf|ttc|otc)$/i;
+
+function filesIn(path: string): string[] {
+  if (!existsSync(path)) return [];
+  if (!statSync(path).isDirectory()) return fontFileRe.test(path) ? [path] : [];
+  return readdirSync(path, { recursive: true, encoding: "utf8" })
+    .filter((f) => fontFileRe.test(f))
+    .map((f) => join(path, f));
+}
+
+/** Resolves font families to files, caching each answer for the life of the process. */
+export class FontResolver {
+  private files = new Map<string, string[]>();
+  private generic = new Map<string, string>();
+  private extra: string[];
+  readonly fontconfig: boolean;
+
+  constructor(extra: string[] = []) {
+    this.extra = extra.flatMap(filesIn);
+    let ok = false;
+    try {
+      execFileSync("fc-match", ["--version"], { stdio: "ignore" });
+      ok = true;
+    } catch {
+      ok = false;
+    }
+    this.fontconfig = ok;
+  }
+
+  private fc(args: string[]): string {
+    try {
+      return execFileSync(args[0], args.slice(1), { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+      return "";
+    }
+  }
+
+  /** Every file of a family (all its weights and styles), or [] when the system does not have it. */
+  familyFiles(family: string): string[] {
+    let hit = this.files.get(family);
+    if (!hit) {
+      hit = this.fontconfig
+        ? this.fc(["fc-list", family, "file"])
+            .split("\n")
+            .map((l) => l.trim().replace(/:$/, ""))
+            .filter((l) => fontFileRe.test(l))
+        : [];
+      this.files.set(family, hit);
+    }
+    return hit;
+  }
+
+  /** The family fontconfig picks for a generic name (sans-serif → Verdana on a Mac) and its file. */
+  genericFamily(name: (typeof GENERIC)[number]): string | undefined {
+    if (!this.fontconfig) return undefined;
+    if (!this.generic.has(name)) this.generic.set(name, this.fc(["fc-match", "-f", "%{family[0]}", name]).trim());
+    return this.generic.get(name) || undefined;
+  }
+
+  /** resvg's font options for one SVG. */
+  fontOptions(svg: string) {
+    const families = svgFontFamilies(svg);
+    if (!families.length) return { loadSystemFonts: false, fontFiles: this.extra };
+    if (!this.fontconfig) return { loadSystemFonts: true, fontFiles: this.extra };
+    const files = new Set(this.extra);
+    const g: Partial<Record<(typeof GENERIC)[number], string>> = {};
+    for (const name of GENERIC) {
+      const fam = this.genericFamily(name);
+      if (!fam) continue;
+      g[name] = fam;
+      if (families.includes(name) || name === "sans-serif") for (const f of this.familyFiles(fam)) files.add(f);
+    }
+    for (const fam of families) if (!(GENERIC as readonly string[]).includes(fam)) for (const f of this.familyFiles(fam)) files.add(f);
+    return {
+      loadSystemFonts: false,
+      fontFiles: [...files],
+      defaultFontFamily: g["sans-serif"],
+      sansSerifFamily: g["sans-serif"],
+      serifFamily: g.serif,
+      monospaceFamily: g.monospace,
+      cursiveFamily: g.cursive,
+      fantasyFamily: g.fantasy,
+    };
+  }
+}
+
+/** Renders SVG frames to RGBA pixels or PNG files at one size. */
+export class Rasterizer {
+  readonly fonts: FontResolver;
+  private warned = false;
+
+  constructor(private opts: RasterOptions) {
+    this.fonts = new FontResolver(opts.fonts);
+  }
+
+  private render(svg: string) {
+    const font = this.fonts.fontOptions(svg);
+    if (font.loadSystemFonts && !this.warned) {
+      this.warned = true;
+      this.opts.onWarning?.("fontconfig (fc-match) was not found: loading every system font for frames with text, which is slow. Install fontconfig or pass --fonts <dir>.");
+    }
+    return new Resvg(svg, { fitTo: { mode: "width", value: this.opts.width }, font, shapeRendering: 2, textRendering: 1, imageRendering: 0 }).render();
+  }
+
+  /** Straight (not premultiplied) RGBA, `width × height × 4` bytes. */
+  rgba(svg: string): Buffer {
+    const img = this.render(svg);
+    const { width, height } = this.opts;
+    if (img.width === width && img.height === height) return img.pixels;
+    // The SVG's aspect differs from the output's: pad or crop to the exact frame size.
+    const out = Buffer.alloc(width * height * 4);
+    const rows = Math.min(height, img.height);
+    const cols = Math.min(width, img.width) * 4;
+    for (let y = 0; y < rows; y++) img.pixels.copy(out, y * width * 4, y * img.width * 4, y * img.width * 4 + cols);
+    return out;
+  }
+
+  png(svg: string): Buffer {
+    return this.render(svg).asPng();
+  }
+}

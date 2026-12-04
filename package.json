@@ -11,7 +11,8 @@
     "schemas": "tsx packages/cli/src/bin.ts schema --out schemas",
     "examples": "tsx examples/build.ts",
     "promo": "tsx examples/promo/render.ts video",
-    "whats-new": "tsx examples/whats-new/render.ts video"
+    "whats-new": "tsx examples/whats-new/render.ts video",
+    "test:visual:update": "UPDATE_GOLDEN=1 vitest run packages/cli/test/visual.test.ts"
   },
   "devDependencies": {
     "@anime-studio/core": "workspace:*",

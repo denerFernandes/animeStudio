@@ -168,6 +168,17 @@ const scene = compileScene({
 writeFileSync("frame.svg", frameToSVG(evaluateScene(scene, 1.2)));   // Maya mid-wave
 ```
 
+A whole video, without a browser: save the scene as `my.scene.json` (character paths are relative
+to it), then
+
+```bash
+npx @anime-studio/cli video my.scene.json -o my.mp4     # also .webm, .mov, .gif or a folder of PNGs
+```
+
+The CLI renders frames in parallel worker threads with resvg and encodes them with
+[ffmpeg](https://ffmpeg.org) (install it: `brew install ffmpeg`, `apt install ffmpeg`), mixing the
+scene's voices, effects and music: fades, loops and music that dips under the dialogue (`duck`).
+
 ## Agent skills
 
 animeStudio ships [Agent Skills](skills) that teach an AI agent (Claude Code and other agents that
@@ -272,6 +283,9 @@ toon lipsync line.wav --text "Hello there!" -o line.cues.json
 toon lipsync fala.wav --lang pt -o fala.cues.json   # Rhubarb phonetic recognizer
 toon import-svg drawing.svg --name hero -o hero.toon.json
 toon render examples/scenes/hello.scene.json --time 3 -o frame.svg   # rigid bodies simulated, like a video render
+toon render examples/scenes/hello.scene.json --time 3 -o frame.png   # the same frame as a PNG (resvg)
+toon video examples/scenes/hello.scene.json -o hello.mp4             # the whole video with its audio mix, no browser (needs ffmpeg)
+toon video my.sequence.json -o clip.webm --transparent --width 1280  # also .mov (ProRes), .gif, or a folder of PNG frames
 toon schema --out schemas
 toon debug my.sequence.json                         # library-side diagnostics (refs, ids, pops…)
 toon doctor out/video.mp4 my.sequence.json          # flickers / unpainted nodes in a render
@@ -304,6 +318,12 @@ While rendering, the Remotion components mount a fresh SVG tree for every frame 
 occasionally left elements unpainted in Chrome's capture next to blurred layers).
 
 ## Rendering notes
+
+`toon video` (and `renderVideo` from `@anime-studio/cli`) is the simplest path to a finished file:
+every frame is a pure function of time, rasterised by resvg in worker threads and piped to ffmpeg
+in order, so there is no browser to tear or skip a frame. A 1080p frame takes about 10–40 ms of
+CPU time per worker, plus the encoder. Remotion is the way to go when the cartoon is part of a larger
+React video.
 
 On some macOS setups Remotion's bundled headless Chrome crashes at GPU initialization
 ("Navigation failed because browser has disconnected"). `apps/video/remotion.config.ts` therefore

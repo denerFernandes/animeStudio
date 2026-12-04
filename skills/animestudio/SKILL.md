@@ -108,7 +108,7 @@ const svg = frameToSVG(evaluateScene(scene, 1.2));            // standalone SVG 
 ```bash
 toon validate my.scene.json            # schema → assets → full compile; every error has a JSON path
 toon describe hero.toon.json           # the character's real controls, clips, anchors, channels
-toon render my.scene.json --time 2.5 -o f.svg   # one frame (rigid bodies simulated) → rsvg-convert
+toon render my.scene.json --time 2.5 -o f.png   # one frame (rigid bodies simulated), SVG or PNG by extension
 toon debug my.scene.json [--from s --to s]      # frame-by-frame library checks: NaN, broken refs, pops, jumps
 toon doctor video.mp4 my.scene.json    # after a render: flickers / unpainted nodes (Remotion debug strip)
 ```
@@ -119,12 +119,14 @@ meet, and what validation does **not** catch:
 
 ## Render
 
-- **Still:** `frameToSVG(evaluateScene(scene, t))` → `rsvg-convert -w <width> in.svg -o out.png`.
-  Then actually look at the PNG.
-- **MP4 without a browser** (fast, no Chrome, the repo's own promo videos use it): evaluate each
-  frame, write SVG, `rsvg-convert` to PNG in a pool of ~8 jobs, `ffmpeg -c:v libx264 -crf 14
-  -pix_fmt yuv420p`, mix `scene.audio` events with `adelay`. See
-  [examples/render-video.ts](examples/render-video.ts).
+- **Still:** `toon render my.scene.json --time 2.5 -o f.png`, or in code
+  `frameToSVG(evaluateScene(scene, t))` → `rsvg-convert -w <width> in.svg -o out.png`. Then actually
+  look at the PNG.
+- **Video without a browser:** `toon video my.scene.json -o out.mp4` (scenes and sequences; also
+  `.webm`/`.mov` with `--transparent`, `.gif`, or a folder of PNG frames). Parallel workers, resvg,
+  ffmpeg, the audio mixed with fades, loops and music ducked under speech. Needs ffmpeg. Details
+  and the by-hand pipeline ([examples/render-video.ts](examples/render-video.ts)):
+  [references/rendering.md](references/rendering.md).
 - **Remotion:** `<Composition component={ToonComposition} {...toonMetadata(scene)}
   defaultProps={{ scene, assets }} />`; sequences use `ToonSequenceComposition`.
 

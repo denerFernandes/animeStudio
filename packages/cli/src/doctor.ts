@@ -1,6 +1,8 @@
 import { spawn, execFileSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import {
+  type AudioClip,
+  type CompiledScene,
   type Diagnostic,
   type Raster,
   type RenderFrame,
@@ -13,6 +15,7 @@ import {
   evaluateSequence,
   findFlickers,
   readDebugStrip,
+  sequenceAudio,
 } from "@anime-studio/core";
 import { prepareScene } from "@anime-studio/rigid";
 import { loadSceneAssets, readJson } from "./load";
@@ -24,6 +27,19 @@ export interface Evaluable {
   height: number;
   duration: number;
   frameAt(index: number): RenderFrame;
+  /** The frame at a time in seconds (for renders at another frame rate). */
+  frameAtTime(t: number): RenderFrame;
+  /** Every sound on the timeline, its `src` made absolute (relative to its scene file) unless it is a URL. */
+  audio: (AudioClip & { id: string; src: string })[];
+}
+
+const isUrl = (s: string) => /^[a-z][a-z0-9+.-]*:/i.test(s) && !/^[a-z]:[\\/]/i.test(s);
+
+/** Rewrites a compiled scene's audio sources relative to its file. */
+function absoluteAudio(scene: CompiledScene, scenePath: string): CompiledScene {
+  const base = dirname(resolve(scenePath));
+  for (const a of scene.audio) if (!isUrl(a.src)) a.src = resolve(base, a.src);
+  return scene;
 }
 
 /** Rigid bodies are simulated (`prepareScene`), as a render would. */
@@ -37,16 +53,32 @@ export async function loadEvaluable(path: string): Promise<Evaluable> {
         Object.entries(seqDoc.scenes).map(async ([id, rel]) => {
           const scenePath = resolve(base, rel);
           const sceneDoc = readJson(scenePath) as SceneDoc;
-          return [id, await prepareScene(sceneDoc, loadSceneAssets(scenePath, sceneDoc))] as const;
+          return [id, absoluteAudio(await prepareScene(sceneDoc, loadSceneAssets(scenePath, sceneDoc)), scenePath)] as const;
         }),
       ),
     );
     const seq = compileSequence(seqDoc, { scenes });
-    return { fps: seq.fps, width: seq.width, height: seq.height, duration: seq.duration, frameAt: (i) => evaluateSequence(seq, i / seq.fps) };
+    return {
+      fps: seq.fps,
+      width: seq.width,
+      height: seq.height,
+      duration: seq.duration,
+      frameAt: (i) => evaluateSequence(seq, i / seq.fps),
+      frameAtTime: (t) => evaluateSequence(seq, t),
+      audio: sequenceAudio(seq),
+    };
   }
   const sceneDoc = doc as SceneDoc;
-  const scene = await prepareScene(sceneDoc, loadSceneAssets(path, sceneDoc));
-  return { fps: scene.fps, width: scene.width, height: scene.height, duration: scene.duration, frameAt: (i) => evaluateScene(scene, i / scene.fps) };
+  const scene = absoluteAudio(await prepareScene(sceneDoc, loadSceneAssets(path, sceneDoc)), path);
+  return {
+    fps: scene.fps,
+    width: scene.width,
+    height: scene.height,
+    duration: scene.duration,
+    frameAt: (i) => evaluateScene(scene, i / scene.fps),
+    frameAtTime: (t) => evaluateScene(scene, t),
+    audio: scene.audio,
+  };
 }
 
 /** Library-side diagnostics over a frame range. */

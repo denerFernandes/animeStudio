@@ -21,7 +21,9 @@ import { type LipsyncEngine, lipsyncFile } from "@anime-studio/lipsync/node";
 import { describeCharacter } from "./describe";
 import { debugDocument, doctor } from "./doctor";
 import { loadSceneAssets, readJson, tryLoadSceneAssets } from "./load";
+import { Rasterizer } from "./raster";
 import { installSkills, listSkills } from "./skills";
+import { renderVideo } from "./video";
 
 const ENGINES = ["auto", "rhubarb", "align", "amplitude"] as const satisfies readonly LipsyncEngine[];
 
@@ -33,7 +35,10 @@ Usage:
   toon schema [--out dir]                             Write JSON Schemas (toon, scene, sequence)
   toon lipsync <audio.wav> [--text "..."] [--lang pt] [--engine ${ENGINES.join("|")}] [-o cues.json]
   toon import-svg <drawing.svg> [--name id] [-o out.toon.json]
-  toon render <file> [--time 1.5] [--clip walk] [-o frame.svg]   Render one frame to SVG
+  toon render <file> [--time 1.5] [--clip walk] [-o frame.svg|frame.png] [--width px]   Render one frame (SVG, or PNG by extension)
+  toon video <scene|sequence> -o out.mp4|.webm|.mov|.gif|frames/ [--from s] [--to s] [--fps n]
+             [--width px] [--height px] [--workers n] [--crf n] [--transparent] [--mute] [--fonts dir]
+                                                      Export a video with its audio mix, without a browser (needs ffmpeg)
   toon debug <scene|sequence> [--from s] [--to s] [--json]   Diagnose library output frame by frame (exit 1 on errors)
   toon doctor <video.mp4> <scene|sequence> [--json]           Find flickers / unpainted nodes in a render
   toon skills list                                    The agent skills shipped with animeStudio
@@ -97,6 +102,14 @@ async function main() {
       json: { type: "boolean" },
       project: { type: "boolean" },
       dir: { type: "string" },
+      fps: { type: "string" },
+      width: { type: "string" },
+      height: { type: "string" },
+      workers: { type: "string" },
+      crf: { type: "string" },
+      transparent: { type: "boolean" },
+      mute: { type: "boolean" },
+      fonts: { type: "string", multiple: true },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -165,7 +178,43 @@ async function main() {
         doc.format === "toon-scene"
           ? await prepareScene(doc as SceneDoc, loadSceneAssets(positionals[0], doc as SceneDoc))
           : previewScene(doc as ToonDoc, { clip: values.clip });
-      out(values.out, frameToSVG(evaluateScene(scene, t)));
+      const svg = frameToSVG(evaluateScene(scene, t));
+      if (values.out?.toLowerCase().endsWith(".png")) {
+        const width = values.width ? num(values.width, "--width") : scene.width;
+        writeFileSync(values.out, new Rasterizer({ width, height: Math.round((width * scene.height) / scene.width), fonts: values.fonts, onWarning: (m) => console.error(`warn ${m}`) }).png(svg));
+        console.error(`wrote ${values.out}`);
+      } else out(values.out, svg);
+      return;
+    }
+    case "video": {
+      if (!positionals[0] || !values.out) throw new Error("usage: toon video <scene|sequence> -o out.mp4 (see toon --help)");
+      const opt = (v: string | undefined, flag: string) => (v === undefined ? undefined : num(v, flag));
+      const tty = process.stderr.isTTY;
+      let last = 0;
+      const r = await renderVideo(positionals[0], {
+        out: values.out,
+        from: opt(values.from, "--from"),
+        to: opt(values.to, "--to"),
+        fps: opt(values.fps, "--fps"),
+        width: opt(values.width, "--width"),
+        height: opt(values.height, "--height"),
+        workers: opt(values.workers, "--workers"),
+        crf: opt(values.crf, "--crf"),
+        transparent: values.transparent,
+        mute: values.mute,
+        fonts: values.fonts,
+        onWarning: (m) => console.error(`warn ${m}`),
+        onProgress: (done, total) => {
+          if (!tty || (Date.now() - last < 100 && done < total)) return;
+          last = Date.now();
+          process.stderr.write(`\rframe ${done}/${total}`);
+        },
+      });
+      if (tty) process.stderr.write("\n");
+      console.error(
+        `wrote ${r.out} — ${r.format}, ${r.frames} frames, ${r.width}×${r.height} @ ${r.fps} fps, ${r.duration.toFixed(2)} s${r.audio ? ", with audio" : ""}` +
+          ` (${r.elapsed.toFixed(1)} s, ${((r.elapsed * 1000) / r.frames).toFixed(0)} ms/frame)`,
+      );
       return;
     }
     case "debug": {

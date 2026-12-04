@@ -238,7 +238,7 @@ Types: `TransitionType`, `TransitionMode`, `WipeDirection`, `TransitionParams`.
 | `vhsOverlay(t, width, height)` | A tape rewinding drawn over a frame (scanlines, a rolling tracking band with colour fringes, noise, ◀◀ REW), deterministic by time — the `overlay: "vhs"` of a shot |
 | `layoutShots(doc, sceneDuration)` | Shot timing (crossfades overlap; other transitions happen at the cut) |
 | `sequenceDuration(doc, scenes)` | Total length from scene documents (no compilation) |
-| `sequenceAudio(seq)` | Every shot's audio on the global timeline, trimmed to the shot |
+| `sequenceAudio(seq)` | Every shot's audio on the global timeline, trimmed to the shot: each event keeps the scene event's mix fields; `maxDuration` is the sound's own stop or the shot's end, whichever comes first; a clip cut in by a shot does not fade in again, and fades out only at its own stop, never at a cut |
 
 Types: `CompiledSequence`, `CompiledShot`, `SequenceAssets`, `SequenceAudioEvent`.
 
@@ -311,6 +311,22 @@ applied in **screen space**: renderers wrap the node in a `<g style="filter:…"
 | `cuesFromAmplitude(samples, sampleRate, { window?, silence?, offset? })` | Loudness-based cues from mono PCM: loudness per `window` (default 1/30 s), a mouth shape per hold of whole windows at least 2/30 s long (chosen from the hold's mean level, varied hold by hold, so the variety survives the merge); any length of audio |
 | `textToUnits(text)`, `mergeCues(cues, minDuration?)` | Helpers |
 
+### Audio mix — `audio.ts`
+
+The levels every renderer plays (the CLI's `toon video` and both Remotion compositions use them),
+as pure functions of timeline time.
+
+| Function | Description |
+|---|---|
+| `audioGain(clip, t, spans?, { attack?, release? }?)` | A clip's gain at time `t`: `volume` × fade in (from `start`) × fade out (before the stop, only when the clip has one) × ducking (when the clip has `duck` and `spans` are given: down to `duck` × over `attack` (0.15 s) before each speech span, back over `release` (0.4 s) after it). 0 before `start` and from the stop on |
+| `speechSpans(clips)` | The merged, sorted `[start, end]` spans of `kind: "speech"` clips (`start` + `length`, cut by `maxDuration`) |
+| `clipEnd(clip)` | `start + maxDuration` (Infinity when the clip plays to the end of its file) |
+
+`AudioClip` (the fields shared by `AudioEvent` and `SequenceAudioEvent`): `start`, `volume`,
+`kind` (`"speech"` for a `say` line's voice, `"sound"`), `trimStart`, `maxDuration` (the stop),
+`loop`, `fadeIn`, `fadeOut`, `duck`, `length` (how long a line is spoken: its last cue's end).
+`DuckingOptions`: `attack`, `release`.
+
 ### Previews — `preview.ts`
 
 | Function | Description |
@@ -343,7 +359,7 @@ applied in **screen space**: renderers wrap the node in a `<g style="filter:…"
 |---|---|
 | `<ToonComposition scene assets resolveAudio? muted? debug? paintSettle? raster?>` | Composition component: evaluates the scene at `useCurrentFrame() / fps`, plays scene audio in `<Sequence>`s, bakes rigid bodies with `delayRender`, holds each capture for a few animation frames so filtered/masked layers finish painting (`paintSettle: { frames: 4, ms: 60 }`; heavy SVG rendered with high concurrency may need more — the director warns about heavy graphics: rasterize them), and mounts a fresh SVG tree per frame while rendering (reuses it in the Studio/Player). The settle waits for `document.fonts.ready` first. `raster: true` (rendering only) draws each frame from its whole SVG document into a software canvas (sized once, a pixel read back to force the drawing, two animation frames for the compositor to commit it — a canvas resized every frame could be captured with half its tiles stale: a torn frame) and captures only once the canvas holds it: no half-painted frames from heavy scenes rendered by several tabs at once (measured: 4 blinks in 151 heavy frames at concurrency 8 → 0), at some cost per frame; drawn as an image, the SVG uses installed fonts and embedded (data URI) pictures only. `ToonSequenceComposition` takes the same options |
 | `toonMetadata(scene)` | `{ durationInFrames, fps, width, height }` for `<Composition>` / `calculateMetadata` (`durationInFrames` is `duration × fps` rounded up, ignoring floating-point noise: 2.2 s at 25 fps is 55 frames). A failed rigid-body bake cancels the render (`cancelRender`) in both compositions |
-| `<ToonSequenceComposition sequence scenes resolveAudio? muted? debug?>` | Multi-shot sequence with transitions; shot audio is cut at shot boundaries. `debug` renders the instrumentation strip read by `toon doctor` |
+| `<ToonSequenceComposition sequence scenes resolveAudio? muted? debug?>` | Multi-shot sequence with transitions; shot audio is cut at shot boundaries. In both compositions each sound plays at `audioGain` (fades, loops, ducking under speech), the same levels as `toon video`. `debug` renders the instrumentation strip read by `toon doctor` |
 | `toonSequenceMetadata(sequence, scenes)` | Composition metadata for a sequence |
 | `ToonCompositionProps`, `ToonSequenceCompositionProps` | Props types |
 
@@ -440,7 +456,8 @@ See [DIRECTOR.md](DIRECTOR.md).
 
 ## `@anime-studio/cli` (`toon`)
 
-Commands: `validate`, `describe`, `schema`, `lipsync`, `import-svg`, `render`, `skills`
+Commands: `validate`, `describe`, `schema`, `lipsync`, `import-svg`, `render` (one frame: SVG, or a
+PNG when `-o` ends in `.png`, rasterised with resvg at `--width`), `video` (below), `skills`
 (`skills list` / `skills install [name…] [--project] [--dir d]`: the agent skills shipped with the
 package, copied to `~/.claude/skills`, `./.claude/skills` or `d`), `debug`
 (library-side diagnostics over a frame range) and `doctor` (analyzes a rendered video: flickers,
@@ -453,9 +470,32 @@ the next file; `debug` exits 1 on error findings in both the text and the `--jso
 `lipsync` rejects an unknown `--engine`; `doctor` reads ffmpeg's stderr as it comes and quotes
 it when ffmpeg fails.
 
+`toon video <scene|sequence> -o <out>` exports without a browser: worker threads evaluate frames
+and rasterise them with resvg (a native module from npm), the main thread streams them in order
+into ffmpeg (which must be installed) with the audio mix. The format comes from `-o`: `.mp4`
+(H.264, `--crf` 16), `.webm` (VP9, `--crf` 28; alpha with `--transparent`), `.mov` (ProRes 422 HQ;
+4444 with alpha), `.gif` (palette per render, no audio), or a path with no extension → a folder
+of PNG frames `00000.png`… plus `audio.wav`. Options: `--from`/`--to` (s), `--fps` (any rate:
+frames are sampled in time), `--width`/`--height` (one keeps the aspect; even sizes for mp4/webm),
+`--workers` (default: cores − 1, at most 8), `--transparent` (drops the scene's `background`;
+layers stay), `--mute`, `--fonts <file|dir>` (repeatable; searched before system fonts). Text is
+drawn with the fonts a frame names, found once with fontconfig (`fc-list`); without fontconfig
+every system font is loaded per frame (slow, warned). A missing audio file fails before any frame
+is rendered; ffmpeg's errors are quoted.
+
 Library (`import … from "@anime-studio/cli"`, runs nothing): `debugDocument(path, from?, to?)`,
 `doctor(video, docPath)`, `loadEvaluable(path)`, `describeCharacter(doc)` (AI-friendly summary of
 a character's animatable surface), `loadSceneAssets(scenePath, scene)`, `readJson(path)`, `listSkills()` (each skill's `name`,
 `description`, `dir`), `installSkills({ dir?, project?, only? })` (returns the installed folders;
 an earlier copy of the same skill is replaced, rendered example output is left out),
-`skillsSource()`; types `Evaluable`, `DoctorReport`, `SkillInfo`, `InstallSkillsOptions`.
+`skillsSource()`; video export: `renderVideo(path, { out, format?, from?, to?, fps?, width?, height?,
+workers?, crf?, transparent?, mute?, fonts?, onProgress?, onWarning? })` → `{ out, format, frames,
+fps, width, height, duration, audio, elapsed }`, `videoFormat(out, format?)`, `ffmpegArgs(…)`,
+`VIDEO_FORMATS`; `new Rasterizer({ width, height, fonts?, onWarning? })` with `.rgba(svg)` (straight
+RGBA bytes, exactly `width × height`) and `.png(svg)`, `FontResolver`, `svgFontFamilies(svg)`;
+the audio mix: `mixAudio(clips, duration, from?)` (interleaved stereo float32 at `SAMPLE_RATE`
+48 kHz, gains from `audioGain`, files decoded with ffmpeg, a soft knee above 0.9),
+`decodeAudio(src)`, `writeWav(path, samples)`; `loadEvaluable(path)` also returns
+`frameAtTime(t)` and `audio` (sources made absolute against each scene's folder); types
+`Evaluable`, `DoctorReport`, `SkillInfo`, `InstallSkillsOptions`, `RenderVideoOptions`,
+`RenderVideoResult`, `VideoFormat`, `RasterOptions`, `MixClip`.

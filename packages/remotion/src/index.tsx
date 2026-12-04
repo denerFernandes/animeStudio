@@ -10,7 +10,9 @@ import {
   evaluateSequence,
   frameToSVG,
   type RenderFrame,
+  audioGain,
   sequenceAudio,
+  speechSpans,
   sequenceDuration,
   withDebugOverlay,
 } from "@anime-studio/core";
@@ -66,6 +68,7 @@ export function ToonComposition({ scene, assets, resolveAudio = staticFile, mute
   const { fps } = useVideoConfig();
   const compiled = useMemo(() => compileScene(scene, assets), [scene, assets]);
   const ready = usePreparedScene(compiled);
+  const spans = useMemo(() => (ready ? speechSpans(ready.audio) : []), [ready]);
   usePaintSettled(frame, paintSettle?.frames, paintSettle?.ms);
   const rendered = useMemo(() => {
     if (!ready) return null;
@@ -80,8 +83,8 @@ export function ToonComposition({ scene, assets, resolveAudio = staticFile, mute
       {muted
         ? null
         : ready.audio.map((a, i) => (
-            <Sequence key={`${a.id}-${i}`} from={Math.round(a.start * fps)} layout="none">
-              <Audio src={resolveAudio(a.src)} volume={a.volume} />
+            <Sequence key={`${a.id}-${i}`} from={Math.round(a.start * fps)} durationInFrames={a.maxDuration !== undefined ? Math.max(1, Math.round(a.maxDuration * fps)) : Infinity} layout="none">
+              <Audio src={resolveAudio(a.src)} loop={a.loop} volume={(f) => audioGain(a, a.start + f / fps, spans)} />
             </Sequence>
           ))}
     </AbsoluteFill>
@@ -245,6 +248,7 @@ export function ToonSequenceComposition({ sequence, scenes, resolveAudio = stati
     return debug ? withDebugOverlay(f, { frameIndex: frame, time: frame / fps }) : f;
   }, [ready, frame, fps, debug]);
   const audio = useMemo(() => (ready ? sequenceAudio(ready) : []), [ready]);
+  const spans = useMemo(() => speechSpans(audio), [audio]);
   usePaintSettled(frame, paintSettle?.frames, paintSettle?.ms);
   if (!ready || !rendered) return null;
   return (
@@ -254,7 +258,7 @@ export function ToonSequenceComposition({ sequence, scenes, resolveAudio = stati
         ? null
         : audio.map((a, i) => (
             <Sequence key={`${a.id}-${i}`} from={Math.round(a.start * fps)} durationInFrames={Math.max(1, Math.round(a.maxDuration * fps))} layout="none">
-              <Audio src={resolveAudio(a.src)} volume={a.volume} trimBefore={Math.round(a.trimStart * fps)} />
+              <Audio src={resolveAudio(a.src)} loop={a.loop} volume={(f) => audioGain(a, a.start + f / fps, spans)} trimBefore={Math.round(a.trimStart * fps)} />
             </Sequence>
           ))}
     </AbsoluteFill>

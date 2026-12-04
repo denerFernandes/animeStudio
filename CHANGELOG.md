@@ -6,6 +6,19 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- `toon video <scene|sequence> -o out.mp4`: video export without a browser. Worker threads
+  rasterise frames with resvg and stream them in order into ffmpeg with the audio mix. Formats:
+  mp4, webm and mov (both with alpha via `--transparent`), gif, or a folder of PNG frames. Options:
+  `--from`, `--to`, `--fps`, `--width`, `--height`, `--workers`, `--crf`, `--mute`, `--fonts`.
+  `renderVideo`, `Rasterizer`, `mixAudio` and `writeWav` are exported from `@anime-studio/cli`.
+- `toon render … -o frame.png` rasterises a still with resvg.
+- An audio mix in the engine. The `sound` action gains `duration`, `loop`, `fadeIn`, `fadeOut` and
+  `duck` (music that dips under every `say` line). `audioGain` and `speechSpans` in core give the
+  levels, which `toon video` and both Remotion compositions now play. Audio events carry `kind`,
+  and speech carries its spoken `length`.
+
 ## [0.2.1] — 2026-12-04
 
 ### Added

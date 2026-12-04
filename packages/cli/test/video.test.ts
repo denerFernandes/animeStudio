@@ -1,0 +1,136 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Resvg } from "@resvg/resvg-js";
+import { frameToSVG } from "@anime-studio/core";
+import { describe, expect, it } from "vitest";
+import { SAMPLE_RATE, ffmpegArgs, loadEvaluable, mixAudio, renderVideo, svgFontFamilies, videoFormat, writeWav } from "../src";
+import { Rasterizer } from "../src/raster";
+
+const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
+const sprout = join(__dirname, "../../../skills/animestudio-characters/examples/sprout.toon.json");
+
+/** A tiny scene: one character, a sparkle, an optional sound map and script lines. */
+function tinyScene(dir: string, extra: { audio?: Record<string, string>; script?: unknown[]; background?: string } = {}) {
+  const file = join(dir, "tiny.scene.json");
+  writeFileSync(
+    file,
+    JSON.stringify({
+      format: "toon-scene",
+      version: 1,
+      width: 320,
+      height: 240,
+      fps: 10,
+      duration: 1,
+      background: extra.background ?? "#ffeecc",
+      characters: { sprout },
+      audio: extra.audio,
+      actors: [{ id: "s", character: "sprout", x: 160, y: 230 }],
+      script: [{ at: 0, actor: "s", action: "play", clip: "idle", loop: true, layer: -1 }, { at: 0.2, action: "fx", type: "sparkle", actor: "s" }, ...(extra.script ?? [])],
+    }),
+  );
+  return file;
+}
+
+/** A sine tone as a WAV file (stereo, 48 kHz). */
+function tone(path: string, seconds: number, hz = 440, amp = 0.5) {
+  const n = Math.round(seconds * SAMPLE_RATE);
+  const s = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) s[2 * i] = s[2 * i + 1] = amp * Math.sin((2 * Math.PI * hz * i) / SAMPLE_RATE);
+  writeWav(path, s);
+  return path;
+}
+
+/** RMS of the left channel over [a, b) seconds. */
+function rms(samples: Float32Array, a: number, b: number) {
+  let sum = 0;
+  const i0 = Math.round(a * SAMPLE_RATE);
+  const i1 = Math.round(b * SAMPLE_RATE);
+  for (let i = i0; i < i1; i++) sum += samples[2 * i] ** 2;
+  return Math.sqrt(sum / (i1 - i0));
+}
+
+describe("video export helpers", () => {
+  it("picks the format from the extension and builds ffmpeg arguments", () => {
+    expect(videoFormat("a.mp4")).toBe("mp4");
+    expect(videoFormat("out/frames")).toBe("png");
+    expect(videoFormat("a.MOV")).toBe("mov");
+    expect(() => videoFormat("a.avi")).toThrow(/unknown video format/);
+    const webm = ffmpegArgs({ format: "webm", width: 4, height: 2, fps: 30, out: "o.webm", transparent: true, wav: "m.wav" });
+    expect(webm.join(" ")).toContain("-pix_fmt yuva420p");
+    expect(webm.join(" ")).toContain("-c:a libopus");
+    expect(ffmpegArgs({ format: "gif", width: 4, height: 2, fps: 30, out: "o.gif", wav: "m.wav" })).not.toContain("m.wav");
+  });
+
+  it("finds the font families an SVG names", () => {
+    expect(svgFontFamilies(`<text font-family="'Arial Black', Impact, sans-serif">x</text><g style="font-family: Georgia; fill:red"/>`)).toEqual(["Arial Black", "Impact", "sans-serif", "Georgia"]);
+  });
+
+  it("rasterises a frame as a still would (resvg, the same size, straight alpha)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "toon-video-"));
+    const ev = await loadEvaluable(tinyScene(dir));
+    const svg = frameToSVG({ ...ev.frameAtTime(0.5), background: undefined });
+    const r = new Rasterizer({ width: 640, height: 480 });
+    const px = r.rgba(svg);
+    expect(px.length).toBe(640 * 480 * 4);
+    expect(px[3]).toBe(0); // a transparent corner
+    const ref = new Resvg(svg, { fitTo: { mode: "width", value: 640 }, font: { loadSystemFonts: false } }).render().pixels;
+    expect(Buffer.compare(px, ref)).toBe(0);
+  });
+});
+
+describe.skipIf(!hasFfmpeg)("audio mix (ffmpeg decodes the files)", () => {
+  it("places, loops, stops, fades and ducks sounds", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "toon-mix-"));
+    const bed = tone(join(dir, "bed.wav"), 0.5, 220, 0.5); // loops 8×
+    const voice = tone(join(dir, "voice.wav"), 1, 880, 0.5);
+    const mix = await mixAudio(
+      [
+        { src: bed, start: 0, volume: 1, loop: true, maxDuration: 4, fadeOut: 0.5, duck: 0.2 },
+        { src: voice, start: 1.5, volume: 1, kind: "speech", length: 1 },
+      ],
+      5,
+    );
+    expect(mix.length).toBe(5 * SAMPLE_RATE * 2);
+    const sine = 0.5 / Math.SQRT2;
+    expect(rms(mix, 0.2, 1.2)).toBeCloseTo(sine, 2); // the bed alone, looping past its 0.5 s file
+    expect(rms(mix, 4.1, 5)).toBe(0); // stopped at 4 s
+    expect(rms(mix, 3.75, 3.95)).toBeLessThan(sine * 0.5); // fading out
+    // While the voice speaks, the bed is at 20 %: total RMS = sqrt(voice² + (0.2·bed)²).
+    expect(rms(mix, 1.8, 2.3)).toBeCloseTo(Math.hypot(sine, 0.2 * sine), 2);
+  });
+});
+
+describe.skipIf(!hasFfmpeg)("renderVideo", () => {
+  it("writes an mp4 with every frame and the audio track", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "toon-mp4-"));
+    tone(join(dir, "pop.wav"), 0.3);
+    const file = tinyScene(dir, { audio: { pop: "pop.wav" }, script: [{ at: 0.4, action: "sound", audio: "pop" }] });
+    const out = join(dir, "tiny.mp4");
+    const r = await renderVideo(file, { out, workers: 2 });
+    expect(r).toMatchObject({ format: "mp4", frames: 10, width: 320, height: 240, audio: true });
+    const probe = execFileSync("ffprobe", ["-v", "error", "-count_frames", "-show_entries", "stream=codec_type,nb_read_frames", "-of", "csv=p=0", out], { encoding: "utf8" });
+    expect(probe).toContain("video,10");
+    expect(probe).toContain("audio");
+  }, 60000);
+
+  it("writes PNG frames in order, resized, and the same frame as a still", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "toon-png-"));
+    const file = tinyScene(dir);
+    const out = join(dir, "frames");
+    const r = await renderVideo(file, { out, width: 160, from: 0.5, workers: 3 });
+    expect(r).toMatchObject({ format: "png", frames: 5, width: 160, height: 120, audio: false });
+    expect(readdirSync(out).sort()).toEqual(["00000.png", "00001.png", "00002.png", "00003.png", "00004.png"]);
+    const ev = await loadEvaluable(file);
+    const still = new Rasterizer({ width: 160, height: 120 }).png(frameToSVG(ev.frameAtTime(0.7)));
+    expect(Buffer.compare(readFileSync(join(out, "00002.png")), still)).toBe(0);
+  }, 60000);
+
+  it("fails clearly on a missing audio file before rendering", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "toon-bad-"));
+    const file = tinyScene(dir, { audio: { x: "missing.wav" }, script: [{ at: 0, action: "sound", audio: "x" }] });
+    await expect(renderVideo(file, { out: join(dir, "x.mp4") })).rejects.toThrow(/missing\.wav/);
+    expect(existsSync(join(dir, "x.mp4"))).toBe(false);
+  });
+});

@@ -34,7 +34,26 @@ layer) the picture is transparent.
 
 ## 2. MP4 without a browser
 
-The repo's own promo videos are rendered this way (`examples/promo/render.ts`). Steps:
+**Use `toon video` (0.3+).** It takes a scene or a sequence, renders frames in parallel worker
+threads with resvg, streams them in order into ffmpeg and mixes the audio with the engine's own
+levels (fades, loops, `duck` under speech):
+
+```bash
+toon video my.scene.json -o out/my.mp4                    # H.264 + AAC
+toon video my.sequence.json -o out/ep.mp4 --width 1920    # resized (one side keeps the aspect)
+toon video my.scene.json -o out/quick.mp4 --to 2 --fps 12 # a quick check: 2 s at 12 fps
+toon video my.scene.json -o out/clip.webm --transparent   # VP9 with alpha (also .mov ProRes 4444)
+toon video my.scene.json -o out/loop.gif --width 480      # no audio in a GIF
+toon video my.scene.json -o out/frames                    # PNG frames 00000.png… + audio.wav
+toon render my.scene.json --time 2.6 -o f.png             # one still, rasterised the same way
+```
+
+From code: `renderVideo(path, { out, from?, to?, fps?, width?, workers?, transparent?, mute? })`
+from `@anime-studio/cli`. It needs `ffmpeg` on the PATH (not for PNG frames without audio).
+Text uses the fonts the frame names, found with fontconfig; pass `--fonts <dir>` for fonts that
+are not installed.
+
+**By hand** (what `toon video` does, if you need your own pipeline):
 
 1. Load the scene and its assets, `validateScene(doc, assets)`, `prepareScene(doc, assets)`.
 2. Frame count: `frameCount(scene)` (= ⌈duration × fps⌉ without float noise); time of frame i:
@@ -43,9 +62,11 @@ The repo's own promo videos are rendered this way (`examples/promo/render.ts`). 
    `rsvg-convert -w W -h H -o 00042.png 00042.svg`. Run ~8 conversions at once (a small async
    pool over `execFile`); frames are independent, so order does not matter.
 4. Encode: `ffmpeg -framerate FPS -i %05d.png -c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p`.
-5. Audio: `scene.audio` lists `{ src, start, volume }` events (`say` with `audio`, `sound`). Mix
-   them with one input each, `adelay=<ms>:all=1`, `volume=`, `amix=…:normalize=0`, `apad`, `atrim`
-   to the video length, then mux with `-c:a aac`. Resolve `src` against the scene file's folder.
+5. Audio: `scene.audio` lists events (`say` with `audio`, `sound`) with `src`, `start`, `volume`
+   and the mix fields (`loop`, `maxDuration`, `fadeIn`, `fadeOut`, `duck`, `kind`, `length`).
+   `mixAudio(events, duration)` from `@anime-studio/cli` mixes them with `audioGain` (core) and
+   `writeWav` saves the result; mux it with `-c:a aac`. Resolve `src` against the scene file's
+   folder.
 
 [`../examples/render-video.ts`](../examples/render-video.ts) does all of it for a scene or a
 sequence:

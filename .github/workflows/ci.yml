@@ -31,6 +31,10 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # `toon video` encodes with ffmpeg; fontconfig finds the fonts a frame names.
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fontconfig
+
       - name: Typecheck
         run: pnpm typecheck
 
@@ -39,6 +43,14 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      - name: Visual regression images on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-diffs
+          path: /tmp/toon-visual/
+          if-no-files-found: ignore
 
       # The JSON schemas are generated from the format (packages/core/src/format/schema.ts):
       # a change to the format must come with `pnpm schemas`.

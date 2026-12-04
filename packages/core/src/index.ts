@@ -12,6 +12,7 @@ export * from "./solid";
 export * from "./physics";
 export * from "./render";
 export * from "./lipsync";
+export * from "./audio";
 export * from "./scene";
 export * from "./lighting";
 export * from "./fx";
