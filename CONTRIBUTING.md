@@ -24,7 +24,7 @@ Useful commands:
 
 | Command | What it does |
 |---|---|
-| `pnpm test` | Every package's tests. Run them from the root: the root config gives the slow 2.5D tests a 30 s timeout |
+| `pnpm test` | Every package's tests. Run them from the root: the root config gives the slow 2.5D tests a 30 s timeout (120 s on CI) |
 | `pnpm typecheck` | Type-checks packages and examples |
 | `pnpm schemas` | Regenerates `schemas/*.schema.json` after a change to the format (`packages/core/src/format/schema.ts`) |
 | `pnpm examples` | Rebuilds the example character, scene, audio and lip sync |
