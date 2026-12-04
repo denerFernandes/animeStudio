@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rig3dPose, type Rig3dValues } from "@animestudio/core";
+import { rig3dPose, type Rig3dValues } from "@anime-studio/core";
 import { cartoonCharacter, cartoonInfo } from "../../kit/src";
 import { check, direct, type Kit, type Line, type Staging } from "../src";
 import { stick } from "../../core/test/fixtures";

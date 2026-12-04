@@ -11,7 +11,7 @@ import {
   evaluatePose,
   normalizeTrack,
   renderCharacter,
-} from "@animestudio/core";
+} from "@anime-studio/core";
 import { useMemo, useRef } from "react";
 import type { Mode } from "./store";
 

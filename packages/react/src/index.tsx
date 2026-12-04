@@ -8,7 +8,7 @@ import {
   evaluateScene,
   isIdentity,
   matToString,
-} from "@animestudio/core";
+} from "@anime-studio/core";
 import { type CSSProperties, type ReactElement, memo, useMemo } from "react";
 
 const toReactAttr = (k: string) => k.replace(/-([a-z])/g, (_m, c: string) => c.toUpperCase());

@@ -1,4 +1,4 @@
-import { type Rig, type Value, defaultChannelValue, resolveChannel } from "@animestudio/core";
+import { type Rig, type Value, defaultChannelValue, resolveChannel } from "@anime-studio/core";
 import { type Dispatch, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
 import { addClip, addTrack, allChannels, clipValue, deleteClip, moveKey, removeTrack, renameClip, setKey, trackKeys, updateClip } from "./doc";
 import type { Action, EditorState } from "./store";

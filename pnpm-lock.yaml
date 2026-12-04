@@ -8,16 +8,16 @@ importers:
 
   .:
     devDependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:packages/core
-      '@animestudio/kit':
+      '@anime-studio/kit':
         specifier: workspace:*
         version: link:packages/kit
-      '@animestudio/lipsync':
+      '@anime-studio/lipsync':
         specifier: workspace:*
         version: link:packages/lipsync
-      '@animestudio/rigid':
+      '@anime-studio/rigid':
         specifier: workspace:*
         version: link:packages/rigid
       '@types/node':
@@ -41,10 +41,10 @@ importers:
 
   apps/editor:
     dependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@animestudio/react':
+      '@anime-studio/react':
         specifier: workspace:*
         version: link:../../packages/react
       react:
@@ -69,13 +69,13 @@ importers:
 
   apps/playground:
     dependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@animestudio/react':
+      '@anime-studio/react':
         specifier: workspace:*
         version: link:../../packages/react
-      '@animestudio/rigid':
+      '@anime-studio/rigid':
         specifier: workspace:*
         version: link:../../packages/rigid
       react:
@@ -100,19 +100,19 @@ importers:
 
   apps/video:
     dependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@animestudio/director':
+      '@anime-studio/director':
         specifier: workspace:*
         version: link:../../packages/director
-      '@animestudio/kit':
+      '@anime-studio/kit':
         specifier: workspace:*
         version: link:../../packages/kit
-      '@animestudio/react':
+      '@anime-studio/react':
         specifier: workspace:*
         version: link:../../packages/react
-      '@animestudio/remotion':
+      '@anime-studio/remotion':
         specifier: workspace:*
         version: link:../../packages/remotion
       '@remotion/cli':
@@ -137,16 +137,16 @@ importers:
 
   packages/cli:
     dependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:../core
-      '@animestudio/import-svg':
+      '@anime-studio/import-svg':
         specifier: workspace:*
         version: link:../import-svg
-      '@animestudio/lipsync':
+      '@anime-studio/lipsync':
         specifier: workspace:*
         version: link:../lipsync
-      '@animestudio/rigid':
+      '@anime-studio/rigid':
         specifier: workspace:*
         version: link:../rigid
     devDependencies:
@@ -165,16 +165,16 @@ importers:
 
   packages/director:
     dependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:../core
-      '@animestudio/kit':
+      '@anime-studio/kit':
         specifier: workspace:*
         version: link:../kit
 
   packages/import-svg:
     dependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:../core
       fast-xml-parser:
@@ -186,19 +186,19 @@ importers:
 
   packages/kit:
     dependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:../core
 
   packages/lipsync:
     dependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:../core
 
   packages/react:
     dependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -211,13 +211,13 @@ importers:
 
   packages/remotion:
     dependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:../core
-      '@animestudio/react':
+      '@anime-studio/react':
         specifier: workspace:*
         version: link:../react
-      '@animestudio/rigid':
+      '@anime-studio/rigid':
         specifier: workspace:*
         version: link:../rigid
     devDependencies:
@@ -236,7 +236,7 @@ importers:
 
   packages/rigid:
     dependencies:
-      '@animestudio/core':
+      '@anime-studio/core':
         specifier: workspace:*
         version: link:../core
       '@dimforge/rapier2d-deterministic-compat':

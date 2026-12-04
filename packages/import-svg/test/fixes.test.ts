@@ -1,4 +1,4 @@
-import { validateToon } from "@animestudio/core";
+import { validateToon } from "@anime-studio/core";
 import { describe, expect, it } from "vitest";
 import { importSvg, parseTransform } from "../src";
 

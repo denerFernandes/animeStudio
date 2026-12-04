@@ -1,4 +1,4 @@
-import { type Mat, type Rig, type ToonDoc, type Value, apply, compileRig, evaluatePose, multiply, parsePath, renderCharacter, type RenderNode } from "@animestudio/core";
+import { type Mat, type Rig, type ToonDoc, type Value, apply, compileRig, evaluatePose, multiply, parsePath, renderCharacter, type RenderNode } from "@anime-studio/core";
 import type { P } from "./rig";
 
 /**

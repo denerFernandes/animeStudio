@@ -1,4 +1,4 @@
-import type { ToonDoc } from "@animestudio/core";
+import type { ToonDoc } from "@anime-studio/core";
 import { toSetupForm } from "./doc";
 
 export type Mode = "rig" | "animate";

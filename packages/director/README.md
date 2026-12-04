@@ -1,6 +1,6 @@
-# @animestudio/director
+# @anime-studio/director
 
-[![npm](https://img.shields.io/npm/v/@animestudio/director)](https://www.npmjs.com/package/@animestudio/director)
+[![npm](https://img.shields.io/npm/v/@anime-studio/director)](https://www.npmjs.com/package/@anime-studio/director)
 [![CI](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/denerFernandes/animeStudio/blob/master/LICENSE)
 
@@ -13,9 +13,9 @@ Stages whole episodes: give it a staging (sets, marks, who is where), timed line
 ## Install
 
 ```bash
-npm install @animestudio/core @animestudio/kit @animestudio/director
+npm install @anime-studio/core @anime-studio/kit @anime-studio/director
 # or
-pnpm add @animestudio/core @animestudio/kit @animestudio/director
+pnpm add @anime-studio/core @anime-studio/kit @anime-studio/director
 ```
 
 Requires Node.js 22 or later (or a modern browser / bundler). The packages are ES modules with

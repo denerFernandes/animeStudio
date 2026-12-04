@@ -9,13 +9,13 @@ import { describe, expect, it } from "vitest";
 const api = readFileSync(join(__dirname, "../../../docs/API.md"), "utf8");
 
 const packages: Record<string, () => Promise<Record<string, unknown>>> = {
-  "@animestudio/core": () => import("../src"),
-  "@animestudio/rigid": () => import("../../rigid/src"),
-  "@animestudio/lipsync": () => import("../../lipsync/src"),
-  "@animestudio/lipsync/node": () => import("../../lipsync/src/node"),
-  "@animestudio/import-svg": () => import("../../import-svg/src"),
-  "@animestudio/react": () => import("../../react/src"),
-  "@animestudio/cli": () => import("../../cli/src"),
+  "@anime-studio/core": () => import("../src"),
+  "@anime-studio/rigid": () => import("../../rigid/src"),
+  "@anime-studio/lipsync": () => import("../../lipsync/src"),
+  "@anime-studio/lipsync/node": () => import("../../lipsync/src/node"),
+  "@anime-studio/import-svg": () => import("../../import-svg/src"),
+  "@anime-studio/react": () => import("../../react/src"),
+  "@anime-studio/cli": () => import("../../cli/src"),
 };
 
 describe("docs/API.md", () => {

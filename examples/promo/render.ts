@@ -8,8 +8,8 @@ import { execFile, execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { evaluateScene, frameToSVG } from "@animestudio/core";
-import { prepareScene } from "@animestudio/rigid";
+import { evaluateScene, frameToSVG } from "@anime-studio/core";
+import { prepareScene } from "@anime-studio/rigid";
 import { H, W } from "./look";
 import { FPS, characters, shots, sounds } from "./shots";
 

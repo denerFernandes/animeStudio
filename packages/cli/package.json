@@ -1,5 +1,5 @@
 {
-  "name": "@animestudio/cli",
+  "name": "@anime-studio/cli",
   "version": "0.2.0",
   "description": "The toon CLI for animeStudio: validate, describe, render, debug and lip sync character and scene documents.",
   "keywords": [
@@ -54,10 +54,10 @@
     }
   },
   "dependencies": {
-    "@animestudio/core": "workspace:*",
-    "@animestudio/lipsync": "workspace:*",
-    "@animestudio/import-svg": "workspace:*",
-    "@animestudio/rigid": "workspace:*"
+    "@anime-studio/core": "workspace:*",
+    "@anime-studio/lipsync": "workspace:*",
+    "@anime-studio/import-svg": "workspace:*",
+    "@anime-studio/rigid": "workspace:*"
   },
   "devDependencies": {
     "tsx": "^4.23.15"

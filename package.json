@@ -14,16 +14,16 @@
     "whats-new": "tsx examples/whats-new/render.ts video"
   },
   "devDependencies": {
-    "@animestudio/core": "workspace:*",
+    "@anime-studio/core": "workspace:*",
     "@types/node": "^24.0.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3",
     "@types/react": "^19.3.0",
     "react": "19.3.0",
-    "@animestudio/lipsync": "workspace:*",
-    "@animestudio/rigid": "workspace:*",
-    "@animestudio/kit": "workspace:*"
+    "@anime-studio/lipsync": "workspace:*",
+    "@anime-studio/rigid": "workspace:*",
+    "@anime-studio/kit": "workspace:*"
   },
   "engines": {
     "node": ">=22"

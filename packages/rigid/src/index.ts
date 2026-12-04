@@ -13,7 +13,7 @@ import {
   multiply,
   propPlacement,
   inSmoothTime,
-} from "@animestudio/core";
+} from "@anime-studio/core";
 
 /** Pixels per physics meter. Rapier is tuned for meter-scale worlds. */
 const PPM = 100;

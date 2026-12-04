@@ -13,9 +13,9 @@ import {
   sequenceAudio,
   sequenceDuration,
   withDebugOverlay,
-} from "@animestudio/core";
-import { ToonFrame } from "@animestudio/react";
-import { bakeRigidBodies, sceneHasBodies } from "@animestudio/rigid";
+} from "@anime-studio/core";
+import { ToonFrame } from "@anime-studio/react";
+import { bakeRigidBodies, sceneHasBodies } from "@anime-studio/rigid";
 import { Audio } from "@remotion/media";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {

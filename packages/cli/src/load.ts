@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { Issue, LipsyncDoc, SceneAssets, SceneDoc, ToonDoc } from "@animestudio/core";
+import type { Issue, LipsyncDoc, SceneAssets, SceneDoc, ToonDoc } from "@anime-studio/core";
 
 export const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 

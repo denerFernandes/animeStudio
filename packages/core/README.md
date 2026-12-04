@@ -1,6 +1,6 @@
-# @animestudio/core
+# @anime-studio/core
 
-[![npm](https://img.shields.io/npm/v/@animestudio/core)](https://www.npmjs.com/package/@animestudio/core)
+[![npm](https://img.shields.io/npm/v/@anime-studio/core)](https://www.npmjs.com/package/@anime-studio/core)
 [![CI](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/denerFernandes/animeStudio/blob/master/LICENSE)
 
@@ -13,9 +13,9 @@ The engine itself: the JSON formats (`*.toon.json`, `*.scene.json`, `*.sequence.
 ## Install
 
 ```bash
-npm install @animestudio/core @animestudio/kit
+npm install @anime-studio/core @anime-studio/kit
 # or
-pnpm add @animestudio/core @animestudio/kit
+pnpm add @anime-studio/core @anime-studio/kit
 ```
 
 Requires Node.js 22 or later (or a modern browser / bundler). The packages are ES modules with
@@ -25,8 +25,8 @@ TypeScript types included.
 
 ```ts
 import { writeFileSync } from "node:fs";
-import { compileScene, evaluateScene, frameToSVG } from "@animestudio/core";
-import { cartoonCharacter } from "@animestudio/kit";
+import { compileScene, evaluateScene, frameToSVG } from "@anime-studio/core";
+import { cartoonCharacter } from "@anime-studio/kit";
 
 // A character from a short description.
 const maya = cartoonCharacter({

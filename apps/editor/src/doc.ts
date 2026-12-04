@@ -12,7 +12,7 @@ import {
   compileRig,
   normalizeTrack,
   sampleTrack,
-} from "@animestudio/core";
+} from "@anime-studio/core";
 
 /** Pure, immutable operations on toon documents used by the editor. */
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actorPose, compileScene, currentVariant, getEasing } from "@animestudio/core";
+import { actorPose, compileScene, currentVariant, getEasing } from "@anime-studio/core";
 import { check, direct, type Kit, type Line, type Staging } from "../src";
 import { arcIk } from "../src/direct";
 import { stick } from "../../core/test/fixtures";

@@ -67,7 +67,7 @@ the other end, so cycles stay seamless. Keys snap to 1/60 s.
 |---|---|
 | `src/doc.ts` | Pure document operations (setup-form conversion, keys, tracks, bones, parts, rename) — unit tested |
 | `src/store.ts` | Editor state, reducer, undo / redo history, autosave |
-| `src/Viewport.tsx` | Rendering (via `@animestudio/react` render nodes), hit-testing, drag interactions |
+| `src/Viewport.tsx` | Rendering (via `@anime-studio/react` render nodes), hit-testing, drag interactions |
 | `src/Timeline.tsx` | Tracks and keys |
 | `src/Outliner.tsx`, `src/Inspector.tsx` | Panels |
 

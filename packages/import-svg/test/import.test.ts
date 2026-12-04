@@ -1,4 +1,4 @@
-import { compileScene, evaluateScene, frameToSVG, validateToon } from "@animestudio/core";
+import { compileScene, evaluateScene, frameToSVG, validateToon } from "@anime-studio/core";
 import { describe, expect, it } from "vitest";
 import { importSvg } from "../src";
 

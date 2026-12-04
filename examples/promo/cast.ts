@@ -1,6 +1,6 @@
 /** The promo's cast: five original TV-cartoon characters, each built by the kit from a short look. */
-import type { ToonDoc } from "@animestudio/core";
-import { type CartoonLook, cartoonCharacter } from "@animestudio/kit";
+import type { ToonDoc } from "@anime-studio/core";
+import { type CartoonLook, cartoonCharacter } from "@anime-studio/kit";
 
 export const LOOKS: Record<string, CartoonLook> = {
   maya: {

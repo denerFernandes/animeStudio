@@ -1,4 +1,4 @@
-import { type BoneDef, type Ease, EASING_NAMES, type PartDef, type ToonDoc, type Value, validateToon } from "@animestudio/core";
+import { type BoneDef, type Ease, EASING_NAMES, type PartDef, type ToonDoc, type Value, validateToon } from "@anime-studio/core";
 import { type Dispatch, type ReactNode, useEffect, useMemo, useState } from "react";
 import { moveKey, removeKey, renameBone, setKey, setKeyEase, trackKeys, updateBone, updatePart } from "./doc";
 import type { Action, EditorState } from "./store";

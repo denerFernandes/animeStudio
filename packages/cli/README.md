@@ -1,6 +1,6 @@
-# @animestudio/cli
+# @anime-studio/cli
 
-[![npm](https://img.shields.io/npm/v/@animestudio/cli)](https://www.npmjs.com/package/@animestudio/cli)
+[![npm](https://img.shields.io/npm/v/@anime-studio/cli)](https://www.npmjs.com/package/@anime-studio/cli)
 [![CI](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/denerFernandes/animeStudio/blob/master/LICENSE)
 
@@ -13,7 +13,7 @@ The `toon` command line: validate, describe, render, debug and lip sync characte
 ## Install
 
 ```bash
-npm install -g @animestudio/cli
+npm install -g @anime-studio/cli
 ```
 
 Requires Node.js 22 or later (or a modern browser / bundler). The packages are ES modules with
@@ -30,7 +30,7 @@ toon lipsync line.wav --text "Hello there!" -o line.cues.json
 toon debug my.sequence.json            # diagnostics: refs, ids, pops…
 ```
 
-Or without installing: `npx @animestudio/cli --help`.
+Or without installing: `npx @anime-studio/cli --help`.
 
 ## Documentation
 

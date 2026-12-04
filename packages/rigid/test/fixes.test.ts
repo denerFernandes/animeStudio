@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type SceneDoc, type ToonDoc, compileScene, propPlacement } from "@animestudio/core";
+import { type SceneDoc, type ToonDoc, compileScene, propPlacement } from "@anime-studio/core";
 import { describe, expect, it } from "vitest";
 import { prepareScene } from "../src";
 

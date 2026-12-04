@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ToonDoc, apply, compileRig, validateToon } from "@animestudio/core";
+import { type ToonDoc, apply, compileRig, validateToon } from "@anime-studio/core";
 import { describe, expect, it } from "vitest";
 import {
   addBone,

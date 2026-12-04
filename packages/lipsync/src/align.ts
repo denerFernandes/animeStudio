@@ -1,4 +1,4 @@
-import { type MouthCue, cuesFromText, mergeCues } from "@animestudio/core";
+import { type MouthCue, cuesFromText, mergeCues } from "@anime-studio/core";
 
 export interface AlignOptions {
   /** Analysis window in seconds (default 0.02). */

@@ -9,7 +9,7 @@
  * Heads, hair and torsos are modelled as volumes (`volume.ts`) and drawn from each angle, so the
  * three views always match. Measure with `cartoonInfo(doc)`.
  */
-import { type ToonDoc, normalizeTrack, parsePath, pathPoints, pathToString, reach3d, rig3dPoint, rig3dPose, sampleTrack, withPoints } from "@animestudio/core";
+import { type ToonDoc, normalizeTrack, parsePath, pathPoints, pathToString, reach3d, rig3dPoint, rig3dPose, sampleTrack, withPoints } from "@anime-studio/core";
 import { humanClips } from "./human";
 import { type P, cartoonHands, characterClips, emotions, fluid, gapeMouth, limbBones, limbIk, morphTowards, mouthInside, mouthShapes } from "./rig";
 import { type RigInfo, rigInfo } from "./info";

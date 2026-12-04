@@ -15,9 +15,9 @@ import {
   validateScene,
   validateToon,
   viewMatrix,
-} from "@animestudio/core";
-import { ToonFrame } from "@animestudio/react";
-import { bakeRigidBodies } from "@animestudio/rigid";
+} from "@anime-studio/core";
+import { ToonFrame } from "@anime-studio/react";
+import { bakeRigidBodies } from "@anime-studio/rigid";
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import pipJson from "../../../examples/characters/pip.toon.json";
 import helloJson from "../../../examples/scenes/hello.scene.json";

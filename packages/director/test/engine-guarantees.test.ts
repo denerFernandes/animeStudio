@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actorPlacement, actorPose, anchorPosition, apply, compileScene, screenPoint, validateScene } from "@animestudio/core";
+import { actorPlacement, actorPose, anchorPosition, apply, compileScene, screenPoint, validateScene } from "@anime-studio/core";
 import { cartoonAnatomy, cartoonCharacter, cartoonInfo, styledAnatomy } from "../../kit/src";
 import { check, describeKit, direct, type Kit, type Line, type Staging } from "../src";
 import { markupBoxes } from "../src/direct";

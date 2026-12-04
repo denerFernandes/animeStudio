@@ -1,5 +1,5 @@
-import type { SceneDoc, SequenceDoc, ToonDoc } from "@animestudio/core";
-import type { RigInfo } from "@animestudio/kit";
+import type { SceneDoc, SequenceDoc, ToonDoc } from "@anime-studio/core";
+import type { RigInfo } from "@anime-studio/kit";
 
 /** A spoken (or sung, or sound-effect) line with its timing in the episode audio. */
 export interface Line {

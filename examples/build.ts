@@ -9,8 +9,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type ActionDef, type SceneDoc, jsonSchemas, parseScene, parseToon } from "@animestudio/core";
-import { lipsyncFile, wavDuration } from "@animestudio/lipsync/node";
+import { type ActionDef, type SceneDoc, jsonSchemas, parseScene, parseToon } from "@anime-studio/core";
+import { lipsyncFile, wavDuration } from "@anime-studio/lipsync/node";
 import { pip } from "./characters/pip";
 
 const root = dirname(fileURLToPath(import.meta.url));

@@ -242,7 +242,7 @@ export interface Shake {
   seed: number;
 }
 
-/** Rigid-body results provided by `@animestudio/rigid`. */
+/** Rigid-body results provided by `@anime-studio/rigid`. */
 export interface RigidBodySampler {
   sample(propId: string, t: number): { x: number; y: number; rotation: number } | undefined;
 }

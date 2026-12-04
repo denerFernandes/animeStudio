@@ -27,8 +27,8 @@ import {
   validateSequence, layoutShots,
   type Rig,
   compileRig,
-  lyingPose } from "@animestudio/core";
-import { svgBounds } from "@animestudio/kit";
+  lyingPose } from "@anime-studio/core";
+import { svgBounds } from "@anime-studio/kit";
 import { type Album, type AlbumSide, luminance, photoMarkup, pictureMarkup, sideMarkup } from "./album";
 import type { Animation, Beat, Block, CastEntry, CastMember, Graphic, Directed, Issue, Kit, Line, Mark, Overlay, Place, SetDef, Staging, When } from "./types";
 

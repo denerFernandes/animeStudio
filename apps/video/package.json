@@ -1,5 +1,5 @@
 {
-  "name": "@animestudio/video",
+  "name": "@anime-studio/video",
   "private": true,
   "version": "0.2.0",
   "license": "MIT",
@@ -9,16 +9,16 @@
     "render": "remotion render"
   },
   "dependencies": {
-    "@animestudio/core": "workspace:*",
-    "@animestudio/remotion": "workspace:*",
+    "@anime-studio/core": "workspace:*",
+    "@anime-studio/remotion": "workspace:*",
     "@remotion/cli": "4.0.534",
     "@remotion/media": "4.0.534",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "remotion": "4.0.534",
-    "@animestudio/react": "workspace:*",
-    "@animestudio/kit": "workspace:*",
-    "@animestudio/director": "workspace:*"
+    "@anime-studio/react": "workspace:*",
+    "@anime-studio/kit": "workspace:*",
+    "@anime-studio/director": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.3.0"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type RenderNode, type ToonDoc, compileRig, evaluatePose, renderCharacter, rig3dPose, sampleTrack } from "@animestudio/core";
+import { type RenderNode, type ToonDoc, compileRig, evaluatePose, renderCharacter, rig3dPose, sampleTrack } from "@anime-studio/core";
 import { type CartoonAnatomy, type CartoonLook, cartoonAnatomy, cartoonCharacter, cartoonInfo, drawnBounds, humanCharacter, rigInfo, styledAnatomy, svgBounds } from "../src";
 
 // What the kit guarantees for any anatomy, checked on a "chibi" (a big head on a small body: the

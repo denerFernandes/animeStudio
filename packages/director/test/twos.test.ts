@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileScene, drawingTime } from "@animestudio/core";
+import { compileScene, drawingTime } from "@anime-studio/core";
 import { check, direct, type Kit, type Line, type Staging } from "../src";
 import { stick } from "../../core/test/fixtures";
 

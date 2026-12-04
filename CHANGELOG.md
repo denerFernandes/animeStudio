@@ -8,7 +8,7 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Added
 
-- The packages are published on npm (`@animestudio/*`): built to `dist/` (ES modules, types, source
+- The packages are published on npm (`@anime-studio/*`): built to `dist/` (ES modules, types, source
   maps) by `pnpm build`, each with a README and install instructions.
 
 ## [0.2.0] — 2026-12-04

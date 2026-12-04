@@ -1,4 +1,4 @@
-import { type ToonDoc, compileRig } from "@animestudio/core";
+import { type ToonDoc, compileRig } from "@anime-studio/core";
 
 /**
  * Human/AI-readable summary of a character: everything that can be animated and how.

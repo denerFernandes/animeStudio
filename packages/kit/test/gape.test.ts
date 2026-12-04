@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ToonDoc, compileRig, evaluatePose, makeTrack, parsePath, renderCharacter, resolveChannel, validateToon } from "@animestudio/core";
+import { type ToonDoc, compileRig, evaluatePose, makeTrack, parsePath, renderCharacter, resolveChannel, validateToon } from "@anime-studio/core";
 import { type CartoonAnatomy, type CartoonLook, GAPE_FULL, cartoonAnatomy, cartoonCharacter } from "../src";
 
 // The cartoon gape: the mouth opened to swallow something whole (`morph.gape`: 1 a big gape, 2 the

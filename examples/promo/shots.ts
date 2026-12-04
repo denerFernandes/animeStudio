@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ActionDef, SceneDoc } from "@animestudio/core";
+import type { ActionDef, SceneDoc } from "@anime-studio/core";
 import { cast } from "./cast";
 import { C, FONT, GROUND, H, MONO, W, card, code, lamp, park, ring, signature, stage, street, studio, wordmark } from "./look";
 

@@ -1,4 +1,4 @@
-import type { ToonDoc } from "@animestudio/core";
+import type { ToonDoc } from "@anime-studio/core";
 import { restAngle } from "./util";
 
 /**

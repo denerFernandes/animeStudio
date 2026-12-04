@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateSequence, compileSequence } from "@animestudio/core";
+import { evaluateSequence, compileSequence } from "@anime-studio/core";
 import { check, describeKit, direct, type Kit, type Line, type Staging, volumeAt } from "../src";
 import { stick } from "../../core/test/fixtures";
 

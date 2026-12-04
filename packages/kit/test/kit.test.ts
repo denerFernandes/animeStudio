@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ToonDoc, compileRig, evaluatePose, validateToon } from "@animestudio/core";
+import { type ToonDoc, compileRig, evaluatePose, validateToon } from "@anime-studio/core";
 import { blinkAndBreathe, characterClips, emotions, handShapes, humanCharacter, limbBones, limbIk, rigInfo, withProportions } from "../src";
 
 /** A minimal kit character (stick figure with the kit bone layout). */

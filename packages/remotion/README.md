@@ -1,6 +1,6 @@
-# @animestudio/remotion
+# @anime-studio/remotion
 
-[![npm](https://img.shields.io/npm/v/@animestudio/remotion)](https://www.npmjs.com/package/@animestudio/remotion)
+[![npm](https://img.shields.io/npm/v/@anime-studio/remotion)](https://www.npmjs.com/package/@anime-studio/remotion)
 [![CI](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/denerFernandes/animeStudio/blob/master/LICENSE)
 
@@ -13,9 +13,9 @@ Renders animeStudio scenes and sequences as videos with [Remotion](https://www.r
 ## Install
 
 ```bash
-npm install @animestudio/core @animestudio/remotion remotion @remotion/media react
+npm install @anime-studio/core @anime-studio/remotion remotion @remotion/media react
 # or
-pnpm add @animestudio/core @animestudio/remotion remotion @remotion/media react
+pnpm add @anime-studio/core @anime-studio/remotion remotion @remotion/media react
 ```
 
 Requires Node.js 22 or later (or a modern browser / bundler). The packages are ES modules with
@@ -25,7 +25,7 @@ TypeScript types included.
 
 ```tsx
 import { Composition } from "remotion";
-import { ToonComposition, toonMetadata } from "@animestudio/remotion";
+import { ToonComposition, toonMetadata } from "@anime-studio/remotion";
 import scene from "./my.scene.json";
 import pip from "./pip.toon.json";
 

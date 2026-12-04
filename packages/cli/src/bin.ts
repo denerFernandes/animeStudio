@@ -14,10 +14,10 @@ import {
   validateScene,
   validateSequence,
   validateToon,
-} from "@animestudio/core";
-import { prepareScene } from "@animestudio/rigid";
-import { importSvg } from "@animestudio/import-svg";
-import { type LipsyncEngine, lipsyncFile } from "@animestudio/lipsync/node";
+} from "@anime-studio/core";
+import { prepareScene } from "@anime-studio/rigid";
+import { importSvg } from "@anime-studio/import-svg";
+import { type LipsyncEngine, lipsyncFile } from "@anime-studio/lipsync/node";
 import { describeCharacter } from "./describe";
 import { debugDocument, doctor } from "./doctor";
 import { loadSceneAssets, readJson, tryLoadSceneAssets } from "./load";

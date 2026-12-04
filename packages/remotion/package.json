@@ -1,5 +1,5 @@
 {
-  "name": "@animestudio/remotion",
+  "name": "@anime-studio/remotion",
   "version": "0.2.0",
   "description": "Remotion adapter for animeStudio: render animeStudio scenes and sequences as videos.",
   "keywords": [
@@ -49,9 +49,9 @@
     }
   },
   "dependencies": {
-    "@animestudio/core": "workspace:*",
-    "@animestudio/react": "workspace:*",
-    "@animestudio/rigid": "workspace:*"
+    "@anime-studio/core": "workspace:*",
+    "@anime-studio/react": "workspace:*",
+    "@anime-studio/rigid": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",

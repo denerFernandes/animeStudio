@@ -1,5 +1,5 @@
 {
-  "name": "@animestudio/director",
+  "name": "@anime-studio/director",
   "version": "0.2.0",
   "description": "Stages whole animeStudio episodes from a staging, timed lines and a kit of characters.",
   "keywords": [
@@ -47,7 +47,7 @@
     }
   },
   "dependencies": {
-    "@animestudio/core": "workspace:*",
-    "@animestudio/kit": "workspace:*"
+    "@anime-studio/core": "workspace:*",
+    "@anime-studio/kit": "workspace:*"
   }
 }

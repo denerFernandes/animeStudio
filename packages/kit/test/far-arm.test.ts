@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileRig, evaluatePose } from "@animestudio/core";
+import { compileRig, evaluatePose } from "@anime-studio/core";
 import { cartoonCharacter } from "../src";
 
 // The far arm is its own solid (`armsB`, like a cut-out animator's far-arm layer): while its upper

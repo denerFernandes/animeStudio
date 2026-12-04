@@ -1,5 +1,5 @@
 {
-  "name": "@animestudio/react",
+  "name": "@anime-studio/react",
   "version": "0.2.0",
   "description": "React renderer for animeStudio characters and scenes.",
   "keywords": [
@@ -48,7 +48,7 @@
     }
   },
   "dependencies": {
-    "@animestudio/core": "workspace:*"
+    "@anime-studio/core": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18"

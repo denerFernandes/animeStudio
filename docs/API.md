@@ -10,7 +10,7 @@ Public API of every animeStudio package. The JSON format itself is specified in
 ## Typical flows
 
 ```ts
-import { compileScene, evaluateScene, frameToSVG, parseScene, parseToon } from "@animestudio/core";
+import { compileScene, evaluateScene, frameToSVG, parseScene, parseToon } from "@anime-studio/core";
 
 // 1. Validate documents (throws a readable error listing every issue).
 const pip = parseToon(pipJson);
@@ -23,13 +23,13 @@ const svg = frameToSVG(frame);           // standalone SVG string
 
 ```tsx
 // React / Remotion
-import { ToonScene } from "@animestudio/react";
-import { ToonComposition, toonMetadata } from "@animestudio/remotion";
+import { ToonScene } from "@anime-studio/react";
+import { ToonComposition, toonMetadata } from "@anime-studio/remotion";
 ```
 
 ---
 
-## `@animestudio/core`
+## `@anime-studio/core`
 
 ### Validation & schemas — `format/validate.ts`, `format/schema.ts`
 
@@ -327,7 +327,7 @@ applied in **screen space**: renderers wrap the node in a `<g style="filter:…"
 
 ---
 
-## `@animestudio/react`
+## `@anime-studio/react`
 
 | Export | Description |
 |---|---|
@@ -337,7 +337,7 @@ applied in **screen space**: renderers wrap the node in a `<g style="filter:…"
 | `<RenderNodes nodes>` / `<Node node>` | Render nodes without an `<svg>` wrapper (custom viewports, editors) |
 | `useCompiledScene(doc, assets)` | Memoized `compileScene` |
 
-## `@animestudio/remotion`
+## `@anime-studio/remotion`
 
 | Export | Description |
 |---|---|
@@ -347,7 +347,7 @@ applied in **screen space**: renderers wrap the node in a `<g style="filter:…"
 | `toonSequenceMetadata(sequence, scenes)` | Composition metadata for a sequence |
 | `ToonCompositionProps`, `ToonSequenceCompositionProps` | Props types |
 
-## `@animestudio/rigid`
+## `@anime-studio/rigid`
 
 | Export | Description |
 |---|---|
@@ -356,7 +356,7 @@ applied in **screen space**: renderers wrap the node in a `<g style="filter:…"
 | `sceneHasBodies(scene)` | Whether any prop has a `body` |
 | `initRapier()` | Loads the WASM module once |
 
-## `@animestudio/lipsync`
+## `@anime-studio/lipsync`
 
 Re-exports the pure helpers from core, plus:
 
@@ -365,7 +365,7 @@ Re-exports the pure helpers from core, plus:
 | `alignTextToAudio(text, samples, sampleRate, opts?)` | Known text distributed over the voiced segments of audio |
 | `voicedSegments(samples, sampleRate, opts?)` | Voiced `[start, end]` ranges |
 
-### `@animestudio/lipsync/node`
+### `@anime-studio/lipsync/node`
 
 | Export | Description |
 |---|---|
@@ -374,14 +374,14 @@ Re-exports the pure helpers from core, plus:
 | `findRhubarb(binary?)`, `hasRhubarb(binary?)` | Locates Rhubarb (`RHUBARB_PATH`, PATH, `~/.local/bin`) |
 | `readWav(path)`, `decodeWav(bytes)`, `wavDuration(path)` | WAV decoding (8/16/24/32-bit PCM, float) |
 
-## `@animestudio/import-svg`
+## `@anime-studio/import-svg`
 
 | Export | Description |
 |---|---|
 | `importSvg(svg, { name? }): { doc, warnings }` | Layered drawing → character by naming convention (`bone:`, `part:`, `switch:`, `skin:`, `anchor:`, `origin`; a drawn `bone:root` places the root bone itself). Skins take `fill` / `stroke` / `stroke-width` the way a browser resolves them: inherited from enclosing groups, the `style` attribute (Inkscape, Illustrator) winning over presentation attributes, black when nothing sets a fill, as in SVG; stylesheet classes on a skin are warned about, not applied. `width` / `height` accept absolute units (`px`, `mm`, `cm`, `in`, `pt`, `pc`); numbers are tokenised like SVG (`translate(10-5)`, `matrix(.5 0 0 .5-10 20)`). Nothing unreadable (relative units, malformed transforms, viewBox or coordinates) ever reaches the document as `NaN` / `null`: it is skipped with a warning naming the element |
 | `parseTransform(attr, warn?)` | SVG `transform` attribute → matrix. Functions it cannot read (unknown name, wrong argument count, non-numeric arguments) are reported through `warn` and skipped, so the matrix never holds `NaN` |
 
-## `@animestudio/kit`
+## `@anime-studio/kit`
 
 Building blocks for storybook cartoon characters that share one bone layout (hips, body, head,
 pupils, armF1/armF2/handF, armB1/armB2/handB, legF1/legF2/footF, legB1/legB2/footB), so the
@@ -419,7 +419,7 @@ gesture clips, emotions and the director work for every character.
 | `drawnBounds(doc, view?, { controls?, skip?, arms? })`, `svgBounds(svg, matrix?)`, `Bounds` | Bounds `[minX, minY, maxX, maxY]` of a character as drawn (character space: feet at y = 0, facing right): the doc compiled, its rest pose evaluated in `view` (a `view` control's pose when the rig has one; default `profile`; `controls` adds others), every part rendered and measured through its transforms; parts on a bone named `ground` (the floor shadow) are left out, `skip(partId)` leaves out more, `arms: false` leaves out the parts on the `handF`/`handB` IK chains' bones and below (and solids drawing only those bones). `svgBounds` is the markup measurer: paths (any commands, curves at their real extremes), rects, circles, ellipses, lines, polygons, polylines, through nested `<g transform>` and per-shape `transform` (translate, scale, rotate, skewX/Y, matrix); `<clipPath>`, `<mask>`, `<defs>`, `<symbol>`, `<pattern>`, `<marker>`, gradients and filters are not drawn, nor shapes with `fill="none"` and no stroke; strokes are not widened |
 | `withProportions(doc, { head, torso, legs, arms })`, `proportionMeasure(measure, p, hipHeight)` | Build-time body proportions (e.g. a grown-up from a child template: smaller head, longer torso, legs and arms): remaps bones, setup-space art, morph and skinned paths (hair locks, capes), anchors and pose offsets; parts in bone space keep their size |
 
-## `@animestudio/director`
+## `@anime-studio/director`
 
 See [DIRECTOR.md](DIRECTOR.md).
 
@@ -438,7 +438,7 @@ See [DIRECTOR.md](DIRECTOR.md).
 | `FRONT_GESTURES` | Gestures played as hand positions on the face in the front view (`facepalm`, `despair`, `think`, `cover`, `excited`, `shout`) |
 | Types | `Staging`, `Block`, `Beat`, `CastEntry`, `PropEntry`, `VehicleEntry`, `FurnitureEntry`, `Cut`, `Text`, `When`, `Place`, `Line`, `Kit`, `SetDef`, `CastMember`, `Overlay`, `Issue`, `Directed` |
 
-## `@animestudio/cli` (`toon`)
+## `@anime-studio/cli` (`toon`)
 
 Commands: `validate`, `describe`, `schema`, `lipsync`, `import-svg`, `render`, `debug`
 (library-side diagnostics over a frame range) and `doctor` (analyzes a rendered video: flickers,
@@ -451,7 +451,7 @@ the next file; `debug` exits 1 on error findings in both the text and the `--jso
 `lipsync` rejects an unknown `--engine`; `doctor` reads ffmpeg's stderr as it comes and quotes
 it when ffmpeg fails.
 
-Library (`import … from "@animestudio/cli"`, runs nothing): `debugDocument(path, from?, to?)`,
+Library (`import … from "@anime-studio/cli"`, runs nothing): `debugDocument(path, from?, to?)`,
 `doctor(video, docPath)`, `loadEvaluable(path)`, `describeCharacter(doc)` (AI-friendly summary of
 a character's animatable surface), `loadSceneAssets(scenePath, scene)`, `readJson(path)`; types
 `Evaluable`, `DoctorReport`.

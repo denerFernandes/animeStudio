@@ -1,6 +1,6 @@
-# @animestudio/rigid
+# @anime-studio/rigid
 
-[![npm](https://img.shields.io/npm/v/@animestudio/rigid)](https://www.npmjs.com/package/@animestudio/rigid)
+[![npm](https://img.shields.io/npm/v/@anime-studio/rigid)](https://www.npmjs.com/package/@anime-studio/rigid)
 [![CI](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/denerFernandes/animeStudio/blob/master/LICENSE)
 
@@ -13,9 +13,9 @@ Deterministic rigid-body physics (Rapier) for scene props that fall, bounce and 
 ## Install
 
 ```bash
-npm install @animestudio/core @animestudio/rigid
+npm install @anime-studio/core @anime-studio/rigid
 # or
-pnpm add @animestudio/core @animestudio/rigid
+pnpm add @anime-studio/core @anime-studio/rigid
 ```
 
 Requires Node.js 22 or later (or a modern browser / bundler). The packages are ES modules with
@@ -24,8 +24,8 @@ TypeScript types included.
 ## Usage
 
 ```ts
-import { evaluateScene, frameToSVG } from "@animestudio/core";
-import { prepareScene } from "@animestudio/rigid";
+import { evaluateScene, frameToSVG } from "@anime-studio/core";
+import { prepareScene } from "@anime-studio/rigid";
 
 const scene = await prepareScene(sceneDoc, { characters });
 const svg = frameToSVG(evaluateScene(scene, 2));

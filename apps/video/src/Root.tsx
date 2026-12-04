@@ -1,5 +1,5 @@
-import { type LipsyncDoc, type SceneDoc, type ToonDoc, previewSceneDoc } from "@animestudio/core";
-import { ToonComposition, toonMetadata } from "@animestudio/remotion";
+import { type LipsyncDoc, type SceneDoc, type ToonDoc, previewSceneDoc } from "@anime-studio/core";
+import { ToonComposition, toonMetadata } from "@anime-studio/remotion";
 import { Composition, Folder } from "remotion";
 import pip from "../../../examples/characters/pip.toon.json";
 import hello from "../../../examples/scenes/hello.scene.json";

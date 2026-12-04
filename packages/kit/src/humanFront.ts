@@ -4,7 +4,7 @@
  * the shirt from the front and the shoulders moved to the sides. Eyes, mouth and brows follow the
  * same emotions, blinks and lip sync as the profile ones.
  */
-import type { ToonDoc } from "@animestudio/core";
+import type { ToonDoc } from "@anime-studio/core";
 import { mouthShapes } from "./rig";
 import { type ViewSpec, withViews } from "./views";
 import type { HumanLook as Look } from "./human";

@@ -1,6 +1,6 @@
-# @animestudio/import-svg
+# @anime-studio/import-svg
 
-[![npm](https://img.shields.io/npm/v/@animestudio/import-svg)](https://www.npmjs.com/package/@animestudio/import-svg)
+[![npm](https://img.shields.io/npm/v/@anime-studio/import-svg)](https://www.npmjs.com/package/@anime-studio/import-svg)
 [![CI](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/denerFernandes/animeStudio/blob/master/LICENSE)
 
@@ -13,9 +13,9 @@ Turns an SVG drawing (groups named after body parts) into an animeStudio charact
 ## Install
 
 ```bash
-npm install @animestudio/core @animestudio/import-svg
+npm install @anime-studio/core @anime-studio/import-svg
 # or
-pnpm add @animestudio/core @animestudio/import-svg
+pnpm add @anime-studio/core @anime-studio/import-svg
 ```
 
 Requires Node.js 22 or later (or a modern browser / bundler). The packages are ES modules with
@@ -25,7 +25,7 @@ TypeScript types included.
 
 ```ts
 import { readFileSync } from "node:fs";
-import { importSvg } from "@animestudio/import-svg";
+import { importSvg } from "@anime-studio/import-svg";
 
 const { doc, warnings } = importSvg(readFileSync("hero.svg", "utf8"), { name: "hero" });
 ```

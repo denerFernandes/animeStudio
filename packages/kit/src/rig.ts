@@ -8,7 +8,7 @@
  * outline colour.
  */
 
-import { makeTrack, parsePath, pathPoints, pathToString, sampleTrack, withPoints } from "@animestudio/core";
+import { makeTrack, parsePath, pathPoints, pathToString, sampleTrack, withPoints } from "@anime-studio/core";
 
 export type P = [number, number];
 export type Tracks = Record<string, (number | string)[][]>;

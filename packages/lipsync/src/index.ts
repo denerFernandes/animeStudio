@@ -8,5 +8,5 @@ export {
   type CharacterAlignment,
   type GraphemeUnit,
   type TextCueOptions,
-} from "@animestudio/core";
+} from "@anime-studio/core";
 export { alignTextToAudio, voicedSegments, type AlignOptions } from "./align";

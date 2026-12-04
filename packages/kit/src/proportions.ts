@@ -1,4 +1,4 @@
-import { type ToonDoc, parsePath, pathPoints, pathToString, withPoints } from "@animestudio/core";
+import { type ToonDoc, parsePath, pathPoints, pathToString, withPoints } from "@anime-studio/core";
 import type { P } from "./rig";
 
 /**

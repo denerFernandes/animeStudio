@@ -13,8 +13,8 @@ import {
   evaluateSequence,
   findFlickers,
   readDebugStrip,
-} from "@animestudio/core";
-import { prepareScene } from "@animestudio/rigid";
+} from "@anime-studio/core";
+import { prepareScene } from "@anime-studio/rigid";
 import { loadSceneAssets, readJson } from "./load";
 
 /** A scene or sequence loaded from disk, evaluable per frame. */

@@ -10,7 +10,7 @@
  * camera (+z in model space), floor at y = 0, y down, centred on x = 0, z = 0; `turn` (degrees)
  * turns its front towards the right of the screen.
  */
-import type { ToonDoc } from "@animestudio/core";
+import type { ToonDoc } from "@anime-studio/core";
 import { type PieceOpts, piece, withTones } from "./cartoon";
 import { type Box3, type P2, type Sdf, type V3, type View, box, capsule, cast, gridFor, project } from "./volume";
 

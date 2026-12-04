@@ -1,4 +1,4 @@
-import { FX_TYPES } from "@animestudio/core";
+import { FX_TYPES } from "@anime-studio/core";
 import { ACTIONS, CAMERAS, MOODS, wardrobeOf } from "./direct";
 import type { Kit } from "./types";
 

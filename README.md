@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml"><img src="https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://www.npmjs.com/package/@animestudio/core"><img src="https://img.shields.io/npm/v/@animestudio/core" alt="npm"></a>
+  <a href="https://www.npmjs.com/package/@anime-studio/core"><img src="https://img.shields.io/npm/v/@anime-studio/core" alt="npm"></a>
   <a href="https://github.com/denerFernandes/animeStudio/releases/latest"><img src="https://img.shields.io/github/v/release/denerFernandes/animeStudio" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="Pull requests welcome"></a>
@@ -125,34 +125,34 @@ The full list is in the [changelog](CHANGELOG.md).
 
 ## Install
 
-animeStudio is published on npm as a set of packages under `@animestudio` (ES modules with
+animeStudio is published on npm as a set of packages under `@anime-studio` (ES modules with
 TypeScript types, Node.js 22+ or any modern bundler). Install the ones you need:
 
 ```bash
-npm install @animestudio/core @animestudio/kit     # the engine and ready-made characters
-npm install @animestudio/rigid                     # rigid-body physics for props
-npm install @animestudio/remotion remotion @remotion/media react   # render videos with Remotion
-npm install -g @animestudio/cli                    # the `toon` command line
+npm install @anime-studio/core @anime-studio/kit     # the engine and ready-made characters
+npm install @anime-studio/rigid                     # rigid-body physics for props
+npm install @anime-studio/remotion remotion @remotion/media react   # render videos with Remotion
+npm install -g @anime-studio/cli                    # the `toon` command line
 ```
 
 | Package | What it is |
 |---|---|
-| [`@animestudio/core`](https://www.npmjs.com/package/@animestudio/core) | Formats and validation, rigs, poses, scenes, camera, lighting, FX, SVG rendering |
-| [`@animestudio/kit`](https://www.npmjs.com/package/@animestudio/kit) | `cartoonCharacter` from a description, walks, runs, gestures, knock-downs |
-| [`@animestudio/director`](https://www.npmjs.com/package/@animestudio/director) | Stages whole episodes from a staging, timed lines and a kit |
-| [`@animestudio/rigid`](https://www.npmjs.com/package/@animestudio/rigid) | Deterministic rigid bodies (Rapier) |
-| [`@animestudio/lipsync`](https://www.npmjs.com/package/@animestudio/lipsync) | Lip sync from Rhubarb, TTS timestamps, text and audio |
-| [`@animestudio/import-svg`](https://www.npmjs.com/package/@animestudio/import-svg) | An SVG drawing → a character document |
-| [`@animestudio/react`](https://www.npmjs.com/package/@animestudio/react) | React components (`ToonScene`, `ToonFrame`) |
-| [`@animestudio/remotion`](https://www.npmjs.com/package/@animestudio/remotion) | Remotion compositions for scenes and sequences |
-| [`@animestudio/cli`](https://www.npmjs.com/package/@animestudio/cli) | The `toon` CLI (`npx @animestudio/cli --help`) |
+| [`@anime-studio/core`](https://www.npmjs.com/package/@anime-studio/core) | Formats and validation, rigs, poses, scenes, camera, lighting, FX, SVG rendering |
+| [`@anime-studio/kit`](https://www.npmjs.com/package/@anime-studio/kit) | `cartoonCharacter` from a description, walks, runs, gestures, knock-downs |
+| [`@anime-studio/director`](https://www.npmjs.com/package/@anime-studio/director) | Stages whole episodes from a staging, timed lines and a kit |
+| [`@anime-studio/rigid`](https://www.npmjs.com/package/@anime-studio/rigid) | Deterministic rigid bodies (Rapier) |
+| [`@anime-studio/lipsync`](https://www.npmjs.com/package/@anime-studio/lipsync) | Lip sync from Rhubarb, TTS timestamps, text and audio |
+| [`@anime-studio/import-svg`](https://www.npmjs.com/package/@anime-studio/import-svg) | An SVG drawing → a character document |
+| [`@anime-studio/react`](https://www.npmjs.com/package/@anime-studio/react) | React components (`ToonScene`, `ToonFrame`) |
+| [`@anime-studio/remotion`](https://www.npmjs.com/package/@anime-studio/remotion) | Remotion compositions for scenes and sequences |
+| [`@anime-studio/cli`](https://www.npmjs.com/package/@anime-studio/cli) | The `toon` CLI (`npx @anime-studio/cli --help`) |
 
 A first frame, in Node:
 
 ```ts
 import { writeFileSync } from "node:fs";
-import { compileScene, evaluateScene, frameToSVG } from "@animestudio/core";
-import { cartoonCharacter } from "@animestudio/kit";
+import { compileScene, evaluateScene, frameToSVG } from "@anime-studio/core";
+import { cartoonCharacter } from "@anime-studio/kit";
 
 const maya = cartoonCharacter({
   name: "Maya", build: "woman", female: true, skin: "#a8704f",
@@ -206,7 +206,7 @@ npx tsx examples/promo/sound.ts                     # voice, effects and music (
 ## Using it in a Remotion project
 
 ```tsx
-import { ToonComposition, toonMetadata } from "@animestudio/remotion";
+import { ToonComposition, toonMetadata } from "@anime-studio/remotion";
 import scene from "./my.scene.json";
 import pip from "./pip.toon.json";
 
@@ -225,7 +225,7 @@ Audio paths in a scene resolve with `staticFile()` by default (`resolveAudio` to
 ## Using the core directly
 
 ```ts
-import { compileScene, evaluateScene, frameToSVG } from "@animestudio/core";
+import { compileScene, evaluateScene, frameToSVG } from "@anime-studio/core";
 
 const scene = compileScene(sceneDoc, { characters: { pip } });
 const svg = frameToSVG(evaluateScene(scene, 2.5)); // frame at t = 2.5 s

@@ -1,12 +1,12 @@
 # Director — staging whole episodes
 
-`@animestudio/director` turns a **staging** (what happens, written by a person or an AI) plus the
+`@anime-studio/director` turns a **staging** (what happens, written by a person or an AI) plus the
 **timed lines** of the soundtrack and a **kit** (characters, sets, props) into a `toon-sequence`
 with one continuous scene per block, the on-screen texts and a list of problems. It is generic:
 nothing in it knows a particular series.
 
 ```ts
-import { check, describeKit, direct } from "@animestudio/director";
+import { check, describeKit, direct } from "@anime-studio/director";
 
 const issues = check(staging, lines, kit);              // validation + continuity + picture/motion checks
 const strict = check(staging, lines, kit, { strict: true }); // the motion checks every frame (before a render)
@@ -66,7 +66,7 @@ first); `hold` (a prop) raises it hanging from the near hand; hand in hand (`hol
 that holds someone's passes a hung prop to its other hand when that one is free.
 
 `RigInfo` (hands, shoulders, arm lengths, back-view shoulders, extents, height) comes from
-`rigInfo` / `cartoonInfo` in `@animestudio/kit`: the extents and height are **measured from the
+`rigInfo` / `cartoonInfo` in `@anime-studio/kit`: the extents and height are **measured from the
 character as drawn** (its rest pose in the `profile` view, arms left out) unless the kit passes them,
 so a big head, a hat's peak or a belly spaces characters as far apart as they are drawn — `pairGap`,
 `holdGap`, the nose-to-nose check (`extent.front`) and the framing use them. Cast rigs are expected to follow the kit's bone names and

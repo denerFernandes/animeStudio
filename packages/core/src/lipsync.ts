@@ -3,7 +3,7 @@ import type { MouthCue, Viseme } from "./format/schema";
 /**
  * Pure lip sync helpers producing Rhubarb-style mouth cues (Preston Blair visemes).
  * These are heuristics designed to look natural in cartoon animation; for the best accuracy
- * on recorded audio use Rhubarb (see `@animestudio/lipsync/node`).
+ * on recorded audio use Rhubarb (see `@anime-studio/lipsync/node`).
  */
 
 const DIGRAPHS: Record<string, Viseme> = {

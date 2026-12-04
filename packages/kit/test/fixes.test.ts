@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ToonDoc, compileRig, evaluatePose, makeTrack, matAngle, parsePath, pathPoints, renderCharacter, resolveChannel, validateToon, type RenderNode } from "@animestudio/core";
+import { type ToonDoc, compileRig, evaluatePose, makeTrack, matAngle, parsePath, pathPoints, renderCharacter, resolveChannel, validateToon, type RenderNode } from "@anime-studio/core";
 import * as kit from "../src";
 import { type CartoonLook, type HumanLook, THIGH_R, cartoonAnatomy, cartoonCharacter, cartoonInfo, checkAnatomy, furnitureRig, humanCharacter, sofaModel, withTones, withViews } from "../src";
 

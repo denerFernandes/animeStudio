@@ -1,5 +1,5 @@
 /**
- * `@animestudio/cli` as a library: the parts of the `toon` command line that are useful on their
+ * `@anime-studio/cli` as a library: the parts of the `toon` command line that are useful on their
  * own (document loading, library-side diagnostics, the video doctor, character descriptions).
  * Importing this module runs nothing; the command line itself is `bin.ts`.
  */

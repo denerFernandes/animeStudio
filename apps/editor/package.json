@@ -1,5 +1,5 @@
 {
-  "name": "@animestudio/editor",
+  "name": "@anime-studio/editor",
   "private": true,
   "version": "0.2.0",
   "license": "MIT",
@@ -9,8 +9,8 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@animestudio/core": "workspace:*",
-    "@animestudio/react": "workspace:*",
+    "@anime-studio/core": "workspace:*",
+    "@anime-studio/react": "workspace:*",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

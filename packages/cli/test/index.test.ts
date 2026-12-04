@@ -17,7 +17,7 @@ const toon = (...args: string[]) => {
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 };
 
-describe("@animestudio/cli as a library (M25)", () => {
+describe("@anime-studio/cli as a library (M25)", () => {
   it("exports what docs/API.md promises, without running the command line", () => {
     for (const name of ["debugDocument", "doctor", "loadEvaluable", "describeCharacter", "loadSceneAssets", "readJson"] as const) {
       expect(typeof cli[name], name).toBe("function");

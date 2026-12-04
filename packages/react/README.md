@@ -1,6 +1,6 @@
-# @animestudio/react
+# @anime-studio/react
 
-[![npm](https://img.shields.io/npm/v/@animestudio/react)](https://www.npmjs.com/package/@animestudio/react)
+[![npm](https://img.shields.io/npm/v/@anime-studio/react)](https://www.npmjs.com/package/@anime-studio/react)
 [![CI](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/denerFernandes/animeStudio/blob/master/LICENSE)
 
@@ -13,9 +13,9 @@ React components that draw animeStudio frames and scenes as inline SVG: `ToonSce
 ## Install
 
 ```bash
-npm install @animestudio/core @animestudio/react react
+npm install @anime-studio/core @anime-studio/react react
 # or
-pnpm add @animestudio/core @animestudio/react react
+pnpm add @anime-studio/core @anime-studio/react react
 ```
 
 Requires Node.js 22 or later (or a modern browser / bundler). The packages are ES modules with
@@ -24,7 +24,7 @@ TypeScript types included.
 ## Usage
 
 ```tsx
-import { ToonScene } from "@animestudio/react";
+import { ToonScene } from "@anime-studio/react";
 
 export const Player = ({ time }: { time: number }) => (
   <ToonScene scene={compiledScene} time={time} width={960} />

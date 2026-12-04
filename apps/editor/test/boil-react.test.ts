@@ -1,5 +1,5 @@
-import { type SceneDoc, type ToonDoc, compileScene, evaluateScene, frameToSVG } from "@animestudio/core";
-import { ToonFrame } from "@animestudio/react";
+import { type SceneDoc, type ToonDoc, compileScene, evaluateScene, frameToSVG } from "@anime-studio/core";
+import { ToonFrame } from "@anime-studio/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";

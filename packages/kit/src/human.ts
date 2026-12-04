@@ -6,7 +6,7 @@
  * flow with every movement. `rigInfo(doc, { extent: { front: 85, back: 75 }, height: 470, depth: 26 })`
  * measures it for the director.
  */
-import type { ToonDoc } from "@animestudio/core";
+import type { ToonDoc } from "@anime-studio/core";
 import { frontView } from "./humanFront";
 import { withProportions } from "./proportions";
 import { type P, characterClips, emotions, handShapes, knockDownClips, limbBones, limbIk, mouthShapes } from "./rig";

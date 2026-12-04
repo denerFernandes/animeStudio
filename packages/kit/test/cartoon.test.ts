@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileRig, evaluatePose, makeTrack, resolveChannel, validateToon } from "@animestudio/core";
+import { compileRig, evaluatePose, makeTrack, resolveChannel, validateToon } from "@anime-studio/core";
 import { type CartoonLook, cartoonAnatomy, cast, checkAnatomy, ellipsoid, fieldPath, fluid, gridFor, mouthInside, onSurface, cartoonCharacter, cartoonInfo, sphere } from "../src";
 
 const kid: CartoonLook = {

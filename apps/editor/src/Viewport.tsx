@@ -1,5 +1,5 @@
-import { type Vec2, angleOf, apply, sub, wrapAngle } from "@animestudio/core";
-import { Node } from "@animestudio/react";
+import { type Vec2, angleOf, apply, sub, wrapAngle } from "@anime-studio/core";
+import { Node } from "@anime-studio/react";
 import { type Dispatch, type PointerEvent, type WheelEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { clipValue, moveBoneHandle, setKeySeamless as setKey } from "./doc";
 import type { Preview } from "./preview";

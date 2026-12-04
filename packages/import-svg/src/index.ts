@@ -11,7 +11,7 @@ import {
   matToString,
   multiply,
   fromTRS,
-} from "@animestudio/core";
+} from "@anime-studio/core";
 
 /**
  * Imports a layered SVG drawing into a toon character using a naming convention.

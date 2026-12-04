@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type ToonDoc, type V3, actorPlacement, actorPose, apply, compileRig, compileScene, evaluatePose, makeTrack, multiply, sampleTrack, validateToon, viewPoint } from "@animestudio/core";
+import { type ToonDoc, type V3, actorPlacement, actorPose, apply, compileRig, compileScene, evaluatePose, makeTrack, multiply, sampleTrack, validateToon, viewPoint } from "@anime-studio/core";
 import { type CartoonLook, type HumanLook, cartoonCharacter, gait, humanCharacter, personalityGaits, skirtRun } from "../src";
 
 type Keys = (number | string)[][];

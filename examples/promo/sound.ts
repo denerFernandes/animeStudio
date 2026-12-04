@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type CharacterAlignment, cuesFromAlignment } from "@animestudio/core";
+import { type CharacterAlignment, cuesFromAlignment } from "@anime-studio/core";
 
 const API = "https://api.elevenlabs.io/v1";
 const dir = import.meta.dirname;

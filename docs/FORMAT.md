@@ -871,7 +871,7 @@ shape and the Preston Blair viseme set:
 | `X` | Rest / silence | — |
 
 Cues can come from Rhubarb (recorded audio), TTS character timestamps, text with a duration,
-or audio amplitude — see `@animestudio/lipsync`.
+or audio amplitude — see `@anime-studio/lipsync`.
 
 ---
 

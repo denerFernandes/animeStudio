@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { evaluateScene, frameToSVG, parseToon, previewScene } from "@animestudio/core";
+import { evaluateScene, frameToSVG, parseToon, previewScene } from "@anime-studio/core";
 import { pip } from "../examples/characters/pip";
 
 const [out = "sheet.png", clip = "idle", timesArg = "0,0.2,0.4,0.6", scaleArg = "1"] = process.argv.slice(2);

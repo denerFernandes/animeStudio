@@ -1,4 +1,4 @@
-import { type Rig, apply } from "@animestudio/core";
+import { type Rig, apply } from "@anime-studio/core";
 import type { Dispatch, ReactElement } from "react";
 import { addBone, deleteBone, deletePart, movePart } from "./doc";
 import type { Action, EditorState } from "./store";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ClipInstance, type EvaluatedPose, type Rig, type V3, compileRig, evaluatePose, viewPoint } from "@animestudio/core";
+import { type ClipInstance, type EvaluatedPose, type Rig, type V3, compileRig, evaluatePose, viewPoint } from "@anime-studio/core";
 import { type CartoonLook, cartoonCharacter } from "../src";
 
 // No arm inside or across the head, for every kit clip, in every view, for any proportions (a child

@@ -1,6 +1,6 @@
-# @animestudio/lipsync
+# @anime-studio/lipsync
 
-[![npm](https://img.shields.io/npm/v/@animestudio/lipsync)](https://www.npmjs.com/package/@animestudio/lipsync)
+[![npm](https://img.shields.io/npm/v/@anime-studio/lipsync)](https://www.npmjs.com/package/@anime-studio/lipsync)
 [![CI](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/denerFernandes/animeStudio/blob/master/LICENSE)
 
@@ -8,14 +8,14 @@ Part of [animeStudio](https://github.com/denerFernandes/animeStudio), a determin
 SVG art bound to skeletons, scenes are JSON documents, and every frame is a pure function of the
 documents and the time.
 
-Lip sync: Preston Blair mouth shapes from [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) (any language through its phonetic recognizer), TTS timestamps, text and audio alignment, text only or audio amplitude. `@animestudio/lipsync/node` reads WAV files and runs Rhubarb.
+Lip sync: Preston Blair mouth shapes from [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) (any language through its phonetic recognizer), TTS timestamps, text and audio alignment, text only or audio amplitude. `@anime-studio/lipsync/node` reads WAV files and runs Rhubarb.
 
 ## Install
 
 ```bash
-npm install @animestudio/core @animestudio/lipsync
+npm install @anime-studio/core @anime-studio/lipsync
 # or
-pnpm add @animestudio/core @animestudio/lipsync
+pnpm add @anime-studio/core @anime-studio/lipsync
 ```
 
 Requires Node.js 22 or later (or a modern browser / bundler). The packages are ES modules with
@@ -24,7 +24,7 @@ TypeScript types included.
 ## Usage
 
 ```ts
-import { lipsyncFile } from "@animestudio/lipsync/node";
+import { lipsyncFile } from "@anime-studio/lipsync/node";
 
 const cues = await lipsyncFile("line.wav", { text: "Hello there!" });
 ```

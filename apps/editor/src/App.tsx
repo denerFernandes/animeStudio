@@ -1,4 +1,4 @@
-import { type ToonDoc, validateToon } from "@animestudio/core";
+import { type ToonDoc, validateToon } from "@anime-studio/core";
 import { type DragEvent, useEffect, useReducer, useRef } from "react";
 import pipJson from "../../../examples/characters/pip.toon.json";
 import { blankToon, clipValue, removeKey, setKeySeamless as setKey } from "./doc";

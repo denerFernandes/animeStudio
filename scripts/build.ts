@@ -54,8 +54,8 @@ function fixSpecifiers(pkgDir: string) {
 function build(name: string) {
   const dir = join(root, "packages", name);
   rmSync(join(dir, "dist"), { recursive: true, force: true });
-  const paths: Record<string, string[]> = { "@animestudio/lipsync/node": ["../lipsync/dist/node.d.ts"] };
-  for (const p of PACKAGES) if (p !== name) paths[`@animestudio/${p}`] = [`../${p}/dist/index.d.ts`];
+  const paths: Record<string, string[]> = { "@anime-studio/lipsync/node": ["../lipsync/dist/node.d.ts"] };
+  for (const p of PACKAGES) if (p !== name) paths[`@anime-studio/${p}`] = [`../${p}/dist/index.d.ts`];
   const config = join(dir, "tsconfig.build.json");
   writeFileSync(config, JSON.stringify({
     extends: "../../tsconfig.base.json",
@@ -70,7 +70,7 @@ function build(name: string) {
   fixSpecifiers(dir);
   // npm ships the package's own LICENSE file.
   copyFileSync(join(root, "LICENSE"), join(dir, "LICENSE"));
-  console.log(`built @animestudio/${name}`);
+  console.log(`built @anime-studio/${name}`);
 }
 
 const picked = process.argv.slice(2);

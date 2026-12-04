@@ -1,4 +1,4 @@
-import type { ToonDoc } from "@animestudio/core";
+import type { ToonDoc } from "@anime-studio/core";
 
 /**
  * "Pip" — an original pig character in a flat, Peppa-like cut-out style, authored in code.
