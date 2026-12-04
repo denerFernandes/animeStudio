@@ -1,12 +1,52 @@
 {
   "name": "@animestudio/remotion",
   "version": "0.2.0",
+  "description": "Remotion adapter for animeStudio: render animeStudio scenes and sequences as videos.",
+  "keywords": [
+    "animation",
+    "cartoon",
+    "2d-animation",
+    "svg",
+    "character-animation",
+    "animestudio",
+    "remotion",
+    "video"
+  ],
   "license": "MIT",
+  "author": "Dener Fernandes (https://github.com/denerFernandes)",
+  "homepage": "https://github.com/denerFernandes/animeStudio/tree/master/packages/remotion#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/denerFernandes/animeStudio.git",
+    "directory": "packages/remotion"
+  },
+  "bugs": {
+    "url": "https://github.com/denerFernandes/animeStudio/issues"
+  },
   "type": "module",
   "main": "./src/index.tsx",
   "types": "./src/index.tsx",
   "exports": {
     ".": "./src/index.tsx"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
   },
   "dependencies": {
     "@animestudio/core": "workspace:*",

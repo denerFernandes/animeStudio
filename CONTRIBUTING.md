@@ -26,6 +26,7 @@ Useful commands:
 |---|---|
 | `pnpm test` | Every package's tests. Run them from the root: the root config gives the slow 2.5D tests a 30 s timeout (120 s on CI) |
 | `pnpm typecheck` | Type-checks packages and examples |
+| `pnpm build` | Builds every package to `packages/*/dist` for npm (`scripts/build.ts`) |
 | `pnpm schemas` | Regenerates `schemas/*.schema.json` after a change to the format (`packages/core/src/format/schema.ts`) |
 | `pnpm examples` | Rebuilds the example character, scene, audio and lip sync |
 | `pnpm promo` | Renders the feature promo (`examples/promo`) |
@@ -112,6 +113,10 @@ A change is not done until it is documented, in English:
   library would notice.
 - Releases are tagged `vX.Y.Z` from `master` with every package at the same version, the changelog
   section moved under the new version, and a short video of what changed (see `examples/whats-new`).
+- Publishing to npm (maintainers): with every package at the new version and the tag pushed,
+  `pnpm build` then `pnpm -r publish --access public` (pnpm turns the `workspace:*` dependencies
+  into the version and the manifests' `publishConfig` points them at `dist/`). Check a package
+  first with `pnpm pack` in its folder.
 - By contributing you agree that your work is released under the [MIT license](LICENSE) and to follow
   the [code of conduct](CODE_OF_CONDUCT.md).
 

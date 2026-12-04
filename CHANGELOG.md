@@ -6,6 +6,11 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- The packages are published on npm (`@animestudio/*`): built to `dist/` (ES modules, types, source
+  maps) by `pnpm build`, each with a README and install instructions.
+
 ## [0.2.0] — 2026-12-04
 
 ▶ [What's new in 0.2 — the video](examples/whats-new/whats-new.mp4) (26 s, made with animeStudio).

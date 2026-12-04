@@ -10,3 +10,7 @@ apps/video/sandbox/
 # Patch leftovers
 *.orig
 *.rej
+
+# Build output (npm packages)
+packages/*/dist/
+packages/*/LICENSE

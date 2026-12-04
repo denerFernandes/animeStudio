@@ -1,7 +1,28 @@
 {
   "name": "@animestudio/lipsync",
   "version": "0.2.0",
+  "description": "Lip sync for animeStudio: Preston Blair visemes from Rhubarb, TTS timestamps, text and audio alignment.",
+  "keywords": [
+    "animation",
+    "cartoon",
+    "2d-animation",
+    "svg",
+    "character-animation",
+    "animestudio",
+    "lip-sync",
+    "rhubarb"
+  ],
   "license": "MIT",
+  "author": "Dener Fernandes (https://github.com/denerFernandes)",
+  "homepage": "https://github.com/denerFernandes/animeStudio/tree/master/packages/lipsync#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/denerFernandes/animeStudio.git",
+    "directory": "packages/lipsync"
+  },
+  "bugs": {
+    "url": "https://github.com/denerFernandes/animeStudio/issues"
+  },
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -9,8 +30,30 @@
     ".": "./src/index.ts",
     "./node": "./src/node.ts"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./node": {
+        "types": "./dist/node.d.ts",
+        "import": "./dist/node.js"
+      }
+    }
+  },
   "dependencies": {
     "@animestudio/core": "workspace:*"
-  },
-  "peerDependencies": {}
+  }
 }

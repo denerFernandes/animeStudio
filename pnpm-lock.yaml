@@ -149,6 +149,7 @@ importers:
       '@animestudio/rigid':
         specifier: workspace:*
         version: link:../rigid
+    devDependencies:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15

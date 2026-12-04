@@ -2,6 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml"><img src="https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://www.npmjs.com/package/@animestudio/core"><img src="https://img.shields.io/npm/v/@animestudio/core" alt="npm"></a>
   <a href="https://github.com/denerFernandes/animeStudio/releases/latest"><img src="https://img.shields.io/github/v/release/denerFernandes/animeStudio" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="Pull requests welcome"></a>
@@ -122,7 +123,52 @@ The full list is in the [changelog](CHANGELOG.md).
 | [`schemas`](schemas) | Generated JSON Schemas |
 | [`docs`](docs) | Format specification and guides |
 
-## Quick start
+## Install
+
+animeStudio is published on npm as a set of packages under `@animestudio` (ES modules with
+TypeScript types, Node.js 22+ or any modern bundler). Install the ones you need:
+
+```bash
+npm install @animestudio/core @animestudio/kit     # the engine and ready-made characters
+npm install @animestudio/rigid                     # rigid-body physics for props
+npm install @animestudio/remotion remotion @remotion/media react   # render videos with Remotion
+npm install -g @animestudio/cli                    # the `toon` command line
+```
+
+| Package | What it is |
+|---|---|
+| [`@animestudio/core`](https://www.npmjs.com/package/@animestudio/core) | Formats and validation, rigs, poses, scenes, camera, lighting, FX, SVG rendering |
+| [`@animestudio/kit`](https://www.npmjs.com/package/@animestudio/kit) | `cartoonCharacter` from a description, walks, runs, gestures, knock-downs |
+| [`@animestudio/director`](https://www.npmjs.com/package/@animestudio/director) | Stages whole episodes from a staging, timed lines and a kit |
+| [`@animestudio/rigid`](https://www.npmjs.com/package/@animestudio/rigid) | Deterministic rigid bodies (Rapier) |
+| [`@animestudio/lipsync`](https://www.npmjs.com/package/@animestudio/lipsync) | Lip sync from Rhubarb, TTS timestamps, text and audio |
+| [`@animestudio/import-svg`](https://www.npmjs.com/package/@animestudio/import-svg) | An SVG drawing → a character document |
+| [`@animestudio/react`](https://www.npmjs.com/package/@animestudio/react) | React components (`ToonScene`, `ToonFrame`) |
+| [`@animestudio/remotion`](https://www.npmjs.com/package/@animestudio/remotion) | Remotion compositions for scenes and sequences |
+| [`@animestudio/cli`](https://www.npmjs.com/package/@animestudio/cli) | The `toon` CLI (`npx @animestudio/cli --help`) |
+
+A first frame, in Node:
+
+```ts
+import { writeFileSync } from "node:fs";
+import { compileScene, evaluateScene, frameToSVG } from "@animestudio/core";
+import { cartoonCharacter } from "@animestudio/kit";
+
+const maya = cartoonCharacter({
+  name: "Maya", build: "woman", female: true, skin: "#a8704f",
+  hair: "puffs", hairColor: "#2a1b14", top: "jacket", topColor: "#ff6b5b",
+  bottom: "pants", bottomColor: "#2f3a5c", shoes: "sneakers", shoeColor: "#f4f1ea",
+});
+const scene = compileScene({
+  format: "toon-scene", version: 1, width: 1280, height: 720, fps: 30, duration: 3,
+  characters: { maya: "maya.toon.json" },
+  actors: [{ id: "maya", character: "maya", x: 640, y: 680 }],
+  script: [{ at: 0, actor: "maya", action: "play", clip: "wave" }],
+}, { characters: { maya } });
+writeFileSync("frame.svg", frameToSVG(evaluateScene(scene, 1.2)));   // Maya mid-wave
+```
+
+## Quick start (from source)
 
 ```bash
 pnpm install
