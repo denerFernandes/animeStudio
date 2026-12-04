@@ -252,9 +252,10 @@ export function curvePath(pts: P2[], step: number, closed: boolean): string {
     rdp(m, n, anchors);
   }
   if (anchors.length < (closed ? 3 : 2)) return closed ? smoothPath(p) : "";
-  // Tangent at a point: along the smoothed line; at a corner, one-sided.
+  // Tangent at a point (the way the line runs): along the smoothed line; at a corner, one-sided —
+  // the line leaving it (side 1) or the line coming in (side -1).
   const tangent = (i: number, side: -1 | 1): P2 => {
-    const j = corner[i] ? i + side : i + 1, k = corner[i] ? i : i - 1;
+    const j = corner[i] && side < 0 ? i : i + 1, k = corner[i] && side > 0 ? i : i - 1;
     const a = p[((closed ? (k + n) % n : clamp(k, 0, n - 1)))], b = p[((closed ? (j + n) % n : clamp(j, 0, n - 1)))];
     const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
     return [dx / l, dy / l];
@@ -267,7 +268,28 @@ export function curvePath(pts: P2[], step: number, closed: boolean): string {
     const chord = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const ta = tangent(i, 1), tb = tangent(j, -1);
     const k = chord / 3;
-    d += ` C${r2(a[0] + ta[0] * k)} ${r2(a[1] + ta[1] * k)} ${r2(b[0] - tb[0] * k)} ${r2(b[1] - tb[1] * k)} ${r2(b[0])} ${r2(b[1])}`;
+    let ca: P2 = [a[0] + ta[0] * k, a[1] + ta[1] * k], cb: P2 = [b[0] - tb[0] * k, b[1] - tb[1] * k];
+    if (chord > 1e-9) {
+      // The curve stays as close to the chord as the line it follows: a long, nearly straight run (a
+      // thin arm's side) whose end tangents already turn into the next bend would bow out of it.
+      const ux = (b[0] - a[0]) / chord, uy = (b[1] - a[1]) / chord;
+      const len = ((j - i) % n + n) % n;
+      let dev = 0;
+      for (let s = 1; s < len; s++) {
+        const q = p[(i + s) % n];
+        dev = Math.max(dev, Math.abs((q[0] - a[0]) * uy - (q[1] - a[1]) * ux));
+      }
+      const lim = dev * 1.4 + sp * 0.1;
+      const clampAt = (o: P2, c: P2): P2 => {
+        const along = (c[0] - o[0]) * ux + (c[1] - o[1]) * uy, off = (c[0] - o[0]) * uy - (c[1] - o[1]) * ux;
+        if (Math.abs(off) <= lim) return c;
+        const o2 = Math.sign(off) * lim;
+        return [o[0] + ux * along + uy * o2, o[1] + uy * along - ux * o2];
+      };
+      ca = clampAt(a, ca);
+      cb = clampAt(b, cb);
+    }
+    d += ` C${r2(ca[0])} ${r2(ca[1])} ${r2(cb[0])} ${r2(cb[1])} ${r2(b[0])} ${r2(b[1])}`;
   }
   return closed ? d + " Z" : d;
 }

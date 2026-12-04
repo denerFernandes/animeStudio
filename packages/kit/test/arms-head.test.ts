@@ -69,11 +69,11 @@ function arms(rig: Rig, pose: EvaluatedPose): { q3: number; qp: number }[] {
   });
 }
 
-for (const style of ["painted", "flat"] as const)
+for (const style of ["painted", "flat", "modern"] as const)
   describe(`arms and the head (${style})`, () => {
     for (const [build, look] of Object.entries(LOOKS))
       it(`${build}: every clip in every view keeps its arms out of the head, and a \`clear\` clip's off it in the picture`, () => {
-        const doc = cartoonCharacter(look, style === "flat" ? { style: "flat" } : {}) as never as { controls: { view: { poses: Record<string, unknown> } } };
+        const doc = cartoonCharacter(look, { style }) as never as { controls: { view: { poses: Record<string, unknown> } } };
         const rig = compileRig(doc as never);
         const views = Object.keys(doc.controls.view.poses);
         const bad3: string[] = [], badP: string[] = [];

@@ -11,6 +11,7 @@
     "@animestudio/core": "workspace:*",
     "@animestudio/lipsync": "workspace:*",
     "@animestudio/import-svg": "workspace:*",
+    "@animestudio/rigid": "workspace:*",
     "tsx": "^4.23.15"
   },
   "peerDependencies": {},

@@ -140,7 +140,7 @@ part shows one of these variants; `and: { part, variant }` adds a second conditi
 | `type` | Purpose | Fields |
 |---|---|---|
 | `rigid` | Art rigidly attached to a bone (cut-out style) | `bone`, `art`, `space` |
-| `switch` | Swappable variants (mouths, eyes, hands, views) | `bone`, `variants: {name → art}`, `default`, `space` |
+| `switch` | Swappable variants (mouths, eyes, hands, views) | `bone`, `variants: {name → art}`, `default`, `space`, `alt?` (`[{ when: { part, variant }, variants: {name → art} }]`: other drawings of some variants while another switch part shows one of `when.variant` — a hand drawn mirrored in the views it is seen from the other side; the first entry that holds and draws the current variant is used, the variant itself — what tracks, controls and holds set — does not change) |
 | `skinned` | Path whose points are deformed by several bones (bending limbs) | `path`, `bones`, `weights?`, `falloff`, style |
 | `hose` | Procedural "rubber hose" limb through a bone chain | `bones`, `width`, `cap`, `smooth`, style |
 | `hull` | A soft shape stretched over points of the skeleton: the rounded convex hull of circles (a skirt over the waist and the knees, a cape) | `points: [{ bone, at, r }]` (setup space), style |
@@ -175,7 +175,13 @@ frame the shapes are posed and seen from the view, ray cast on a grid of `step` 
 and composited per cell by depth: the nearest body wins and is outlined where it passes in front of
 another (a knee over its shin, a thigh over the other). A body is drawn as its `fill`, a `shade`
 (the side turned away from the light, upper left) and a `stroke` outline. A `seamless` body has no outline where it meets an occluder: cloth that carries on from the drawing
-under it (a dress's skirt coming out of the torso). A body without a `fill`
+under it (a dress's skirt coming out of the torso) — left out right at the occluder and where the edge
+faces it (the occluder within 10 rig units along the edge's outward normal: the drawing is a little
+larger than its occluder), kept where the edge runs alongside the occluder's edge (a trouser leg's
+side under the torso's). `join` (tags, e.g. the material's palette key) leaves out the outline where
+the body meets another body sharing a tag at nearly the same depth — a sleeve out of a shirt, a
+trouser leg out of the seat, one cloth with no seam; an occluder's `join` names the materials of the
+drawing it stands for. A body without a `fill`
 is an **occluder**: it hides the bodies behind it and draws nothing, so what was drawn before the
 solid shows through. Put the solid after a flat drawing of the torso with an occluder roughly inside
 it (a little smaller: a larger one would cut holes): the legs are drawn over the torso only where
@@ -444,7 +450,7 @@ Procedural, seeded, deterministic motion layered on top of everything else.
 
 | `type` | Fields |
 |---|---|
-| `blink` | `id`, `part` (switch), `open`, `closed`, `interval` (`[min, max]` s, `[2, 5]`), `duration` (0.15) |
+| `blink` | `id`, `part` (switch), `open`, `closed`, `interval` (`[min, max]` s, `[2, 5]`; both ≥ 0, max ≥ min), `duration` (0.15; > 0) |
 | `breathe` | `id`, `bone`, `amount` (squash ratio, 0.02), `period` (s, 3.5) |
 | `sway` | `id`, `bone`, `angle` (degrees, 2), `period` (s, 4) |
 
@@ -800,7 +806,9 @@ wherever the camera actually is at that moment — a move or `path` eases from t
 its target, a `follow` / `frame` blends in over `blend` and keeps tracking, and `follow: null` /
 `frame: null` holds the current pose. So switching between moves and rigs never jumps. Scene
 `tracks` on `camera.x/y/zoom/rotation` are the base before the first action. On top of the
-segments come `punch`, handheld drift, `shake` and `bounds`. All of it is deterministic.
+segments come `punch`, handheld drift, `shake` and `bounds`. All of it is deterministic. The zoom never
+goes below 0.001 (a `camera.zoom` track key of 0 is held there). A tweened `scale` may go from a
+number to `[sx, sy]` and back (the number is `[n, n]`).
 
 | Feature | How | Notes |
 |---|---|---|
@@ -808,7 +816,7 @@ segments come `punch`, handheld drift, `shake` and `bounds`. All of it is determ
 | Curved move | `path: [[x, y], …]`, `duration`, `ease` | Smooth curve from the current position through the points, constant speed along the curve |
 | Follow an actor | `follow: id`, `offset`, `lag` (0.3 s), `axes` (`x` \| `xy`), `deadZone` (`[w, h]` half size), `lookAhead` (s), `blend` (0.6 s), `zoom?`, `duration?` | Smoothing is baked (deterministic), a critically damped spring of time `lag`: the camera eases into a move and out of it, never jolting. The actor can move inside the dead zone without moving the camera; look-ahead frames the space it moves into. Lasts until the next camera action (or `duration`, then holds); `follow: null` holds |
 | Frame targets | `frame: [ids]`, `padding` (80), `minZoom`, `maxZoom`, `lag` (0.4 s), `blend`, `duration?`, `band?` (`[top, bottom]` scene y), `on?` (`body` \| `face`: the posed `face`/`head` anchors, for close-ups) | Position and zoom keep all targets in shot (smoothed by a critically damped spring of time `lag`, so a target turning around or a head bobbing on a run never makes the camera pop or shake), until the next camera action; `frame: null` holds. With `band` the vertical extent is fixed: targets are framed sideways only, so a jump or a flight never moves the camera up and down |
-| Punch-in | `punch: 0.15`, `duration` (0.4) | Quick zoom pulse with a springy settle (impacts, reactions). On a cut (`duration: 0`) or a rig (`follow`/`frame`) the punch settles over the default 0.4 s |
+| Punch-in | `punch: 0.15` (> −1), `duration` (0.4) | Quick zoom pulse with a springy settle (impacts, reactions). On a cut (`duration: 0`) or a rig (`follow`/`frame`) the punch settles over the default 0.4 s |
 | Handheld | `handheld: px` (scene camera or action) | Continuous organic drift (position + slight roll). A roll turns every depth by the same angle; screen-fixed items (parallax 0) stay upright |
 | Vertigo / dolly zoom | `dolly: value` | Scales depths relative to the subject plane (parallax 1): `> 0` pushes the background away while the subject keeps its size; screen-fixed items (parallax 0) are left alone; combine with a zoom-in for the classic effect |
 | Depth of field | `blur` (max px), `focus` (parallax depth or an actor/prop/layer id), `focusRange` (0.5) | Items blur by their depth distance from the focus; animate `focus` for a rack focus |

@@ -95,7 +95,7 @@ describe("1. hung props", () => {
 
   it("2.5D rig: a turn round keeps it in the same hand, hanging; the talking hand is the free one", () => {
     const look = { name: "kid", build: "kid", skin: "#f6d3b5", hair: "bowl", hairColor: "#5a3a22", top: "tee", topColor: "#2d8f4e", bottom: "shorts", bottomColor: "#3a62b0", shoes: "sneakers" } as const;
-    const doc = cartoonCharacter(look as never);
+    const doc = cartoonCharacter(look as never, { style: "painted" });
     const k = { ...kit, characters: { kid: doc }, cast: { kid: { name: "kid", scale: 1, rig: cartoonInfo(doc, look as never) } }, narrators: ["n"] } as unknown as Kit;
     const ls: Line[] = [{ i: 0, s: 0.3, e: 1, text: "…", speaker: "n" }, { i: 1, s: 1.6, e: 3.2, text: "hi there", speaker: "kid" }];
     const d = direct({ blocks: [{ id: "x", set: "room", from: 0, to: 2, cast: [{ id: "kid", at: "mid", facing: "right" }], props: [{ id: "lamp", kind: "lantern", heldBy: "kid" }], beats: [{ line: 0, offset: 0.4, do: "face", who: "kid", direction: "left" }] }] } as Staging, ls, k);

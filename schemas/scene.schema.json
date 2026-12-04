@@ -2504,8 +2504,9 @@
                 }
               },
               "punch": {
-                "description": "Punch-in zoom: quick zoom multiplier pulse (e.g. 0.15)",
-                "type": "number"
+                "description": "Punch-in zoom: quick zoom multiplier pulse (e.g. 0.15; above -1)",
+                "type": "number",
+                "exclusiveMinimum": -1
               },
               "handheld": {
                 "description": "Handheld drift amplitude in px (0 = locked off)",

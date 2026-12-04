@@ -383,6 +383,10 @@ const WALK_FORESHORTEN_MIN = 0.35;
  * actor's speed alone asks for when that is already faster (the legs never whirl; see the finalize step).
  */
 const WALK_RATE_MAX = 1.3;
+/** How long a 2.5D rig takes to turn round when a `walkTo` reverses its direction (through the front or back view). */
+const TURN_ROUND = 0.3;
+/** The most a `walkTo`'s view matching lengthens the drawn stride (the rest of what the cadence cap leaves). */
+const WALK_STRIDE_MAX = 1.8;
 
 /**
  * How long a 2.5D rig's view draws its steps (|sin yaw|, at least `WALK_FORESHORTEN_MIN`), given
@@ -773,10 +777,28 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
             { t: a.at + duration, v: to, ease: DECEL },
           );
         }
-        if (Math.abs(a.x - x0) > 1e-6) buffers.placement.flip.transition(a.at, a.x < x0, 0, "step");
+        if (Math.abs(a.x - x0) > 1e-6) {
+          const was = !!buffers.placement.flip.valueAt(a.at), now = a.x < x0;
+          const r3 = rig.rig3d, vb = r3 && "view" in rig.controls ? channelBuffer(a.actor, "controls.view") : undefined;
+          const cur = vb?.valueAt(a.at);
+          const view = typeof cur === "string" ? cur : cur && typeof cur === "object" && !Array.isArray(cur) ? (Object.entries(cur as Record<string, number>).sort((x, y) => y[1] - x[1])[0]?.[0] ?? "profile") : "profile";
+          if (was !== now && r3 && vb && view in r3.views && r3.views[view] > 1 && r3.views[view] < 179) {
+            // A 2.5D rig turning round to walk back turns through the drawn angles to the front (or
+            // the back, when it is turned away), mirrors there — where the drawing is symmetric — and
+            // turns on to the same angle the other way: no mirror flip of a three-quarter drawing.
+            const via = r3.views[view] > 90 ? "back" : "front";
+            const half = Math.min(TURN_ROUND, duration * 0.25) / 2;
+            if (via in r3.views) {
+              setPose(a.actor, "view", via, a.at, half, "sineIn");
+              buffers.placement.flip.transition(a.at + half, now, 0, "step");
+              setPose(a.actor, "view", view, a.at + half, half, "sineOut");
+            } else buffers.placement.flip.transition(a.at, now, 0, "step");
+          } else buffers.placement.flip.transition(a.at, now, 0, "step");
+        }
         const sc = buffers.placement.scale.valueAt(a.at);
         const actorScale = Math.abs(Array.isArray(sc) ? sc[0] : typeof sc === "number" ? sc : 1);
-        const speed = clip.stride > 0 ? v / ((clip.stride * actorScale) / clip.duration) : 1;
+        // (An actor at scale 0 — popping in — walks at the clip's own rate, not an infinite one.)
+        const speed = clip.stride > 0 && actorScale > 1e-6 ? v / ((clip.stride * actorScale) / clip.duration) : 1;
         const walk: ClipInstance = {
           clip: clipName,
           start: a.at,
@@ -1221,6 +1243,34 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
 
   function setPose(actorId: string, control: string, value: Value, at: number, duration: number, ease: Ease) {
     const buf = channelBuffer(actorId, `controls.${control}`);
+    // A 2.5D rig's view turning over a duration goes through the drawn angles in between, one after
+    // the other as the eased turn reaches half-way to each (a turn, not a cross-fade of two drawings
+    // whose heavier one would pop in at once).
+    const rig = rigCache.get(actorId);
+    const r3 = control === "view" ? rig?.rig3d : undefined;
+    if (r3 && rig && duration > 0 && typeof value === "string" && value in r3.views) {
+      const cur = buf.valueAt(at) ?? ("view" in rig.controls ? defaultChannelValue(rig, resolveChannel(rig, "controls.view")) : undefined);
+      // (No weights yet: the view drawn when nothing is set — the projection's `profile`.)
+      const from = (typeof cur === "string" ? cur : cur && typeof cur === "object" && !Array.isArray(cur) ? Object.entries(cur as Record<string, number>).sort((x, y) => y[1] - x[1])[0]?.[0] : undefined) ?? "profile";
+      if (from && from in r3.views && from !== value) {
+        const a = r3.views[from], b = r3.views[value];
+        const path = [[from, a] as const, ...Object.entries(r3.views).filter(([, d]) => (d - a) * (d - b) < 0).sort((x, y) => Math.abs(x[1] - a) - Math.abs(y[1] - a)), [value, b] as const];
+        const E = getEasing(ease);
+        // The time the eased turn reaches a fraction of the way.
+        const timeAt = (f: number) => {
+          let lo = 0, hi = 1;
+          for (let k = 0; k < 24; k++) {
+            const m = (lo + hi) / 2;
+            if (E(m) < f) lo = m;
+            else hi = m;
+          }
+          return at + hi * duration;
+        };
+        buf.transition(at, from, 0, "step", from);
+        for (let i = 1; i < path.length; i++) buf.push({ t: timeAt(((path[i - 1][1] + path[i][1]) / 2 - a) / (b - a)), v: path[i][0], ease: "step" });
+        return;
+      }
+    }
     const toWeights = (v: Value | undefined): Record<string, number> =>
       typeof v === "string" ? { [v]: 1 } : v && typeof v === "object" && !Array.isArray(v) ? v : {};
     // Weights on both sides so the poses cross-fade; it takes over a change under way like `set`.
@@ -1236,7 +1286,9 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
   // never under `WALK_FORESHORTEN_MIN` (walked across the picture facing the camera, the legs would
   // otherwise whirl). The rate it comes to is capped at `WALK_RATE_MAX` × the clip's natural rate
   // (or the rate the speed alone asks for, when faster): past that, a cadence reads as legs
-  // whirling, worse than the little slide the rest leaves.
+  // whirling. What the cap leaves is made up by longer steps (`ClipInstance.stride`, up to
+  // `WALK_STRIDE_MAX`): the feet reach further along the step, so the planted foot still keeps its
+  // place in the picture.
   for (const { actor, walk, from, to } of walksIn3d) {
     const r3 = rigCache.get(actor)!.rig3d!;
     // (Never keyed: the control's default value, as the pose evaluates it.)
@@ -1244,7 +1296,9 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
     const unkeyed = "view" in rig.controls ? defaultChannelValue(rig, resolveChannel(rig, "controls.view")) : undefined;
     let sum = 0;
     for (let k = 0; k <= 8; k++) sum += drawnStride(r3, view ? view.valueAt(from + ((to - from) * k) / 8) : unkeyed);
-    walk.speed = Math.min(walk.speed / (sum / 9), Math.max(WALK_RATE_MAX, walk.speed));
+    const need = walk.speed / (sum / 9), rate = Math.min(need, Math.max(WALK_RATE_MAX, walk.speed));
+    walk.speed = rate;
+    if (need / rate > 1.001) walk.stride = Math.min(WALK_STRIDE_MAX, need / rate);
   }
   for (const actor of actors) {
     const b = actorBuffers.get(actor.id)!;
@@ -1550,6 +1604,7 @@ export function cameraAt(scene: CompiledScene, t: number): CameraState {
   state.rotation = pose.rotation;
 
   for (const pu of scene.punches) state.zoom *= punchFactor(pu, t);
+  state.zoom = Math.max(ZOOM_MIN, state.zoom);
 
   const hh = handheldOffset(cameraTrack(scene, "handheld", t, 0), t);
   state.x += hh.x / state.zoom;
@@ -1568,7 +1623,9 @@ export function cameraAt(scene: CompiledScene, t: number): CameraState {
   return state;
 }
 
-const logLerp = (a: number, b: number, u: number) => Math.exp(lerp(Math.log(a), Math.log(b), u));
+/** Zoom never reaches 0 (a track or punch going there would divide by it). */
+const ZOOM_MIN = 1e-3;
+const logLerp = (a: number, b: number, u: number) => Math.exp(lerp(Math.log(Math.max(ZOOM_MIN, a)), Math.log(Math.max(ZOOM_MIN, b)), u));
 
 /**
  * Camera pose produced by segment `k` at time t (k = -1: the base tracks, given as `base`).

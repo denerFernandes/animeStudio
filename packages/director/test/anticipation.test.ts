@@ -133,7 +133,7 @@ describe("anticipation and settle", () => {
 
     // A 2.5D rig: every arm move is an arc (or into a contact: sitting) — unchanged.
     const look = { name: "kid", build: "kid", skin: "#f6d3b5", hair: "bowl", hairColor: "#5a3a22", top: "tee", topColor: "#2d8f4e", bottom: "shorts", bottomColor: "#3a62b0", shoes: "sneakers" } as const;
-    const doc = cartoonCharacter(look as never);
+    const doc = cartoonCharacter(look as never, { style: "painted" });
     const k3 = { ...kit, characters: { ...kit.characters, kid: doc }, cast: { ...kit.cast, kid: { name: "kid", scale: 1, rig: cartoonInfo(doc, look as never) } }, props: { cig: { art: () => `<rect width="60" height="6"/>`, radius: 30, points: { tip: [-4, 1], end: [54, 0] } } } } as unknown as Kit;
     const s3 = (anticipation: number) => ({ animation: { anticipation }, blocks: [{ id: "x", set: "room", from: 0, to: 5, cast: [{ id: "kid", at: "mid" }], props: [{ id: "c", kind: "cig", heldBy: "kid" }],
       beats: [{ line: 0, do: "sit", who: "kid", on: "ground" }, { line: 0, offset: 0.4, do: "use", who: "kid", prop: "c", at: { tip: "mouth", end: 22 }, hands: false }, { line: 1, do: "take", who: "kid", prop: "c" }, { line: 1, offset: 0.8, do: "hold", who: "kid", prop: "c", until: { line: 2 } }] }] }) as unknown as Staging;

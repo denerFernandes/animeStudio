@@ -146,6 +146,9 @@ importers:
       '@animestudio/lipsync':
         specifier: workspace:*
         version: link:../lipsync
+      '@animestudio/rigid':
+        specifier: workspace:*
+        version: link:../rigid
       tsx:
         specifier: ^4.23.15
         version: 4.23.15

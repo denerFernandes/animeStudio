@@ -9,7 +9,7 @@ import { type SceneDoc, type ToonDoc, anchorPosition, compileScene, evaluateScen
 
 const kit = await import("../../kit/src");
 const look = { name: "bia", build: "woman", female: true, skin: "#a8704f", hair: "puffs", hairColor: "#2a1b14", top: "tank", topColor: "#e2584a", bottom: "pants", bottomColor: "#3b3f5c", shoes: "sneakers" } as const;
-const doc: ToonDoc = kit.cartoonCharacter(look as never);
+const doc: ToonDoc = kit.cartoonCharacter(look as never, { style: "painted" });
 
 const FRONT = `<rect id="screen" x="-20" y="-110" width="40" height="120" fill="#9fd0f0"/>`;
 const BACK = `<rect id="case" x="-20" y="-110" width="40" height="120" fill="#e2584a"/>`;

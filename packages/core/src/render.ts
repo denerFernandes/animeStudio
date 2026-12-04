@@ -76,7 +76,14 @@ function renderPart(rig: Rig, pose: EvaluatedPose, part: RigPart, keyPrefix: str
       return { kind: "markup", key, transform: partMatrix(rig, world, part.bone, part.space), opacity: op, markup: part.markup };
     case "switch": {
       const variant = currentVariant(rig, s, part.index)!;
-      const markup = part.variants[variant] ?? "";
+      let markup = part.variants[variant] ?? "";
+      for (const a of part.alt ?? []) {
+        if (!(variant in a.variants)) continue;
+        const v = currentVariant(rig, s, a.part);
+        if (v === undefined || !a.when.includes(v)) continue;
+        markup = a.variants[variant];
+        break;
+      }
       if (!markup) return null;
       return { kind: "markup", key, transform: partMatrix(rig, world, part.bone, part.space), opacity: op, markup };
     }

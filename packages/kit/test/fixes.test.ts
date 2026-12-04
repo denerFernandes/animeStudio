@@ -34,7 +34,7 @@ function lookDelta(doc: ToonDoc, point: [number, number] | ((pivot: [number, num
 
 describe("A2: the look control follows its target", () => {
   const ana = humanCharacter(human);
-  const doc = cartoonCharacter(kid);
+  const doc = cartoonCharacter(kid, { style: "painted" });
   it("derives `forward` from the head bone's rest direction (facing +x)", () => {
     for (const d of [ana, doc]) {
       const h = bone(d, "head");
@@ -89,7 +89,7 @@ describe("A5: only the views a spec draws exist", () => {
 describe("M9: the near ear is drawn over the head in three-quarter views", () => {
   it("earsFront is a drawing in the turned views of several looks, with no NaN anywhere", () => {
     for (const look of looks) {
-      const doc = cartoonCharacter(look);
+      const doc = cartoonCharacter(look, { style: "painted" });
       const art = doc.art as Record<string, string>;
       for (const s of ["U", "V", "W", "S"]) expect(art[`earsFront${s}`], `${look.name} earsFront${s}`).toMatch(/<path/);
       for (const [k, v] of Object.entries(art)) expect(v, `${look.name} art ${k}`).not.toContain("NaN");
@@ -128,7 +128,7 @@ describe("M11: tones never leave an undefined colour", () => {
 });
 
 describe("B17/B18: details that stay on the wearer's side", () => {
-  const doc = cartoonCharacter(kid);
+  const doc = cartoonCharacter(kid, { style: "painted" });
   it("a boutonniere is an asymmetric detail: the torso gets its mirrored drawing", () => {
     expect(validateToon(doc).ok).toBe(true);
     const torso = part(doc, "torso")!;
@@ -151,9 +151,9 @@ describe("B17/B18: details that stay on the wearer's side", () => {
     expect(left).toContain("watchB");
     expect(left).not.toContain("watchF");
     // A watch alone (no mirrored drawings) still gets the side control.
-    const plain = cartoonCharacter({ ...kid, name: "plain", top: "tee", boutonniere: undefined });
+    const plain = cartoonCharacter({ ...kid, name: "plain", top: "tee", boutonniere: undefined }, { style: "painted" });
     expect((plain.controls as Doc).side).toBeDefined();
-    expect((cartoonCharacter({ ...kid, name: "none", top: "tee", boutonniere: undefined, watch: undefined }).controls as Doc).side).toBeUndefined();
+    expect((cartoonCharacter({ ...kid, name: "none", top: "tee", boutonniere: undefined, watch: undefined }, { style: "painted" }).controls as Doc).side).toBeUndefined();
   });
 });
 
@@ -170,7 +170,7 @@ describe("B19: head points follow the head's pitch correction", () => {
   };
   it("top, the head and face anchors and the ponytail's pivot are where the drawn head puts them, at pitch 0 and 18", () => {
     for (const pitch of [0, 18]) {
-      const doc = cartoonCharacter(kid, { pitch });
+      const doc = cartoonCharacter(kid, { style: "painted", pitch });
       const e = expected(doc, pitch);
       const a = doc.anchors as Record<string, { at: [number, number] }>;
       expect(a.top.at[0]).toBeCloseTo(e.top[0], 1);
@@ -184,11 +184,11 @@ describe("B19: head points follow the head's pitch correction", () => {
       expect(tail.from[1]).toBeCloseTo(e.tail[1], 1);
     }
     // At pitch 18 the head sits lower on the screen than at 0 (nearly level, put back on the neck).
-    const e0 = expected(cartoonCharacter(kid), 0), e18 = expected(cartoonCharacter(kid, { pitch: 18 }), 18);
+    const e0 = expected(cartoonCharacter(kid, { style: "painted" }), 0), e18 = expected(cartoonCharacter(kid, { style: "painted", pitch: 18 }), 18);
     expect(e18.top[1] - e0.top[1]).toBeGreaterThan(10);
   });
   it("cartoonInfo measures the height of the head as drawn at the pitch", () => {
-    const d0 = cartoonCharacter(kid), d18 = cartoonCharacter(kid, { pitch: 18 });
+    const d0 = cartoonCharacter(kid, { style: "painted" }), d18 = cartoonCharacter(kid, { style: "painted", pitch: 18 });
     const h0 = cartoonInfo(d0, kid).height, h18 = cartoonInfo(d18, kid, { pitch: 18 }).height;
     const shift = expected(d18, 18).top[1] - expected(d0, 0).top[1];
     expect(h18).toBeLessThan(h0);
@@ -223,6 +223,6 @@ describe("B21/B22/B23: the human's front mouth, colours and dead code", () => {
   });
   it("walkInPlace is gone; the builders stay valid", () => {
     expect((kit as Record<string, unknown>).walkInPlace).toBeUndefined();
-    expect(validateToon(cartoonCharacter({ ...kid, name: "cap", hat: "capBack", top: "overalls", watch: undefined, boutonniere: undefined })).ok).toBe(true);
+    expect(validateToon(cartoonCharacter({ ...kid, name: "cap", hat: "capBack", top: "overalls", watch: undefined, boutonniere: undefined }, { style: "painted" })).ok).toBe(true);
   });
 });

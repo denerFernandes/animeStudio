@@ -164,7 +164,7 @@ toon describe examples/characters/pip.toon.json      # what can be animated — 
 toon lipsync line.wav --text "Hello there!" -o line.cues.json
 toon lipsync fala.wav --lang pt -o fala.cues.json   # Rhubarb phonetic recognizer
 toon import-svg drawing.svg --name hero -o hero.toon.json
-toon render examples/scenes/hello.scene.json --time 3 -o frame.svg
+toon render examples/scenes/hello.scene.json --time 3 -o frame.svg   # rigid bodies simulated, like a video render
 toon schema --out schemas
 toon debug my.sequence.json                         # library-side diagnostics (refs, ids, pops…)
 toon doctor out/video.mp4 my.sequence.json          # flickers / unpainted nodes in a render

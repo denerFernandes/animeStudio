@@ -15,6 +15,7 @@ import {
   validateSequence,
   validateToon,
 } from "@animestudio/core";
+import { prepareScene } from "@animestudio/rigid";
 import { importSvg } from "@animestudio/import-svg";
 import { type LipsyncEngine, lipsyncFile } from "@animestudio/lipsync/node";
 import { describeCharacter } from "./describe";
@@ -36,6 +37,16 @@ Usage:
   toon doctor <video.mp4> <scene|sequence> [--json]           Find flickers / unpainted nodes in a render
   toon --help | -h                                    This text
 `;
+
+/** A time argument as a number (a typo is an error, not a NaN frame). */
+function num(v: string, flag: string): number {
+  const n = Number(v);
+  if (!Number.isFinite(n)) {
+    console.error(`${flag}: not a number: ${v}`);
+    process.exit(1);
+  }
+  return n;
+}
 
 function out(path: string | undefined, content: string) {
   if (path) {
@@ -132,16 +143,16 @@ async function main() {
     }
     case "render": {
       const doc = readJson(positionals[0]) as { format?: string };
-      const t = Number(values.time ?? 0);
+      const t = num(values.time ?? "0", "--time");
       const scene =
         doc.format === "toon-scene"
-          ? compileScene(doc as SceneDoc, loadSceneAssets(positionals[0], doc as SceneDoc))
+          ? await prepareScene(doc as SceneDoc, loadSceneAssets(positionals[0], doc as SceneDoc))
           : previewScene(doc as ToonDoc, { clip: values.clip });
       out(values.out, frameToSVG(evaluateScene(scene, t)));
       return;
     }
     case "debug": {
-      const issues = debugDocument(positionals[0], values.from ? Number(values.from) : 0, values.to ? Number(values.to) : undefined);
+      const issues = await debugDocument(positionals[0], values.from ? num(values.from, "--from") : 0, values.to ? num(values.to, "--to") : undefined);
       if (values.json) out(values.out, JSON.stringify(issues, null, 2));
       else {
         // Group identical findings across frames into ranges.

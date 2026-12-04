@@ -210,8 +210,10 @@ Lessons from converting a 66-shot storyboard into an episode:
   A character in a `skirt` or `longSkirt` runs in it (shorter steps, less knee and heel, a long
   skirt a quick shuffle): don't expect a sprinter's stride from them. In a plain scene, `walkTo`
   already plays a 2.5D rig's legs faster in a three-quarter view so the planted feet stay put (up to
-  1.3× the clip's natural rate: past that the feet slide a little rather than whirl); a run reads
-  best side-on (`q64`, `side`).
+  1.3× the clip's natural rate; past that the steps get longer — `ClipInstance.stride`, up to 1.8× —
+  rather than the legs whirling); a run reads best side-on (`q64`, `side`). A walk that reverses
+  turns through the front view (back when walking away) instead of flipping in one frame, and a
+  `view` change with a duration steps through the in-between angles.
 - 2.5D rigs (`rig3d`): limbs that can point at the camera (a seated lap, feet) read
   only as volumes. Flat hoses and hulls turned towards the camera become shapeless blobs, however
   they are tuned: make them a `solid` part (cones on the 3D bones, cel shaded, composited by depth)

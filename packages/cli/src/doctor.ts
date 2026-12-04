@@ -7,7 +7,6 @@ import {
   type SceneDoc,
   type SequenceDoc,
   DEBUG_STRIP,
-  compileScene,
   compileSequence,
   diagnoseFrames,
   evaluateScene,
@@ -15,6 +14,7 @@ import {
   findFlickers,
   readDebugStrip,
 } from "@animestudio/core";
+import { prepareScene } from "@animestudio/rigid";
 import { loadSceneAssets, readJson } from "./load";
 
 /** A scene or sequence loaded from disk, evaluable per frame. */
@@ -26,29 +26,32 @@ export interface Evaluable {
   frameAt(index: number): RenderFrame;
 }
 
-export function loadEvaluable(path: string): Evaluable {
+/** Rigid bodies are simulated (`prepareScene`), as a render would. */
+export async function loadEvaluable(path: string): Promise<Evaluable> {
   const doc = readJson(path) as { format?: string };
   if (doc.format === "toon-sequence") {
     const seqDoc = doc as SequenceDoc;
     const base = dirname(resolve(path));
     const scenes = Object.fromEntries(
-      Object.entries(seqDoc.scenes).map(([id, rel]) => {
-        const scenePath = resolve(base, rel);
-        const sceneDoc = readJson(scenePath) as SceneDoc;
-        return [id, { doc: sceneDoc, assets: loadSceneAssets(scenePath, sceneDoc) }];
-      }),
+      await Promise.all(
+        Object.entries(seqDoc.scenes).map(async ([id, rel]) => {
+          const scenePath = resolve(base, rel);
+          const sceneDoc = readJson(scenePath) as SceneDoc;
+          return [id, await prepareScene(sceneDoc, loadSceneAssets(scenePath, sceneDoc))] as const;
+        }),
+      ),
     );
     const seq = compileSequence(seqDoc, { scenes });
     return { fps: seq.fps, width: seq.width, height: seq.height, duration: seq.duration, frameAt: (i) => evaluateSequence(seq, i / seq.fps) };
   }
   const sceneDoc = doc as SceneDoc;
-  const scene = compileScene(sceneDoc, loadSceneAssets(path, sceneDoc));
+  const scene = await prepareScene(sceneDoc, loadSceneAssets(path, sceneDoc));
   return { fps: scene.fps, width: scene.width, height: scene.height, duration: scene.duration, frameAt: (i) => evaluateScene(scene, i / scene.fps) };
 }
 
 /** Library-side diagnostics over a frame range. */
-export function debugDocument(path: string, from = 0, to?: number): Diagnostic[] {
-  const ev = loadEvaluable(path);
+export async function debugDocument(path: string, from = 0, to?: number): Promise<Diagnostic[]> {
+  const ev = await loadEvaluable(path);
   const first = Math.round(from * ev.fps);
   // `duration × fps` can land a hair above a whole number (2.2 × 25 = 55.00…01): no extra frame for it.
   const last = Math.min(Math.ceil(ev.duration * ev.fps - 1e-6) - 1, to !== undefined ? Math.round(to * ev.fps) : Infinity);
@@ -102,7 +105,7 @@ export interface DoctorReport {
  * browser did not paint.
  */
 export async function doctor(video: string, docPath: string): Promise<DoctorReport> {
-  const ev = loadEvaluable(docPath);
+  const ev = await loadEvaluable(docPath);
   const [vw, vh] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", video])
     .toString()
     .trim()

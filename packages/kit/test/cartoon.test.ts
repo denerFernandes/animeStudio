@@ -33,7 +33,7 @@ describe("volumes", () => {
 });
 
 describe("sitcom characters", () => {
-  const doc = cartoonCharacter(kid);
+  const doc = cartoonCharacter(kid, { style: "painted" });
   it("build valid rigs with every drawn angle as a view, in turning order", () => {
     const v = validateToon(doc);
     expect(v.ok).toBe(true);
@@ -58,7 +58,7 @@ describe("sitcom characters", () => {
     expect(info.legLength!.F).toBeGreaterThan(150);
   });
   it("poses in 3D: a seated pose reads from every angle, the legs are a solid", () => {
-    const lady = cartoonCharacter({ ...kid, name: "lady", bottom: "skirt" }, { pitch: 18 });
+    const lady = cartoonCharacter({ ...kid, name: "lady", bottom: "skirt" }, { style: "painted", pitch: 18 });
     const rig = compileRig(lady);
     const seated = (view: string) => {
       const tr = (ch: string, v: unknown) => ({ channel: ch, ref: resolveChannel(rig, ch), track: makeTrack([{ t: 0, v: v as never }]) });
@@ -109,20 +109,20 @@ describe("anatomy", () => {
   });
   it("the mouth never touches the nose, in any expression, from any angle", { timeout: 120000 }, () => {
     for (const look of [kid, { ...kid, build: "woman", female: true, lipstick: "#c2334a", nose: "round" }, { ...kid, build: "man", nose: "long", moustache: true }, { ...kid, build: "elder", nose: "wide", jaw: "square" }] as CartoonLook[]) {
-      const issues = (cartoonCharacter(look).meta as { anatomyIssues: { rule: string; message: string }[] }).anatomyIssues;
+      const issues = (cartoonCharacter(look, { style: "painted" }).meta as { anatomyIssues: { rule: string; message: string }[] }).anatomyIssues;
       expect(issues.filter((i) => i.rule === "mouth-nose-view").map((i) => i.message), look.build).toEqual([]);
     }
   });
   it("travels with the character, can be edited, and is checked", () => {
     const a = cartoonAnatomy(kid);
-    expect((cartoonCharacter(kid).meta as { anatomy: unknown }).anatomy).toEqual(a);
+    expect((cartoonCharacter(kid, { style: "painted" }).meta as { anatomy: unknown }).anatomy).toEqual(a);
     // A mouth moved onto the nose is refused, with the rule that says why.
     const bad = { ...a, face: { ...a.face, mouthY: 0.45 } };
     expect(checkAnatomy(bad).map((i) => i.rule)).toContain("mouth-nose");
-    expect(() => cartoonCharacter(kid, { anatomy: bad })).toThrow(/mouth-nose/);
+    expect(() => cartoonCharacter(kid, { style: "painted", anatomy: bad })).toThrow(/mouth-nose/);
     // Longer legs: a taller rig.
     const tall = { ...a, body: { ...a.body, hip: a.body.hip * 1.2 } };
-    expect(cartoonInfo(cartoonCharacter(kid, { anatomy: tall }), kid, { anatomy: tall }).height).toBeGreaterThan(cartoonInfo(cartoonCharacter(kid), kid).height + 20);
+    expect(cartoonInfo(cartoonCharacter(kid, { style: "painted", anatomy: tall }), kid, { anatomy: tall }).height).toBeGreaterThan(cartoonInfo(cartoonCharacter(kid, { style: "painted" }), kid).height + 20);
   });
 });
 
@@ -149,7 +149,7 @@ describe("hand-drawn timing", () => {
 describe("flat style", () => {
   const look: CartoonLook = { name: "flat", build: "kid", skin: "#f6d3b5", hair: "bowl", hairColor: "#5a3a22", top: "tee", topColor: "#2d8f4e", bottom: "shorts", bottomColor: "#3a62b0", shoes: "sneakers" } as CartoonLook;
   const flat = cartoonCharacter(look, { style: "flat" } as never) as unknown as { palette: Record<string, string>; art: Record<string, string>; parts: { id: string; type: string; default?: string; bodies?: { fill?: string; shade?: string; strokeWidth: number; shapes: { r?: [number, number] }[] }[] }[] };
-  const painted = cartoonCharacter(look) as unknown as typeof flat;
+  const painted = cartoonCharacter(look, { style: "painted" }) as unknown as typeof flat;
   it("inks every line in one ink and one weight, with no cel shadow", () => {
     expect(new Set(Object.entries(flat.palette).filter(([k]) => k.endsWith("Line") || k === "ink").map(([, v]) => v))).toEqual(new Set(["#1b1b1b"]));
     const widths = new Set<string>();
@@ -174,7 +174,7 @@ describe("flat style design", () => {
   const look: CartoonLook = { name: "flatkid", build: "kid", skin: "#f6d3b5", hair: "bowl", hairColor: "#5a3a22", top: "tee", topColor: "#2d8f4e", bottom: "shorts", bottomColor: "#3a62b0", shoes: "sneakers" } as CartoonLook;
   type Doc = { meta: { anatomy: ReturnType<typeof cartoonAnatomy> }; art: Record<string, string>; rig3d: { bones: Record<string, { from: [number, number, number]; to: [number, number, number] }> } };
   const flat = cartoonCharacter(look, { style: "flat" } as never) as unknown as Doc;
-  const plain = cartoonCharacter(look) as unknown as Doc;
+  const plain = cartoonCharacter(look, { style: "painted" }) as unknown as Doc;
   it("wide eyes closer together with dot pupils and no glint; a bigger head on a thinner neck", () => {
     const f = flat.meta.anatomy.face, p = plain.meta.anatomy.face;
     expect(f.eye[0]).toBeGreaterThan(p.eye[0] * 1.2);
@@ -191,5 +191,25 @@ describe("flat style design", () => {
     const b = (d: Doc, id: string) => d.rig3d.bones[id];
     expect(b(flat, "armF2").from[2]).toBeLessThan(b(plain, "armF2").from[2] - 4);
     expect(b(flat, "armF2").to[2]).toBeGreaterThan(b(plain, "armF2").to[2] + 6);
+  });
+});
+
+describe("modern style: hands by view, hats on hair", () => {
+  const look = { name: "T", build: "man", skin: "#e9b48f", hair: "sidePart", hairColor: "#333333", top: "tee", topColor: "#3b4a6b", bottom: "pants", bottomColor: "#2a2f3a", shoes: "sneakers", shoeColor: "#ffffff" } as const;
+  it("draws the far hand mirrored from the front and the near hand from behind (thumbs towards the body)", () => {
+    const d = cartoonCharacter({ ...look }) as unknown as { parts: { id: string; alt?: { when: { part: string; variant: string[] }; variants: Record<string, string> }[] }[]; art: Record<string, string> };
+    const alt = (id: string) => d.parts.find((p) => p.id === id)!.alt![0];
+    expect(alt("handB").when).toEqual({ part: "view", variant: ["front", "half", "q24"] });
+    expect(alt("handF").when).toEqual({ part: "view", variant: ["q158", "back"] });
+    // (A holding hand keeps its grip's drawing.)
+    expect(Object.keys(alt("handB").variants).sort()).toEqual(["fist", "open", "point"]);
+    expect(d.art.handB_openM).toContain("scale(1 -1)");
+    expect(d.art.handB_open).not.toContain("scale(1 -1)");
+    compileRig(d as never);
+  });
+  it("keeps the painted style's hands as they were (no mirrored drawings)", () => {
+    const d = cartoonCharacter({ ...look }, { style: "painted" }) as unknown as { parts: { id: string; alt?: unknown }[]; art: Record<string, string> };
+    expect(d.parts.find((p) => p.id === "handB")!.alt).toBeUndefined();
+    expect(d.art.handB_openM).toBeUndefined();
   });
 });

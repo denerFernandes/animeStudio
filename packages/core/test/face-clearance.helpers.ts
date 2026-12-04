@@ -17,7 +17,7 @@ export async function cartoonDocs(): Promise<Record<"tito" | "kid", ToonDoc>> {
     name: "kid", build: "kid", skin: "#f6d3b5", hair: "ponytail", hairColor: "#5a3a22", accent: "#ff4fa0",
     top: "shirt", topColor: "#ffffff", pattern: "pinstripes", pocketItem: { color: "#ffffff" }, earItem: "cigarette",
     bottom: "bermuda", bottomColor: "#3a62b0", shoes: "sneakers", glasses: "sun", hat: "capBack", tie: "#a8202f",
-  } as never);
+  } as never, { style: "painted" });
   return { tito, kid };
 }
 

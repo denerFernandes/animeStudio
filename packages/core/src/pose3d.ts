@@ -252,6 +252,9 @@ const FACE_SHELL = 0.982;
  * turn carried from the frame before (`faceFrom`, a scene's bake: the frame's `face`), then kept out
  * of the head in 3D again.
  */
+/** The last fraction of a leg's length over which its side-plane IK eases to full reach (soft IK). */
+const SOFT_IK = 0.012;
+
 export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat[], ikTargets: Record<string, IkHold> | undefined, ikOffset?: Record<string, Vec2>, faceExempt?: number[], faceFrom?: FaceCarry): Rig3dFrame {
   // The view control holds a name or (while blending) weights per name: the heaviest wins.
   const vc = s.controls.view as unknown;
@@ -273,7 +276,11 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     // (a crouch, the bob of a walk: `bones.hips.y`) does not carry the planted foot with it.
     const hipDy = world[a][5] - rig.bones[a].setupWorld[5];
     const tz = end[2] - A.from[2] + s.ikX[c], ty = end[1] - A.from[1] + s.ikY[c] + (ikOffset?.[k.id]?.[1] ?? 0) - hipDy;
-    const d = clamp(Math.hypot(tz, ty), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3);
+    // Soft IK: near full reach the foot eases out to it (the reach approaches the leg's length
+    // exponentially over the last `SOFT_IK` of it) instead of the knee snapping straight the frame
+    // the target comes within reach — a planted leg straightening in a walk no longer pops.
+    const raw = Math.hypot(tz, ty), L = l1 + l2, soft = L * SOFT_IK, da = L - soft;
+    const d = clamp(raw > da ? da + soft * (1 - Math.exp(-(raw - da) / soft)) : raw, Math.abs(l1 - l2) + 1e-3, L - 1e-3);
     const base = Math.atan2(ty, tz);
     const cosA = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
     // The knee bends forward (towards +z) with the chain's `bend`, or the other way when the
@@ -281,7 +288,7 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     const bend = s.ikBend[c] < 0 ? -k.bend : k.bend;
     const thigh = base - bend * Math.acos(cosA);
     const knee: [number, number] = [Math.cos(thigh) * l1, Math.sin(thigh) * l1];
-    const shin = Math.atan2(ty - knee[1], tz - knee[0]);
+    const shin = Math.atan2(Math.sin(base) * d - knee[1], Math.cos(base) * d - knee[0]);
     const restThigh = Math.atan2(B.from[1] - A.from[1], B.from[2] - A.from[2]), restShin = Math.atan2(end[1] - B.from[1], end[2] - B.from[2]);
     const m = clamp(s.ikMix[c], 0, 1);
     // In the side plane a rotation + swings the limb backwards: the plane angle grows with it.

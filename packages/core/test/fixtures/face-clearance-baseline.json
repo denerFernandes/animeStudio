@@ -1,7 +1,7 @@
 {
  "note": "Captured from the committed code (e6cf558) before the 3D reaches and the face clearance: the face-touching gestures' hands (2D joints of handF / handB) and a hash of the 3D bones' matrices over a walk cycle. Updated for the torso clearance (a far arm hanging along the torso's outline swings clear of it): the far hands (handB) where they hang, and the walk (continuous squeeze towards the nearer edge).",
  "tito": {
-  "walk": "db1dcd7f:64",
+  "walk": "9a04c677:64",
   "gestures": {
    "facepalm/profile/0/handF": [
     -19.72,
@@ -1286,7 +1286,7 @@
   }
  },
  "kid": {
-  "walk": "8f6e057d:64",
+  "walk": "d1748944:64",
   "gestures": {
    "facepalm/profile/0/handF": [
     -20.998,

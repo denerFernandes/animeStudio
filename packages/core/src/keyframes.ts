@@ -122,6 +122,9 @@ export function interpolateValue(a: Value, b: Value, t: number): Value {
   if (typeof a === "number" && typeof b === "number") return lerp(a, b, t);
   if (typeof a === "string" && typeof b === "string" && HEX.test(a) && HEX.test(b)) return t >= 1 ? b : mixColor(a, b, t);
   if (isVec2(a) && isVec2(b)) return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+  // A uniform scale and a per-axis one tween too (the number is [n, n]).
+  if (typeof a === "number" && isVec2(b)) return [lerp(a, b[0], t), lerp(a, b[1], t)];
+  if (isVec2(a) && typeof b === "number") return [lerp(a[0], b, t), lerp(a[1], b, t)];
   if (isRecord(a) && isRecord(b)) {
     const out: Record<string, number> = {};
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {

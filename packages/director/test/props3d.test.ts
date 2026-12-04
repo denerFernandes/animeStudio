@@ -6,7 +6,7 @@ import { type Kit, type Line, type Staging, check, direct } from "../src";
 // A kid sitting on the floor with a candy cigarette on the lips: takes it out, holds it while
 // talking, puts it back.
 const look = { name: "kid", build: "kid", skin: "#f6d3b5", hair: "bowl", hairColor: "#5a3a22", top: "tee", topColor: "#2d8f4e", bottom: "shorts", bottomColor: "#3a62b0", shoes: "sneakers" } as const;
-const doc = cartoonCharacter(look as never);
+const doc = cartoonCharacter(look as never, { style: "painted" });
 const kit = {
   characters: { kid: doc }, cast: { kid: { name: "kid", scale: 1, rig: cartoonInfo(doc, look as never) } },
   sets: { s: { layers: () => [], ground: { near: 900 }, marks: { a: { x: 960 } }, bounds: [0, 0, 1920, 1080] } },
@@ -183,7 +183,7 @@ describe("albums", () => {
 describe("carried", () => {
   it("one lifted into someone's arms is carried, not walking backwards", () => {
     const babyLook = { ...look, name: "baby", build: "baby" } as const;
-    const bdoc = cartoonCharacter(babyLook as never);
+    const bdoc = cartoonCharacter(babyLook as never, { style: "painted" });
     const k = { ...kit, characters: { ...kit.characters, baby: bdoc }, cast: { ...kit.cast, baby: { name: "baby", scale: 1, rig: cartoonInfo(bdoc, babyLook as never) } },
       sets: { s: { ...(kit.sets as Record<string, object>).s, marks: { a: { x: 960 }, b: { x: 1200 } } } } } as unknown as Kit;
     const s = { blocks: [{ id: "x", set: "s", from: 0, to: 2, cast: [{ id: "kid", at: "a" }, { id: "baby", at: "b", facing: "right" }], beats: [{ line: 1, do: "cradle", who: "kid", target: "baby" }] }] } as unknown as Staging;

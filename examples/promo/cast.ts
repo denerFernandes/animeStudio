@@ -12,7 +12,7 @@ export const LOOKS: Record<string, CartoonLook> = {
     bottom: "shorts", bottomColor: "#2ec4b6", shoes: "sneakers", shoeColor: "#e2584a", socks: "#ffffff", freckles: true, nose: "button",
   },
   otto: {
-    name: "Otto", build: "big", heavy: 0.5, skin: "#e9b48f", hair: "receding", hairColor: "#4a3426", top: "overalls", topColor: "#4f6fa8",
+    name: "Otto", build: "big", heavy: 0.5, skin: "#e9b48f", hair: "receding", hairColor: "#4a3426", top: "overalls", topColor: "#d9544d",
     top2: "#f6efe0", bottom: "pants", bottomColor: "#4f6fa8", shoes: "dress", shoeColor: "#3b2a24", moustache: true, nose: "round", jaw: "square",
   },
   nell: {

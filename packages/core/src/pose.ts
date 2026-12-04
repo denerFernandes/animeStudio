@@ -192,6 +192,24 @@ export interface ClipInstance {
   layer: number;
   blend: BlendMode;
   weight: number;
+  /**
+   * Stride scale (default 1): the clip's foot IK targets along the step (`ik.<chain>.x`) are drawn
+   * this many times as far from the middle of their travel. A `walkTo` of a 2.5D rig seen at an
+   * angle sets it so a planted foot keeps its place in the picture without the legs whirling.
+   */
+  stride?: number;
+}
+
+/** The middle of a track's values (where a stride scale is taken about), cached per track. */
+const centres = new WeakMap<object, number>();
+function trackCentre(track: { v: unknown }[]): number {
+  let c = centres.get(track);
+  if (c === undefined) {
+    const vs = track.map((k) => k.v).filter((v): v is number => typeof v === "number");
+    c = vs.length ? (Math.min(...vs) + Math.max(...vs)) / 2 : 0;
+    centres.set(track, c);
+  }
+  return c;
 }
 
 const smooth = getEasing("sineInOut");
@@ -338,9 +356,10 @@ function solveFabrik(rig: Rig, s: PoseState, world: Mat[], chain: number[], targ
 export function isBlinking(seed: number, interval: [number, number], duration: number, t: number): boolean {
   const rand = seededRandom(seed);
   let at = lerp(interval[0], interval[1], rand()) * 0.5;
+  // (Each step at least a millisecond: a zero or negative interval never stalls the loop.)
   while (at <= t) {
     if (t < at + duration) return true;
-    at += duration + lerp(interval[0], interval[1], rand());
+    at += Math.max(1e-3, duration + lerp(interval[0], interval[1], rand()));
   }
   return false;
 }
@@ -425,7 +444,15 @@ export function evaluatePose(
   for (const { inst, w } of active) {
     const clip = rig.clips[inst.clip];
     const lt = clipLocalTime(inst, clip.duration, t);
-    for (const tr of clip.tracks) applyChannel(s, tr.ref, sampleTrack(tr.track, lt), w, inst.blend);
+    const k = inst.stride ?? 1;
+    for (const tr of clip.tracks) {
+      let v = sampleTrack(tr.track, lt);
+      if (k !== 1 && tr.ref.kind === "ik" && tr.ref.prop === "x" && typeof v === "number") {
+        const c = trackCentre(tr.track as never);
+        v = c + (v - c) * k;
+      }
+      applyChannel(s, tr.ref, v, w, inst.blend);
+    }
   }
 
   // 3. Direct tracks.

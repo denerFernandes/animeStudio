@@ -352,6 +352,58 @@
                   "bone"
                 ],
                 "description": "Coordinate space of the art (default: setup)"
+              },
+              "alt": {
+                "description": "Other drawings of the variants while another switch part shows a given variant (a hand mirrored in the views it is seen from the other side); the first that holds is used",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "when": {
+                      "type": "object",
+                      "properties": {
+                        "part": {
+                          "type": "string"
+                        },
+                        "variant": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "part",
+                        "variant"
+                      ],
+                      "additionalProperties": false,
+                      "description": "While this other switch part shows one of these variants"
+                    },
+                    "variants": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "description": "Art id from `art`, or inline SVG markup (a string starting with '<')"
+                      },
+                      "description": "Variant name → the art drawn instead (variants left out keep their own)"
+                    }
+                  },
+                  "required": [
+                    "when",
+                    "variants"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -891,6 +943,13 @@
                       "description": "An occluder drawn over the shapes marked `under` by this much (rig units), whatever their depth: a cartoon head over its shoulders; other shapes keep their true depth",
                       "type": "number",
                       "minimum": 0
+                    },
+                    "join": {
+                      "description": "Materials this body flows into: no outline where its surface meets a body (or occluder) sharing one of them at the same depth — a limb growing out of the torso, a thigh out of the hips, with no seam — while one passing in front of the other is still outlined",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     },
                     "margin": {
                       "description": "An occluder: also hides what is behind it this far (rig units) past its edge in the picture (the drawing it stands for is a little larger than its volume: no sliver of a far limb along its outline)",
@@ -1612,10 +1671,12 @@
                 "type": "array",
                 "prefixItems": [
                   {
-                    "type": "number"
+                    "type": "number",
+                    "minimum": 0
                   },
                   {
-                    "type": "number"
+                    "type": "number",
+                    "minimum": 0
                   }
                 ],
                 "items": false,
@@ -1623,7 +1684,8 @@
                 "maxItems": 2
               },
               "duration": {
-                "type": "number"
+                "type": "number",
+                "exclusiveMinimum": 0
               }
             },
             "required": [

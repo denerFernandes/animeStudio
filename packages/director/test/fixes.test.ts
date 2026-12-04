@@ -291,7 +291,7 @@ describe("camera", () => {
 
 describe("2.5D rigs", () => {
   const look = { name: "kid", build: "kid", skin: "#f6d3b5", hair: "bowl", hairColor: "#5a3a22", top: "tee", topColor: "#2d8f4e", bottom: "shorts", bottomColor: "#3a62b0", shoes: "sneakers" } as const;
-  const doc = cartoonCharacter(look as never);
+  const doc = cartoonCharacter(look as never, { style: "painted" });
   const k3 = {
     characters: { kid: doc }, cast: { kid: { name: "kid", scale: 1, rig: cartoonInfo(doc, look as never) } },
     sets: { s: { layers: () => [], ground: { near: 900 }, marks: { a: { x: 960 } }, bounds: [0, 0, 1920, 1080] } },

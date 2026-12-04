@@ -103,6 +103,15 @@ export const SwitchPartSchema = z.strictObject({
   variants: z.record(z.string(), ArtRef).describe("Variant name → art (use '' for an empty variant)"),
   default: z.string(),
   space: Space.optional(),
+  alt: z
+    .array(
+      z.strictObject({
+        when: z.strictObject({ part: z.string(), variant: z.union([z.string(), z.array(z.string())]) }).describe("While this other switch part shows one of these variants"),
+        variants: z.record(z.string(), ArtRef).describe("Variant name → the art drawn instead (variants left out keep their own)"),
+      }),
+    )
+    .optional()
+    .describe("Other drawings of the variants while another switch part shows a given variant (a hand mirrored in the views it is seen from the other side); the first that holds is used"),
 });
 
 export const SkinnedPartSchema = z.strictObject({
@@ -169,6 +178,7 @@ export const SolidPartSchema = z.strictObject({
         blend: z.number().min(0).optional().describe("Smooth union of the shapes over this distance"),
         seamless: z.boolean().optional().describe("No outline where it meets an occluder: cloth continuing the drawing under it (a dress's skirt out of the torso)"),
         over: z.number().min(0).optional().describe("An occluder drawn over the shapes marked `under` by this much (rig units), whatever their depth: a cartoon head over its shoulders; other shapes keep their true depth"),
+        join: z.array(z.string()).optional().describe("Materials this body flows into: no outline where its surface meets a body (or occluder) sharing one of them at the same depth — a limb growing out of the torso, a thigh out of the hips, with no seam — while one passing in front of the other is still outlined"),
         margin: z.number().min(0).optional().describe("An occluder: also hides what is behind it this far (rig units) past its edge in the picture (the drawing it stands for is a little larger than its volume: no sliver of a far limb along its outline)"),
         shapes: z.array(SolidShapeSchema).min(1),
       }),
@@ -287,8 +297,8 @@ export const BehaviorSchema = z.discriminatedUnion("type", [
     part: z.string(),
     open: z.string(),
     closed: z.string(),
-    interval: z.tuple([z.number(), z.number()]).optional(),
-    duration: z.number().optional(),
+    interval: z.tuple([z.number().min(0), z.number().min(0)]).refine(([a, b]) => b >= a, "interval: [min, max] with max ≥ min").optional(),
+    duration: z.number().positive().optional(),
   }),
   z.strictObject({
     type: z.literal("breathe"),
@@ -782,7 +792,7 @@ export const ActionSchema = z.discriminatedUnion("action", [
       .describe("frame: fixed vertical extent [top, bottom] (scene y): the targets are framed horizontally only, so a jump or a flight does not move the camera up and down"),
     blend: z.number().min(0).optional().describe("follow/frame: transition time in and out (default 0.6 s)"),
     path: z.array(Vec2Schema).min(1).optional().describe("Move through these scene points along a smooth curve"),
-    punch: z.number().optional().describe("Punch-in zoom: quick zoom multiplier pulse (e.g. 0.15)"),
+    punch: z.number().gt(-1).optional().describe("Punch-in zoom: quick zoom multiplier pulse (e.g. 0.15; above -1)"),
     handheld: z.number().min(0).optional().describe("Handheld drift amplitude in px (0 = locked off)"),
     dolly: z.number().optional().describe("Vertigo/dolly zoom: background scale vs subject (0 = none)"),
     focus: z.union([z.number(), z.string()]).optional().describe("Depth in focus: a parallax value or an actor/prop/layer id"),

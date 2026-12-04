@@ -79,6 +79,8 @@ export type RigPart =
       variants: Record<string, string>;
       default: string;
       space: "setup" | "bone";
+      /** Other drawings of the variants while another switch part shows one of `variants` (first match). */
+      alt?: { part: number; when: string[]; variants: Record<string, string> }[];
     })
   | (RigPartBase & {
       type: "skinned";
@@ -483,7 +485,13 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
       case "switch": {
         const variants = Object.fromEntries(Object.entries(def.variants).map(([k, v]) => [k, art(v, `${path}.variants.${k}`)]));
         if (!(def.default in variants)) throw new RigError(`default variant "${def.default}" is not in variants`, path);
-        return { ...base, type: "switch", bone: boneRef(def.bone, path), variants, default: def.default, space: def.space ?? "setup" };
+        const alt = def.alt?.map((a, n) => {
+          const target = partIndex.get(a.when.part);
+          if (target === undefined) throw new RigError(`alt[${n}].when references unknown part "${a.when.part}"`, path);
+          for (const k of Object.keys(a.variants)) if (!(k in variants)) throw new RigError(`alt[${n}] draws variant "${k}", which is not in variants`, path);
+          return { part: target, when: Array.isArray(a.when.variant) ? a.when.variant : [a.when.variant], variants: Object.fromEntries(Object.entries(a.variants).map(([k, v]) => [k, art(v, `${path}.alt[${n}].variants.${k}`)])) };
+        });
+        return { ...base, type: "switch", bone: boneRef(def.bone, path), variants, default: def.default, space: def.space ?? "setup", ...(alt?.length ? { alt } : {}) };
       }
       case "skinned": {
         const influences = def.bones.map((b) => boneRef(b, path));
@@ -524,6 +532,7 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
           ...(bd.seamless ? { seamless: true } : {}),
           ...(bd.over ? { over: bd.over } : {}),
           ...(bd.margin ? { margin: bd.margin } : {}),
+          ...(bd.join?.length ? { join: bd.join } : {}),
           shapes: bd.shapes.map((sh): SolidShape => {
             const u = sh.under ? { under: true } : {};
             if (sh.box) return { kind: "box", at: pt(sh.from), size: sh.box, round: Math.min(sh.round ?? 0, ...sh.box), ...u };

@@ -55,6 +55,15 @@ export interface SolidBody {
    * level with it (an arm at the side of a torso seen from the front) or nearer is not affected.
    */
   margin?: number;
+  /**
+   * Materials the body flows into. Where its surface meets — at the same depth — a body or an
+   * occluder sharing one of them, no outline is drawn: the intersection of two volumes of one piece
+   * (an arm out of the torso, a thigh out of the hips, a sleeve out of the shirt) is not a line in a
+   * cartoon, only an occluding contour is. Where one passes in front of the other (a forearm across
+   * the chest, a knee raised over the lap) the depths differ by the limb's thickness and the outline
+   * stays. Bodies of different materials (a sleeve's hem on the arm) keep their line.
+   */
+  join?: string[];
   shapes: SolidShape[];
 }
 
@@ -182,7 +191,7 @@ const CACHE_SIZE = 256;
  * renders match byte for byte).
  */
 function cacheKey(bodies: SolidBody[], posed: ViewShape[][], step: number): string {
-  const body = (b: SolidBody) => [b.fill ?? "", b.shade ?? "", b.stroke ?? "", b.strokeWidth, b.blend, b.seamless ? 1 : 0, b.over ?? 0, b.margin ?? 0].join("\u0001");
+  const body = (b: SolidBody) => [b.fill ?? "", b.shade ?? "", b.stroke ?? "", b.strokeWidth, b.blend, b.seamless ? 1 : 0, b.over ?? 0, b.margin ?? 0, (b.join ?? []).join(",")].join("\u0001");
   const under = (b: SolidBody) => b.shapes.map((x) => (x.under ? 1 : 0)).join("");
   const shape = (s: ViewShape): string => {
     const nums = s.kind === "cone" ? [...s.a, ...s.b, s.ra, s.rb] : [...s.c, ...s.m, ...s.h, s.kind === "box" ? s.round : -1];
@@ -348,6 +357,28 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number): Sol
       if (z > best) { best = z; nearest[c] = k; }
     }
   }
+  // Joins: a point of body k's outline lies on an intersection with a body of its material when, just
+  // across it, that body is the nearest and k is right behind it (they cross there) — not where k's
+  // silhouette ends over it (k absent there) or passes clearly behind it.
+  const JOIN_DEPTH = Math.max(3, step * 2);
+  const joinTest = (k: number): ((x: number, y: number) => boolean) | undefined => {
+    const tags = bodies[k].join;
+    if (!tags?.length) return undefined;
+    const joined = bodies.map((x, i) => i !== k && !!vals[i] && !!x.join?.some((t) => tags.includes(t)));
+    if (!joined.some(Boolean)) return undefined;
+    const R = 2;
+    return (x, y) => {
+      const i0 = Math.round((x - g.x0) / step), j0 = Math.round((y - g.y0) / step);
+      for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+        const i = i0 + di, j = j0 + dj;
+        if (i < 0 || j < 0 || i >= g.w || j >= g.h) continue;
+        const c = j * g.w + i, o = nearest[c];
+        if (o < 0 || o === k || !joined[o] || vals[k][c] >= 0) continue;
+        if (depths[o][c] - depths[k][c] < JOIN_DEPTH) return true;
+      }
+      return false;
+    };
+  };
   const fills: SolidPath[] = [], lines: SolidPath[] = [];
   for (const k of drawn) {
     const b = bodies[k], val = vals[k], f = sdfs[k];
@@ -372,21 +403,30 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number): Sol
     }
     if (b.stroke && b.strokeWidth > 0) {
       let d = outline;
+      const meets = joinTest(k);
+      if (meets && !b.seamless) d = fieldStroke(field, g, (x, y) => !meets(x, y));
       if (b.seamless) {
         // Left out where an occluder is right there (the drawing it continues).
         const occ = bodies.map((x, i) => i).filter((i) => !bodies[i].fill && vals[i]);
+        const inOcc = (ii: number, jj: number) => ii >= 0 && jj >= 0 && ii < g.w && jj < g.h && occ.some((o) => vals[o][jj * g.w + ii] < 0);
+        const fv = (ii: number, jj: number) => field[Math.max(0, Math.min(g.h - 1, jj)) * g.w + Math.max(0, Math.min(g.w - 1, ii))];
         const at = (x: number, y: number) => {
           const i = Math.round((x - g.x0) / step), j = Math.round((y - g.y0) / step);
-          // (The drawing is a little larger than its occluder: a few cells' margin.)
+          // Right at an occluder (a couple of cells), or facing one: out along the outline's outward
+          // normal, the drawing it continues (a little larger than its occluder) is within a few
+          // cells. An edge running alongside the occluder's edge (a trouser leg's side under the
+          // torso's) faces away from it and keeps its line.
+          for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) if (inOcc(i + di, j + dj)) return true;
+          let nx = fv(i + 1, j) - fv(i - 1, j), ny = fv(i, j + 1) - fv(i, j - 1);
+          const l = Math.hypot(nx, ny);
+          if (!l) return false;
+          nx /= l;
+          ny /= l;
           const M = Math.max(2, Math.round(10 / step));
-          for (let dj = -M; dj <= M; dj++) for (let di = -M; di <= M; di++) {
-            const ii = i + di, jj = j + dj;
-            if (ii < 0 || jj < 0 || ii >= g.w || jj >= g.h) continue;
-            if (occ.some((o) => vals[o][jj * g.w + ii] < 0)) return true;
-          }
+          for (let s = 1; s <= M; s++) if (inOcc(Math.round(i + nx * s), Math.round(j + ny * s))) return true;
           return false;
         };
-        d = fieldStroke(field, g, (x, y) => !at(x, y));
+        d = fieldStroke(field, g, (x, y) => !at(x, y) && !(meets && meets(x, y)));
       }
       if (d) lines.push({ d, attrs: { fill: "none", stroke: b.stroke, "stroke-width": b.strokeWidth, "stroke-linejoin": "round", "stroke-linecap": "round", "fill-rule": "evenodd" } });
     }

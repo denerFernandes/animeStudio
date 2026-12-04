@@ -9,7 +9,7 @@ import { cartoonCharacter } from "../src";
 const doc = cartoonCharacter({
   name: "mom", build: "woman", female: true, skin: "#e8b896", hair: "bun", hairColor: "#5b3a29", top: "blouse", topColor: "#e98a7b",
   bottom: "longSkirt", bottomColor: "#7c8f6a", shoes: "sandals", nose: "round",
-} as never);
+} as never, { style: "painted" });
 const rig = compileRig(doc);
 const order = (view: string) => {
   const pose = evaluatePose(rig, { time: 0.4, controls: { view } } as never);

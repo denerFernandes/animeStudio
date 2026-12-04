@@ -28,9 +28,9 @@ const bigHead = (look: CartoonLook): CartoonAnatomy => {
 };
 
 const cast: [string, ToonDoc][] = [
-  ["kid", cartoonCharacter(kid)],
-  ["man", cartoonCharacter(man)],
-  ["chibi", cartoonCharacter(chibiLook, { anatomy: bigHead(chibiLook) })],
+  ["kid", cartoonCharacter(kid, { style: "painted" })],
+  ["man", cartoonCharacter(man, { style: "painted" })],
+  ["chibi", cartoonCharacter(chibiLook, { style: "painted", anatomy: bigHead(chibiLook) })],
 ];
 
 type Part = { id: string; type: string; base?: string; shapes?: Record<string, string>; art?: string };

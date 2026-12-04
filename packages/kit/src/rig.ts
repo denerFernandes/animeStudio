@@ -338,6 +338,9 @@ export function gait(g: Gait, arms = true): { duration: number; loop: boolean; s
     const s = g.sway;
     t["bones.hips.spread"] = [[0, 0], [q, s], [2 * q, 0], [3 * q, -s], [d, 0]];
     t["bones.body.spread"] = [[0, 0], [q, -s], [2 * q, 0], [3 * q, s], [d, 0]];
+    // The legs roll back as well: the hips rise and fall over them, the feet stay planted under the
+    // body (a leg rolled out with the hips would swing its foot sideways: a slide in three-quarters).
+    for (const leg of ["legF1", "legB1"]) t[`bones.${leg}.spread`] = [[0, 0], [q, -s], [2 * q, 0], [3 * q, s], [d, 0]];
   }
   if (arms) Object.assign(t, gaitArms(g, 0.5));
   return { duration: d, loop: true, stride: plantedTravel(t["ik.footF.x"], t["ik.footB.x"]), tracks: t };
@@ -425,6 +428,7 @@ function runGait(g: Gait, arms: boolean): { duration: number; loop: boolean; str
   if (g.sway) {
     t["bones.hips.spread"] = osc(d, g.sway, -g.sway, 1, beta / 2);
     t["bones.body.spread"] = osc(d, -g.sway, g.sway, 1, beta / 2);
+    for (const leg of ["legF1", "legB1"]) t[`bones.${leg}.spread`] = osc(d, -g.sway, g.sway, 1, beta / 2);
   }
   if (arms) Object.assign(t, gaitArms(g, beta));
   // The body's travel a cycle: the planted foot's speed (its flat stretch, as keyed) × the cycle —
@@ -1462,7 +1466,73 @@ function mouthTable() {
  * variants `open`, `fist`, `point` and `grip` — the same names as `handShapes`. `dir` is the
  * direction of the fingers in setup space (90 = down, a hanging arm); `line` the outline colour.
  */
-export function cartoonHands(at: P, o: { r: number; fill: string; line?: string; stroke?: number; dir?: number; shade?: string; detail?: number }) {
+/**
+ * A closed outline through points (a Catmull-Rom curve as cubic Béziers); a point flagged `true` is a
+ * corner (the line turns sharply there: the notch between two fingers).
+ */
+function smoothLoop(p: [number, number, boolean?][], at: (x: number, y: number) => string): string {
+  const n = p.length;
+  const q = (i: number) => p[(i + n) % n];
+  let d = `M${at(p[0][0], p[0][1])}`;
+  for (let i = 0; i < n; i++) {
+    const a = q(i), b = q(i + 1), a0 = q(i - 1), b1 = q(i + 2);
+    const ta = a[2] ? [0, 0] : [(b[0] - a0[0]) / 6, (b[1] - a0[1]) / 6];
+    const tb = b[2] ? [0, 0] : [(b1[0] - a[0]) / 6, (b1[1] - a[1]) / 6];
+    d += ` C${at(a[0] + ta[0], a[1] + ta[1])} ${at(b[0] - tb[0], b[1] - tb[1])} ${at(b[0], b[1])}`;
+  }
+  return d + " Z";
+}
+
+/**
+ * Hands drawn as one silhouette (a modern TV cartoon's): a palm a little wider than the wrist, three
+ * slim fingers and a thumb in one outline — the notches between the fingers the only lines inside it
+ * — that goes on back into the forearm as wide as it (`wrist`: the forearm's half width there) with
+ * no line across the wrist: the arm's outline runs on into the hand's. Fingers along +x, then turned.
+ */
+function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; stroke?: number; dir?: number; wrist: number; cuff?: boolean; mirror?: boolean }) {
+  const [x, y] = at, R = o.r, ink = o.line ?? "palette(ink)", w = o.stroke ?? 2.6;
+  const P_ = (dx: number, dy: number) => `${r(x + dx * R)} ${r(y + dy * R)}`;
+  // The wrist's half width (hand radii) where the hand's outline starts: on the forearm's outline.
+  const ww = Math.min(0.4, o.wrist / R);
+  // (Filled back into the forearm, inside its outline, over the round end of the arm's drawing.)
+  const ws = Math.max(0.05, (o.wrist - w * 0.5) / R);
+  type Pt = [number, number, boolean?];
+  const draw = (pts: Pt[], inner = "") => {
+    const body: Pt[] = [[-0.1, -ww, true], ...pts, [-0.1, ww, true]];
+    const stub = `<path d="M${P_(0.15, -ws)} L${P_(-0.6, -ws)} L${P_(-0.6, ws)} L${P_(0.15, ws)} Z" fill="${o.fill}"/>`;
+    // The outline open at the wrist: from one side of the forearm round the hand to the other.
+    const d = smoothLoop(body, P_);
+    // (Out of a sleeve, `cuff`: closed — the sleeve's edge is a line where the colour changes.)
+    const open = o.cuff ? d : d.replace(/ C[^C]*Z$/, "");
+    return `<path d="${d}" fill="${o.fill}"/>${o.cuff ? "" : stub}<path d="${open}${inner}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  };
+  // (Relaxed: the thumb along the fingers, a little apart; the fingers' tips in a gentle curve.)
+  const thumbOpen: Pt[] = [[0.12, -0.36], [0.32, -0.47], [0.56, -0.57], [0.74, -0.57], [0.8, -0.48], [0.7, -0.4], [0.62, -0.37, true]];
+  const fingers: Pt[] = [
+    [1.08, -0.38], [1.2, -0.32], [1.2, -0.2], [1.06, -0.14], [0.92, -0.12, true],
+    [1.24, -0.13], [1.36, -0.06], [1.35, 0.07], [1.22, 0.13], [0.92, 0.13, true],
+    [1.1, 0.15], [1.2, 0.22], [1.17, 0.34], [1.02, 0.39], [0.62, 0.41], [0.18, 0.36],
+  ];
+  // Closed: the curled fingers a round front, the thumb laid along them (its one line).
+  const fistPts: Pt[] = [[0.14, -0.4], [0.42, -0.54], [0.74, -0.52], [0.92, -0.34], [0.96, -0.02], [0.88, 0.3], [0.64, 0.46], [0.3, 0.44], [0.06, 0.34]];
+  const thumbLine = ` M${P_(0.36, -0.36)} Q${P_(0.62, -0.32)} ${P_(0.74, -0.14)}`;
+  const pointPts: Pt[] = [[0.14, -0.4], [0.42, -0.54], [0.74, -0.54], [1.36, -0.5], [1.46, -0.42], [1.38, -0.31], [0.92, -0.28, true], [0.96, -0.02], [0.88, 0.3], [0.64, 0.46], [0.3, 0.44], [0.06, 0.34]];
+  const gripPts: Pt[] = [[0.14, -0.42], [0.44, -0.56], [0.86, -0.52], [1.06, -0.3], [1.04, 0.08], [0.9, 0.42], [0.62, 0.56], [0.3, 0.5], [0.06, 0.36]];
+  // (`mirror`: the other hand — the thumb on the other side of the fingers' axis.)
+  const turn = (art: string) => `<g transform="rotate(${o.dir ?? 90} ${x} ${y})${o.mirror ? ` translate(0 ${r(2 * y)}) scale(1 -1)` : ""}">${art}</g>`;
+  return {
+    open: turn(draw([...thumbOpen, ...fingers])),
+    fist: turn(draw(fistPts, thumbLine)),
+    point: turn(draw(pointPts, thumbLine)),
+    grip: turn(draw(gripPts, ` M${P_(0.36, -0.38)} Q${P_(0.7, -0.36)} ${P_(0.86, -0.12)}`)),
+  };
+}
+
+export function cartoonHands(at: P, o: { r: number; fill: string; line?: string; stroke?: number; dir?: number; shade?: string; detail?: number; merged?: boolean; wrist?: number; cuff?: boolean; mirror?: boolean }) {
+  // `wrist` (the forearm's half width at the wrist): one silhouette welded into the forearm (`cuff`:
+  // out of a sleeve, a line across the wrist; `mirror`: drawn as the other hand, the thumb across the
+  // fingers' axis).
+  if (o.wrist !== undefined) return silhouetteHands(at, { ...o, wrist: o.wrist });
   // (`detail`: the knuckle lines' weight, thinner than the outline unless a style draws every line alike.)
   const [x, y] = at, R = o.r, ink = o.line ?? "palette(ink)", w = o.stroke ?? 2.6, wd = o.detail ?? w * 0.7;
   const st = `stroke="${ink}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
@@ -1474,11 +1544,17 @@ export function cartoonHands(at: P, o: { r: number; fill: string; line?: string;
   const thumb = (a: number) => `<g transform="rotate(${a} ${P_(-0.2, -0.45).replace(" ", " ")})"><path d="M${P_(-0.3, -0.62)} L${P_(0.25, -0.62)} Q${P_(0.45, -0.48)} ${P_(0.25, -0.34)} L${P_(-0.3, -0.34)} Z" fill="${o.fill}" ${st}/></g>`;
   const curled = `<path d="M${P_(0.3, -0.55)} Q${P_(0.85, -0.6)} ${P_(0.85, 0)} Q${P_(0.85, 0.6)} ${P_(0.3, 0.55)}" fill="${o.fill}" ${st}/>` +
     `<path d="M${P_(0.55, -0.18)} H${P_(0.84, -0.18).split(" ")[0]} M${P_(0.55, 0.18)} H${P_(0.84, 0.18).split(" ")[0]}" stroke="${ink}" stroke-width="${r(wd)}" stroke-linecap="round"/>`;
+  // `merged`: one silhouette — every piece's outline drawn first, twice as wide, then every fill over
+  // it, so the fingers, palm and thumb read as one mitten-like hand with a single outline (a modern
+  // TV cartoon's), short lines between the fingers; otherwise each piece is outlined on its own.
+  const under = `stroke="${ink}" stroke-width="${r(w * 2)}" stroke-linejoin="round" stroke-linecap="round"`;
+  const one = (art: string, gaps = "") => (o.merged ? art.split(st).join(under) + art.split(st).join(`stroke="none"`) + gaps : art);
+  const gap = (y0: number, len: number) => `<path d="M${P_(0.5, y0)} L${P_(0.5 + len, y0)}" stroke="${ink}" stroke-width="${r(wd)}" stroke-linecap="round" fill="none"/>`;
   const turn = (art: string) => `<g transform="rotate(${o.dir ?? 90} ${x} ${y})">${art}</g>`;
   return {
-    open: turn(finger(0.38, 0.62, 0.06) + finger(0.12, 0.78) + finger(-0.14, 0.82) + finger(-0.4, 0.7, -0.04) + palm + thumb(-35)),
-    fist: turn(palm + curled + thumb(0)),
-    point: turn(finger(-0.36, 0.95) + palm + curled + thumb(10)),
-    grip: turn(palm + `<path d="M${P_(0.3, -0.55)} Q${P_(1.05, -0.5)} ${P_(0.95, 0.15)} Q${P_(0.8, 0.6)} ${P_(0.3, 0.55)}" fill="${o.fill}" ${st}/>` + thumb(-15)),
+    open: turn(one(finger(0.38, 0.62, 0.06) + finger(0.12, 0.78) + finger(-0.14, 0.82) + finger(-0.4, 0.7, -0.04) + palm + thumb(-35), gap(0.25, 0.35) + gap(-0.01, 0.45) + gap(-0.27, 0.4))),
+    fist: turn(one(palm + curled + thumb(0))),
+    point: turn(one(finger(-0.36, 0.95) + palm + curled + thumb(10))),
+    grip: turn(one(palm + `<path d="M${P_(0.3, -0.55)} Q${P_(1.05, -0.5)} ${P_(0.95, 0.15)} Q${P_(0.8, 0.6)} ${P_(0.3, 0.55)}" fill="${o.fill}" ${st}/>` + thumb(-15))),
   };
 }

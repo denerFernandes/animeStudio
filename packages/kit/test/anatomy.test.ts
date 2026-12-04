@@ -19,7 +19,7 @@ function chibi(look: CartoonLook): CartoonAnatomy {
 
 const chibiA = chibi(gringo);
 const chibiDoc = cartoonCharacter(gringo, { style: "flat", anatomy: chibiA });
-const manDoc = cartoonCharacter(gringo);
+const manDoc = cartoonCharacter(gringo, { style: "painted" });
 
 /** The rendered parts of a doc at rest in a view, by part id. */
 function rendered(doc: ToonDoc, view: string): Map<string, RenderNode> {
@@ -66,7 +66,7 @@ describe("svgBounds / drawnBounds", () => {
 describe("1. extent measured from the real drawing", () => {
   it("default looks keep about the measures they had (within 10 %)", () => {
     // Before the drawing was measured: kid 62.46 / 66.77, height 450.15; man 58 / 58, height 550.15.
-    const k = cartoonInfo(cartoonCharacter(kid), kid), m = cartoonInfo(manDoc, gringo);
+    const k = cartoonInfo(cartoonCharacter(kid, { style: "painted" }), kid), m = cartoonInfo(manDoc, gringo);
     for (const [got, was] of [[k.extent.front, 62.46], [k.extent.back, 66.77], [k.height, 450.15], [m.extent.front, 58], [m.extent.back, 58], [m.height, 550.15]]) {
       expect(Math.abs(got / was - 1), `${got} vs ${was}`).toBeLessThan(0.1);
     }

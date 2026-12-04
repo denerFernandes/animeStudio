@@ -158,6 +158,16 @@ type ViewKey = keyof typeof VIEWS;
  * over a big head whatever its angle — and the engine's picture-space face clearance opens it out.)
  */
 const BESIDE_VIEWS = [VIEWS.front, VIEWS.half, VIEWS.q24, VIEWS.profile, VIEWS.q50, VIEWS.away, VIEWS.q158, VIEWS.back];
+/**
+ * The angles a hand's drawing is mirrored in (TV proportions): the drawing has its thumb towards the
+ * way the character faces (right in the picture) — from the front the far hand's would point away
+ * from the body, from behind the near hand's.
+ */
+const HAND_MIRROR: Record<"F" | "B", ViewKey[]> = { B: ["front", "half", "q24"], F: ["q158", "back"] };
+/** The yaw the near eye, the mouth and glasses of a fully side-on face with round eyes are drawn from (radians). */
+const PROFILE_EYE = deg(68);
+/** A wave's forearm: how far in towards the head it leans at most, and its swing out from there (degrees). */
+const WAVE_IN = 12, WAVE_SWING = 44;
 const SUFFIX: Record<ViewKey, string> = { front: "F", half: "H", q24: "T", profile: "", q50: "U", q64: "V", q77: "W", side: "S", q112: "X", away: "A", q158: "Y", back: "K" };
 
 const r = (n: number) => Math.round(n * 100) / 100;
@@ -179,9 +189,11 @@ export interface CartoonAnatomy {
   /**
    * Body (character units): hip height, torso length, neck length, head radius (`head`: the face's
    * unit); half widths of the shoulders, waist and hips, half depth of the body — before the look's
-   * shaping (`female`: narrower waist, wider hips; `heavy`: a belly).
+   * shaping (`female`: narrower waist, wider hips; `heavy`: a belly). `arm`: the arm's length from
+   * the shoulder to the wrist (default `armLength`: 0.9 × torso + 0.34 × hip — the hands at
+   * mid-thigh; the modern style's short arms bring them to the hips).
    */
-  body: { hip: number; torso: number; neck: number; head: number; shoulders: number; waist: number; hips: number; depth: number };
+  body: { hip: number; torso: number; neck: number; head: number; shoulders: number; waist: number; hips: number; depth: number; arm?: number };
   /**
    * Arm diameters at the shoulder and the wrist; leg thickness at the knee and the ankle (the shin's
    * diameters there; the thigh is drawn `THIGH_R` × the knee value in radius at the hip, 1.6 ×
@@ -211,6 +223,8 @@ const NOSES: Record<CartoonNose, { size: [number, number, number]; out: number }
   long: { size: [0.13, 0.11, 0.15], out: 0.12 },
 };
 const CHINS: Record<CartoonJaw, number> = { round: 1.14, chubby: 1.14, pointy: 1.14, square: 1.16 };
+/** The arm's length (shoulder to wrist) of an anatomy: `body.arm`, or 0.9 × torso + 0.34 × hip. */
+export const armLength = (B: CartoonAnatomy["body"]) => B.arm ?? B.torso * 0.9 + B.hip * 0.34;
 /** Thigh radius at the hip, as a fraction of `limbs.leg[0]` (the legs are drawn and checked with it). */
 export const THIGH_R = 0.8;
 
@@ -263,7 +277,7 @@ export function checkAnatomy(a: CartoonAnatomy): AnatomyIssue[] {
   if (Lm.calf < 1 || Lm.calf > 1.6) err("calf", "limbs.calf out of 1..1.6");
   if (Lm.arm[0] / 2 > B.shoulders * 0.6) warn("arms-fit", "the arms are very thick for the shoulders");
   // Seated, a hand reaches the middle of the thigh: from the shoulder, down the torso, forward half a thigh.
-  const arm = B.torso * 0.9 + B.hip * 0.34, need = Math.hypot(B.torso * 0.82, B.hip * 0.28);
+  const arm = armLength(B), need = Math.hypot(B.torso * 0.82, B.hip * 0.28);
   if (arm < need) warn("reach", `the arms (${r(arm)}) are too short for the hands to rest in the lap seated (${r(need)})`);
   if (B.head > (B.hip + B.torso) * 0.5) warn("head", "the head is wider than half the body's height: it will hide the shoulders when it turns");
   for (const [k, v] of Object.entries(a.physics)) if (v.some((x) => x <= 0 || x > 1)) err("physics", `physics.${k} must be in (0, 1]`);
@@ -315,6 +329,14 @@ interface Model {
   shade: boolean;
   /** Radius of the shoulder caps (the torso's capsule across the shoulders). */
   sh: number;
+  /** The hips' half width as drawn (the torso's bottom). */
+  hipHalf: number;
+  /** The chest's half width, a fraction of the shoulders'. */
+  chest: number;
+  /** The belly ellipsoid's centre and half height, fractions of the torso below the hips' top. */
+  belly: [number, number];
+  /** The hips ellipsoid's centre forward and half depth, fractions of the body's half depth, and its half height, of the torso's. */
+  hipsZ: [number, number, number];
   /** The style it is drawn in. */
   style: Required<CartoonStyle>;
 }
@@ -346,16 +368,97 @@ const m_ry = (u: number) => u * 0.235;
  */
 /** The style's settings from `CartoonOptions.style`. */
 function styleOf(style: CartoonOptions["style"]): Required<CartoonStyle> {
-  const base: Required<CartoonStyle> = { ink: "", shade: true, line: undefined as unknown as number, limbs: "tapered", hands: "fist", eyes: "oval", posture: "upright", proportions: "normal" };
-  if (style === "flat") return { ink: "#1b1b1b", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "wide", posture: "slouch", proportions: "bigHead" };
-  if (!style || style === "painted") return base;
-  return { ...base, ...style };
+  const painted: Required<CartoonStyle> = { ink: "", shade: true, line: undefined as unknown as number, limbs: "tapered", hands: "fist", eyes: "oval", posture: "upright", proportions: "normal", blush: false };
+  if (style === "flat") return { ink: "#1b1b1b", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "wide", posture: "slouch", proportions: "bigHead", blush: false };
+  if (style === "painted") return painted;
+  const modern: Required<CartoonStyle> = { ink: "#2b2238", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "round", posture: "upright", proportions: "tv", blush: false };
+  if (!style || style === "modern") return modern;
+  // A partial style refines the painted look (as before the modern default).
+  return { ...painted, ...style };
 }
 
-/** A look's anatomy as a style draws it: wide eyes closer together with dot pupils, a bigger head. */
+/**
+ * A look's anatomy as a style draws it: wide eyes closer together with dot pupils, a bigger head;
+ * `big` eyes and `cartoon` proportions: a big head on a short, chunky body; `round` eyes and `tv`
+ * proportions (the modern default): big round eyes nearly touching, a natural figure with long slim
+ * legs and thin limbs.
+ */
 export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"], look?: CartoonLook): CartoonAnatomy {
   const st = styleOf(style);
-  const out: CartoonAnatomy = { ...a, body: { ...a.body }, face: { ...a.face } };
+  const out: CartoonAnatomy = { ...a, body: { ...a.body }, face: { ...a.face }, limbs: { ...a.limbs } };
+  if (st.eyes === "big") {
+    // Big eyes set a little lower on a big cranium, a big pupil with two glints; the nose and the
+    // mouth come down with them (the face's rules — `checkAnatomy` — still hold).
+    out.face.eye = [r(a.face.eye[0] * 1.3), r(a.face.eye[1] * 1.28)];
+    out.face.eyeX = r(Math.max(a.face.eyeX * 1.04, out.face.eye[0] + 0.06));
+    out.face.eyeY = r(a.face.eyeY + 0.04);
+    out.face.pupil = r(Math.min(a.face.pupil * 1.55, out.face.eye[0] * 0.62));
+    out.face.noseY = r(a.face.noseY + 0.1);
+    out.face.mouthY = r(Math.max(a.face.mouthY + 0.06, out.face.noseY + out.face.nose[1] + 0.17));
+    out.face.mouthW = r(Math.min(0.45, a.face.mouthW * 1.12));
+  }
+  if (st.proportions === "cartoon") {
+    // A modern TV cartoon's: about three heads tall (two and a half for children), short legs, a
+    // compact torso, noodle limbs thick enough to read at a distance, big mitten hands and shoes.
+    const young = ["baby", "child", "kid"].includes(look?.build ?? "");
+    const baby = look?.build === "baby";
+    out.body.head = r(a.body.head * (baby ? 1.08 : young ? 1.22 : 1.42));
+    out.body.hip = r(a.body.hip * (baby ? 1 : young ? 0.84 : 0.74));
+    out.body.torso = r(a.body.torso * (baby ? 1 : young ? 0.9 : 0.84));
+    out.body.neck = r(a.body.neck * (young ? 0.8 : 0.5));
+    // A softer torso: shoulders a little narrower, the waist a little fuller (a bean, not a box).
+    out.body.shoulders = r(a.body.shoulders * 0.94);
+    out.body.waist = r(a.body.waist * 1.06);
+    // Hips no wider than the waist (a little more on a woman): the body one bean down to the crotch.
+    out.body.hips = r(Math.min(a.body.hips, out.body.waist * (look?.female ? 1.12 : 1)));
+    // Short arms: hanging, the wrist comes just below the hip joint and the fingertips to the top of
+    // the thigh (not the knee).
+    out.body.arm = r((out.body.torso * 0.9 + out.body.hip * 0.08) / 0.98);
+    // Noodle limbs: arms no thicker than the painted look's, legs a little fuller at the thigh,
+    // tapering to a slim ankle.
+    out.limbs.arm = [r(a.limbs.arm[0]), r(a.limbs.arm[1] * 0.95)];
+    out.limbs.leg = [r(a.limbs.leg[0] * 1.1), r(a.limbs.leg[1] * 0.95)];
+    out.limbs.hand = r(a.limbs.hand * 1.25);
+    out.limbs.shoe = r(a.limbs.shoe * 1.35);
+    // (Thick thighs must still fit the hips.)
+    const fit = (out.body.hips * 0.98) / THIGH_R;
+    if (out.limbs.leg[0] > fit) out.limbs.leg = [r(fit), r(Math.min(out.limbs.leg[1], fit))];
+  }
+  if (st.eyes === "round") {
+    // Big round eyes, nearly touching, a little above the middle of the face; a small dot pupil;
+    // the nose and the mouth below them (the face's rules — `checkAnatomy` — still hold).
+    const e = r(a.face.eye[1] * 1.22);
+    out.face.eye = [e, e];
+    out.face.eyeX = r(e + 0.045);
+    out.face.eyeY = r(a.face.eyeY + 0.02);
+    out.face.pupil = r(Math.max(0.045, e * 0.2));
+    out.face.brow = r(a.face.brow * 0.7);
+    out.face.noseY = r(Math.max(a.face.noseY + 0.06, out.face.eyeY + e * 0.95));
+    out.face.mouthY = r(Math.max(a.face.mouthY + 0.04, out.face.noseY + out.face.nose[1] + 0.2));
+  }
+  if (st.proportions === "tv") {
+    // A modern TV cartoon's: a natural figure — about five heads tall (four for a teen, three and a
+    // half for a child) — narrow hips the torso goes straight down into, long slim legs filling the
+    // hips and tapering to a slim ankle, thin arms with a gentle taper hanging to mid-thigh, simple
+    // hands about a wrist and a fifth across, shoes a little bigger than the foot.
+    const HEAD: Record<CartoonBuild, number> = { baby: 1, child: 0.88, kid: 0.92, teen: 1.02, woman: 1.02, man: 1.02, big: 1.08, elder: 0.98 };
+    out.body.head = r(a.body.head * HEAD[look?.build ?? "man"]);
+    out.body.shoulders = r(a.body.shoulders * 0.9);
+    out.body.waist = r(a.body.waist * 0.86);
+    out.body.hips = r(Math.min(a.body.hips, out.body.waist * (look?.female ? 0.92 : 0.96)));
+    out.limbs.arm = [r(a.limbs.arm[0] * 0.8), r(a.limbs.arm[1] * 0.72)];
+    out.limbs.hand = r(out.limbs.arm[1] * 1.5);
+    // Hanging, the fingertips at mid-thigh.
+    out.body.arm = r(out.body.torso * 0.9 + out.body.hip * 0.16);
+    // The thighs side by side as wide as the hips as drawn (`model`: the hip joints 0.44 of the hips
+    // out, the thigh `THIGH_R` of the leg at the hip): the trousers go on down from the torso's edge.
+    const f = look?.female;
+    const hipHalf = Math.max(out.body.waist * (f ? 0.86 : 1) * 0.98, out.body.hips * (f ? 1.04 : 1) * 0.95);
+    const leg = r(Math.min(out.body.hips / THIGH_R, (hipHalf + 0.5 - out.body.hips * 0.44) / THIGH_R));
+    out.limbs.leg = [leg, r(Math.min(a.limbs.leg[1], leg * 0.62))];
+    out.limbs.calf = r(Math.min(a.limbs.calf, 1.1));
+    out.limbs.shoe = r(a.limbs.shoe * 1.1);
+  }
   if (st.eyes === "wide") {
     out.face.eye = [r(a.face.eye[0] * 1.25), r(a.face.eye[1] * 1.2)];
     out.face.eyeX = r(Math.max(a.face.eyeX * 0.93, out.face.eye[0] + 0.045));
@@ -587,7 +690,11 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
         : intersect(ellipsoid([0, peakY, back * u * 0.95 + out], [u * 0.66, u * 0.065, u * 0.62]), (x, yy, z) => u * 0.55 + back * out - back * z);
     const hat = union(crown, peak);
     const under = hair, prevColor = hairColor;
-    hair = union(intersect(under, (x, yy, z) => -crown(x, yy, z) + 0.5), hat);
+    // A hat sits on the hair: nothing of an ordinary haircut shows above its band, outside the crown
+    // (big hair — an afro, puffs, a perm, long hair, braids — keeps its volume round the hat).
+    const big = ["perm", "afro", "puffs", "long", "braids"].includes(look.hair);
+    const bandY = (brimmed ? hy - u * 0.6 : look.hat === "flatCap" ? hy - u * 0.5 : hy - u * 0.32) + dy;
+    hair = union(intersect(under, (x, yy, z) => -crown(x, yy, z) + 0.5, ...(big ? [] : [((x, yy) => bandY - yy) as Sdf])), hat);
     hairColor = (p) => (hat(p[0], p[1], p[2]) < 0.6 ? (peak(p[0], p[1], p[2]) < 0.6 ? "hatDark" : "hat") : prevColor(p));
   }
   if (look.veil) {
@@ -620,26 +727,47 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
 
   // Neck and torso (the pelvis is part of it: the trousers' top).
   const neckR = u * (look.build === "big" ? 0.5 : look.build === "man" ? 0.36 : 0.26) * (1 + heavy * 0.2) * (style.proportions === "bigHead" ? 0.85 : 1);
-  const neck = capsule([0, torsoTop + 10, -b.D * 0.15], [0, hy + u * 0.55, -u * 0.12], neckR);
+  // (TV proportions: its base in the middle of the shoulders, inside the torso's top from every
+  // side — set back, its end showed as a square stub behind the chest in profile.)
+  const neckZ = style.proportions === "tv" ? 0 : -b.D * 0.15;
+  // (… and straight up under the middle of the skull: leaning back to it, the head read as set back.)
+  const neck = capsule([0, torsoTop + 10, neckZ], [0, hy + u * 0.55, style.proportions === "tv" ? 0 : -u * 0.12], neckR);
   // The shoulders: round caps the arms come out of (a blouse's puffed), or, with tube arms, flush
   // with the arm — no ball shoulders.
   const sh = style.limbs === "tube" ? b.arm[0] * 0.5 : look.top === "blouse" ? b.arm[0] * 1.05 : b.arm[0] * 0.75;
+  // The chest's half width (of the shoulders'): TV proportions taper from the shoulders down, so an
+  // arm hangs beside the chest, not into it.
+  const chest = style.proportions === "tv" ? 0.85 : 1;
+  // The belly's height and half height (of the torso's): TV proportions keep it above the hips' cut,
+  // where the occluder, which has no cut, would hide the top of the legs under the drawing's edge.
+  const belly: [number, number] = style.proportions === "tv" ? [0.37, 0.35] : [0.32, 0.38];
+  // The hips' centre forward, half depth (of the body's depth) and half height (of the torso's): TV
+  // proportions make a heavy body's hips taller, so its side runs straight from the belly into the
+  // trousers (no pinch above the hips), and the hips no deeper than the thighs side by side (no seat
+  // sticking out behind the trousers in profile).
+  const hipsZ: [number, number, number] = style.proportions === "tv" ? [0, Math.min(0.92, ((Math.max(W * 0.98, H * 0.95) * 0.5 + 0.5) * 1.12) / b.D), 0.2 + heavy * 0.2] : [0, 0.92, 0.2];
   const torso = blend(
     T * 0.12,
-    ellipsoid([0, -L - T * 0.68, 0], [b.S, T * 0.36, b.D]),
-    ellipsoid([0, -L - T * 0.32, heavy * b.D * 0.55], [W, T * 0.38, b.D * (1 + heavy * 0.6)]),
-    ellipsoid([0, -L + T * 0.02, 0], [Math.max(W * 0.98, H * 0.95), T * 0.2, b.D * 0.92]),
+    ellipsoid([0, -L - T * 0.68, 0], [b.S * chest, T * 0.36, b.D]),
+    ellipsoid([0, -L - T * belly[0], heavy * b.D * 0.55], [W, T * belly[1], b.D * (1 + heavy * 0.6)]),
+    ellipsoid([0, -L + T * 0.02, b.D * hipsZ[0]], [Math.max(W * 0.98, H * 0.95), T * hipsZ[2], b.D * hipsZ[1]]),
     capsule([-b.S + sh * 0.6, shoulder, 0], [b.S - sh * 0.6, shoulder, 0], sh),
   );
   // Flat at the hip joints: the legs come out of it (no rounded "diaper" under the trousers).
   const body = torso;
-  const torsoCut: Sdf = (x, yy, z) => Math.max(body(x, yy, z), yy - (-L + 5));
+  // (TV proportions: drawn a little lower than the hips' volume — the trousers, drawn over it and a
+  // line's half width narrower, leave its side lines showing down to where their own start.)
+  const cutY = -L + 5 + (style.proportions === "tv" ? 5 : 0);
+  const torsoCut: Sdf = (x, yy, z) => Math.max(body(x, yy, z), yy - cutY);
+  // The inside of the collar behind the neck: a darker tone (TV proportions: flat, the neck's
+  // outline is the collar's line).
+  const collar = style.proportions === "tv" ? "top" : "topDark";
   const topKey = (p: V3): string => {
     const [x, yy, z] = p;
-    const nearNeck = Math.hypot(x, z + b.D * 0.15) < neckR + 6 && yy < torsoTop + T * 0.14;
+    const nearNeck = Math.hypot(x, z - neckZ) < neckR + 6 && yy < torsoTop + T * 0.14;
     switch (look.top) {
       case "stripes":
-        if (nearNeck) return "topDark";
+        if (nearNeck) return collar;
         return Math.floor((yy - torsoTop) / (T * (look.stripeWidth ?? 0.13))) % 2 ? "top2" : "top";
       case "jersey":
         if (nearNeck || (z > 0 && Math.abs(x) < (torsoTop + T * 0.24 - yy) * 0.5)) return "top2";
@@ -657,9 +785,11 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
         if (Math.abs(x) < b.S * 0.3 && yy < torsoTop + T * 0.22 && z > 0) return "skin";
         return "top";
       case "overalls":
+        // The trousers' waist all round under the bib (the shirt never shows below it at the sides).
+        if (yy > -L - T * (style.proportions === "tv" ? 0.3 : 0.14)) return "bottom";
         if (yy > -L - T * 0.5 && (z > 0 ? Math.abs(x) < b.S * 0.56 : Math.abs(x) < b.S * 0.6)) return "bottom";
         if (Math.abs(Math.abs(x) - b.S * 0.42) < b.S * 0.1) return "bottom";
-        return nearNeck ? "topDark" : "top";
+        return nearNeck ? collar : "top";
       case "blazer": {
         // A closed suit jacket: a V opening showing the shirt, lapels along it.
         const v = (yy - torsoTop) * 0.34 + neckR * 0.6;
@@ -669,9 +799,9 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
       }
       case "jacket":
       case "cardigan":
-        return z > 0 && Math.abs(x) < b.S * 0.28 ? (nearNeck ? "topDark" : "top") : "top2";
+        return z > 0 && Math.abs(x) < b.S * 0.28 ? (nearNeck ? collar : "top") : "top2";
       default:
-        return nearNeck ? "topDark" : "top";
+        return nearNeck ? collar : "top";
     }
   };
   const period = b.S * 0.17;
@@ -751,7 +881,7 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
     if (look.stubble && z > -u * 0.1 && nose(x, yy, z) > u * 0.02 && (yy > y.mouth + u * 0.1 || (yy > y.nose + u * 0.16 && yy < y.mouth - u * 0.06 && Math.abs(x) < u * 0.34))) return "stubble";
     return "skin";
   };
-  return { shade, sh, style, b, y, head, headParts, noseParts, headColor, ears, nose, hair, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
+  return { shade, sh, chest, belly, hipsZ, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, headParts, noseParts, headColor, ears, nose, hair, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
 }
 
 /**
@@ -836,7 +966,17 @@ export interface PieceOpts {
   smooth?: number;
   /** Cel shadows drawn (default true; false: flat colour). */
   shade?: boolean;
+  /**
+   * Colour regions traced with the silhouette's own edge where they reach it (default: the style's,
+   * `SNUG`), so the base colour never peeks out at a region's corner on the outline.
+   */
+  snug?: boolean;
+  /** Draw the `edges` regions' lines only where this holds (cells): not along a cut the drawing goes on from. */
+  edgeKeep?: (i: number, j: number) => boolean;
 }
+
+/** Colour regions traced snug to the silhouette (set for a build, as `WEIGHT`). */
+const SNUG = { on: false };
 
 /**
  * A volume drawn flat, the way a cartoon is painted: the fill, its colour regions, cel shading
@@ -861,12 +1001,20 @@ export function piece(c: Cast, g: Grid, o: PieceOpts): string {
     if (o.shadow?.(i)) light[i] = Math.min(light[i], -0.3);
   }
   let out = `<path d="${outline}" fill="palette(${o.base})" fill-rule="evenodd"/>`;
+  const snug = o.snug ?? SNUG.on;
   for (const k of keys) {
     if (k === o.base) continue;
     const mask = new Float32Array(n);
-    for (let i = 0; i < n; i++) mask[i] = key[i] === k ? -1 : 1;
+    // (Snug: the silhouette's own field across its edge, half a cell either side of a region's edge inside.)
+    if (snug) for (let i = 0; i < n; i++) mask[i] = field[i] >= 0 ? field[i] : key[i] === k ? Math.max(field[i], -g.step * 0.5) : g.step * 0.5;
+    else for (let i = 0; i < n; i++) mask[i] = key[i] === k ? -1 : 1;
     const d = fieldPath(mask, g, 4);
-    if (d) out += `<path d="${d}" fill="palette(${k})" fill-rule="evenodd"${o.edges?.includes(k) ? ` ${stc(k, 1.8)}` : ""}/>`;
+    const edged = o.edges?.includes(k);
+    if (d) out += `<path d="${d}" fill="palette(${k})" fill-rule="evenodd"${edged && !o.edgeKeep ? ` ${stc(k, 1.8)}` : ""}/>`;
+    if (d && edged && o.edgeKeep) {
+      const e = strokeWhere(mask, g, o.edgeKeep);
+      if (e) out += `<path d="${e}" fill="none" ${stc(k, 1.8)}/>`;
+    }
   }
   // Shadows, region by region (a smooth terminator: the lighting is a continuous field).
   for (const k of o.shade === false ? [] : keys) {
@@ -996,7 +1144,10 @@ function bodyView(m: Model, look: CartoonLook, vw: View) {
   const { b } = m;
   const box: Box3 = { x: [-b.S - 30, b.S + 30], y: [m.y.torsoTop - 12, m.y.hip + b.T * 0.3], z: [-b.D * 1.2, b.D * 2.2] };
   const g = gridFor([box], vw, 2);
-  const edges = ["pocket", "apron", "item", "band", "sweater", "lapel", "tie", "strap", ...(["polo", "shirt", "jacket", "cardigan"].includes(look.top) ? ["top2"] : []), ...(look.top === "overalls" ? ["bottom"] : [])];
+  // The shirt's hem — where the trousers' colour starts — one ink line (TV proportions: not along
+  // the cut at the hips the legs go on from).
+  const hem = m.style.proportions === "tv";
+  const edges = ["pocket", "apron", "item", "band", "sweater", "lapel", "tie", "strap", ...(["polo", "shirt", "jacket", "cardigan"].includes(look.top) ? ["top2"] : []), "bottom"];
   const tc = cast(m.torso, g, vw);
   // The head and neck shade the top of the chest.
   const neckShadow = (k: number) => {
@@ -1006,16 +1157,20 @@ function bodyView(m: Model, look: CartoonLook, vw: View) {
   };
   // No line along the torso's bottom (its cut at the hips): the legs, the trousers or a skirt carry
   // on from it (a dress is one piece).
-  const cut = m.y.hip + 5;
+  const cut = m.y.hip + 5 + (hem ? 5 : 0);
   const atCut = (i: number, j: number) => {
-    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+    // (TV proportions: only the bottom edge itself — the torso's sides are inked down to it, the
+    // trousers' outline goes on from there.)
+    const R = hem ? 1 : 2, band = hem ? 2.5 : 4 + (look.heavy ?? 0) * b.T * 0.15;
+    for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
       const k = (j + dj) * g.w + (i + di);
-      if (k >= 0 && k < g.w * g.h && tc.val[k] < 0 && tc.hit[k * 3 + 1] > cut - 4) return true;
+      // (A belly's lower edge over the trousers is the torso's bottom too.)
+      if (k >= 0 && k < g.w * g.h && tc.val[k] < 0 && tc.hit[k * 3 + 1] > cut - band) return true;
     }
     return false;
   };
-  const torso = piece(tc, g, { shade: m.shade, sdf: m.torso, theta: vw, color: m.torsoColor, base: "top", edges, shadow: neckShadow, keep: (i, j) => !atCut(i, j) });
-  const nb: Box3 = { x: [-m.neckR - 4, m.neckR + 4], y: [m.y.torsoTop - 4, m.y.head + m.b.u * 0.7], z: [-m.b.u, m.b.u * 0.5] };
+  const torso = piece(tc, g, { shade: m.shade, sdf: m.torso, theta: vw, color: m.torsoColor, base: "top", edges, shadow: neckShadow, keep: (i, j) => !atCut(i, j), ...(hem ? { edgeKeep: (i: number, j: number) => !atCut(i, j) } : {}) });
+  const nb: Box3 = { x: [-m.neckR - 4, m.neckR + 4], y: [m.y.torsoTop - 4 + (m.style.proportions === "tv" ? 18 : 0), m.y.head + m.b.u * 0.7], z: [-m.b.u, m.b.u * 0.5] };
   const ng = gridFor([nb], vw, 1.5);
   // The neck is in the head's shadow.
   const neck = piece(cast(m.neck, ng, vw), ng, { shade: m.shade, sdf: m.neck, theta: vw, base: m.shade ? "skinShade" : "skin", line: "skin" });
@@ -1035,29 +1190,35 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
   const s = onSurface(m.head, vw);
   const { x: ex, rx, ry } = m.eye;
   const ey = m.y.eye;
+  // Round eyes, fully side-on: the classic cartoon profile keeps its near eye — it, its brow, the
+  // mouth, a moustache and glasses are drawn as from a little in front of the side (`PROFILE_EYE`),
+  // where they are still on the face, not left out as slivers on its edge.
+  const cheat = m.style.eyes === "round" && theta > 1.45 && theta < 1.62;
+  const fvw: View = cheat ? { ...vw, yaw: PROFILE_EYE } : vw;
+  const se = cheat ? onSurface(m.head, fvw) : s;
   const ring = (cx: number, cy: number, ax: number, ay: number, lift = 0, n = 28) =>
     Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2;
-      return s.point(cx + Math.cos(a) * ax, cy + Math.sin(a) * ay, lift);
+      return se.point(cx + Math.cos(a) * ax, cy + Math.sin(a) * ay, lift);
     });
   const curve = (p: P2[]) => `M${r(p[0][0])} ${r(p[0][1])}` + p.slice(1).map((q) => ` L${r(q[0])} ${r(q[1])}`).join("");
   const eyes = [-1, 1].map((side) => side * ex);
   // An eye turned well away is left out (the classic near-profile: one eye), not drawn as a sliver
   // on the face's edge.
-  const vis = eyes.map((x) => s.visible(x, ey, 0.4));
+  const vis = eyes.map((x, i) => (!cheat || i === 0) && se.visible(x, ey, 0.4));
   const each = (fn: (x: number, i: number) => string) => eyes.map((x, i) => (vis[i] ? fn(x, i) : "")).join("");
   const white = (k: number) =>
     each((x) => {
       const ring_ = ring(x, ey, rx * k, ry * k);
       const lid = Array.from({ length: 11 }, (_, i) => {
         const a = Math.PI + (i / 10) * Math.PI;
-        return s.point(x + Math.cos(a) * rx * k * 1.04, ey + Math.sin(a) * ry * k * 1.04);
+        return se.point(x + Math.cos(a) * rx * k * 1.04, ey + Math.sin(a) * ry * k * 1.04);
       });
       const lashes = look.female
         ? (() => {
             const o = Math.sign(x) || 1;
-            const a = s.point(x + o * rx * k * 0.95, ey - ry * k * 0.35), b = s.point(x + o * rx * k * 1.35, ey - ry * k * 0.7);
-            const c = s.point(x + o * rx * k * 0.75, ey - ry * k * 0.75), d = s.point(x + o * rx * k * 1.05, ey - ry * k * 1.12);
+            const a = se.point(x + o * rx * k * 0.95, ey - ry * k * 0.35), b = se.point(x + o * rx * k * 1.35, ey - ry * k * 0.7);
+            const c = se.point(x + o * rx * k * 0.75, ey - ry * k * 0.75), d = se.point(x + o * rx * k * 1.05, ey - ry * k * 1.12);
             return `<path d="M${r(a[0])} ${r(a[1])} L${r(b[0])} ${r(b[1])} M${r(c[0])} ${r(c[1])} L${r(d[0])} ${r(d[1])}" ${st(2.4)}/>`;
           })()
         : "";
@@ -1067,28 +1228,30 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
     each((x) => {
       const p = Array.from({ length: 9 }, (_, i) => {
         const t = -1 + (i / 8) * 2;
-        return s.point(x + t * rx, ey + dy * ry + bend * ry * (1 - t * t));
+        return se.point(x + t * rx, ey + dy * ry + bend * ry * (1 - t * t));
       });
       return `<path d="${curve(p)}" fill="none" ${st(3.6)}/>`;
     });
   const pupilR = u * m.pupil;
   const pupil = (k = 1) =>
     each((x) => {
-      const c = s.point(x, ey + ry * 0.08);
+      const c = se.point(x, ey + ry * 0.08);
       // (A dot pupil has no glint.)
-      if (m.style.eyes === "wide") return `<circle cx="${r(c[0])}" cy="${r(c[1])}" r="${r(pupilR * k)}" fill="palette(ink)"/>`;
+      if (m.style.eyes === "wide" || m.style.eyes === "round") return `<circle cx="${r(c[0])}" cy="${r(c[1])}" r="${r(pupilR * k)}" fill="palette(ink)"/>`;
+      // Big eyes: a large glint up on the light's side and a small one across from it.
+      if (m.style.eyes === "big") return `<circle cx="${r(c[0])}" cy="${r(c[1])}" r="${r(pupilR * k)}" fill="palette(ink)"/><circle cx="${r(c[0] - pupilR * 0.36 * k)}" cy="${r(c[1] - pupilR * 0.38 * k)}" r="${r(pupilR * 0.36 * k)}" fill="#fff"/><circle cx="${r(c[0] + pupilR * 0.42 * k)}" cy="${r(c[1] + pupilR * 0.4 * k)}" r="${r(pupilR * 0.15 * k)}" fill="#fff"/>`;
       return `<circle cx="${r(c[0])}" cy="${r(c[1])}" r="${r(pupilR * k)}" fill="palette(ink)"/><circle cx="${r(c[0] - pupilR * 0.35 * k)}" cy="${r(c[1] - pupilR * 0.4 * k)}" r="${r(pupilR * 0.32 * k)}" fill="#fff"/>`;
     });
   const lids = each((x) => {
     const up = Array.from({ length: 13 }, (_, i) => {
       const a = Math.PI + (i / 12) * Math.PI;
-      return s.point(x + Math.cos(a) * rx * 1.08, ey + Math.min(Math.sin(a) * ry * 1.08, -ry * 0.05));
+      return se.point(x + Math.cos(a) * rx * 1.08, ey + Math.min(Math.sin(a) * ry * 1.08, -ry * 0.05));
     });
-    const cut = [s.point(x + rx * 1.08, ey - ry * 0.05), s.point(x - rx * 1.08, ey - ry * 0.05)];
+    const cut = [se.point(x + rx * 1.08, ey - ry * 0.05), se.point(x - rx * 1.08, ey - ry * 0.05)];
     return `<path d="M${pts([...up, ...cut])} Z" fill="palette(skin)"/><path d="${curve([cut[1], cut[0]])}" fill="none" ${st(3.2)}/>`;
   });
   const dead = each((x) => {
-    const a = s.point(x - rx * 0.6, ey - ry * 0.5), b = s.point(x + rx * 0.6, ey + ry * 0.5), c = s.point(x + rx * 0.6, ey - ry * 0.5), d = s.point(x - rx * 0.6, ey + ry * 0.5);
+    const a = se.point(x - rx * 0.6, ey - ry * 0.5), b = se.point(x + rx * 0.6, ey + ry * 0.5), c = se.point(x + rx * 0.6, ey - ry * 0.5), d = se.point(x - rx * 0.6, ey + ry * 0.5);
     return `<path d="M${r(a[0])} ${r(a[1])} L${r(b[0])} ${r(b[1])} M${r(c[0])} ${r(c[1])} L${r(d[0])} ${r(d[1])}" ${st(3.6)}/>`;
   });
   const eyeVariants = {
@@ -1103,7 +1266,9 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
 
   // Brows (one morph path: two strokes).
   const by = m.y.brow;
-  const thick = u * 0.085;
+  // (Round eyes: thin brows of one width, like a stroke of the outline's pen.)
+  const roundEyes = m.style.eyes === "round";
+  const thick = roundEyes ? u * 0.05 : u * 0.085, tip = roundEyes ? 0.7 : 0.25;
   const brow = (dy: number, inner: number, outer: number) =>
     eyes
       .map((x, i) => {
@@ -1112,8 +1277,8 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
         const xx = shown ? x : eyes[1 - i];
         const o = Math.sign(xx);
         // A filled, tapered stroke: thick at the inner end, thin at the outer one.
-        const a = s.point(xx - o * rx * 0.95, by + dy + inner), c = s.point(xx, by + dy - u * 0.08), e = s.point(xx + o * rx * 1.1, by + dy + outer + u * 0.02);
-        const a2 = s.point(xx - o * rx * 0.95, by + dy + inner + thick), c2 = s.point(xx, by + dy - u * 0.08 + thick * 0.75), e2 = s.point(xx + o * rx * 1.1, by + dy + outer + u * 0.02 + thick * 0.25);
+        const a = se.point(xx - o * rx * 0.95, by + dy + inner), c = se.point(xx, by + dy - u * 0.08), e = se.point(xx + o * rx * 1.1, by + dy + outer + u * 0.02);
+        const a2 = se.point(xx - o * rx * 0.95, by + dy + inner + thick), c2 = se.point(xx, by + dy - u * 0.08 + thick * 0.75), e2 = se.point(xx + o * rx * 1.1, by + dy + outer + u * 0.02 + thick * tip);
         const q = shown ? [a, c, e, e2, c2, a2] : [a, a, a, a, a, a];
         return `M${r(q[0][0])} ${r(q[0][1])} Q${r(q[1][0])} ${r(q[1][1])} ${r(q[2][0])} ${r(q[2][1])} L${r(q[3][0])} ${r(q[3][1])} Q${r(q[4][0])} ${r(q[4][1])} ${r(q[5][0])} ${r(q[5][1])} Z`;
       })
@@ -1126,8 +1291,8 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
   // the side is short: its far corner goes round the face, out of sight).
   const corner = (side: number, my: number, k: number) => {
     let x = side * m.mouthW * k;
-    for (let i = 0; i < 20 && !s.visible(x, my, m.mouthMargin); i++) x *= 0.88;
-    return s.point(x, my);
+    for (let i = 0; i < 20 && !se.visible(x, my, m.mouthMargin); i++) x *= 0.88;
+    return se.point(x, my);
   };
   // The rules: every mouth shape (expressions and the visemes of speech) stays on the face, inside its
   // outline, and never touches the nose — from every angle. The nose as drawn here (where the face's
@@ -1150,7 +1315,7 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
     return i >= 0 && j >= 0 && i < ng.w && j < ng.h && hc.val[j * ng.w + i] < edge;
   };
   let my = m.y.mouth, kL = 1, kR = 1, lift = Math.max(0.6, Math.min(1, m.mouthW / (u * 0.3)));
-  let mid = s.point(0, my)[0];
+  let mid = se.point(0, my)[0];
   const check = (shapes: { base: string; shapes: Record<string, string> }) => {
     // Every shape, and every expression with every viseme on top (smiling while talking: the
     // morphs add up).
@@ -1166,7 +1331,7 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
     for (const p of pts) {
       if (noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap)) p[0] < mid ? v.noseL++ : v.noseR++;
       if (!onFace(p)) {
-        if (p[1] > s.point(0, my)[1] + u * 0.12) v.below++;
+        if (p[1] > se.point(0, my)[1] + u * 0.12) v.below++;
         else p[0] < mid ? v.sideL++ : v.sideR++;
       }
     }
@@ -1176,7 +1341,7 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
   let open = open0;
   const build = () => {
     const style = { symmetric: theta < 0.35 || theta > 2.8, lift };
-    mid = s.point(0, my)[0];
+    mid = se.point(0, my)[0];
     const L = corner(-1, my, kL), R = corner(1, my, kR);
     return { L, R, style, shapes: mouthShapes(L as P, R as P, open, style) };
   };
@@ -1207,7 +1372,7 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
   const { L, R, style } = made;
   const mouth = made.shapes;
   const inside = mouthInside(L as P, R as P, open, style);
-  const gape = gapeView(m, vw, { mid: s.point(0, my), nose: s.point(0, m.y.nose)[1], mouth: mouth.base, teeth: inside.teeth.base, tongue: inside.tongue.base }, (p) => noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap));
+  const gape = gapeView(m, vw, { mid: se.point(0, my), nose: se.point(0, m.y.nose)[1], mouth: mouth.base, teeth: inside.teeth.base, tongue: inside.tongue.base }, (p) => noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap));
   (mouth.shapes as Record<string, string>).gape = gape.mouth;
   inside.teeth.shapes.gape = gape.teeth;
   inside.tongue.shapes.gape = gape.tongue;
@@ -1227,6 +1392,15 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
 
   // Extras on the face.
   let extras = "";
+  if (theta < 1.6 && m.style.blush && !look.flushed)
+    // Soft rosy cheeks under the eyes, flattened by the turn of the face.
+    for (const sx of [-1, 1]) {
+      const x = sx * u * 0.5, yy = ey + ry + u * 0.14;
+      if (!s.visible(x, yy, 0.3)) continue;
+      const c = s.point(x, yy, 0.2), e = s.point(x + u * 0.16, yy, 0.2);
+      const rx = Math.max(u * 0.05, Math.hypot(e[0] - c[0], e[1] - c[1]));
+      extras += `<ellipse cx="${r(c[0])}" cy="${r(c[1])}" rx="${r(rx)}" ry="${r(u * 0.085)}" fill="palette(flush)" opacity="0.45"/>`;
+    }
   if (theta < 1.6) {
     if (look.freckles)
       for (const sx of [-1, 1])
@@ -1249,7 +1423,7 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
     if (look.moustache) {
       const my = m.y.mouth;
       const shape: P2[] = [[-0.46, -0.02], [-0.38, -0.14], [-0.2, -0.22], [0, -0.24], [0.2, -0.22], [0.38, -0.14], [0.46, -0.02], [0.3, -0.08], [0.12, -0.08], [0, -0.1], [-0.12, -0.08], [-0.3, -0.08]];
-      over += `<path d="M${pts(shape.map(([x, yy]) => s.point(x * u, my + yy * u, u * 0.05)))} Z" fill="palette(hairDark)" ${st(2.6)}/>`;
+      over += `<path d="M${pts(shape.map(([x, yy]) => se.point(x * u, my + yy * u, u * 0.05)))} Z" fill="palette(hairDark)" ${st(2.6)}/>`;
     }
     if (look.goatee) {
       const cy = m.y.mouth + u * 0.24;
@@ -1267,7 +1441,7 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
       const h = ry * 1.05;
       // The frame's depth: through the face between the eyes and at the eyes, curving back, a little out.
       const zc = zAt(0), ze = zAt(ex), bend = Math.max(0, zc - ze) / (ex * ex);
-      const at = (x: number, yy: number): P2 => project([x, yy, zc - bend * x * x + u * 0.1], vw);
+      const at = (x: number, yy: number): P2 => project([x, yy, zc - bend * x * x + u * 0.1], fvw);
       const lens = (x: number) => Array.from({ length: 24 }, (_, i) => {
         const a = (i / 24) * Math.PI * 2;
         const c = Math.cos(a), sn = Math.sin(a);
@@ -1277,7 +1451,7 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
       });
       const bridgeA = at(-ex + w, ey - ry * 0.2), bridgeM = at(0, ey - ry * 0.25), bridgeB = at(ex - w, ey - ry * 0.2);
       const tint = look.glasses === "sun" ? `fill="#1e2228" fill-opacity="0.9"` : `fill="#cfe8f5" fill-opacity="0.28"`;
-      over += eyes.map((x, i) => (vis[i] ? `<path d="M${pts(lens(x))} Z" ${tint} ${st(3)}/>` : "")).join("") + `<path d="M${pts([bridgeA, bridgeM, bridgeB])}" fill="none" ${st(3)}/>`;
+      over += eyes.map((x, i) => (vis[i] ? `<path d="M${pts(lens(x))} Z" ${tint} ${st(3)}/>` : "")).join("") + `<path d="M${pts(cheat ? [bridgeA, bridgeM] : [bridgeA, bridgeM, bridgeB])}" fill="none" ${st(3)}/>`;
       if (theta > 0.2) {
         // (To the near ear, over its top.)
         const a = at(-ex - w, ey - ry * 0.2), e = project([-u * 0.92, Math.min(ey - ry * 0.1, m.y.ear - u * 0.2), -u * 0.02], vw);
@@ -1492,13 +1666,17 @@ function torsoOccluder(m: Model, look: CartoonLook): Record<string, unknown> {
   const sh = m.sh;
   const at = (y: number, z = 0) => ({ bone: "body", at: [0, r(y + L), r(z)] });
   const ell = (y: number, z: number, rad: V3) => ({ from: at(y, z), ellipsoid: rad.map((v) => r(v * k)) });
-  const hipR = T * 0.2;
+  const hipR = T * m.hipsZ[2];
+  // The materials limbs grow out of with no seam (`join`): the torso's colour at the shoulder (a
+  // sleeve out of the shirt) and at the hip (a trouser leg out of the seat).
+  const join = [...new Set([m.torsoColor([b.S * 0.95, m.y.shoulder + T * 0.08, 0]), m.torsoColor([H * 0.9, -L - 4, 0])])];
   return {
+    join,
     blend: r(T * 0.12),
     shapes: [
-      ell(-L - T * 0.68, 0, [b.S, T * 0.36, b.D]),
-      ell(-L - T * 0.32, heavy * b.D * 0.55, [W, T * 0.38, b.D * (1 + heavy * 0.6)]),
-      ell(-L + 5 - hipR, 0, [Math.max(W * 0.98, H * 0.95), hipR, b.D * 0.92]),
+      ell(-L - T * 0.68, 0, [b.S * m.chest, T * 0.36, b.D]),
+      ell(-L - T * m.belly[0], heavy * b.D * 0.55, [W, T * m.belly[1], b.D * (1 + heavy * 0.6)]),
+      ell(-L + 5 - hipR, b.D * m.hipsZ[0], [Math.max(W * 0.98, H * 0.95), hipR, b.D * m.hipsZ[1]]),
       { from: { bone: "body", at: [r(-b.S + sh * 0.6), r(m.y.shoulder + L), 0] }, to: { bone: "body", at: [r(b.S - sh * 0.6), r(m.y.shoulder + L), 0] }, r: r(sh * k) },
     ],
   };
@@ -1517,26 +1695,53 @@ function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, calf = 1.1
   const shorts = look.bottom === "shorts" || look.bottom === "bermuda";
   const skirted = look.bottom === "skirt" || look.bottom === "longSkirt";
   const shortsTo = look.bottom === "bermuda" ? 0.9 : 0.45;
-  const thigh: [number, number] = [r(b.leg[0] * THIGH_R * (1 + heavy * 0.35)), r(b.leg[0] * 0.6)];
-  const shin: [number, number] = [r(b.leg[0] * 0.52), r(b.leg[1] * 0.5)];
+  // TV proportions: the thighs side by side as wide as the hips as drawn (the hip joints half way
+  // out, `hipHalf`); trouser legs straight tubes of nearly even width (no knee, no calf: the cloth hangs
+  // over them), bare legs tapering to a slim ankle.
+  const tv = m.style.proportions === "tv";
+  const R0 = m.hipHalf * 0.5;
+  const thigh: [number, number] = tv ? [r(R0), r(R0 * (bare ? 0.7 : 0.88))] : [r(b.leg[0] * THIGH_R * (1 + heavy * 0.35)), r(b.leg[0] * 0.6)];
+  const shin: [number, number] = tv ? (bare ? [r(R0 * 0.6), r(b.leg[1] * 0.5)] : [r(R0 * 0.88), r(R0 * 0.78)]) : [r(b.leg[0] * 0.52), r(b.leg[1] * 0.5)];
+  if (tv && !bare) calf = 1;
   const pt = (bone: string, t = 0, at?: V3) => ({ bone, ...(t ? { t } : {}), ...(at ? { at: at.map(r) } : {}) });
-  const paint = (key: string) => ({ fill: `palette(${key})`, ...(m.shade ? { shade: `palette(${key}Shade)` } : {}), stroke: `palette(${key}Line)`, strokeWidth: lw(SW) });
+  const paint = (key: string) => ({ fill: `palette(${key})`, ...(m.shade ? { shade: `palette(${key}Shade)` } : {}), stroke: `palette(${key}Line)`, strokeWidth: lw(SW), join: [key] });
   const bodies: Record<string, unknown>[] = [];
   const T = b.T, D = b.D * (1 + heavy * 0.6);
   bodies.push(torsoOccluder(m, look));
   // The hips: between the hip joints, a little back (the seat).
   const hipsKey = look.top === "dress" ? "top" : bare && !shorts && !skirted ? "skin" : "bottom";
+  // Cartoon proportions: the legs grow out of a round seat — the torso's own cross-section at the
+  // hips, just under its drawing (as a skirt's top) — each leg one smooth volume with it (trousers),
+  // or the shorts' legs with it over bare legs: no peg in a socket, no step at the waist.
+  const organic = m.style.proportions === "cartoon" || m.style.proportions === "tv";
+  // The seat is the torso's own hip volume (its occluder's, a little smaller): under the torso's
+  // drawing, it is there only for the legs to blend into — the trousers start at the torso's hem as
+  // wide as it and the thighs part below it, no block or bulge at the hips.
+  const hipsEll = (torsoOccluder(m, look).shapes as { from: unknown; ellipsoid?: number[] }[]).filter((x) => x.ellipsoid).pop()!;
+  // (Its lower half, flattened, at the torso's bottom: hidden above it, under the hem it fills the
+  // crotch before the thighs part.)
+  const hf = hipsEll.from as { bone: string; at: number[] }, [hx, hy, hz] = hipsEll.ellipsoid!;
+  const seat = { from: { ...hf, at: [hf.at[0], r(hf.at[1] + hy), hf.at[2]] }, ellipsoid: [r(hx), r(Math.min(hy * 0.5, b.T * 0.1)), r(hz * 0.94)] };
+  // (TV: a small blend — a big one swells the trouser leg wherever its cones meet, at the knee.)
+  const seatBlend = r(tv ? Math.min(6, thigh[0] * 0.3) : thigh[0] * 0.6);
   // (Under a skirt the cloth is the hips; otherwise no line where they come out of the torso.)
-  if (!skirted) bodies.push({ ...paint(hipsKey), blend: 6, seamless: true, shapes: [{ from: pt("legF1", 0, [0, -4, -6]), to: pt("legB1", 0, [0, -4, -6]), r: r(b.H * 0.5 * (1 + heavy * 0.15)) }] });
+  if (!skirted && !organic) bodies.push({ ...paint(hipsKey), blend: 6, seamless: true, shapes: [{ from: pt("legF1", 0, [0, -4, -6]), to: pt("legB1", 0, [0, -4, -6]), r: r(b.H * 0.5 * (1 + heavy * 0.15)) }] });
   for (const side of ["B", "F"] as const) {
     const legKey = bare ? "skin" : "bottom";
-    bodies.push({ ...paint(legKey), blend: 5, shapes: [
+    const withSeat = organic && !bare;
+    bodies.push({ ...paint(legKey), blend: withSeat ? seatBlend : 5, ...(withSeat ? { seamless: true } : {}), shapes: [
+      ...(withSeat ? [seat] : []),
       { from: pt(`leg${side}1`), to: pt(`leg${side}1`, 1), r: thigh },
-      { from: pt(`leg${side}2`), to: pt(`leg${side}2`, 0.97), r: shin },
+      // (A trouser leg's round end inside the shoe, not past its sole.)
+      { from: pt(`leg${side}2`), to: pt(`leg${side}2`, tv && !bare ? r(1 - (shin[1] * 0.7) / (b.L * 0.5)) : 0.97), r: shin },
       // The calf: a swell at the back of the shin, below the knee.
-      { from: pt(`leg${side}2`, 0.18, [0, 0, -shin[0] * 0.25]), to: pt(`leg${side}2`, 0.5, [0, 0, -shin[0] * 0.12]), r: [r(shin[0] * calf), r(shin[0] * (calf - 0.12))] },
+      ...(calf > 1 ? [{ from: pt(`leg${side}2`, 0.18, [0, 0, -shin[0] * 0.25]), to: pt(`leg${side}2`, 0.5, [0, 0, -shin[0] * 0.12]), r: [r(shin[0] * calf), r(shin[0] * (calf - 0.12))] }] : []),
     ] });
-    if (shorts) bodies.push({ ...paint("bottom"), shapes: [{ from: pt(`leg${side}1`, -0.04), to: pt(`leg${side}1`, shortsTo), r: [thigh[0] + 3, r(thigh[0] + (thigh[1] - thigh[0]) * shortsTo + 3)] }] });
+    if (shorts && organic)
+      // The shorts' leg out of the seat, flaring a little to the hem.
+      // (TV: a straight tube just over the thigh, its hem as wide as its top.)
+      bodies.push({ ...paint("bottom"), blend: seatBlend, seamless: true, shapes: [seat, { from: pt(`leg${side}1`, -0.04), to: pt(`leg${side}1`, shortsTo), r: tv ? [r(thigh[0] + 0.8), r(thigh[0] + 0.8)] : [r(thigh[0] + 3), r(thigh[0] + (thigh[1] - thigh[0]) * shortsTo + 6)] }] });
+    else if (shorts) bodies.push({ ...paint("bottom"), shapes: [{ from: pt(`leg${side}1`, -0.04), to: pt(`leg${side}1`, shortsTo), r: [thigh[0] + 3, r(thigh[0] + (thigh[1] - thigh[0]) * shortsTo + 3)] }] });
     if (look.socks) bodies.push({ ...paint("socks"), strokeWidth: 2.4, shapes: [{ from: pt(`leg${side}2`, 0.8), to: pt(`leg${side}2`, 0.97), r: [r(shin[1] + 1.5), r(shin[1] + 2)] }] });
   }
   // Shoes: an upper from the heel to the toe on a sole, flat on the floor standing.
@@ -1556,6 +1761,17 @@ function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, calf = 1.1
       bodies.push({ ...paint("shoes"), strokeWidth: 2.4, blend: 3, shapes: [
         { from: pt(foot, 0, v(0, -1, -5)), to: pt(foot, 0, v(0, 6, 30)), r: [r(9.5 * k), r(7 * k)] },
         { from: pt(foot, 0, v(0, 6, -5)), box: v(3, 6, 3), round: r(1.5 * k) },
+      ] });
+    } else if (tv) {
+      // TV proportions: a simple shoe on a flat sole, wider than the ankle (or the trousers' hem).
+      const s = b.shoe, wHalf = Math.max(shin[1] + 4.5, 11.5 * s), len = 26 * s;
+      const at = (y: number, z: number): V3 => [0, r(y), r(z)];
+      const top = 12 * s - 4.4 * s + 1.5 * s;
+      bodies.push({ ...paint(look.shoes === "dress" ? "shoes" : "sole"), strokeWidth: 2.4, shapes: [{ from: pt(foot, 0, at(12 * s - 2.2 * s, 9 * s)), box: [r(wHalf), r(2.2 * s), r(len)], round: r(2 * s) }] });
+      // The upper: high round the ankle, lower and a little wider over the toes (one volume).
+      bodies.push({ ...paint("shoes"), strokeWidth: 2.4, blend: r(5 * s), shapes: [
+        { from: pt(foot, 0, at(top - 8.5 * s, -3 * s)), box: [r(wHalf * 0.9), r(8.5 * s), r(len * 0.5)], round: r(Math.min(7.5 * s, wHalf * 0.8)) },
+        { from: pt(foot, 0, at(top - 5.5 * s, 17 * s)), box: [r(wHalf * 0.97), r(5.5 * s), r(len * 0.62)], round: r(5.2 * s) },
       ] });
     } else {
       bodies.push(sole(look.shoes === "dress" ? "shoes" : "sole"));
@@ -1581,18 +1797,26 @@ function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, calf = 1.1
     // cloth comes out of it with no step at the waist; then an A-line over the thighs.
     const kneeR = long ? thigh[1] + b.H * 0.16 : thigh[1] + b.H * 0.14;
     const hipHalf = Math.max(b.W * 0.98, b.H * 0.95) * (look.female ? 0.9 : 1) + heavy * b.W * 0.3;
-    bodies.push({ ...paint(look.top === "dress" ? "top" : "bottom"), blend: r(b.H * 0.3), seamless: true, shapes: [
+    // TV proportions, long: the hem is flat — the cloth's round ends stop at it (`hemT` along the
+    // shin) and a slab round each shin squares it off, following the legs.
+    const hemR = kneeR + b.H * 0.16, hemT = 0.42, shinLen = b.L * 0.5;
+    const flat = tv && long, endT = flat ? Math.max(0.02, hemT - hemR / shinLen) : hemT, slab = hemR * 0.45;
+    // (TV: a small blend — a simple A-line, not swelling at the knees.)
+    bodies.push({ ...paint(look.top === "dress" ? "top" : "bottom"), blend: r(tv ? Math.min(6, b.H * 0.3) : b.H * 0.3), seamless: true, shapes: [
       { from: pt("hips", 0, [0, r(b.H * 0.1), heavy * b.D * 0.3]), box: [r(hipHalf * 0.88), r(b.H * 0.12), r(D * 0.78)], round: r(D * 0.4) },
       ...(["F", "B"] as const).flatMap((side) => [
         { from: pt(`leg${side}1`, 0.05), to: pt(`leg${side}1`, long ? 1 : 0.9), r: [r(thigh[0] + 5), r(kneeR)] },
-        ...(long ? [{ from: pt(`leg${side}2`), to: pt(`leg${side}2`, 0.72), r: [r(kneeR), r(kneeR + b.H * 0.3)] }] : []),
+        // (Long: to mid-calf, the hem's round end still above the ankles — the shoes and a bit of
+        // leg show under it, never inside the cloth.)
+        ...(long ? [{ from: pt(`leg${side}2`), to: pt(`leg${side}2`, r(endT)), r: [r(kneeR), r(hemR)] }] : []),
+        ...(flat ? [{ from: pt(`leg${side}2`, r(hemT - slab / shinLen)), box: [r(hemR), r(slab), r(hemR * 0.92)], round: 3 }] : []),
       ]),
       // One cloth, not two trouser legs: it spans the gap between the legs as they part (a stride,
       // a step to the side) — across the thighs, at the knees and, long, at the hem.
       ...[
         [`legF1`, `legB1`, 0.5, thigh[0] + 5],
         [`legF1`, `legB1`, long ? 1 : 0.9, kneeR],
-        ...(long ? [[`legF2`, `legB2`, 0.4, kneeR + b.H * 0.12], [`legF2`, `legB2`, 0.72, kneeR + b.H * 0.3]] : []),
+        ...(long ? (flat ? [[`legF2`, `legB2`, endT, hemR]] : [[`legF2`, `legB2`, 0.25, kneeR + b.H * 0.08], [`legF2`, `legB2`, 0.42, hemR]]) : []),
       ].map(([a, c, t, rad]) => ({ from: pt(a as string, t as number), to: pt(c as string, t as number), r: [r(rad as number), r(rad as number)] })),
     ] });
   }
@@ -1600,9 +1824,16 @@ function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, calf = 1.1
 }
 
 /**
- * How the drawing is inked and painted. The default is a painted cartoon: lines in a dark tone of
- * each colour, cel shadows on the side away from the light. `flat` is a flat TV cartoon — one ink
- * for every line, flat colours with no cel shadow (the lighting's shading, if any, is the scene's).
+ * How the drawing is inked and painted. The default, `modern`, is a modern TV cartoon: a natural
+ * figure about five heads tall (`proportions: "tv"`), big round eyes nearly touching with dot pupils
+ * (`eyes: "round"`), straight trouser legs, thin tapering arms, one-silhouette hands, simple flat
+ * shoes, one thin even ink line, flat colours. (The old modern look — a big head on a short chunky
+ * body, big eyes with glints, blush — is `{ proportions: "cartoon", eyes: "big", blush: true, … }`.)
+ * `painted` (the default before
+ * 0.2) keeps the look's own proportions, lines in a dark tone of each colour, cel shadows, tapered
+ * arms and fists. `flat` is a flat TV cartoon — one ink for every line, flat colours with no cel
+ * shadow (the lighting's shading, if any, is the scene's). A partial `CartoonStyle` object refines
+ * `painted`.
  */
 export interface CartoonStyle {
   /** One ink for every line (e.g. `#1b1b1b`); default: a dark tone of each colour. */
@@ -1620,21 +1851,36 @@ export interface CartoonStyle {
   /** The hands' resting shape (default `fist`; a flat TV cartoon's hang `open`). */
   hands?: "fist" | "open";
   /**
-   * `oval` (default): the eyes of the look's anatomy, a glint in the pupil. `wide`: a flat TV
+   * `oval` (painted default): the eyes of the look's anatomy, a glint in the pupil. `wide`: a flat TV
    * cartoon's — bigger and closer together, a dot pupil with no glint. (No lower-lid line: under a
-   * nose this close to the eyes, two of them read as a moustache.)
+   * nose this close to the eyes, two of them read as a moustache.) `big`: big eyes a little lower on
+   * the head, a big pupil with a large and a small glint. `round` (modern default): big round eyes
+   * nearly touching, a small dot pupil, no glint, thin brows.
    */
-  eyes?: "oval" | "wide";
+  eyes?: "oval" | "wide" | "big" | "round";
   /** `upright` (default): the arms hang straight. `slouch`: shoulders a little lower, the elbows bent, the hands forward. */
   posture?: "upright" | "slouch";
-  /** `normal` (default). `bigHead`: a bigger head (more on children) on a thinner neck. */
-  proportions?: "normal" | "bigHead";
+  /**
+   * `normal` (painted default). `bigHead`: a bigger head (more on children) on a thinner neck.
+   * `cartoon`: about three heads tall — a big head, short legs, a compact torso, thick noodle limbs,
+   * big hands and shoes. `tv` (modern default): a natural figure, about five heads tall (fewer for
+   * the young) — narrow hips the torso goes straight down into, long slim legs, thin tapering arms to
+   * mid-thigh, simple four-finger hands drawn as one silhouette, the shirt's hem one ink line.
+   */
+  proportions?: "normal" | "bigHead" | "cartoon" | "tv";
+  /** Soft rosy cheeks (off in the preset styles). */
+  blush?: boolean;
 }
 
 export interface CartoonOptions {
   pitch?: number;
-  /** Inking and painting (default painted; `"flat"`: one near-black ink and one line weight, no cel shadow, tube arms, open hands). */
-  style?: "painted" | "flat" | CartoonStyle;
+  /**
+   * Inking, painting and proportions: `"modern"` (default: a natural TV-cartoon figure, big round
+   * eyes with dot pupils, one thin even ink line, flat colours), `"painted"` (the look's own proportions, coloured lines, fists),
+   * `"flat"` (one near-black ink and one line weight, no cel shadow, tube arms, open hands), or a
+   * `CartoonStyle` refining `painted`.
+   */
+  style?: "modern" | "painted" | "flat" | CartoonStyle;
   /** The character's anatomy (default `cartoonAnatomy(look)`): an edited one changes its body, face and physics. */
   anatomy?: CartoonAnatomy;
 }
@@ -1644,11 +1890,13 @@ export function cartoonCharacter(look: CartoonLook, opts: CartoonOptions = {}): 
   const style = styleOf(opts.style);
   WEIGHT.w = style.line ?? SW;
   WEIGHT.uniform = style.line !== undefined;
+  SNUG.on = style.proportions === "tv";
   try {
     return buildCartoon(look, opts, style);
   } finally {
     WEIGHT.w = SW;
     WEIGHT.uniform = false;
+    SNUG.on = false;
   }
 }
 
@@ -1674,8 +1922,11 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   const joint = (name: string, x: number, y: number, z = 0): P => ((j3[name] = [x, y, z]), at(x, y, z));
 
   // Joints (front-view model) → the three-quarter skeleton.
-  const sx = b.S - b.arm[0] * 0.35, hx = b.H * 0.5;
-  const armLen = b.T * 0.9 + b.L * 0.34;
+  const tv = style.proportions === "tv";
+  // (TV proportions: the hip joints half way out the hips as drawn, the thighs touching under the
+  // seat — one pair of trousers, parting below the crotch.)
+  const sx = b.S - b.arm[0] * 0.35, hx = tv ? m.hipHalf * 0.5 - 1.5 : b.H * 0.5;
+  const armLen = armLength(anatomy.body);
   // A slouch: the shoulders a little lower, the elbows bent back, the hands forward.
   const slouch = style.posture === "slouch";
   const shY = m.y.shoulder + 4 + (slouch ? b.T * 0.04 : 0);
@@ -1683,11 +1934,38 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   const waistX = b.W * (look.female ? 0.86 : 1) + (look.heavy ?? 0) * b.W * 0.35 - belly;
   const hipX = Math.max(waistX * 0.98, (b.H * (look.female ? 1.04 : 1) + (look.heavy ?? 0) * b.H * 0.2) * 0.95) - belly;
   const ankle = 12 * b.shoe;
+  // Cartoon proportions hang the arms loose (an A, not two posts along the body): the elbow a little
+  // out, the hand further out and forward, the arm a little bent.
+  // (TV proportions: a little off the body, the hands by the thighs.)
+  const loose = style.proportions === "cartoon";
+  let [eOut, hOut, hDrop, hFwd] = loose ? [armLen * 0.05, armLen * 0.16, 0.95, 20] : tv ? [0, 0, 0.97, 14] : [0, 0, slouch ? 0.93 : 0.98, slouch ? 28 : 16];
+  if (tv) {
+    // Hanging just clear of the torso as drawn (from a little below the shoulder down), so the arm's
+    // outline shows all along its side — no arm melting into a sleeve-coloured side: the elbow and
+    // the hand only as far out as that takes.
+    const half = (yy: number) => {
+      let x = 0;
+      for (let z = -b.D * 1.6; z <= b.D * 1.6; z += b.D / 8) for (let xx = x; xx < b.S * 3; xx += 1) if (m.torso(xx, yy, z) < 0) x = xx;
+      return x;
+    };
+    const elbowY = shY + armLen * 0.5, handY = shY + armLen * hDrop;
+    const rArm = (t: number) => b.arm[0] * 0.5 + (b.arm[1] - b.arm[0]) * 0.5 * t;
+    const ex0 = Math.max(sx + 3, waistX + b.arm[0] * 0.55) + belly * 0.5, hx0 = Math.max(sx + 4, hipX + b.arm[1] * 0.6) + belly;
+    let ex = ex0;
+    for (let t = 0.5; t <= 1.001; t += 0.1) ex = Math.max(ex, sx + (half(shY + (elbowY - shY) * t) + rArm(t * 0.5) - sx) / t);
+    let hxx = Math.max(hx0, ex + armLen * 0.02);
+    for (let t = 0.1; t <= 1.001; t += 0.1) {
+      const yy = elbowY + (handY - elbowY) * t;
+      if (yy < m.y.hip) hxx = Math.max(hxx, ex + (half(yy) + rArm(0.5 + t * 0.5) + 1 - ex) / t);
+    }
+    eOut = ex - ex0;
+    hOut = hxx - hx0;
+  }
   const j = {
     // Arms at rest hang relaxed: the elbow a little bent, the hand a little forward, out past a belly.
     // (Outside the torso's sides — waist and hips — so a hanging arm is beside the body from any angle.)
-    shoulderF: joint("shoulderF", -sx, shY), elbowF: joint("elbowF", -Math.max(sx + 3, waistX + b.arm[0] * 0.55) - belly * 0.5, shY + armLen * 0.5, slouch ? -9 : -2), handF: joint("handF", -Math.max(sx + 4, hipX + b.arm[1] * 0.6) - belly, shY + armLen * (slouch ? 0.93 : 0.98), slouch ? 28 : 16),
-    shoulderB: joint("shoulderB", sx, shY), elbowB: joint("elbowB", Math.max(sx + 3, waistX + b.arm[0] * 0.55) + belly * 0.5, shY + armLen * 0.5, slouch ? -9 : -2), handB: joint("handB", Math.max(sx + 4, hipX + b.arm[1] * 0.6) + belly, shY + armLen * (slouch ? 0.93 : 0.98), slouch ? 28 : 16),
+    shoulderF: joint("shoulderF", -sx, shY), elbowF: joint("elbowF", -Math.max(sx + 3, waistX + b.arm[0] * 0.55) - belly * 0.5 - eOut, shY + armLen * 0.5, slouch ? -9 : -2), handF: joint("handF", -Math.max(sx + 4, hipX + b.arm[1] * 0.6) - belly - hOut, shY + armLen * hDrop, hFwd),
+    shoulderB: joint("shoulderB", sx, shY), elbowB: joint("elbowB", Math.max(sx + 3, waistX + b.arm[0] * 0.55) + belly * 0.5 + eOut, shY + armLen * 0.5, slouch ? -9 : -2), handB: joint("handB", Math.max(sx + 4, hipX + b.arm[1] * 0.6) + belly + hOut, shY + armLen * hDrop, hFwd),
     hipF: joint("hipF", -hx, m.y.hip), kneeF: joint("kneeF", -hx, m.y.hip / 2, 6), footF: joint("footF", -hx, -ankle),
     hipB: joint("hipB", hx, m.y.hip), kneeB: joint("kneeB", hx, m.y.hip / 2, 6), footB: joint("footB", hx, -ankle),
   };
@@ -1719,10 +1997,23 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       top: project([0, m.y.top, 0], th),
     }];
   })) as Record<ViewKey, Record<"ear" | "earB" | "mouth" | "eye" | "top", P2>>;
+  // The arm's radii at the shoulder, the elbow and the wrist: tube arms one width; TV proportions a
+  // gentle taper.
+  const tube = style.limbs === "tube";
+  const elbowR = r((b.arm[0] + b.arm[1]) * 0.25);
+  const [shoulderR, wristR] = tv ? [r(b.arm[0] * 0.5), r(b.arm[1] * 0.5)] : tube ? [elbowR, elbowR] : [r(b.arm[0] * 0.5), r(b.arm[1] * 0.5)];
+  // TV proportions: hands drawn as one silhouette with the forearm (no line across the wrist), turned
+  // along the forearm at rest.
+  const handOpts = (side: "F" | "B") => tv ? { wrist: wristR, cuff: longSleeves, dir: r((Math.atan2(j[`hand${side}`][1] - j[`elbow${side}`][1], j[`hand${side}`][0] - j[`elbow${side}`][0]) * 180) / Math.PI) } : {};
+  const handArt = (side: "F" | "B", mirror = false) => cartoonHands(j[`hand${side}`], { r: b.hand * (side === "F" ? 1.2 : 1.16), fill: side === "B" && m.shade ? "palette(skinShade)" : "palette(skin)", line: "palette(skinLine)", stroke: lw(2.2), detail: lw(2.2 * 0.7), merged: style.limbs === "tube" && style.proportions === "cartoon", ...handOpts(side), ...(mirror ? { mirror } : {}) });
   const art: Record<string, string> = {
-    ...Object.fromEntries(Object.entries(cartoonHands(j.handF, { r: b.hand * 1.2, fill: "palette(skin)", line: "palette(skinLine)", stroke: lw(2.2), detail: lw(2.2 * 0.7) })).map(([k, v]) => [`handF_${k}`, v])),
-    ...Object.fromEntries(Object.entries(cartoonHands(j.handB, { r: b.hand * 1.16, fill: m.shade ? "palette(skinShade)" : "palette(skin)", line: "palette(skinLine)", stroke: lw(2.2), detail: lw(2.2 * 0.7) })).map(([k, v]) => [`handB_${k}`, v])),
+    ...Object.fromEntries(Object.entries(handArt("F")).map(([k, v]) => [`handF_${k}`, v])),
+    ...Object.fromEntries(Object.entries(handArt("B")).map(([k, v]) => [`handB_${k}`, v])),
+    // TV proportions: each hand also drawn as the other one (its thumb across the fingers), for the
+    // angles it is seen from its other side (`HAND_MIRROR`).
+    ...(tv ? Object.fromEntries((["F", "B"] as const).flatMap((side) => Object.entries(handArt(side, true)).filter(([k]) => k !== "grip").map(([k, v]) => [`hand${side}_${k}M`, v]))) : {}),
   };
+
   // Asymmetric details: a second drawing of the hair and the torso, mirrored on the body, shown when
   // the character faces left (`side` control).
   const asym = look.top === "shirt" || !!look.pocketItem || !!look.earItem || look.hair === "sidePart" || !!look.hairLine || !!look.boutonniere;
@@ -1761,12 +2052,10 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   // towards the camera in front of the upper arm, from any angle), cel shaded like the legs.
   const armBodies = (side: "F" | "B"): Record<string, unknown>[] => {
     const pt = (bone: string, t = 0) => ({ bone, ...(t ? { t } : {}) });
-    const key = (k: string) => ({ fill: `palette(${k})`, ...(m.shade ? { shade: `palette(${k}Shade)` } : {}), stroke: `palette(${k}Line)`, strokeWidth: lw(SW) });
+    const key = (k: string) => ({ fill: `palette(${k})`, ...(m.shade ? { shade: `palette(${k}Shade)` } : {}), stroke: `palette(${k}Line)`, strokeWidth: lw(SW), join: [k] });
     const up = `arm${side}1`, lo = `arm${side}2`;
     // Tube arms: one width from the shoulder to the wrist, the sleeve flush with it (a hem line).
-    const tube = style.limbs === "tube";
-    const elbow = tube ? r((b.arm[0] + b.arm[1]) * 0.25) : r((b.arm[0] + b.arm[1]) * 0.25);
-    const [rs, rw] = tube ? [elbow, elbow] : [r(b.arm[0] * 0.5), r(b.arm[1] * 0.5)];
+    const elbow = elbowR, rs = shoulderR, rw = wristR;
     // The head is drawn over the shoulder (`under`), not over the whole upper arm: the elbow's half
     // keeps its depth, so an elbow raised in front of the chest (a hand bringing something to the
     // mouth, under a dropped jaw) is drawn over the chin, not hidden behind it.
@@ -1778,7 +2067,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         { from: pt(lo), to: pt(lo, 0.96), r: [elbow, rw] },
       ] },
     ];
-    if (shortSleeves) bodies.push({ ...key("top"), shapes: [{ from: pt(up, -0.04), to: pt(up, 0.42), r: tube ? [r(elbow + 0.8), r(elbow + 0.8)] : [r(b.arm[0] * 0.5 + 5), r(b.arm[0] * 0.5 + 6)], under: true }] });
+    if (shortSleeves) bodies.push({ ...key("top"), shapes: [{ from: pt(up, -0.04), to: pt(up, 0.42), r: tv ? [r(rs + 1.2), r((rs + elbow) / 2 + 1.6)] : tube ? [r(elbow + 0.8), r(elbow + 0.8)] : [r(b.arm[0] * 0.5 + 5), r(b.arm[0] * 0.5 + 6)], under: true }] });
     return bodies;
   };
   /** A body as an occluder: its shapes hide what is behind them, drawing nothing. */
@@ -1861,8 +2150,12 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     armsBSolid,
     armsSolid,
     ...watchSolids,
-    { id: "handB", type: "switch", bone: "handB", variants: { open: "handB_open", fist: "handB_fist", point: "handB_point", grip: "handB_grip" }, default: style.hands },
-    { id: "handF", type: "switch", bone: "handF", variants: { open: "handF_open", fist: "handF_fist", point: "handF_point", grip: "handF_grip" }, default: style.hands },
+    ...(["B", "F"] as const).map((side) => ({
+      id: `hand${side}`, type: "switch", bone: `hand${side}`, variants: { open: `hand${side}_open`, fist: `hand${side}_fist`, point: `hand${side}_point`, grip: `hand${side}_grip` }, default: style.hands,
+      // The thumbs towards the body from the front and from behind: the hand on the far side of the
+      // picture there is drawn as its mirror image (a hand holding something keeps its grip's drawing).
+      ...(tv ? { alt: [{ when: { part: "view", variant: [...HAND_MIRROR[side]] }, variants: { open: `hand${side}_openM`, fist: `hand${side}_fistM`, point: `hand${side}_pointM` } }] } : {}),
+    })),
   ];
 
   // Secondary motion, as in hand-drawn animation: the body jiggles, forearms and the head drag a
@@ -2040,7 +2333,11 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     // Gestures with anticipation and overshoot.
     clips: fluid({
       ...characterClips({
-        walk: { a: r(26 * (b.L / 200)), lift: r(16 * (b.L / 200)), dur: 0.62, bob: 4, lean: 2, armSwing: 24 },
+        // (TV proportions: long legs take long steps — the feet a little under half a leg apart at the
+        // contact, the hips dropping into each step, the arms swinging wide, the head a touch late.)
+        walk: tv
+          ? { a: r(0.23 * b.L), lift: r(0.1 * b.L), dur: 0.84, bob: r(0.028 * b.L), lean: 3, armSwing: 34, headLag: 0.06 }
+          : { a: r(26 * (b.L / 200)), lift: r(16 * (b.L / 200)), dur: 0.62, bob: 4, lean: 2, armSwing: 24 },
         // A cartoon run (`gait` flight): a third of the cycle in the air, long steps (0.3 of the leg
         // each way while planted: about two legs of travel a cycle), a deep down, the heel kicked up
         // behind, a runner's arms; 18 frames a cycle at 30 fps.
@@ -2202,8 +2499,40 @@ function gestures3d(doc: Record<string, any>, o: { u: number; sh: number; sx: nu
   const cheerLo = (sd: number) => beside(sd, { k: 0.88, fwd: -0.12, pole: raisedPole }).at;
   // (The pump: the same arm, straighter — as wide, or wider should the straight arm need it.)
   const cheerHi = (sd: number) => beside(sd, { k: 0.98, fwd: -0.12, min: beside(-1, { k: 0.88, fwd: -0.12, pole: raisedPole }).a, pole: raisedPole }).at;
-  const waveIn = (sd: number) => beside(sd, { k: 0.7, fwd: 0.3, min: 10, pole: wavePole }).at;
-  const waveOut = (sd: number) => beside(sd, { k: 0.7, fwd: 0.3, min: beside(-1, { k: 0.7, fwd: 0.3, min: 10, pole: wavePole }).a + 16, pole: wavePole }).at;
+  // A wave: the upper arm out to the side, a little above level and forward, the forearm up from the
+  // elbow and swinging about it like a wiper — in towards the head by the most that keeps the forearm
+  // and the hand clear of the head as drawn (`WAVE_IN`° at most), then `WAVE_SWING`° out from there.
+  const waveElbow = (sd: number): V3 => add(shoulder(sd), unit([sd, -0.3, 0.12]).map((v) => v * l1) as V3);
+  const waveHand = (sd: number, a: number): V3 => add(waveElbow(sd), unit([sd * Math.sin(deg(a)), -Math.cos(deg(a)), 0.15]).map((v) => v * l2 * 0.98) as V3);
+  let waveA: number | undefined;
+  const waveAngle = () => {
+    if (waveA !== undefined) return waveA;
+    const E = waveElbow(-1);
+    const clearAt = (a: number) => {
+      let q = Infinity;
+      for (const p of [0.4, 0.6, 0.8, 1].map((x) => lerp3(E, waveHand(-1, a), x))) {
+        q = Math.min(q, clearance(rest, p) / 1.12);
+        // (In the picture from the front and the back only: from three-quarters a waving hand may pass
+        // in front of the hair — the engine's face clearance keeps it off the face there.)
+        for (const y of [VIEWS.front, VIEWS.back]) q = Math.min(q, outline(p, y, false) / 1.08);
+      }
+      return q;
+    };
+    let best = { a: -WAVE_IN, q: -Infinity };
+    for (let a = -WAVE_IN; a <= 50; a += 2) {
+      const q = clearAt(a);
+      if (q > best.q) best = { a, q };
+      if (q >= 1) break;
+    }
+    return (waveA = best.a);
+  };
+  const waveKey = (sd: number, out: boolean): V3 => {
+    const at = waveHand(sd, waveAngle() + (out ? WAVE_SWING : 0));
+    raised.add(at);
+    return at;
+  };
+  const waveIn = (sd: number) => waveKey(sd, false);
+  const waveOut = (sd: number) => waveKey(sd, true);
   const thrownUp = (sd: number) => beside(sd, { k: 0.95, fwd: -0.1, pole: raisedPole }).at;
   const flail = (sd: number) => beside(sd, { k: 0.95, fwd: -0.05, pole: raisedPole }).at;
   const danceUp = (sd: number) => beside(sd, { k: 0.88, fwd: -0.05, pole: raisedPole }).at;
@@ -2246,9 +2575,9 @@ function gestures3d(doc: Record<string, any>, o: { u: number; sh: number; sx: nu
     think: { head: true, touch: true, F: hold(add(mouth, [0, u * 0.35, u * 0.2])), pole: (sd) => [sd * 0.4, 1, 0.3] },
     facepalm: { head: true, touch: true, F: visit(add(eye, [0, 0, u * 0.25])), pole: (sd) => [sd * 0.5, 1, 0.2] },
     cry: { head: true, touch: true, F: [[0, add(eye, [-u * 0.25, 0, u * 0.3])], [0.5, add(eye, [-u * 0.25, u * 0.06, u * 0.3])], [1, add(eye, [-u * 0.25, 0, u * 0.3])]], B: [[0, add(eye, [u * 0.25, 0, u * 0.3])], [0.5, add(eye, [u * 0.25, u * 0.06, u * 0.3])], [1, add(eye, [u * 0.25, 0, u * 0.3])]], pole: (sd) => [sd * 0.6, 1, 0.2] },
-    // Waving hello: the elbow out to the side, the forearm up, the hand beside the head (never in front
-    // of the face) swinging out and back.
-    wave: { F: [[0, waveIn(-1)], [0.5, waveOut(-1)], [1, waveIn(-1)]], pole: wavePole },
+    // Waving hello: the elbow out to the side at shoulder height, the forearm up, the hand above and
+    // beside the head (never in front of the face) swinging out and back twice a cycle.
+    wave: { F: [[0, waveIn(-1)], [0.25, waveOut(-1)], [0.5, waveIn(-1)], [0.75, waveOut(-1)], [1, waveIn(-1)]], pole: wavePole },
     // Scared: both hands up in front of the chest, palms out, below the chin.
     scared: { F: hold([-(sx + u * 0.35), sh + T * 0.12, T * 0.55]), B: hold([sx + u * 0.35, sh + T * 0.12, T * 0.55]), pole: (sd) => [sd * 0.8, 1, -0.2] },
     clap: { F: [[0, add(chest, [-sx * 0.2, 0, T * 0.15])], [0.5, add(chest, [sx * 0.25 - 4, 0, T * 0.2])], [1, add(chest, [-sx * 0.2, 0, T * 0.15])]], B: [[0, [sx * 0.45, chest[1], chest[2] + T * 0.15]], [0.5, [sx * 0.25 + 4, chest[1], chest[2] + T * 0.2]], [1, [sx * 0.45, chest[1], chest[2] + T * 0.15]]], pole: (sd) => [sd * 0.6, 1, -0.2] },

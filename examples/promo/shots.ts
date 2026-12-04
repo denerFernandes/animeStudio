@@ -42,10 +42,10 @@ const wipeOut = (end: number): ActionDef => ({ at: end - 0.3, action: "transitio
 /** A screen-fixed feature card sliding in from the left after `at`, out before `end`. */
 const cardProp = (n: number, title: string, sub: string, at: number, end: number) => ({
   prop: { id: "card", art: card(n, title, sub), x: -1100, y: 44, z: 150, parallax: 0 },
-  tracks: { "props.card.x": [[0, -1100], [at, -1100], [at + 0.45, 44, "backOut"], [end - 0.55, 44], [end - 0.3, -1100, "quadIn"]] as Track },
+  tracks: { "props.card.x": [[0, -1100], [at, -1100], [at + 0.45, 44, "backOut"], [end - 0.55, 44], [end - 0.3, -1100, "easeIn"]] as Track },
 });
 /** A pop: scale 0 → overshoot → 1 at `at` (a prop or an actor channel). */
-const pop = (at: number, to = 1): Track => [[0, 0], [at, 0], [at + 0.22, to * 1.15, "quadOut"], [at + 0.4, to, "sineInOut"]];
+const pop = (at: number, to = 1): Track => [[0, 0], [at, 0], [at + 0.22, to * 1.15, "easeOut"], [at + 0.4, to, "sineInOut"]];
 const fade = (at: number, d = 0.35): Track => [[0, 0], [at, 0], [at + d, 1]];
 
 // --- 1. Title ------------------------------------------------------------------------------------------
@@ -63,7 +63,7 @@ function title(): SceneDoc {
     tracks: {
       "props.logo.scale": pop(0.15),
       "props.tag.opacity": fade(0.75),
-      "props.tag.y": [[0, 600], [0.75, 600], [1.15, 560, "quadOut"]],
+      "props.tag.y": [[0, 600], [0.75, 600], [1.15, 560, "easeOut"]],
       "actors.maya.y": [[0, GROUND + 700], [0.35, GROUND + 700], [0.75, GROUND, "backOut"]],
       "actors.kai.y": [[0, GROUND + 700], [0.5, GROUND + 700], [0.9, GROUND, "backOut"]],
     },

@@ -24,15 +24,15 @@ describe("@animestudio/cli as a library (M25)", () => {
     }
   });
 
-  it("loads and diagnoses a scene", () => {
+  it("loads and diagnoses a scene", async () => {
     const doc = cli.readJson(hello) as { format?: string; characters: Record<string, string> };
     expect(doc.format).toBe("toon-scene");
     const assets = cli.loadSceneAssets(hello, doc as never);
     expect(Object.keys(assets.characters)).toEqual(Object.keys(doc.characters));
-    const ev = cli.loadEvaluable(hello);
+    const ev = await cli.loadEvaluable(hello);
     expect(ev.fps).toBeGreaterThan(0);
     expect(ev.frameAt(0).nodes.length).toBeGreaterThan(0);
-    expect(Array.isArray(cli.debugDocument(hello, 0, 0.1))).toBe(true);
+    expect(Array.isArray(await cli.debugDocument(hello, 0, 0.1))).toBe(true);
     expect(cli.describeCharacter(Object.values(assets.characters)[0])).toContain("# Character");
   });
 });

@@ -21,7 +21,7 @@ const RUNS = ["run", "scaredRun"] as const;
 const builders: [string, () => ToonDoc, string | undefined][] = [
   ["humanCharacter", () => humanCharacter(ana), undefined],
   // The 2.5D cartoon is checked in the true side view (the three-quarter view foreshortens x).
-  ["cartoonCharacter", () => cartoonCharacter(kid), "side"],
+  ["cartoonCharacter", () => cartoonCharacter(kid, { style: "painted" }), "side"],
 ];
 const clipsOf = (doc: ToonDoc) => (doc as unknown as { clips: Record<string, Clip> }).clips;
 const track = (keys: Keys, d: number) => makeTrack(keys.map((k) => ({ t: k[0] as number, v: k[1] as number, ease: k[2] as never })), { loop: { duration: d } });
@@ -244,7 +244,7 @@ describe.each(builders)("personality walks (%s)", (_name, build, view) => {
 
 describe("walk and run are unchanged", () => {
   const snap = JSON.parse(readFileSync(new URL("./fixtures/walk-snapshot.json", import.meta.url), "utf8"));
-  const docs: Record<string, ToonDoc> = { cartoonKid: cartoonCharacter(kid), cartoonMan: cartoonCharacter(man), human: humanCharacter(ana) };
+  const docs: Record<string, ToonDoc> = { cartoonKid: cartoonCharacter(kid, { style: "painted" }), cartoonMan: cartoonCharacter(man, { style: "painted" }), human: humanCharacter(ana) };
   it.each(Object.keys(docs))("%s", (k) => {
     const clips = clipsOf(docs[k]);
     // The walk's tracks byte for byte as they were (the clip now marked `clear`).
@@ -253,7 +253,8 @@ describe("walk and run are unchanged", () => {
   });
 });
 
-describe("the run's and the scared run's arms read from every side (2.5D)", () => {
+for (const style of ["painted", "modern"] as const)
+describe(`the run's and the scared run's arms read from every side (2.5D, ${style})`, () => {
   const mv = (R: number[], v: V3): V3 => [R[0] * v[0] + R[1] * v[1] + R[2] * v[2], R[3] * v[0] + R[4] * v[1] + R[5] * v[2], R[6] * v[0] + R[7] * v[1] + R[8] * v[2]];
   const mtv = (R: number[], v: V3): V3 => [R[0] * v[0] + R[3] * v[1] + R[6] * v[2], R[1] * v[0] + R[4] * v[1] + R[7] * v[2], R[2] * v[0] + R[5] * v[1] + R[8] * v[2]];
   const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -261,7 +262,7 @@ describe("the run's and the scared run's arms read from every side (2.5D)", () =
   const lerp = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const looks = [["kid", kid], ["man", man], ["child", child]] as const;
   const setup = (look: CartoonLook) => {
-    const doc = cartoonCharacter(look) as unknown as { controls: { view: { poses: Record<string, unknown> } } };
+    const doc = cartoonCharacter(look, { style }) as unknown as { controls: { view: { poses: Record<string, unknown> } } };
     const rig = compileRig(doc as never), r3 = rig.rig3d!;
     // An arm's shoulder, elbow and hand (body space) in a frame.
     const arm = (f: NonNullable<ReturnType<typeof evaluatePose>["frame3d"]>, cl: (typeof r3.clear)[number]) => {
@@ -342,7 +343,7 @@ describe("the run's and the scared run's arms read from every side (2.5D)", () =
 });
 
 describe("walkTo keeps a 2.5D rig's planted feet in place in the picture, in any view", () => {
-  const doc = cartoonCharacter(kid);
+  const doc = cartoonCharacter(kid, { style: "painted" });
   // A run across the picture in `view` (or turning to `then` 0.5 s in), 500 px in 2 s (slow enough
   // that the view matching stays under its cap).
   const scene = (view: string, then?: string) =>
@@ -574,7 +575,7 @@ describe("gait options", () => {
     // A long skirt's run, built: the swinging heel no higher than a fifth of the leg, the steps short.
     const nell = { ...kid, bottom: "longSkirt" } as CartoonLook, pants = { ...kid, bottom: "pants" } as CartoonLook;
     for (const clip of RUNS) {
-      const c = clipsOf(cartoonCharacter(nell))[clip], p = clipsOf(cartoonCharacter(pants))[clip];
+      const c = clipsOf(cartoonCharacter(nell, { style: "painted" }))[clip], p = clipsOf(cartoonCharacter(pants, { style: "painted" }))[clip];
       expect(c.stride, clip).toBeLessThan(0.7 * p.stride);
       const heel = (cl: Clip) => -Math.min(...cl.tracks["ik.footF.y"].map((k) => k[1] as number));
       expect(heel(c), clip).toBeLessThan(0.5 * heel(p));
@@ -582,7 +583,7 @@ describe("gait options", () => {
   });
 
   it("2.5D rigs: the planted feet stay on the ground through a crouch (hip-relative leg IK)", () => {
-    const doc = cartoonCharacter(kid);
+    const doc = cartoonCharacter(kid, { style: "painted" });
     const rig = compileRig(doc);
     const fi = rig.boneIndex.get("footF")!;
     const d = clipsOf(doc).sneak.duration;
