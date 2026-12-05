@@ -17,6 +17,11 @@ export const LIGHT: V3 = (() => {
 })();
 /** Cel shading: surfaces turned away from the light more than this are in shadow. */
 const SHADE_AT = -0.02;
+/**
+ * An anime face is flat skin: only what turns well away from the light is shaded (a rim down the far
+ * cheek and under the jaw), with the hair's cast shadow. Half a pointed face in shadow reads as a stain.
+ */
+export const FACE_SHADE_AT = -0.62;
 
 export interface PieceOpts {
   sdf: Sdf;
@@ -43,6 +48,11 @@ export interface PieceOpts {
    * `SNUG`), so the base colour never peeks out at a region's corner on the outline.
    */
   snug?: boolean;
+  /**
+   * How far a surface must turn away from the light to be in shadow (default `SHADE_AT`, -0.02: the
+   * half turned away). Lower keeps the form shadow to a rim (an anime face: `FACE_SHADE_AT`).
+   */
+  shadeAt?: number;
   /** Draw the `edges` regions' lines only where this holds (cells): not along a cut the drawing goes on from. */
   edgeKeep?: (i: number, j: number) => boolean;
 }
@@ -69,7 +79,7 @@ export function piece(c: Cast, g: Grid, o: PieceOpts): string {
     keys.add(key[i]);
     const nm = normal(o.sdf, p, o.smooth);
     const [nx, ny, nz] = toCam(nm, o.theta);
-    light[i] = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2] - SHADE_AT;
+    light[i] = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2] - (o.shadeAt ?? SHADE_AT);
     if (o.shadow?.(i)) light[i] = Math.min(light[i], -0.3);
   }
   let out = `<path d="${outline}" fill="palette(${o.base})" fill-rule="evenodd"/>`;
@@ -192,7 +202,9 @@ export function headView(m: Model, vw: View): HeadView {
   if (m.nose && theta < 1.6)
     for (let i = 0; i < n; i++) if (head.val[i] < 0 && !Number.isNaN(head.hit[i * 3])) noseVal[i] = m.nose(head.hit[i * 3], head.hit[i * 3 + 1], head.hit[i * 3 + 2]) - u * 0.015;
   // (Over the hair too: hair at the side of the face never hides the nose.)
-  const noseOver = m.nose && theta < 1.6 ? piece(head, g, { shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", field: noseVal, keep: (i, j) => jump(i, j) && at(noseVal, i, j) < u * 0.02 }) : "";
+  // (Anime faces: the form shadow kept to a rim.)
+  const face = m.style.eyes === "anime" ? { shadeAt: FACE_SHADE_AT } : {};
+  const noseOver = m.nose && theta < 1.6 ? piece(head, g, { ...face, shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", field: noseVal, keep: (i, j) => jump(i, j) && at(noseVal, i, j) < u * 0.02 }) : "";
   const tailArt = m.tail ? piece(cast(m.tail.sdf, g, vw), g, { shade: m.shade, sdf: m.tail.sdf, theta: vw, color: m.tail.color, base: "hair", edges: ["accent"] }) : "";
   const tailInFront = !!m.tail && depthOf(m.tail.pivot, vw) > depthOf([0, m.y.head, 0], vw) + u * 0.2;
   // The front hair's outline is drawn against the face only, not where it meets the hair behind.
@@ -200,7 +212,7 @@ export function headView(m: Model, vw: View): HeadView {
   return {
     hairBack: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], smooth: u * 0.18 }),
     earsBack: piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin" }),
-    head: piece(head, g, { shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", shadow: underHair }),
+    head: piece(head, g, { ...face, shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", shadow: underHair }),
     noseOver,
     earsFront: theta > 0.2 && theta < 2 ? piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin", field: earF }) : "",
     hairFront: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], field: front, keep: keepHair, smooth: u * 0.18 }),

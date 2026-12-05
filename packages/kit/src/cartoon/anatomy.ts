@@ -278,8 +278,10 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     out.body.waist = r(a.body.waist * (f ? 0.78 : 0.94));
     out.body.hips = r(Math.min(a.body.hips * (f ? 0.98 : 0.96), out.body.waist * (f ? 1.3 : 1.06)));
     out.body.depth = r(a.body.depth * 0.92);
-    out.limbs.arm = [r(a.limbs.arm[0] * (f ? 0.9 : 1.02)), r(a.limbs.arm[1] * (f ? 0.68 : 0.76))];
-    out.limbs.hand = r(out.limbs.arm[1] * 1.75);
+    // (Slim, not sticks: an upper arm about a twentieth of the height across, tapering to the wrist;
+    // the hand keeps its size — about a wrist and three quarters of the old thin wrist.)
+    out.limbs.arm = [r(a.limbs.arm[0] * (f ? 1.1 : 1.24)), r(a.limbs.arm[1] * (f ? 0.78 : 0.88))];
+    out.limbs.hand = r(a.limbs.arm[1] * (f ? 0.68 : 0.76) * 1.75);
     // Hanging, the fingertips at mid-thigh.
     out.body.arm = r(out.body.torso * 0.9 + out.body.hip * 0.2);
     const hipHalf = Math.max(out.body.waist * (f ? 0.86 : 1) * 0.98, out.body.hips * (f ? 1.04 : 1) * 0.95);

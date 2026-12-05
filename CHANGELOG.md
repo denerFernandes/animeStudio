@@ -10,6 +10,20 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Changed
 
+- Human characters, anime style (all three registers): the face is flat skin. The cel shadow that
+  covered the far cheek, the jaw and the chin of a pointed anime face (it read as a stain or a
+  beard) is now a rim down the far cheek and under the jaw, with the hair's cast shadow; the body's
+  shading is unchanged. `PieceOpts` has a new optional `shadeAt` (how far a surface turns from the
+  light before `piece` shades it).
+- Human characters, shaded styles (`painted`, `anime`, any style with `shade`): the far hand is
+  painted in the skin's own colour, like its arm. It was a shadow tone, so the hand (and, in the
+  anime style, the lower forearm drawn with it) read as a glove with a seam across the forearm.
+- Human characters, anime proportions: the shoulder line slopes from the base of the neck to the
+  shoulders' ends instead of a straight bar with square corners, and the arms are fuller (upper arm
+  × 1.22, wrist × 1.15; the hands keep their size), so they no longer read as sticks beside the
+  torso. Look fields, bones, parts, controls, clips and anchors are unchanged; an anatomy passed
+  with `anatomy` is drawn as given.
+
 - Animals redrawn: every `animalCharacter` species (dog, cat, fox, horse, hog, rabbit, bear,
   sheep, mouse, dragon) is now built like a real quadruped — a ribcage, a pelvis and a head on a
   flexible spine, a back line with withers and croup, a belly tuck-up per species, the chest's prow

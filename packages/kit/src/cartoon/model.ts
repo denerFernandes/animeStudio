@@ -510,6 +510,9 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     ellipsoid([0, -L - T * belly[0], heavy * b.D * 0.55], [W, T * belly[1], b.D * (1 + heavy * 0.6)]),
     ellipsoid([0, -L + T * 0.02, b.D * hipsZ[0]], [Math.max(W * 0.98, H * 0.95), T * hipsZ[2], b.D * hipsZ[1]]),
     capsule([-b.S + sh * 0.6, shoulder, 0], [b.S - sh * 0.6, shoulder, 0], sh),
+    // Anime proportions: the shoulder line slopes from the base of the neck down to the shoulder's
+    // end (the trapezius), not a straight bar with square corners.
+    ...(style.proportions === "anime" ? [-1, 1].map((sd) => capsule([0, shoulder - T * SHOULDER_SLOPE, -b.D * 0.1], [sd * (b.S - sh * 0.6), shoulder, 0], sh * 0.8)) : []),
   );
   // Flat at the hip joints: the legs come out of it (no rounded "diaper" under the trousers).
   const body = torso;
@@ -641,6 +644,9 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   };
   return { shade, sh, chest, belly, hipsZ, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
 }
+
+/** How far above the shoulders' ends the shoulder line starts at the neck (anime proportions), as a fraction of the torso's length. */
+export const SHOULDER_SLOPE = 0.075;
 
 /**
  * The torso as a hand keeps out of it (body space, at rest): an ellipsoid over the trunk from the

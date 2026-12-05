@@ -111,7 +111,8 @@ Preset styles:
   thinner seams), cel shadows, tapered arms, fists at rest, oval eyes with a glint.
 - `flat` — one near-black ink `#1b1b1b`, one line weight 2.4, no cel shadow, tube arms, open hands,
   wide eyes, a slouch, a bigger head on a thinner neck.
-- `anime` — six to seven heads tall (`proportions: "anime"`), slim tapering limbs, a pointed jaw,
+- `anime` — six to seven heads tall (`proportions: "anime"`), sloping shoulders, slim tapering
+  limbs, a pointed jaw, a face of flat skin (a shadow rim on the far cheek and under the jaw only),
   modern TV-anime eyes (`eyes: "anime"`: about an eighth of the head's height, wider than tall, an
   eye apart; a tapered lash line with a wing, no outline round the eye, an iris under the lid in
   tones of `eyeColor`, two shines; a man's narrower, a child's bigger, chibi's a quarter of the head),

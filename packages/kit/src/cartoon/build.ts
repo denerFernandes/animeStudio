@@ -143,7 +143,8 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   // TV proportions: hands drawn as one silhouette with the forearm (no line across the wrist), turned
   // along the forearm at rest.
   const handOpts = (side: "F" | "B") => tv ? { wrist: wristR, cuff: longSleeves, dir: r((Math.atan2(j[`hand${side}`][1] - j[`elbow${side}`][1], j[`hand${side}`][0] - j[`elbow${side}`][0]) * 180) / Math.PI) } : {};
-  const handArt = (side: "F" | "B", mirror = false) => cartoonHands(j[`hand${side}`], { r: b.hand * (side === "F" ? 1.2 : 1.16), fill: side === "B" && m.shade ? "palette(skinShade)" : "palette(skin)", line: "palette(skinLine)", stroke: lw(2.2), detail: lw(2.2 * 0.7), merged: style.limbs === "tube" && style.proportions === "cartoon", ...handOpts(side), ...(mirror ? { mirror } : {}) });
+  // (Both hands in the skin's own colour, as the arms they end: a darker far hand reads as a glove.)
+  const handArt = (side: "F" | "B", mirror = false) => cartoonHands(j[`hand${side}`], { r: b.hand * (side === "F" ? 1.2 : 1.16), fill: "palette(skin)", line: "palette(skinLine)", stroke: lw(2.2), detail: lw(2.2 * 0.7), merged: style.limbs === "tube" && style.proportions === "cartoon", ...handOpts(side), ...(mirror ? { mirror } : {}) });
   const art: Record<string, string> = {
     ...Object.fromEntries(Object.entries(handArt("F")).map(([k, v]) => [`handF_${k}`, v])),
     ...Object.fromEntries(Object.entries(handArt("B")).map(([k, v]) => [`handB_${k}`, v])),
