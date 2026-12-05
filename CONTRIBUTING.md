@@ -51,6 +51,22 @@ Useful commands:
 
 `apps/video/sandbox/` is git-ignored: use it for local experiments and throwaway render scripts.
 
+### Where things are: the scene engine
+
+`packages/core/src/scene.ts` only re-exports the scene API; the code lives in
+`packages/core/src/scene/`, one file per responsibility. Import from `./scene` (or the package),
+not from the files inside, which are internal.
+
+| File | Contents |
+|---|---|
+| `types.ts`, `errors.ts` | The compiled scene's types; `SceneError` and warnings |
+| `compile.ts` | `compileScene`: actors, props, layers, camera, lighting and user tracks, the script loop, the finalize step |
+| `context.ts`, `tracks.ts` | The state shared by the action compilers (`CompileContext`); `KeyBuffer` and small compile helpers |
+| `actions.ts`, `stageActions.ts`, `fallActions.ts` | Script action compilers: actor and prop actions (`walkTo`, `say`, `grab`, …); stage actions (`camera`, `fx`, `particles`, `sound`, …); `fall` / `getUp` |
+| `placement.ts`, `camera.ts` | Actor placement, riding and cartoon timing; the camera at a time |
+| `targets.ts`, `actorPose.ts`, `props.ts` | Looks and reaches; an actor's pose (physics and face bakes, anchors); prop placement, hanging, cords |
+| `smears.ts`, `drawing.ts`, `evaluate.ts` | Smears; frame drawing helpers (boil, afterimages, looks, impact frames); `evaluateScene` |
+
 ## Principles
 
 These are what reviews check first.
