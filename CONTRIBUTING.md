@@ -104,9 +104,9 @@ and their references, and a gallery of the examples. Open `site/index.html`, or 
   `NOT_EXPORTED` in `scripts/docs.ts`). CI runs `pnpm docs --check` (convert and validate, no HTML).
 - TypeDoc needs the TypeScript compiler API, which TypeScript 7 no longer ships, so it runs on
   TypeScript 6 (the `typescript-for-typedoc` dev dependency); the repo itself still compiles with 7.
-- `.github/workflows/docs.yml` builds the site on every push to `master` (and by hand) and deploys
-  it to GitHub Pages. Deploying needs Pages enabled once by the owner with source **GitHub Actions**
-  (Settings → Pages); until then the deploy job fails.
+- `.github/workflows/docs.yml` builds the site and deploys it to GitHub Pages. It runs by hand
+  (workflow_dispatch) until the owner enables Pages once with source **GitHub Actions** (Settings →
+  Pages); then add a `push` trigger on `master` so every merge redeploys.
 
 ## Tests and visual checks
 

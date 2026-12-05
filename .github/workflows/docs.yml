@@ -2,11 +2,10 @@ name: Docs
 
 # Builds the documentation site (`pnpm docs` → site/) and deploys it to GitHub Pages.
 # Deploying needs Pages enabled with source "GitHub Actions" (Settings → Pages); until the owner
-# turns that on, the build job still runs and the deploy job fails.
+# turns that on it runs only by hand (workflow_dispatch), so pushes do not leave a failed deploy.
+# Once Pages is on, add:  push: { branches: [master] }
 
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
 
 permissions:
