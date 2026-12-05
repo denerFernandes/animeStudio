@@ -155,6 +155,7 @@ from the same `HumanLook`. Its drawing and its parts change; the previous flat d
   draws them.
 - `mouthShapes` reads its viseme shapes from a table (`MouthStyle.visemes` picks the Japanese one).
   The Preston Blair drawings are unchanged.
+- Internal: director `direct.ts` split into modules (`packages/director/src/direct/`); no API change.
 
 ### Fixed
 

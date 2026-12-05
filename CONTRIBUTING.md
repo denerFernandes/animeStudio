@@ -41,7 +41,7 @@ Useful commands:
 |---|---|
 | `packages/core` | Format schemas and validation, rig, poses (2D and 2.5D), physics, scenes, camera, lighting, FX, rendering |
 | `packages/kit` | Ready-made characters (`cartoonCharacter`, `humanCharacter`), their clips (walks, runs, gestures, knock-downs) and building blocks |
-| `packages/director` | Stages whole episodes from a staging + timed lines + a kit |
+| `packages/director` | Stages whole episodes from a staging + timed lines + a kit (`src/direct/`: one module per responsibility; `scene.ts` holds the per-block state, the others add its methods) |
 | `packages/react`, `packages/remotion` | Renderers |
 | `packages/rigid`, `packages/lipsync`, `packages/import-svg`, `packages/import-psd`, `packages/lottie`, `packages/cli` | Rigid bodies, lip sync, SVG and PSD/ORA import, Lottie export, the `toon` CLI |
 | `apps/` | Editor, playground, the Remotion video project |
