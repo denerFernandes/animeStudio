@@ -1405,4 +1405,20 @@ Each shot's audio plays on the global timeline and is cut at the end of the shot
 ## 6. Versioning
 
 `version` is an integer. Additive, backwards-compatible changes keep the version; breaking
-changes increment it, and the reference implementation ships migrations.
+changes increment it, and the reference implementation ships migrations: `migrateDocument` (core)
+brings a document written for an earlier version up to the current one step by step, the
+validators and the CLI apply it when they read a document, and `toon migrate <file…>` rewrites the
+files. A document written for a newer version than the installed release is refused with a message
+saying to update. Every format is at version 1.
+
+### Stability
+
+Every field of the formats is in one of two tiers:
+
+| Tier | Fields | Promise |
+|---|---|---|
+| **Stable** | Everything not listed below: the character skeleton, parts, controls, clips, IK and physics; scene actors, props, layers, the script actions up to 0.3 (`play`, `walkTo`, `say`, `pose`, `lookAt`, `camera`, `fx` up to `aura`, `sound`, …), lighting, camera, sequences | Kept across minor releases. A change that would break a stable field raises the format `version` and ships a migration |
+| **Experimental** (new in 0.4) | `deformers`, `drivers` (characters); the `particles`, `afterimage`, `timing`, `stretch`, `smear` and `scroll` actions; the effects library (`fire`, `smoke`, `splash`, `explosion`, `beam`, `magicCircle`, `shockwave`, `lightning`); `impactFrame.style`; `ease: "hold"` and clip `stepped`; layer `tile` / `scroll`; `blend`, `filter`, `clip`, `mask` | Documented and tested, but their names, defaults and drawings may still change in a minor release while they settle; the changelog says how to update |
+
+Drawings — how a kit character, an effect or a preset looks — may change in any minor release
+before 1.0 (see the changelog's preamble); documents keep validating.

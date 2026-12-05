@@ -2,6 +2,7 @@ export * from "./math";
 export * from "./easing";
 export * from "./format/schema";
 export * from "./format/validate";
+export * from "./format/migrate";
 export * from "./keyframes";
 export * from "./paths";
 export * from "./rig";

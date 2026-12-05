@@ -2,6 +2,7 @@ import { z } from "zod";
 import { unknownKeyLight } from "../lighting";
 import { compileRig } from "../rig";
 import { compileScene, type SceneAssets, SceneError } from "../scene";
+import { MigrationError, migrateDocument } from "./migrate";
 import { type SceneDoc, SceneSchema, type SequenceDoc, SequenceSchema, type ToonDoc, ToonSchema } from "./schema";
 
 export interface Issue {
@@ -40,13 +41,32 @@ function paletteWarnings(doc: ToonDoc): Issue[] {
 }
 
 /**
+ * Brings an older document up to the current format version (see `migrateDocument`): the migrated
+ * input and a warning naming the steps, or a failed result for a version this release cannot read.
+ */
+function migrated(input: unknown): { input: unknown; issues: Issue[] } | { ok: false; issues: Issue[] } {
+  try {
+    const m = migrateDocument(input);
+    const issues: Issue[] = m.steps.length
+      ? [{ path: "version", message: `migrated from version ${m.from} to ${m.to} (${m.steps.join("; ")}); \`toon migrate\` rewrites the file`, severity: "warning" }]
+      : [];
+    return { input: m.doc, issues };
+  } catch (e) {
+    if (e instanceof MigrationError) return { ok: false, issues: [{ path: "version", message: e.message, severity: "error" }] };
+    throw e;
+  }
+}
+
+/**
  * Validates a character document: schema, references, hierarchy and compilability.
  * Error messages are written to be actionable by humans and AI agents alike.
  */
 export function validateToon(input: unknown): ValidationResult<ToonDoc> {
-  const parsed = ToonSchema.safeParse(input);
+  const m = migrated(input);
+  if ("ok" in m) return m;
+  const parsed = ToonSchema.safeParse(m.input);
   if (!parsed.success) return { ok: false, issues: zodIssues(parsed.error) };
-  const issues = paletteWarnings(parsed.data);
+  const issues = [...m.issues, ...paletteWarnings(parsed.data)];
   try {
     compileRig(parsed.data);
   } catch (e) {
@@ -58,9 +78,11 @@ export function validateToon(input: unknown): ValidationResult<ToonDoc> {
 
 /** Validates a scene document. When assets are given, the whole scene is compiled. */
 export function validateScene(input: unknown, assets?: SceneAssets): ValidationResult<SceneDoc> {
-  const parsed = SceneSchema.safeParse(input);
+  const m = migrated(input);
+  if ("ok" in m) return m;
+  const parsed = SceneSchema.safeParse(m.input);
   if (!parsed.success) return { ok: false, issues: zodIssues(parsed.error) };
-  const issues: Issue[] = [];
+  const issues: Issue[] = [...m.issues];
   const doc = parsed.data;
   for (const [i, a] of (doc.actors ?? []).entries()) {
     if (!(a.character in doc.characters)) {
@@ -69,7 +91,7 @@ export function validateScene(input: unknown, assets?: SceneAssets): ValidationR
   }
   const keyLight = unknownKeyLight(doc.lighting);
   if (keyLight) issues.push({ path: "lighting.shading.light", message: keyLight, severity: "error" });
-  if (issues.length) return { ok: false, issues };
+  if (issues.some((i) => i.severity === "error")) return { ok: false, issues };
   if (assets) {
     try {
       const compiled = compileScene(doc, assets);
@@ -86,15 +108,17 @@ export function validateScene(input: unknown, assets?: SceneAssets): ValidationR
 
 /** Validates a sequence document (shots must reference declared scenes). */
 export function validateSequence(input: unknown): ValidationResult<SequenceDoc> {
-  const parsed = SequenceSchema.safeParse(input);
+  const m = migrated(input);
+  if ("ok" in m) return m;
+  const parsed = SequenceSchema.safeParse(m.input);
   if (!parsed.success) return { ok: false, issues: zodIssues(parsed.error) };
-  const issues: Issue[] = [];
+  const issues: Issue[] = [...m.issues];
   parsed.data.shots.forEach((shot, i) => {
     if (!(shot.scene in parsed.data.scenes)) {
       issues.push({ path: `shots[${i}].scene`, message: `"${shot.scene}" is not declared in "scenes"`, severity: "error" });
     }
   });
-  return issues.length ? { ok: false, issues } : { ok: true, value: parsed.data, issues };
+  return issues.some((i) => i.severity === "error") ? { ok: false, issues } : { ok: true, value: parsed.data, issues };
 }
 
 /** Parses and validates, throwing a readable error listing every issue. */

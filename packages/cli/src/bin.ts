@@ -14,6 +14,7 @@ import {
   validateScene,
   validateSequence,
   validateToon,
+  migrateDocument,
 } from "@anime-studio/core";
 import { prepareScene } from "@anime-studio/rigid";
 import { importSvg } from "@anime-studio/import-svg";
@@ -33,6 +34,7 @@ const HELP = `toon — animeStudio command line
 
 Usage:
   toon validate <file.toon.json|.scene.json|.sequence.json>...   Validate documents (exit 1 on errors)
+  toon migrate <file…> [-o out.json]                 Rewrite documents of an older format version to the current one
   toon describe <file.toon.json>                      List controls, clips and channels (great for AI prompts)
   toon schema [--out dir]                             Write JSON Schemas (toon, scene, sequence)
   toon lipsync <audio.wav> [--text "..."] [--lang pt] [--engine ${ENGINES.join("|")}] [-o cues.json]
@@ -153,6 +155,25 @@ async function main() {
         if (!result.ok) failed = true;
       }
       process.exit(failed ? 1 : 0);
+    }
+    case "migrate": {
+      if (!positionals.length) throw new Error("toon migrate <file…> [-o out.json]: rewrites documents of an older format version");
+      if (values.out && positionals.length > 1) throw new Error("toon migrate: -o takes one input file");
+      for (const file of positionals) {
+        const m = migrateDocument(JSON.parse(readFileSync(file, "utf8")));
+        if (!m.format) {
+          console.log(`- ${file}: not an animeStudio document, left as it is`);
+          continue;
+        }
+        if (!m.steps.length && !values.out) {
+          console.log(`✓ ${file}: ${m.format} version ${m.to}, already current`);
+          continue;
+        }
+        const target = values.out ?? file;
+        writeFileSync(target, JSON.stringify(m.doc, null, 2) + "\n");
+        console.log(`✓ ${target}: ${m.format} version ${m.from} → ${m.to}${m.steps.map((s) => `\n  - ${s}`).join("")}`);
+      }
+      return;
     }
     case "describe": {
       const r = validateToon(readJson(positionals[0]));

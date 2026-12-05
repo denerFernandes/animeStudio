@@ -91,6 +91,13 @@ change defaults and drawings; documents written for an earlier version keep vali
   outlined; save validated). A curve editor for clip tracks (every ease, `step` holds, bezier
   handles) and a pose library (save, apply, copy / paste, export / import).
 
+- Format migrations: `migrateDocument` (core) brings a document of an older format `version` up to
+  the current one on a copy and refuses a newer one with a message saying to update; the validators
+  and every CLI command apply it when they read a document, and `toon migrate <file…> [-o]`
+  rewrites files. `FORMAT_VERSIONS`, `MIGRATIONS`, `Migration`, `MigrationResult`, `MigrationError`.
+  Every format is still at version 1 (no steps yet).
+- Stability tiers in FORMAT §6: the fields new in 0.4 are marked experimental (their names and
+  defaults may still change in a minor release); everything else is stable.
 ### Changed
 
 - The example character `pip` (`examples/characters`, the hello scene and many tests) is redrawn as

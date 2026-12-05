@@ -40,6 +40,8 @@ import { ToonComposition, toonMetadata } from "@anime-studio/remotion";
 | `validateSequence(input: unknown): ValidationResult<SequenceDoc>` | Validates a sequence (shots must reference declared scenes) |
 | `parseToon(input)` / `parseScene(input, assets?)` | Same as above but return the document or throw an `Error` listing all issues |
 | `jsonSchemas(): { toon, scene, sequence }` | JSON Schemas (draft 2020-12) for editors and LLM structured output |
+| `migrateDocument(input, migrations?, versions?)` → `{ doc, format?, from?, to?, steps }` | Brings a document of an older format `version` up to the current one, step by step, on a copy (`format/migrate.ts`). Non-documents and current documents come back as they are; a newer version than this release reads, or a gap in the steps, throws a `MigrationError` (`path: "version"`). The three validators run it first (a migrated document gets a `version` warning naming the steps); the CLI runs it on every document it reads, and `toon migrate` rewrites files |
+| `FORMAT_VERSIONS`, `MIGRATIONS`, `Migration` (`{ format, from, describe, up(doc) }`), `MigrationResult`, `MigrationError`, `DocumentFormat` | The version each format is at (all 1 today) and the shipped steps (none yet) |
 
 Zod schemas are exported for every document part, each with a matching inferred type
 (`…Schema` → `…Def` / `…Doc`):

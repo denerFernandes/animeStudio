@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { Issue, LipsyncDoc, SceneAssets, SceneDoc, ToonDoc } from "@anime-studio/core";
+import { type Issue, type LipsyncDoc, type SceneAssets, type SceneDoc, type ToonDoc, migrateDocument } from "@anime-studio/core";
 
-export const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
+/** Reads a JSON file; an animeStudio document of an older format version is migrated to the current one. */
+export const readJson = (path: string): unknown => migrateDocument(JSON.parse(readFileSync(path, "utf8"))).doc;
 
 /** Loads the characters and lip sync files referenced by a scene (paths relative to the scene). Throws on the first file that cannot be read. */
 export function loadSceneAssets(scenePath: string, scene: SceneDoc): SceneAssets {
