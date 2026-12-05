@@ -6,6 +6,15 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- A new promo, `examples/promo-0.4` (53 s, cut on the music's beats), now the README's main video.
+
+### Fixed
+
+- `toon video` no longer crashes (resvg abort) on a fading group that holds a blurred shape (an
+  `aura` effect fading in): `guardOpacity` does not pad such groups.
+
 ## [0.4.0] — 2026-12-05
 
 ▶ [What's new in 0.4 — the video](examples/whats-new-0.4/whats-new.mp4) (40 s, rendered with `toon video`).

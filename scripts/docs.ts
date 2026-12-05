@@ -196,8 +196,15 @@ const EXAMPLES: { section: string; intro: string; items: Example[] }[] = [
     intro: "Each video is rendered from a script in this repository: the scripts are the examples.",
     items: [
       {
+        path: "examples/promo-0.4/build.ts",
+        title: "Promo (0.4)",
+        poster: "examples/promo-0.4/poster.jpg",
+        video: "examples/promo-0.4/animestudio-promo-0.4.mp4",
+        text: "A 53-second trailer cut on the music's beats: an anime clash, faces and chibi, walks and falls, lip sync, physics, the effects library, a creature parade, deformers, compositing and the tools.",
+      },
+      {
         path: "examples/promo/render.ts",
-        title: "Feature promo",
+        title: "Feature promo (0.2)",
         poster: "examples/promo/poster.jpg",
         video: "examples/promo/animestudio-promo.mp4",
         watch: "https://www.youtube.com/watch?v=Drc0mmkj6pA",
@@ -364,7 +371,7 @@ const readme = readFileSync(join(root, "README.md"), "utf8");
 // The page already carries the project name as its title: drop the README's own.
 // On the site the README's video posters (a poster linking to a release) become players.
 const playable = readme.replace(/<a href="[^"]*">\s*<img src="(examples\/[^"]+)\/poster\.jpg" alt="([^"]*)"[^>]*>\s*<\/a>/g, (m, dir: string, alt: string) => {
-  const video = ["whats-new.mp4", "animestudio-promo.mp4"].map((f) => `${dir}/${f}`).find((v) => existsSync(join(root, v)));
+  const video = ["whats-new.mp4", "animestudio-promo-0.4.mp4", "animestudio-promo.mp4"].map((f) => `${dir}/${f}`).find((v) => existsSync(join(root, v)));
   if (!video) return m;
   videos.add(video);
   posters.add(`${dir}/poster.jpg`);

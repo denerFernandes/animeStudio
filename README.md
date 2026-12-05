@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=Drc0mmkj6pA">
-    <img src="examples/promo/poster.jpg" alt="animeStudio feature promo on YouTube — click to play (29 s)" width="720">
+  <a href="https://denerfernandes.github.io/animeStudio/">
+    <img src="examples/promo-0.4/poster.jpg" alt="animeStudio promo — click to play (53 s)" width="720">
   </a>
   <br>
-  <sub>▶ <a href="https://www.youtube.com/watch?v=Drc0mmkj6pA">Watch the 30-second feature promo on YouTube</a> — made entirely with animeStudio (<a href="examples/promo">source</a>, <a href="examples/promo/animestudio-promo.mp4">mp4</a>).</sub>
+  <sub>▶ <a href="https://denerfernandes.github.io/animeStudio/">Watch the 53-second promo</a> — made entirely with animeStudio, from an anime clash to a creature parade (<a href="examples/promo-0.4">source</a>, <a href="https://github.com/denerFernandes/animeStudio/releases/download/v0.4.0/animestudio-promo-0.4.mp4">mp4</a>). The first promo is <a href="https://www.youtube.com/watch?v=Drc0mmkj6pA">on YouTube</a>.</sub>
 </p>
 
 A deterministic **2D cartoon animation engine** for the web. Characters are SVG art bound to
@@ -296,7 +296,13 @@ the device pixel ratio, and video sites give a 4K upload a far higher bitrate th
 
 ## Feature promo
 
-[`examples/promo`](examples/promo) is a 16:9 promo (1920 × 1080, 29 s) of the engine's main features,
+[`examples/promo-0.4`](examples/promo-0.4) is the 0.4 promo (1920 × 1080, 53 s): sixteen shots cut on
+the music's beats (`beats.ts` finds the tempo and the downbeat of the track with ffmpeg), from an
+anime clash with afterimages and a silhouette impact frame to the anime faces and chibi, walks and
+falls, lip sync, props in hand, rigid bodies, the effects library, the creature parade, deformers,
+compositing, `toon video`, the tools and the end card. `pnpm promo:0.4` renders it with `renderVideo`.
+
+[`examples/promo`](examples/promo) is the first promo, a 16:9 promo (1920 × 1080, 29 s) of the engine's main features,
 one shot each: characters built from a short description (`cartoonCharacter`) turning through their
 drawn angles, emotions and lip sync from an ElevenLabs voice's timestamps, personality walks, rigid
 bodies and cartoon FX (a punch, a K.O.), lighting with cel shading and a camera push-in, and the end
