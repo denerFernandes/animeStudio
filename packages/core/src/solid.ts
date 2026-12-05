@@ -369,22 +369,24 @@ function viewMatrix(yaw: number, pitch: number): number[] {
 
 function poseShapes(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): ViewShape[] {
   const V = viewMatrix(f.yaw, f.pitch);
+  // (A scaled body — `Rig3dFrame.k` — scales the shapes' offsets and sizes.)
+  const k = f.k ?? 1;
   const place = (p: SolidPoint): V3 => {
     const i = r3.byIndex.get(p.bone)!;
     const B = r3.bones[i];
-    const rest: V3 = [(B.to[0] - B.from[0]) * p.t + p.at[0], (B.to[1] - B.from[1]) * p.t + p.at[1], (B.to[2] - B.from[2]) * p.t + p.at[2]];
+    const rest: V3 = [((B.to[0] - B.from[0]) * p.t + p.at[0]) * k, ((B.to[1] - B.from[1]) * p.t + p.at[1]) * k, ((B.to[2] - B.from[2]) * p.t + p.at[2]) * k];
     const w = mv(f.rot[i], rest);
     const q = mv(V, [f.pos[i][0] + w[0], f.pos[i][1] + w[1], f.pos[i][2] + w[2]]);
     return [q[0] + f.off[0], q[1] + f.off[1], q[2]];
   };
   return body.shapes.map((s): ViewShape => {
-    if (s.kind === "cone") return { kind: "cone", a: place(s.from), b: place(s.to), ra: s.r[0], rb: s.r[1] };
+    if (s.kind === "cone") return { kind: "cone", a: place(s.from), b: place(s.to), ra: s.r[0] * k, rb: s.r[1] * k };
     // View space → box space: the transpose of (view · bone rotation).
     const R = f.rot[r3.byIndex.get(s.at.bone)!];
     const VR = [0, 1, 2].flatMap((row) => [0, 1, 2].map((col) => V[row * 3] * R[col] + V[row * 3 + 1] * R[3 + col] + V[row * 3 + 2] * R[6 + col]));
     const m = [VR[0], VR[3], VR[6], VR[1], VR[4], VR[7], VR[2], VR[5], VR[8]];
-    if (s.kind === "ellipsoid") return { kind: "ellipsoid", c: place(s.at), m, h: s.radii };
-    return { kind: "box", c: place(s.at), m, h: s.size, round: s.round };
+    if (s.kind === "ellipsoid") return { kind: "ellipsoid", c: place(s.at), m, h: k === 1 ? s.radii : (s.radii.map((v) => v * k) as V3) };
+    return { kind: "box", c: place(s.at), m, h: k === 1 ? s.size : (s.size.map((v) => v * k) as V3), round: s.round * k };
   });
 }
 

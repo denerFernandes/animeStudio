@@ -24,7 +24,8 @@ import {
 export type CartoonBuild = "baby" | "child" | "kid" | "teen" | "woman" | "man" | "big" | "elder";
 export type CartoonHair =
   | "bowl" | "sidePart" | "afro" | "puffs" | "ponytail" | "long" | "perm" | "mullet"
-  | "buzz" | "bald" | "bun" | "braids" | "rollers" | "tuft" | "receding" | "slick" | "bob" | "curtains" | "spiky";
+  | "buzz" | "bald" | "bun" | "braids" | "rollers" | "tuft" | "receding" | "slick" | "bob" | "curtains" | "spiky"
+  | "animeSpiky" | "animeShort" | "animeLong" | "animePonytail" | "animeTwintails";
 export type CartoonHat = "cap" | "capBack" | "flatCap" | "top" | "bowler" | "cowboy";
 export type CartoonNose = "button" | "round" | "long" | "wide";
 export type CartoonJaw = "round" | "square" | "pointy" | "chubby";
@@ -103,6 +104,8 @@ export interface CartoonLook {
   boutonniere?: string;
   /** A cape from the shoulders down the back to the knees (its colour). */
   cape?: string;
+  /** The iris colour (anime eyes: `style: "anime"`; default a warm brown). */
+  eyeColor?: string;
 }
 
 interface Build {
@@ -302,6 +305,10 @@ interface Model {
   hairColor: (p: V3) => string;
   /** A ponytail on its own spring bone: the volume, where it is tied and where it ends. */
   tail?: { sdf: Sdf; color: (p: V3) => string; pivot: V3; end: V3 };
+  /** A smoother volume the hair is shaded by (anime locks). */
+  hairNormals?: Sdf;
+  /** How far below the head's middle the hair goes (head radii; drawn on a taller grid). */
+  hairDown: number;
   /** Big hair that bounces (perm, afro, puffs, long hair). */
   bouncy: boolean;
   /** A veil hangs from the head (drawn on a taller grid). */
@@ -358,6 +365,9 @@ function chinBottom(head: Sdf, from: number, u: number) {
   return y;
 }
 
+/** A natural figure (TV or anime proportions): snug clothes, a hem line, hands drawn with the forearm. */
+const natural = (st: { proportions?: CartoonStyle["proportions"] }) => st.proportions === "tv" || st.proportions === "anime";
+
 /** Eye half height (as drawn). */
 const m_ry = (u: number) => u * 0.235;
 
@@ -368,11 +378,13 @@ const m_ry = (u: number) => u * 0.235;
  */
 /** The style's settings from `CartoonOptions.style`. */
 function styleOf(style: CartoonOptions["style"]): Required<CartoonStyle> {
-  const painted: Required<CartoonStyle> = { ink: "", shade: true, line: undefined as unknown as number, limbs: "tapered", hands: "fist", eyes: "oval", posture: "upright", proportions: "normal", blush: false };
-  if (style === "flat") return { ink: "#1b1b1b", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "wide", posture: "slouch", proportions: "bigHead", blush: false };
+  const painted: Required<CartoonStyle> = { ink: "", shade: true, line: undefined as unknown as number, limbs: "tapered", hands: "fist", eyes: "oval", posture: "upright", proportions: "normal", blush: false, visemes: "preston" };
+  if (style === "flat") return { ink: "#1b1b1b", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "wide", posture: "slouch", proportions: "bigHead", blush: false, visemes: "preston" };
   if (style === "painted") return painted;
-  const modern: Required<CartoonStyle> = { ink: "#2b2238", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "round", posture: "upright", proportions: "tv", blush: false };
+  const modern: Required<CartoonStyle> = { ink: "#2b2238", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "round", posture: "upright", proportions: "tv", blush: false, visemes: "preston" };
   if (!style || style === "modern") return modern;
+  // Anime: a natural figure six to seven heads tall, big anime eyes, one even dark line, cel shadows.
+  if (style === "anime") return { ink: "#2a2233", shade: true, line: 2.2, limbs: "tapered", hands: "open", eyes: "anime", posture: "upright", proportions: "anime", blush: false, visemes: "japanese" };
   // A partial style refines the painted look (as before the modern default).
   return { ...painted, ...style };
 }
@@ -459,6 +471,54 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     out.limbs.calf = r(Math.min(a.limbs.calf, 1.1));
     out.limbs.shoe = r(a.limbs.shoe * 1.1);
   }
+  if (st.proportions === "anime") {
+    // Anime: a natural figure about six heads tall for a teen, six and a half to seven for an adult
+    // (fewer for the young), a little taller than the TV figure of the same build; long legs, a slim
+    // neck you can see, narrow shoulders and waist on a woman, slim tapering limbs (a round shoulder,
+    // a thin wrist, a calf), small hands and feet.
+    const build = look?.build ?? "man";
+    const HEADS: Record<CartoonBuild, number> = { baby: 2.7, child: 4, kid: 4.8, teen: 6, woman: 6.4, man: 6.7, big: 6.5, elder: 6.2 };
+    const TALL: Record<CartoonBuild, number> = { baby: 1, child: 1, kid: 1.02, teen: 1.1, woman: 1.08, man: 1.08, big: 1.06, elder: 1.02 };
+    const f = !!look?.female, young = build === "baby" || build === "child" || build === "kid";
+    const total0 = a.body.hip + a.body.torso + a.body.neck + a.body.head * 2.06;
+    const total = total0 * TALL[build];
+    const u = total / HEADS[build] / (1.14 + a.face.chinY);
+    const neck = u * (young ? 0.38 : 0.55);
+    const trunk = total - neck - u * 2.06;
+    const legShare = build === "baby" ? 0.5 : young ? 0.6 : 0.66;
+    out.body.head = r(u);
+    out.body.neck = r(neck);
+    out.body.hip = r(trunk * legShare);
+    out.body.torso = r(trunk * (1 - legShare));
+    out.body.shoulders = r(a.body.shoulders * (f ? 0.92 : 1.12));
+    out.body.waist = r(a.body.waist * (f ? 0.78 : 0.94));
+    out.body.hips = r(Math.min(a.body.hips * (f ? 0.98 : 0.96), out.body.waist * (f ? 1.3 : 1.06)));
+    out.body.depth = r(a.body.depth * 0.92);
+    out.limbs.arm = [r(a.limbs.arm[0] * (f ? 0.9 : 1.02)), r(a.limbs.arm[1] * (f ? 0.68 : 0.76))];
+    out.limbs.hand = r(out.limbs.arm[1] * 1.75);
+    // Hanging, the fingertips at mid-thigh.
+    out.body.arm = r(out.body.torso * 0.9 + out.body.hip * 0.2);
+    const hipHalf = Math.max(out.body.waist * (f ? 0.86 : 1) * 0.98, out.body.hips * (f ? 1.04 : 1) * 0.95);
+    const leg = r(Math.min(out.body.hips / THIGH_R, (hipHalf + 0.5 - out.body.hips * 0.44) / THIGH_R));
+    out.limbs.leg = [leg, r(Math.min(a.limbs.leg[1], leg * 0.56))];
+    out.limbs.calf = f ? 1.22 : 1.14;
+    out.limbs.shoe = r(a.limbs.shoe * 0.92);
+  }
+  if (st.eyes === "anime") {
+    // Anime eyes: big and tall, set low on the face (their middle a little below the head's), an
+    // eye's width apart; a tiny nose just under them, a small mouth, a pointed chin.
+    out.face.eye = [0.25, 0.31];
+    out.face.eyeX = 0.42;
+    out.face.eyeY = 0.24;
+    out.face.pupil = 0.1;
+    out.face.brow = 0.1;
+    out.face.nose = [0.08, 0.05, 0.1];
+    out.face.noseOut = 0.03;
+    out.face.noseY = 0.52;
+    out.face.mouthY = r(Math.min(0.76, a.face.chinY - 0.36));
+    out.face.mouthW = 0.21;
+    out.face.mouthMargin = 0.4;
+  }
   if (st.eyes === "wide") {
     out.face.eye = [r(a.face.eye[0] * 1.25), r(a.face.eye[1] * 1.2)];
     out.face.eyeX = r(Math.max(a.face.eyeX * 0.93, out.face.eye[0] + 0.045));
@@ -494,7 +554,10 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
   const cranium = hell([0, hy - u * 0.12, -u * 0.08], [u, u * 1.02, u]);
   const jaw = look.jaw ?? "round";
   const face =
-    jaw === "square" ? blend(u * 0.18, hell([0, hy + u * 0.42, u * 0.1], [u * 0.86, u * 0.7, u * 0.8]), hell([-u * 0.46, hy + u * 0.74, u * 0.02], [u * 0.36, u * 0.32, u * 0.5]), hell([u * 0.46, hy + u * 0.74, u * 0.02], [u * 0.36, u * 0.32, u * 0.5]), hell([0, hy + u * 0.92, u * 0.32], [u * 0.36, u * 0.24, u * 0.36]))
+    // Anime: cheeks full at the eyes, the jaw narrowing in straight lines to a small pointed chin.
+    style.eyes === "anime" && jaw !== "square" && jaw !== "chubby"
+      ? blend(u * 0.12, hell([0, hy + u * 0.28, u * 0.1], [u * 0.8, u * 0.6, u * 0.78]), hell([0, hy + u * 0.66, u * 0.22], [u * 0.5, u * 0.34, u * 0.5]), hell([0, hy + u * 0.99, u * 0.32], [u * 0.13, u * 0.15, u * 0.22]))
+      : jaw === "square" ? blend(u * 0.18, hell([0, hy + u * 0.42, u * 0.1], [u * 0.86, u * 0.7, u * 0.8]), hell([-u * 0.46, hy + u * 0.74, u * 0.02], [u * 0.36, u * 0.32, u * 0.5]), hell([u * 0.46, hy + u * 0.74, u * 0.02], [u * 0.36, u * 0.32, u * 0.5]), hell([0, hy + u * 0.92, u * 0.32], [u * 0.36, u * 0.24, u * 0.36]))
       : jaw === "pointy" ? blend(u * 0.2, hell([0, hy + u * 0.42, u * 0.1], [u * 0.74, u * 0.7, u * 0.76]), hell([0, hy + u * 0.9, u * 0.3], [u * 0.24, u * 0.24, u * 0.3]))
         : jaw === "chubby" ? hell([0, hy + u * 0.42, u * 0.1], [u * 0.94, u * 0.72, u * 0.86])
           : hell([0, hy + u * 0.42, u * 0.1], [u * 0.8, u * 0.72, u * 0.8]);
@@ -524,6 +587,7 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
   };
   const accent = (inside: Sdf) => (p: V3) => (inside(p[0], p[1], p[2]) < 0 ? "accent" : "hair");
   let hair: Sdf;
+  let hairNormals: Sdf | undefined;
   let hairColor: (p: V3) => string = () => "hair";
   let tail: Model["tail"];
   switch (look.hair) {
@@ -643,11 +707,113 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
       hair = blend(u * 0.05, above(shell(u * 0.07), line(hy - u * 0.6, u * 0.4, hy + u * 0.45)), ...tufts);
       break;
     }
+    case "animeSpiky":
+    case "animeShort":
+    case "animeLong":
+    case "animePonytail":
+    case "animeTwintails": {
+      // Anime hair: a cap over the skull and locks — pointed cones in two segments — that make the
+      // silhouette: bangs over the forehead down to the brows, a lock in front of each ear framing
+      // the face, and, by style, spikes up and back (`animeSpiky`), short locks down the back
+      // (`animeShort`), a long fall to the middle of the back (`animeLong`), a high ponytail
+      // (`animePonytail`) or two tails (`animeTwintails`).
+      const kind = look.hair;
+      const front = (x: number, yy: number) => surfaceZ(skull, x, yy) ?? u * 0.6;
+      const locks: Sdf[] = [];
+      const lock = (a: V3, c: V3, r0: number, bend: V3 = [0, 0, 0]) => {
+        const mid: V3 = [(a[0] + c[0]) / 2 + bend[0], (a[1] + c[1]) / 2 + bend[1], (a[2] + c[2]) / 2 + bend[2]];
+        locks.push(capsule(a, mid, r0, r0 * 0.62), capsule(mid, c, r0 * 0.62, u * 0.015));
+      };
+      // The bangs: from the front of the crown down over the forehead, the tips just above the eyes
+      // (in front of the face: its surface where they end, a little out).
+      // (Separate clumps: the skin shows in a deep V between their tips; the middle one, between the
+      // eyes, the longest.)
+      const n = kind === "animeSpiky" ? 5 : 7;
+      for (let i = 0; i < n; i++) {
+        const t = (i / (n - 1)) * 2 - 1;
+        const mid = Math.abs(t) < 0.2;
+        const tx = t * u * 0.66, ty = y.brow + (mid ? u * 0.26 : u * (0.1 - Math.abs(t) * 0.02 - (i % 2 ? 0.08 : 0)));
+        const tz = front(tx, ty) + u * 0.06;
+        lock([t * u * 0.42, hy - u * 0.78, u * 0.5], [tx + t * u * 0.08, ty, tz], u * (kind === "animeSpiky" ? 0.2 : 0.16), [t * u * 0.05, 0, u * 0.2]);
+      }
+      // The side locks in front of the ears, framing the face.
+      const sideTo = kind === "animeLong" ? y.mouth + u * 0.9 : kind === "animeSpiky" ? y.mouth - u * 0.1 : y.mouth + u * 0.25;
+      for (const sx of [-1, 1]) {
+        lock([sx * u * 0.78, hy - u * 0.62, u * 0.28], [sx * u * 0.84, sideTo, u * 0.3], u * 0.2, [sx * u * 0.14, 0, u * 0.08]);
+        lock([sx * u * 0.9, hy - u * 0.5, -u * 0.05], [sx * u * 0.98, sideTo - u * 0.3, -u * 0.06], u * 0.2, [sx * u * 0.12, 0, 0]);
+      }
+      if (kind === "animeSpiky") {
+        // Spikes up, out and back over the top and the back of the head.
+        const dirs: [number, number][] = [[0, 70], [30, 62], [-30, 62], [70, 45], [-70, 45], [115, 40], [-115, 40], [150, 55], [-150, 55], [180, 30], [140, 15], [-140, 15], [180, 0]];
+        for (const [az, el] of dirs) {
+          const A = (az * Math.PI) / 180, E = (el * Math.PI) / 180;
+          const d: V3 = [Math.sin(A) * Math.cos(E), -Math.sin(E), Math.cos(A) * Math.cos(E)];
+          const c0: V3 = [0, hy - u * 0.3, -u * 0.1];
+          const len = u * (az === 0 ? 0.62 : 0.8 + (Math.abs(az) > 100 ? 0.15 : 0));
+          lock([c0[0] + d[0] * u * 0.5, c0[1] + d[1] * u * 0.5, c0[2] + d[2] * u * 0.5], [c0[0] + d[0] * (u * 0.95 + len), c0[1] + d[1] * (u * 0.95 + len) - u * 0.12, c0[2] + d[2] * (u * 0.95 + len)], u * 0.36, [0, -u * 0.1, 0]);
+        }
+      } else if (kind === "animeShort" || kind === "animePonytail" || kind === "animeTwintails") {
+        // Short locks down the back to the nape, the tips a little out.
+        for (const az of [-150, -120, -90, 90, 120, 150, 180]) {
+          const A = (az * Math.PI) / 180;
+          lock([Math.sin(A) * u * 0.7, hy - u * 0.55, Math.cos(A) * u * 0.7 - u * 0.08], [Math.sin(A) * u * 1.02, hy + u * (kind === "animeShort" ? 0.55 : 0.35), Math.cos(A) * u * 1.0 - u * 0.12], u * 0.3, [Math.sin(A) * u * 0.14, 0, Math.cos(A) * u * 0.14]);
+        }
+      } else {
+        // A long fall down the back, its bottom cut into locks.
+        // (Wide enough at the top to cover the ears.)
+        const fall = intersect(taper(hy - u * 0.5, hy + u * 2.3, [u * 1.26, u * 1.1], [u * 1.12, u * 0.64], -u * 0.32), (x, yy, z) => z - u * 0.25);
+        locks.push(fall);
+        for (let i = 0; i < 7; i++) {
+          const t = (i / 6) * 2 - 1;
+          lock([t * u * 0.9, hy + u * 1.9, -u * 0.55 + Math.abs(t) * u * 0.35], [t * u * 1.0, hy + u * (2.75 + (i % 2) * 0.2), -u * 0.7 + Math.abs(t) * u * 0.4], u * 0.26);
+        }
+      }
+      const cap = blend(u * 0.16, shell(u * 0.11), ellipsoid([0, hy - u * 0.6, -u * 0.1], [u * 1.1, u * 0.66, u * 1.12]));
+      const capped = above(cap, line(hy - u * 0.55, u * 0.45, hy + u * 1.02));
+      hair = blend(u * 0.03, capped, ...locks);
+      // (Shaded as the cap's smooth volume: the locks' bumps would scatter little shadows.)
+      hairNormals = grow(cap, u * 0.1);
+      if (kind === "animePonytail" || kind === "animeTwintails") {
+        const tie = (c: V3) => ellipsoid(c, [u * 0.2, u * 0.16, u * 0.2]);
+        if (kind === "animePonytail") {
+          // High on the back of the head, falling in a curve and ending in a point.
+          const pv: V3 = [0, hy - u * 0.85, -u * 0.92];
+          const fall = blend(u * 0.18, capsule(pv, [0, hy - u * 0.4, -u * 1.55], u * 0.32, u * 0.3), capsule([0, hy - u * 0.4, -u * 1.55], [0, hy + u * 0.8, -u * 1.62], u * 0.3, u * 0.17), capsule([0, hy + u * 0.8, -u * 1.62], [0, hy + u * 1.75, -u * 1.38], u * 0.17, u * 0.015));
+          const t0 = tie(pv);
+          tail = { sdf: union(fall, t0), color: accent(t0), pivot: pv, end: [0, hy + u * 1.75, -u * 1.38] };
+        } else {
+          // Two tails tied high at the sides (they swing with the head).
+          const tails: Sdf[] = [], ties: Sdf[] = [];
+          for (const sx of [-1, 1]) {
+            const pv: V3 = [sx * u * 0.86, hy - u * 0.72, -u * 0.35];
+            ties.push(tie(pv));
+            tails.push(blend(u * 0.16, capsule(pv, [sx * u * 1.45, hy - u * 0.3, -u * 0.55], u * 0.3, u * 0.27), capsule([sx * u * 1.45, hy - u * 0.3, -u * 0.55], [sx * u * 1.5, hy + u * 0.9, -u * 0.5], u * 0.27, u * 0.14), capsule([sx * u * 1.5, hy + u * 0.9, -u * 0.5], [sx * u * 1.25, hy + u * 1.8, -u * 0.35], u * 0.14, u * 0.015)));
+          }
+          const allTies = union(...ties);
+          hair = union(hair, ...tails, allTies);
+          hairColor = accent(allTies);
+        }
+      }
+      // The anime shine: a broken band of light across the crown, on the side facing the camera.
+      const prevColor = hairColor;
+      hairColor = (p) => {
+        const k = prevColor(p);
+        if (k !== "hair") return k;
+        const a = Math.atan2(p[0], p[2]);
+        const band = hy - u * 0.62 + Math.abs(Math.sin(a * 7)) * u * 0.07 - Math.cos(a) * u * 0.05;
+        return p[2] > -u * 0.2 && Math.abs(p[1] - band) < u * 0.045 && Math.abs(a) < 1.25 ? "hairLight" : "hair";
+      };
+      break;
+    }
   }
 
-  // Below the brows, hair stays beside and behind the face (a perm frames it, never covers an eye).
+  // Below the brows, hair stays beside and behind the face (a perm frames it, never covers an eye);
+  // anime bangs come a little lower in the middle, and the side locks frame the face down the cheeks.
+  const animeHair = look.hair.startsWith("anime");
   const styled = hair;
-  hair = (x, yy, z) => Math.max(styled(x, yy, z), yy > y.brow ? z - u * 0.3 : -Infinity);
+  const clearX = eye.x + eye.rx * 1.1;
+  const midX = eye.x - eye.rx * 0.7;
+  hair = (x, yy, z) => Math.max(styled(x, yy, z), yy > y.brow + (animeHair ? (Math.abs(x) < midX ? u * 0.3 : u * 0.12) : 0) && !(animeHair && Math.abs(x) > clearX) ? z - u * 0.3 : -Infinity);
   const bulk = hair;
   if (look.hat) {
     // Hats sit on the hair: the crown over the skull, a peak (cap) or a short brim (flat cap).
@@ -729,23 +895,23 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
   const neckR = u * (look.build === "big" ? 0.5 : look.build === "man" ? 0.36 : 0.26) * (1 + heavy * 0.2) * (style.proportions === "bigHead" ? 0.85 : 1);
   // (TV proportions: its base in the middle of the shoulders, inside the torso's top from every
   // side — set back, its end showed as a square stub behind the chest in profile.)
-  const neckZ = style.proportions === "tv" ? 0 : -b.D * 0.15;
+  const neckZ = natural(style) ? 0 : -b.D * 0.15;
   // (… and straight up under the middle of the skull: leaning back to it, the head read as set back.)
-  const neck = capsule([0, torsoTop + 10, neckZ], [0, hy + u * 0.55, style.proportions === "tv" ? 0 : -u * 0.12], neckR);
+  const neck = capsule([0, torsoTop + 10, neckZ], [0, hy + u * 0.55, natural(style) ? 0 : -u * 0.12], neckR);
   // The shoulders: round caps the arms come out of (a blouse's puffed), or, with tube arms, flush
   // with the arm — no ball shoulders.
   const sh = style.limbs === "tube" ? b.arm[0] * 0.5 : look.top === "blouse" ? b.arm[0] * 1.05 : b.arm[0] * 0.75;
   // The chest's half width (of the shoulders'): TV proportions taper from the shoulders down, so an
   // arm hangs beside the chest, not into it.
-  const chest = style.proportions === "tv" ? 0.85 : 1;
+  const chest = natural(style) ? 0.85 : 1;
   // The belly's height and half height (of the torso's): TV proportions keep it above the hips' cut,
   // where the occluder, which has no cut, would hide the top of the legs under the drawing's edge.
-  const belly: [number, number] = style.proportions === "tv" ? [0.37, 0.35] : [0.32, 0.38];
+  const belly: [number, number] = natural(style) ? [0.37, 0.35] : [0.32, 0.38];
   // The hips' centre forward, half depth (of the body's depth) and half height (of the torso's): TV
   // proportions make a heavy body's hips taller, so its side runs straight from the belly into the
   // trousers (no pinch above the hips), and the hips no deeper than the thighs side by side (no seat
   // sticking out behind the trousers in profile).
-  const hipsZ: [number, number, number] = style.proportions === "tv" ? [0, Math.min(0.92, ((Math.max(W * 0.98, H * 0.95) * 0.5 + 0.5) * 1.12) / b.D), 0.2 + heavy * 0.2] : [0, 0.92, 0.2];
+  const hipsZ: [number, number, number] = natural(style) ? [0, Math.min(0.92, ((Math.max(W * 0.98, H * 0.95) * 0.5 + 0.5) * 1.12) / b.D), 0.2 + heavy * 0.2] : [0, 0.92, 0.2];
   const torso = blend(
     T * 0.12,
     ellipsoid([0, -L - T * 0.68, 0], [b.S * chest, T * 0.36, b.D]),
@@ -757,11 +923,11 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
   const body = torso;
   // (TV proportions: drawn a little lower than the hips' volume — the trousers, drawn over it and a
   // line's half width narrower, leave its side lines showing down to where their own start.)
-  const cutY = -L + 5 + (style.proportions === "tv" ? 5 : 0);
+  const cutY = -L + 5 + (natural(style) ? 5 : 0);
   const torsoCut: Sdf = (x, yy, z) => Math.max(body(x, yy, z), yy - cutY);
   // The inside of the collar behind the neck: a darker tone (TV proportions: flat, the neck's
   // outline is the collar's line).
-  const collar = style.proportions === "tv" ? "top" : "topDark";
+  const collar = natural(style) ? "top" : "topDark";
   const topKey = (p: V3): string => {
     const [x, yy, z] = p;
     const nearNeck = Math.hypot(x, z - neckZ) < neckR + 6 && yy < torsoTop + T * 0.14;
@@ -786,7 +952,7 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
         return "top";
       case "overalls":
         // The trousers' waist all round under the bib (the shirt never shows below it at the sides).
-        if (yy > -L - T * (style.proportions === "tv" ? 0.3 : 0.14)) return "bottom";
+        if (yy > -L - T * (natural(style) ? 0.3 : 0.14)) return "bottom";
         if (yy > -L - T * 0.5 && (z > 0 ? Math.abs(x) < b.S * 0.56 : Math.abs(x) < b.S * 0.6)) return "bottom";
         if (Math.abs(Math.abs(x) - b.S * 0.42) < b.S * 0.1) return "bottom";
         return nearNeck ? collar : "top";
@@ -881,7 +1047,7 @@ function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAna
     if (look.stubble && z > -u * 0.1 && nose(x, yy, z) > u * 0.02 && (yy > y.mouth + u * 0.1 || (yy > y.nose + u * 0.16 && yy < y.mouth - u * 0.06 && Math.abs(x) < u * 0.34))) return "stubble";
     return "skin";
   };
-  return { shade, sh, chest, belly, hipsZ, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, headParts, noseParts, headColor, ears, nose, hair, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
+  return { shade, sh, chest, belly, hipsZ, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
 }
 
 /**
@@ -1075,7 +1241,7 @@ interface HeadView {
 function headView(m: Model, vw: View): HeadView {
   const theta = vw.yaw;
   const u = m.b.u;
-  const box: Box3 = { x: [-u * 2, u * 2], y: [m.y.top - u * 0.9, m.y.head + u * (m.veil ? 3.6 : 2.4)], z: [-u * 1.9, u * 1.6] };
+  const box: Box3 = { x: [-u * 2, u * 2], y: [m.y.top - u * 0.9, m.y.head + u * m.hairDown], z: [-u * 1.9, u * 1.6] };
   const g = gridFor([box], vw, u / 26);
   const head = cast(m.head, g, vw), hair = cast(m.hair, g, vw), ears = cast(m.ears, g, vw);
   const n = g.w * g.h;
@@ -1126,12 +1292,12 @@ function headView(m: Model, vw: View): HeadView {
   // The front hair's outline is drawn against the face only, not where it meets the hair behind.
   const keepHair = (i: number, j: number) => !(at(hair.val, i, j) < -2 && at(head.val, i, j) > -1.5) && !(at(hair.val, i + 1, j) < -2 && at(hair.val, i - 1, j) < -2 && at(hair.val, i, j + 1) < -2 && at(hair.val, i, j - 1) < -2 && at(head.val, i, j) > -4);
   return {
-    hairBack: piece(hair, g, { shade: m.shade, sdf: m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], smooth: u * 0.18 }),
+    hairBack: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], smooth: u * 0.18 }),
     earsBack: piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin" }),
     head: piece(head, g, { shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", shadow: underHair }),
     noseOver,
     earsFront: theta > 0.2 && theta < 2 ? piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin", field: earF }) : "",
-    hairFront: piece(hair, g, { shade: m.shade, sdf: m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], field: front, keep: keepHair, smooth: u * 0.18 }),
+    hairFront: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], field: front, keep: keepHair, smooth: u * 0.18 }),
     tailBack: tailArt && !tailInFront ? tailArt : "",
     tailFront: tailArt && tailInFront ? tailArt : "",
     bounds: [x0, y0, x1, y1],
@@ -1146,7 +1312,7 @@ function bodyView(m: Model, look: CartoonLook, vw: View) {
   const g = gridFor([box], vw, 2);
   // The shirt's hem — where the trousers' colour starts — one ink line (TV proportions: not along
   // the cut at the hips the legs go on from).
-  const hem = m.style.proportions === "tv";
+  const hem = natural(m.style);
   const edges = ["pocket", "apron", "item", "band", "sweater", "lapel", "tie", "strap", ...(["polo", "shirt", "jacket", "cardigan"].includes(look.top) ? ["top2"] : []), "bottom"];
   const tc = cast(m.torso, g, vw);
   // The head and neck shade the top of the chest.
@@ -1170,7 +1336,7 @@ function bodyView(m: Model, look: CartoonLook, vw: View) {
     return false;
   };
   const torso = piece(tc, g, { shade: m.shade, sdf: m.torso, theta: vw, color: m.torsoColor, base: "top", edges, shadow: neckShadow, keep: (i, j) => !atCut(i, j), ...(hem ? { edgeKeep: (i: number, j: number) => !atCut(i, j) } : {}) });
-  const nb: Box3 = { x: [-m.neckR - 4, m.neckR + 4], y: [m.y.torsoTop - 4 + (m.style.proportions === "tv" ? 18 : 0), m.y.head + m.b.u * 0.7], z: [-m.b.u, m.b.u * 0.5] };
+  const nb: Box3 = { x: [-m.neckR - 4, m.neckR + 4], y: [m.y.torsoTop - 4 + (natural(m.style) ? 18 : 0), m.y.head + m.b.u * 0.7], z: [-m.b.u, m.b.u * 0.5] };
   const ng = gridFor([nb], vw, 1.5);
   // The neck is in the head's shadow.
   const neck = piece(cast(m.neck, ng, vw), ng, { shade: m.shade, sdf: m.neck, theta: vw, base: m.shade ? "skinShade" : "skin", line: "skin" });
@@ -1193,7 +1359,7 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
   // Round eyes, fully side-on: the classic cartoon profile keeps its near eye — it, its brow, the
   // mouth, a moustache and glasses are drawn as from a little in front of the side (`PROFILE_EYE`),
   // where they are still on the face, not left out as slivers on its edge.
-  const cheat = m.style.eyes === "round" && theta > 1.45 && theta < 1.62;
+  const cheat = (m.style.eyes === "round" || m.style.eyes === "anime") && theta > 1.45 && theta < 1.62;
   const fvw: View = cheat ? { ...vw, yaw: PROFILE_EYE } : vw;
   const se = cheat ? onSurface(m.head, fvw) : s;
   const ring = (cx: number, cy: number, ax: number, ay: number, lift = 0, n = 28) =>
@@ -1235,6 +1401,8 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
   const pupilR = u * m.pupil;
   const pupil = (k = 1) =>
     each((x) => {
+      // (Anime eyes: the iris — `aIris`.)
+      if (m.style.eyes === "anime") return "";
       const c = se.point(x, ey + ry * 0.08);
       // (A dot pupil has no glint.)
       if (m.style.eyes === "wide" || m.style.eyes === "round") return `<circle cx="${r(c[0])}" cy="${r(c[1])}" r="${r(pupilR * k)}" fill="palette(ink)"/>`;
@@ -1243,26 +1411,199 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
       return `<circle cx="${r(c[0])}" cy="${r(c[1])}" r="${r(pupilR * k)}" fill="palette(ink)"/><circle cx="${r(c[0] - pupilR * 0.35 * k)}" cy="${r(c[1] - pupilR * 0.4 * k)}" r="${r(pupilR * 0.32 * k)}" fill="#fff"/>`;
     });
   const lids = each((x) => {
+    // (Anime eyes: over the lash's wing too, and the lid's edge is the lash line, thick.)
+    const kx = m.style.eyes === "anime" ? 1.4 : 1.08, ky = m.style.eyes === "anime" ? 1.3 : 1.08;
     const up = Array.from({ length: 13 }, (_, i) => {
       const a = Math.PI + (i / 12) * Math.PI;
-      return se.point(x + Math.cos(a) * rx * 1.08, ey + Math.min(Math.sin(a) * ry * 1.08, -ry * 0.05));
+      return se.point(x + Math.cos(a) * rx * kx, ey + Math.min(Math.sin(a) * ry * ky, -ry * 0.05));
     });
-    const cut = [se.point(x + rx * 1.08, ey - ry * 0.05), se.point(x - rx * 1.08, ey - ry * 0.05)];
-    return `<path d="M${pts([...up, ...cut])} Z" fill="palette(skin)"/><path d="${curve([cut[1], cut[0]])}" fill="none" ${st(3.2)}/>`;
+    const cut = [se.point(x + rx * kx, ey - ry * 0.05), se.point(x - rx * kx, ey - ry * 0.05)];
+    const edge = m.style.eyes === "anime" ? [se.point(x - rx, ey - ry * 0.02), se.point(x, ey - ry * 0.07), se.point(x + rx * 1.05, ey - ry * 0.02)] : [cut[1], cut[0]];
+    return `<path d="M${pts([...up, ...cut])} Z" fill="palette(skin)"/><path d="${curve(edge)}" fill="none" ${st(m.style.eyes === "anime" ? 5 : 3.2)}/>`;
   });
   const dead = each((x) => {
     const a = se.point(x - rx * 0.6, ey - ry * 0.5), b = se.point(x + rx * 0.6, ey + ry * 0.5), c = se.point(x + rx * 0.6, ey - ry * 0.5), d = se.point(x - rx * 0.6, ey + ry * 0.5);
     return `<path d="M${r(a[0])} ${r(a[1])} L${r(b[0])} ${r(b[1])} M${r(c[0])} ${r(c[1])} L${r(d[0])} ${r(d[1])}" ${st(3.6)}/>`;
   });
-  const eyeVariants = {
-    open: white(1),
-    wide: white(1.16),
-    half: white(1),
-    closed: arc(0.1, 0.22),
-    happy: arc(0.2, -0.42),
-    dead,
-    shine: white(1.16) + pupil(1.6),
+  // ---- Anime eyes (`eyes: "anime"`): a tall eye under a thick upper lash line with a wing, a big
+  // iris (dark at the top, light at the bottom, a deep pupil, a large and a small shine). Shapes are
+  // made in face coordinates (x across, y down) and laid on the face's surface.
+  const anime = m.style.eyes === "anime";
+  const P = (x: number, yy: number, lift = 0) => se.point(x, yy, lift);
+  const poly = (q: P2[]) => `M${pts(q)} Z`;
+  // The eye's outline: `sN` from −1 (inner corner) to 1 (outer), the top flatter than the bottom,
+  // the outer corner a little higher.
+  const aTop = (k: number, sN: number) => ey - ry * k * Math.pow(Math.max(0, 1 - sN * sN), 0.42) - ry * k * 0.1 * sN;
+  const aBot = (k: number, sN: number) => ey + ry * k * 0.92 * Math.pow(Math.max(0, 1 - sN * sN), 0.62) - ry * k * 0.1 * sN;
+  const across = (x: number, k: number, sN: number) => x + Math.sign(x || 1) * sN * rx * k;
+  const aWhite = (k: number) =>
+    each((x) => {
+      const N = 14, top: P2[] = [], bot: P2[] = [];
+      for (let i = 0; i <= N; i++) {
+        const sN = -1 + (2 * i) / N;
+        top.push(P(across(x, k, sN), aTop(k, sN)));
+        bot.push(P(across(x, k, sN), aBot(k, sN)));
+      }
+      return `<path d="${poly([...top, ...bot.reverse()])}" fill="#fff" ${st(1.6)}/>` +
+        // The lower lid: a short thin line under the outer half.
+        `<path d="${curve(Array.from({ length: 6 }, (_, i) => { const sN = 0.15 + i * 0.16; return P(across(x, k, sN), aBot(k, sN) + ry * 0.04); }))}" fill="none" ${st(2.2)}/>`;
+    });
+  // The upper lash line: thick over the eye, thicker to the outer corner, past it in a wing.
+  const aLash = (k: number) =>
+    each((x) => {
+      const o = Math.sign(x || 1), N = 14, up: P2[] = [], dn: P2[] = [];
+      for (let i = 0; i <= N; i++) {
+        const sN = -1.02 + (2.2 * i) / N;
+        const th = ry * k * (0.1 + 0.16 * Math.max(0, (sN + 1) / 2.2)) * (sN > 1 ? Math.max(0, 1 - (sN - 1) * 4) : 1);
+        const yy = aTop(k, Math.min(sN, 1)) + (sN > 1 ? (sN - 1) * ry * k * 0.9 : 0);
+        up.push(P(across(x, k, sN), yy - th * 0.7));
+        dn.push(P(across(x, k, sN), yy + th * 0.3));
+      }
+      // (A short flick off the outer end: a lash.)
+      const f0 = P(x + o * rx * k * 1.02, aTop(k, 1) - ry * k * 0.08), f1 = P(x + o * rx * k * 1.32, aTop(k, 1) - ry * k * 0.3);
+      return `<path d="${poly([...up, ...dn.reverse()])}" fill="palette(ink)" stroke="palette(ink)" stroke-width="${lw(1.2)}" stroke-linejoin="round"/>` +
+        `<path d="M${r(f0[0])} ${r(f0[1])} L${r(f1[0])} ${r(f1[1])}" ${st(2.4)}/>`;
+    });
+  // An ellipse of the face as a polygon; `cut` keeps the part between two heights (a band).
+  const oval = (cx: number, cy: number, ax: number, ay: number, lift = 0, n = 22, cut?: [number, number]) => {
+    const q: P2[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      let yy = cy + Math.sin(a) * ay;
+      if (cut) yy = Math.max(cut[0], Math.min(cut[1], yy));
+      q.push(P(cx + Math.cos(a) * ax, yy, lift));
+    }
+    return q;
   };
+  const shineAt = (cx: number, cy: number, ax: number, ay: number, lift: number) => `<path d="${poly(oval(cx, cy, ax, ay, lift, 14))}" fill="#fff"/>`;
+  const star = (cx: number, cy: number, k: number, lift: number) => {
+    const q: P2[] = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? k * 0.32 : k;
+      q.push(P(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, lift));
+    }
+    return `<path d="${poly(q)}" fill="#fff"/>`;
+  };
+  // The iris: its colour, a dark band at the top (the lash's shadow), a light crescent at the
+  // bottom, the pupil, then the shines (the big one up on the light's side, the small one across).
+  const aIris = (k = 1, stars = false) =>
+    each((x) => {
+      const cx = x, cy = ey + ry * 0.1, ax = rx * 0.7 * k, ay = ry * 0.8 * k, L = u * 0.01;
+      const top = cy - ay;
+      return `<path d="${poly(oval(cx, cy, ax, ay, L))}" fill="palette(iris)" ${st(1.4)}/>` +
+        `<path d="${poly(oval(cx, cy, ax * 0.97, ay * 0.97, L, 22, [top, cy - ay * 0.18]))}" fill="palette(irisDark)"/>` +
+        `<path d="${poly(oval(cx, cy + ay * 0.32, ax * 0.7, ay * 0.5, L, 18, [cy + ay * 0.2, cy + ay]))}" fill="palette(irisLight)"/>` +
+        `<path d="${poly(oval(cx, cy + ay * 0.02, ax * 0.42, ay * 0.46, L))}" fill="palette(irisDeep)"/>` +
+        (stars
+          ? star(cx - ax * 0.3, cy - ay * 0.32, ax * 0.62, L * 2) + star(cx + ax * 0.38, cy + ay * 0.36, ax * 0.32, L * 2) + shineAt(cx + ax * 0.42, cy - ay * 0.5, ax * 0.12, ax * 0.12, L * 2)
+          : shineAt(cx - ax * 0.34, cy - ay * 0.4, ax * 0.36, ay * 0.26, L * 2) + shineAt(cx + ax * 0.4, cy + ay * 0.38, ax * 0.14, ax * 0.14, L * 2));
+    });
+  // ---- Eyes every style draws for the anime emotions.
+  // Dot eyes (a blank stare): a small solid oval in the middle of each eye.
+  const dots = each((x) => `<path d="${poly(oval(x, ey + ry * 0.05, Math.min(rx, ry) * 0.2, Math.min(rx, ry) * 0.28, 0, 12))}" fill="palette(ink)"/>`);
+  // `><`: a chevron on each eye pointing at the nose.
+  const squeeze = each((x) => {
+    const o = Math.sign(x || 1);
+    const a = P(x + o * rx * 0.75, ey - ry * 0.55), b = P(x - o * rx * 0.6, ey + ry * 0.05), c = P(x + o * rx * 0.75, ey + ry * 0.6);
+    return `<path d="M${r(a[0])} ${r(a[1])} L${r(b[0])} ${r(b[1])} L${r(c[0])} ${r(c[1])}" fill="none" ${st(anime ? 4.4 : 3.8)}/>`;
+  });
+  // Dizzy spirals on white eyes.
+  const spiral = each((x) => {
+    const R = Math.min(rx, ry) * (anime ? 0.95 : 0.9), q: P2[] = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40, a = t * Math.PI * 2 * 2.6, rr = R * (0.08 + 0.92 * t);
+      q.push(P(x + Math.cos(a) * rr * (x > 0 ? -1 : 1), ey + Math.sin(a) * rr * 1.05));
+    }
+    return `<path d="${poly(oval(x, ey, R * 1.08, R * 1.14))}" fill="#fff" ${st(2.2)}/><path d="${curve(q)}" fill="none" ${st(2.6)}/>`;
+  });
+  const sparkleRound = each((x) => {
+    const k = pupilR * 1.7, cy = ey + ry * 0.08;
+    return star(x - k * 0.3, cy - k * 0.35, k * 0.55, 0) + star(x + k * 0.38, cy + k * 0.4, k * 0.28, 0);
+  });
+  const eyeVariants: Record<string, string> = anime
+    ? {
+        open: aWhite(1), wide: aWhite(1.12), half: aWhite(1), teary: aWhite(1.04),
+        closed: arc(0.25, 0.25), happy: arc(0.25, -0.5), dead,
+        shine: aWhite(1.08) + aIris(1.08, true) + aLash(1.08), sparkle: aWhite(1.08) + aIris(1.08, true) + aLash(1.08),
+        dot: dots, squeeze, spiral,
+      }
+    : {
+        open: white(1), wide: white(1.16), half: white(1), teary: white(1.06),
+        closed: arc(0.1, 0.22), happy: arc(0.2, -0.42), dead,
+        shine: white(1.16) + pupil(1.6),
+        sparkle: white(1.16) + pupil(1.7) + sparkleRound,
+        dot: dots, squeeze, spiral,
+      };
+  // Anime: the lash line over the iris, one drawing per variant that shows the iris.
+  const lashVariants: Record<string, string> = anime ? { open: aLash(1), wide: aLash(1.12), half: aLash(1), teary: aLash(1.04) } : {};
+
+  // ---- Face details (every style), shown by the face-detail switches (`blush`, `tears`, `sweat`,
+  // `vein`): blush hatching on the cheeks, tears welling up and streaming, a sweat drop, an anger vein.
+  const fxs: Record<string, string> = {};
+  {
+    const sv = (x: number, yy: number) => s.visible(x, yy, 0.15);
+    const Ps = (x: number, yy: number, lift = 0) => s.point(x, yy, lift);
+    let blush = "";
+    for (const sx of [-1, 1]) {
+      const cx = sx * (ex + rx * 0.15), cy = ey + ry * (anime ? 1.05 : 1.2) + u * 0.08;
+      if (!sv(cx, cy)) continue;
+      const q: P2[] = [];
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        q.push(Ps(cx + Math.cos(a) * u * 0.2, cy + Math.sin(a) * u * 0.075, u * 0.01));
+      }
+      blush += `<path d="${poly(q)}" fill="palette(flush)" opacity="0.55"/>`;
+      for (const i of [-1, 0, 1]) {
+        const a = Ps(cx + i * u * 0.1 + u * 0.035, cy - u * 0.05, u * 0.015), b = Ps(cx + i * u * 0.1 - u * 0.035, cy + u * 0.05, u * 0.015);
+        blush += `<path d="M${r(a[0])} ${r(a[1])} L${r(b[0])} ${r(b[1])}" stroke="palette(flushLine)" stroke-width="${lw(1.8)}" stroke-linecap="round"/>`;
+      }
+    }
+    fxs.blush_on = blush;
+    // Welled-up tears: water over the bottom of each eye, its top edge wobbling, a glint along it,
+    // and a drop gathering at the outer corner.
+    fxs.tears_well = each((x) => {
+      const o = Math.sign(x || 1), k = anime ? 1.04 : 1.06, N = 12, q: P2[] = [], lo: P2[] = [];
+      for (let i = 0; i <= N; i++) {
+        const sN = -0.92 + (1.84 * i) / N, xx = across(x, k, sN);
+        const bot = anime ? aBot(k, sN) : ey + ry * k * Math.sqrt(Math.max(0, 1 - sN * sN));
+        q.push(P(xx, Math.min(bot, ey + ry * 0.22 + Math.sin(i * 1.7) * ry * 0.06), u * 0.02));
+        lo.push(P(xx, bot - ry * 0.03, u * 0.02));
+      }
+      const g0 = P(x - o * rx * 0.4, ey + ry * 0.3, u * 0.03), g1 = P(x + o * rx * 0.2, ey + ry * 0.26, u * 0.03);
+      const d = P(x + o * rx * 0.9, ey + ry * 0.62, u * 0.03);
+      return `<path d="${poly([...q, ...lo.reverse()])}" fill="#bfe6ff" fill-opacity="0.7" stroke="#5aa7d8" stroke-width="${lw(1.4)}" stroke-linejoin="round"/>` +
+        `<path d="M${r(g0[0])} ${r(g0[1])} L${r(g1[0])} ${r(g1[1])}" stroke="#fff" stroke-width="${lw(2.4)}" stroke-linecap="round"/>` +
+        `<circle cx="${r(d[0])}" cy="${r(d[1])}" r="${r(u * 0.06)}" fill="#cdeeff" stroke="#5aa7d8" stroke-width="${lw(1.4)}"/>`;
+    });
+    // Streaming tears: a band from under each eye down the cheek.
+    fxs.tears_stream = each((x) => {
+      const o = Math.sign(x || 1), x0 = x + o * rx * 0.1, y0 = ey + ry * 0.85, y1 = Math.min(m.y.mouth + u * 0.35, y0 + u * 0.8);
+      const L: P2[] = [], R: P2[] = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8, yy = y0 + (y1 - y0) * t, wob = Math.sin(t * 7) * u * 0.025, w = u * (0.05 + 0.03 * t);
+        L.push(P(x0 + wob - w, yy, u * 0.02));
+        R.push(P(x0 + wob + w, yy, u * 0.02));
+      }
+      return `<path d="${poly([...L, ...R.reverse()])}" fill="#9fd8ff" fill-opacity="0.85" stroke="#4a9ad0" stroke-width="${lw(1.4)}" stroke-linejoin="round"/>`;
+    });
+    // A sweat drop at the temple on the side turned to the camera (or the middle of the brow).
+    const sweatX = [u * 0.72, -u * 0.72, u * 0.35, -u * 0.35].find((x) => sv(x, m.y.brow - u * 0.05));
+    if (sweatX !== undefined) {
+      const c = Ps(sweatX, m.y.brow - u * 0.02, u * 0.12), h = u * 0.3, w = u * 0.12;
+      const d = `M${r(c[0])} ${r(c[1] - h)} C${r(c[0] + w * 0.3)} ${r(c[1] - h * 0.55)} ${r(c[0] + w * 1.15)} ${r(c[1] - h * 0.05)} ${r(c[0] + w)} ${r(c[1] + w * 0.35)} C${r(c[0] + w * 0.8)} ${r(c[1] + w * 1.05)} ${r(c[0] - w * 0.8)} ${r(c[1] + w * 1.05)} ${r(c[0] - w)} ${r(c[1] + w * 0.35)} C${r(c[0] - w * 1.15)} ${r(c[1] - h * 0.05)} ${r(c[0] - w * 0.3)} ${r(c[1] - h * 0.55)} ${r(c[0])} ${r(c[1] - h)} Z`;
+      fxs.sweat_on = `<path d="${d}" fill="#d6f1ff" stroke="#4a9ad0" stroke-width="${lw(1.8)}" stroke-linejoin="round"/><path d="M${r(c[0] - w * 0.45)} ${r(c[1] + w * 0.1)} Q${r(c[0] - w * 0.5)} ${r(c[1] - h * 0.25)} ${r(c[0] - w * 0.1)} ${r(c[1] - h * 0.5)}" fill="none" stroke="#fff" stroke-width="${lw(2.2)}" stroke-linecap="round"/>`;
+    } else fxs.sweat_on = "";
+    // The anger vein: four arcs bulging out of a cross, high on the forehead on the near side.
+    const veinX = [u * 0.5, -u * 0.5, u * 0.2, -u * 0.2].find((x) => sv(x, m.y.head - u * 0.45));
+    if (veinX !== undefined) {
+      const c = Ps(veinX, m.y.head - u * 0.42, u * 0.14), k = u * 0.15;
+      const arcs = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => {
+        const p0: P2 = [c[0] + a * k * 0.22, c[1] + b * k], p1: P2 = [c[0] + a * k, c[1] + b * k * 0.22], q: P2 = [c[0] + a * k * 0.35, c[1] + b * k * 0.35];
+        return `M${r(p0[0])} ${r(p0[1])} Q${r(q[0])} ${r(q[1])} ${r(p1[0])} ${r(p1[1])}`;
+      });
+      fxs.vein_on = `<path d="${arcs.join(" ")}" fill="none" stroke="#d8283a" stroke-width="${lw(3.4)}" stroke-linecap="round"/>`;
+    } else fxs.vein_on = "";
+  }
 
   // Brows (one morph path: two strokes).
   const by = m.y.brow;
@@ -1307,7 +1648,7 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
         if (hc.val[c] < 0 && !Number.isNaN(hc.hit[c * 3]) && m.nose(hc.hit[c * 3], hc.hit[c * 3 + 1], hc.hit[c * 3 + 2]) < u * 0.015) noseCells.push([ng.x0 + i * ng.step, ng.y0 + j * ng.step]);
       }
   // A visible gap between the nose and the upper lip.
-  const gap = u * 0.08 + 2;
+  const gap = anime ? u * 0.04 + 1.5 : u * 0.08 + 2;
   // Near profile the mouth is on the face's edge: the lips may stand a little out of it.
   const edge = theta > 1.1 ? u * 0.1 : 0;
   const onFace = (p: P2) => {
@@ -1340,7 +1681,7 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
   const open0 = Math.min((u / 50) * 1.0, m.chinRoom / 27);
   let open = open0;
   const build = () => {
-    const style = { symmetric: theta < 0.35 || theta > 2.8, lift };
+    const style = { symmetric: theta < 0.35 || theta > 2.8, lift, visemes: m.style.visemes };
     mid = se.point(0, my)[0];
     const L = corner(-1, my, kL), R = corner(1, my, kR);
     return { L, R, style, shapes: mouthShapes(L as P, R as P, open, style) };
@@ -1380,7 +1721,8 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
   // Nostrils (the nose itself is a volume of the head).
   const ny = m.y.nose;
   let nose = "";
-  if (theta < 1.6) {
+  // (Anime noses have no nostrils: the small tip alone.)
+  if (theta < 1.6 && !anime) {
     const w = look.nose === "wide" ? u * 0.11 : look.nose === "round" ? u * 0.09 : u * 0.065;
     for (const sx of [-1, 1]) {
       const x = sx * w, yy = ny + u * 0.07;
@@ -1468,8 +1810,75 @@ function faceView(m: Model, look: CartoonLook, vw: View) {
     }
   }
   const visible = theta < 1.6;
-  return { eyeVariants, pupils: pupil(), lids, brows, mouth, teeth: inside.teeth, tongue: inside.tongue, jaw: gape.jaw, jawShade: gape.jawShade, jawLine: gape.jawLine, nose, extras, over, visible, mouthClear: clear && gape.clear, mouthAt: s.point(0, my, u * 0.04) };
+  return { eyeVariants, lashVariants, fxs, pupils: anime ? aIris() : pupil(), lids, brows, mouth, teeth: inside.teeth, tongue: inside.tongue, jaw: gape.jaw, jawShade: gape.jawShade, jawLine: gape.jawLine, nose, extras, over, visible, mouthClear: clear && gape.clear, mouthAt: s.point(0, my, u * 0.04) };
 }
+
+/** The eye variants that show the iris (pupils) — and, on anime eyes, the lash line over it. */
+const IRIS = ["open", "wide", "half", "teary"] as const;
+
+/**
+ * The face details: a switch per detail (its states besides `off`), each state drawn per angle as
+ * `fx<Detail><suffix>_<state>` (the face's surface: blush hatching, tears, a sweat drop, a vein).
+ * Tears `both` shows the welled-up eyes and the streams.
+ */
+export const FACE_FX: Record<"blush" | "tears" | "sweat" | "vein", string[]> = { blush: ["on"], tears: ["well", "stream", "both"], sweat: ["on"], vein: ["on"] };
+/** A face detail's drawing id: `blush_on` → `fxBlush_on` (`fxBlushF_on` with the front's suffix). */
+const fxId = (key: string, suffix = "") => {
+  const [d, v] = key.split("_");
+  return `fx${d[0].toUpperCase()}${d.slice(1)}${suffix}_${v}`;
+};
+/** When a face detail's drawing shows: its switch in that state (tears: `both` too). */
+const fxGate = (kind: string, state: string) => {
+  const part = kind[2].toLowerCase() + kind.slice(3);
+  return { part, variant: part === "tears" ? [state, "both"] : state };
+};
+/** The face details' parts of an angle (rigid on the head, shown by their switches). */
+const fxParts = (fxs: Record<string, string>, suffix: string): Record<string, unknown>[] =>
+  Object.entries(fxs).filter(([, art]) => art).map(([k]) => {
+    const [d, v] = k.split("_");
+    return { id: fxId(k, suffix), type: "rigid", bone: "head", art: fxId(k, suffix), visibleWhen: { part: d, variant: d === "tears" ? [v, "both"] : v } };
+  });
+/** How tall a chibi is, in heads (`proportions` control). */
+export const CHIBI_HEADS = 2.6;
+/**
+ * The `proportions` control of an anatomy: `normal`, or `chibi` — the root at half scale (the body
+ * and the limbs, the 3D pose with them) and the head scaled up so the figure is `CHIBI_HEADS` tall.
+ */
+function chibiControl(a: CartoonAnatomy) {
+  const B = a.body, headH = (1.14 + a.face.chinY) * B.head, H = B.hip + B.torso + B.neck + B.head * 2.06;
+  const s = 0.5, hk = r(Math.max(1, (H / headH - 1) / (CHIBI_HEADS - 1)));
+  return { type: "pose", poses: { normal: {}, chibi: { "bones.root.scaleX": s, "bones.root.scaleY": s, "bones.head.scaleX": hk, "bones.head.scaleY": hk } } };
+}
+
+/** The `faceFx` control: a face detail over any emotion. */
+const FACE_FX_CONTROL = {
+  type: "pose",
+  poses: {
+    none: {},
+    blush: { "parts.blush.variant": "on" },
+    sweat: { "parts.sweat.variant": "on" },
+    vein: { "parts.vein.variant": "on" },
+    teary: { "parts.tears.variant": "well" },
+    tears: { "parts.tears.variant": "stream" },
+    crying: { "parts.tears.variant": "both" },
+  },
+};
+/**
+ * The anime emotions every cartoon character has (anime eyes draw them best): spiral eyes, tears,
+ * blush, a sweat drop, an anger vein, sparkling, dot and `><` eyes.
+ */
+const ANIME_EMOTIONS: Record<string, Record<string, unknown>> = {
+  dizzy: { "parts.eyes.variant": "spiral", "parts.mouth.morph.C": 0.35, "parts.mouth.morph.frown": 0.3, "parts.brows.morph.sad": 0.6, "parts.sweat.variant": "on", "bones.head.rotation": 9 },
+  teary: { "parts.eyes.variant": "teary", "parts.tears.variant": "well", "parts.mouth.morph.frown": 0.6, "parts.brows.morph.sad": 0.8, "bones.head.rotation": 5 },
+  crying: { "parts.eyes.variant": "teary", "parts.tears.variant": "both", "parts.mouth.morph.frown": 0.7, "parts.mouth.morph.D": 0.9, "parts.brows.morph.sad": 1, "bones.head.rotation": 7 },
+  flustered: { "parts.eyes.variant": "wide", "parts.blush.variant": "on", "parts.sweat.variant": "on", "parts.mouth.morph.frown": 0.3, "parts.mouth.morph.B": 0.4, "parts.brows.morph.sad": 0.7, "bones.head.rotation": 4 },
+  embarrassed: { "parts.eyes.variant": "open", "parts.blush.variant": "on", "parts.mouth.morph.smile": 0.4, "parts.brows.morph.sad": 0.5, "bones.head.rotation": 7 },
+  starry: { "parts.eyes.variant": "sparkle", "parts.mouth.morph.grin": 0.8, "parts.brows.morph.up": 0.8, "bones.head.rotation": -6 },
+  blank: { "parts.eyes.variant": "dot", "parts.mouth.morph.A": 0.6 },
+  wince: { "parts.eyes.variant": "squeeze", "parts.mouth.morph.D": 0.55, "parts.mouth.morph.frown": 0.5, "parts.brows.morph.sad": 1, "bones.head.rotation": 4 },
+  fuming: { "parts.eyes.variant": "open", "parts.vein.variant": "on", "parts.mouth.morph.frown": 0.9, "parts.mouth.morph.B": 0.4, "parts.brows.morph.cross": 1, "bones.head.rotation": 4 },
+  nervous: { "parts.eyes.variant": "open", "parts.sweat.variant": "on", "parts.mouth.morph.smile": 0.5, "parts.brows.morph.sad": 0.8 },
+};
 
 /** Weight of the `gape` morph that draws the jaw fully unhinged (weight 1: a big cartoon gape). */
 export const GAPE_FULL = 2;
@@ -1698,7 +2107,7 @@ function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, calf = 1.1
   // TV proportions: the thighs side by side as wide as the hips as drawn (the hip joints half way
   // out, `hipHalf`); trouser legs straight tubes of nearly even width (no knee, no calf: the cloth hangs
   // over them), bare legs tapering to a slim ankle.
-  const tv = m.style.proportions === "tv";
+  const tv = natural(m.style);
   const R0 = m.hipHalf * 0.5;
   const thigh: [number, number] = tv ? [r(R0), r(R0 * (bare ? 0.7 : 0.88))] : [r(b.leg[0] * THIGH_R * (1 + heavy * 0.35)), r(b.leg[0] * 0.6)];
   const shin: [number, number] = tv ? (bare ? [r(R0 * 0.6), r(b.leg[1] * 0.5)] : [r(R0 * 0.88), r(R0 * 0.78)]) : [r(b.leg[0] * 0.52), r(b.leg[1] * 0.5)];
@@ -1713,7 +2122,7 @@ function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, calf = 1.1
   // Cartoon proportions: the legs grow out of a round seat — the torso's own cross-section at the
   // hips, just under its drawing (as a skirt's top) — each leg one smooth volume with it (trousers),
   // or the shorts' legs with it over bare legs: no peg in a socket, no step at the waist.
-  const organic = m.style.proportions === "cartoon" || m.style.proportions === "tv";
+  const organic = m.style.proportions === "cartoon" || natural(m.style);
   // The seat is the torso's own hip volume (its occluder's, a little smaller): under the torso's
   // drawing, it is there only for the legs to blend into — the trousers start at the torso's hem as
   // wide as it and the thighs part below it, no block or bulge at the hips.
@@ -1857,7 +2266,7 @@ export interface CartoonStyle {
    * the head, a big pupil with a large and a small glint. `round` (modern default): big round eyes
    * nearly touching, a small dot pupil, no glint, thin brows.
    */
-  eyes?: "oval" | "wide" | "big" | "round";
+  eyes?: "oval" | "wide" | "big" | "round" | "anime";
   /** `upright` (default): the arms hang straight. `slouch`: shoulders a little lower, the elbows bent, the hands forward. */
   posture?: "upright" | "slouch";
   /**
@@ -1867,9 +2276,15 @@ export interface CartoonStyle {
    * the young) — narrow hips the torso goes straight down into, long slim legs, thin tapering arms to
    * mid-thigh, simple four-finger hands drawn as one silhouette, the shirt's hem one ink line.
    */
-  proportions?: "normal" | "bigHead" | "cartoon" | "tv";
+  proportions?: "normal" | "bigHead" | "cartoon" | "tv" | "anime";
   /** Soft rosy cheeks (off in the preset styles). */
   blush?: boolean;
+  /**
+   * The mouth shapes the visemes draw: `preston` (default: the Preston Blair mouths) or `japanese`
+   * (anime default: the five vowels and n — A closed, B i, C e, D a, E o, F and G u, H n, X rest —
+   * small anime mouths; see `@anime-studio/lipsync` `JAPANESE_VISEMES`).
+   */
+  visemes?: "preston" | "japanese";
 }
 
 export interface CartoonOptions {
@@ -1880,17 +2295,21 @@ export interface CartoonOptions {
    * `"flat"` (one near-black ink and one line weight, no cel shadow, tube arms, open hands), or a
    * `CartoonStyle` refining `painted`.
    */
-  style?: "modern" | "painted" | "flat" | CartoonStyle;
+  style?: "modern" | "painted" | "flat" | "anime" | CartoonStyle;
+  /** The mouth shapes of the visemes (overrides the style's `visemes`). */
+  visemes?: "preston" | "japanese";
   /** The character's anatomy (default `cartoonAnatomy(look)`): an edited one changes its body, face and physics. */
   anatomy?: CartoonAnatomy;
 }
 
 export function cartoonCharacter(look: CartoonLook, opts: CartoonOptions = {}): ToonDoc {
   // Lipstick colours the lips (a thicker outline); the inside of the mouth stays dark.
-  const style = styleOf(opts.style);
+  const style = { ...styleOf(opts.style), ...(opts.visemes ? { visemes: opts.visemes } : {}) };
+  // (Anime faces: a pointed chin unless the look says otherwise.)
+  if (style.eyes === "anime" && !look.jaw) look = { ...look, jaw: "pointy" };
   WEIGHT.w = style.line ?? SW;
   WEIGHT.uniform = style.line !== undefined;
-  SNUG.on = style.proportions === "tv";
+  SNUG.on = natural(style);
   try {
     return buildCartoon(look, opts, style);
   } finally {
@@ -1922,7 +2341,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   const joint = (name: string, x: number, y: number, z = 0): P => ((j3[name] = [x, y, z]), at(x, y, z));
 
   // Joints (front-view model) → the three-quarter skeleton.
-  const tv = style.proportions === "tv";
+  const tv = natural(style);
   // (TV proportions: the hip joints half way out the hips as drawn, the thighs touching under the
   // seat — one pair of trousers, parting below the crotch.)
   const sx = b.S - b.arm[0] * 0.35, hx = tv ? m.hipHalf * 0.5 - 1.5 : b.H * 0.5;
@@ -2046,6 +2465,8 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   for (const [k, v] of Object.entries(F.eyeVariants)) art[`eye_${k}`] = v;
   art.pupils = F.pupils;
   art.lids = F.lids;
+  for (const [k, v] of Object.entries(F.lashVariants)) art[`lash_${k}`] = v;
+  for (const [k, v] of Object.entries(F.fxs)) art[fxId(k)] = v;
 
   // The arms as solids on the 3D skeleton: the upper arm, the forearm (a round elbow between them),
   // a short sleeve over the upper arm, a watch — each drawn where it is nearest (a forearm bent
@@ -2120,6 +2541,9 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   const parts: Record<string, unknown>[] = [
     // Which side of the body faces the camera (set by the `side` control): picks the watch's wrist.
     { id: "sideSwitch", type: "switch", bone: "root", variants: { r: "", l: "" }, default: "r" },
+    // The face details' states (set by the emotions and the `faceFx` control; their drawings, one per
+    // drawn angle, are shown by them).
+    ...Object.entries(FACE_FX).map(([id, variants]) => ({ id, type: "switch", bone: "root", variants: Object.fromEntries(["off", ...variants].map((v) => [v, ""])), default: "off" })),
     { id: "shadow", type: "rigid", bone: "ground", art: `<ellipse cx="4" cy="2" rx="${r(b.H * 1.6 + 20)}" ry="${r(8 + b.H * 0.08)}" fill="#000" opacity="0.18"/>` },
     ...(tail ? [{ id: "tailBack", type: "rigid", bone: "tail", art: "tailBack" }] : []),
     { id: "hairBack", type: "rigid", bone: "hair", art: "hairBack" },
@@ -2135,7 +2559,9 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     ...jawParts(F, ""),
     { id: "nose", type: "rigid", bone: "head", art: "nose" },
     { id: "eyes", type: "switch", bone: "head", variants: Object.fromEntries(Object.keys(F.eyeVariants).map((k) => [k, `eye_${k}`])), default: "open" },
-    { id: "pupils", type: "rigid", bone: "pupils", art: "pupils", visibleWhen: { part: "eyes", variant: ["open", "wide", "half"] } },
+    { id: "pupils", type: "rigid", bone: "pupils", art: "pupils", visibleWhen: { part: "eyes", variant: [...IRIS] } },
+    // (Anime eyes: the lash line over the iris.)
+    ...Object.keys(F.lashVariants).map((k) => ({ id: `lash_${k}`, type: "rigid", bone: "head", art: `lash_${k}`, visibleWhen: { part: "eyes", variant: k } })),
     { id: "lids", type: "rigid", bone: "head", art: "lids", visibleWhen: { part: "eyes", variant: "half" } },
     { id: "mouth", type: "morph", bone: "head", fill: "palette(mouth)", stroke: LIPS, strokeWidth: LIPS_W, attrs: { "stroke-linejoin": "round" }, base: F.mouth.base, shapes: F.mouth.shapes },
     // Inside the mouth: clipped by its shape (never past the lips).
@@ -2147,6 +2573,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     // The nose, a moustache, glasses: over the mouth and over the hair at the sides of the face.
     { id: "over", type: "rigid", bone: "head", art: "over" },
     { id: "brows", type: "morph", bone: "head", fill: "palette(brow)", base: F.brows.base, shapes: F.brows.shapes },
+    ...fxParts(F.fxs, ""),
     armsBSolid,
     armsSolid,
     ...watchSolids,
@@ -2242,6 +2669,12 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       veil: look.veil ?? "#ffffff",
       flower: look.boutonniere ?? "#e23d5a",
       cape: look.cape ?? "#c8282e",
+      // Anime eyes: the iris, darker at the top, lighter at the bottom, a deep pupil; the hair's shine.
+      iris: look.eyeColor ?? "#7a4a2c",
+      irisDark: shade(look.eyeColor ?? "#7a4a2c", 0.55),
+      irisLight: mix(look.eyeColor ?? "#7a4a2c", "#ffffff", 0.45),
+      irisDeep: shade(look.eyeColor ?? "#7a4a2c", 0.3),
+      hairLight: mix(look.hairColor, "#ffffff", 0.38),
     },
     art,
     skeleton,
@@ -2312,9 +2745,10 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     controls: {
       mouth: { type: "viseme", part: "mouth" },
       // The face looks along +x: `forward` turns the head bone's rest direction (up the neck) there.
-      look: { type: "aim", targets: [{ bone: "head", forward: aimForward(skeleton, "head"), maxAngle: 14, weight: 0.35 }, { bone: "pupils", mode: "translate", radius: r(u * 0.06) }] },
+      look: { type: "aim", targets: [{ bone: "head", forward: aimForward(skeleton, "head"), maxAngle: 14, weight: 0.35 }, { bone: "pupils", mode: "translate", radius: r(u * (style.eyes === "anime" ? 0.03 : 0.06)) }] },
       emotion: emotions({
         dead: { "parts.eyes.variant": "dead", "parts.mouth.morph.D": 0.6, "bones.head.rotation": 10 },
+        ...ANIME_EMOTIONS,
         determined: { "parts.eyes.variant": "half", "parts.mouth.morph.frown": 0.4, "parts.brows.morph.cross": 1 },
         calm: { "parts.eyes.variant": "closed", "parts.brows.morph.cross": 0.3 },
         excited: { "parts.eyes.variant": "shine", "parts.mouth.morph.grin": 0.9, "parts.brows.morph.up": 0.8, "bones.head.rotation": -6 },
@@ -2325,6 +2759,12 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       }),
       // The jaw on its own: `gape` (weighted: `{ gape: 2 }` unhinges it) or `shut`.
       jaw: { type: "pose", poses: { shut: {}, gape: { "parts.mouth.morph.gape": 1, "bones.jaw.rotation": JAW_TURN } } },
+      // The face details on their own, over any emotion (an emotion may set them too).
+      faceFx: FACE_FX_CONTROL,
+      // Super-deformed at runtime: `chibi` shrinks the body to half (the root, which scales the 3D
+      // body with it) and grows the head back so the figure is about 2.6 heads tall. A `pose` action
+      // with a `duration` swaps over those frames (and back with `normal`).
+      proportions: chibiControl(anatomy),
     },
     behaviors: [
       { type: "blink", id: "blink", part: "eyes", open: "open", closed: "closed", interval: [2.2, 4.8], duration: 0.12 },
@@ -2797,7 +3237,11 @@ function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, { face:
       doc.art[`pupils${s}`] = F.pupils;
       doc.art[`lids${s}`] = F.lids;
       list.push(
-        before("arms", { id: `pupils${s}`, type: "rigid", bone: "pupils", art: `pupils${s}`, visibleWhen: { part: "eyes", variant: ["open", "wide", "half"] } }),
+        before("arms", { id: `pupils${s}`, type: "rigid", bone: "pupils", art: `pupils${s}`, visibleWhen: { part: "eyes", variant: [...IRIS] } }),
+        ...Object.entries(F.lashVariants).map(([k, art]) => {
+          doc.art[`lash${s}_${k}`] = art;
+          return before("arms", { id: `lash${s}_${k}`, type: "rigid", bone: "head", art: `lash${s}_${k}`, visibleWhen: { part: "eyes", variant: k } });
+        }),
         before("arms", { id: `lids${s}`, type: "rigid", bone: "head", art: `lids${s}`, visibleWhen: { part: "eyes", variant: "half" } }),
         before("arms", { id: `mouth${s}`, type: "morph", bone: "head", fill: "palette(mouth)", stroke: LIPS, strokeWidth: LIPS_W, attrs: { "stroke-linejoin": "round" }, base: F.mouth.base, shapes: F.mouth.shapes }),
         before("arms", { id: `tongue${s}`, type: "morph", bone: "head", fill: "palette(tongue)", base: F.tongue.base, shapes: F.tongue.shapes, clip: `mouth${s}` }),
@@ -2811,9 +3255,12 @@ function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, { face:
       before("arms", { id: `over${s}`, type: "rigid", bone: "head", art: `over${s}` }),
     );
     if (F.visible) list.push(before("arms", { id: `brows${s}`, type: "morph", bone: "head", fill: "palette(brow)", base: F.brows.base, shapes: F.brows.shapes }));
+    // The face details of this angle (a sweat drop is drawn from behind too: on the side of the head).
+    for (const [k, art] of Object.entries(F.fxs)) if (art) doc.art[fxId(k, s)] = art;
+    list.push(...fxParts(F.fxs, s).map((p) => before("arms", p)));
     return list;
   };
-  const face = ["eyes", "pupils", "lids", "mouth", "teeth", "tongue", "jaw", "jawShade", "jawLine", "brows"].filter((id) => doc.parts.some((p: { id: string }) => p.id === id));
+  const face = ["eyes", "pupils", "lids", "mouth", "teeth", "tongue", "jaw", "jawShade", "jawLine", "brows", ...doc.parts.map((p: { id: string }) => p.id).filter((id: string) => /^(lash|fx[A-Z][a-z]+)_/.test(id))].filter((id) => doc.parts.some((p: { id: string }) => p.id === id));
   // Where an angle puts the shoulders and hips (relative to the three-quarter skeleton).
   const move = (theta: number, v: ViewKey) => {
     const c = Math.cos(theta);
@@ -2874,7 +3321,7 @@ function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, { face:
 }
 
 /** Head parts (per view): the head's own drawings, chosen by `headView`. */
-const HEAD_PART = /^(hairBack|tailBack|earsBack|head|jawLine|jawShade|jaw|nose|eyes|eye|pupils|lids|mouth|teeth|tongue|over|hairFront|tailFront|earsFront|brows)([A-Z]?)(?:_(.+))?$/;
+const HEAD_PART = /^(lash|fxBlush|fxTears|fxSweat|fxVein|hairBack|tailBack|earsBack|head|jawLine|jawShade|jaw|nose|eyes|eye|pupils|lids|mouth|teeth|tongue|over|hairFront|tailFront|earsFront|brows)([A-Z]?)(?:_(.+))?$/;
 
 /**
  * The head turns on its own (a listener looking at whoever speaks while sitting facing the TV): a
@@ -2904,7 +3351,7 @@ function withHeadTurn(out: Record<string, any>, others: ViewKey[]) {
     const kind = m[1];
     const eyeVariant = kind === "eye" ? m[3] : undefined;
     // Gate on the head view (eye drawings also on the eyes' variant: blinks, emotions).
-    const face = kind === "eye" ? { part: "eyes", variant: eyeVariant! } : kind === "pupils" ? { part: "eyes", variant: ["open", "wide", "half"] } : kind === "lids" ? { part: "eyes", variant: "half" } : undefined;
+    const face = kind === "eye" || kind === "lash" ? { part: "eyes", variant: m[3]! } : kind === "pupils" ? { part: "eyes", variant: [...IRIS] } : kind === "lids" ? { part: "eyes", variant: "half" } : kind.startsWith("fx") ? fxGate(kind, m[3]!) : undefined;
     p.visibleWhen = face ? { ...face, and: gate(v) } : gate(v);
     if (!mirrorable(v)) continue;
     const id = `${p.id}~`;

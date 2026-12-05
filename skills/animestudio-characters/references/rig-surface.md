@@ -10,9 +10,11 @@ version with `toon describe <file>.toon.json` — that output is the authority.
 |---|---|---|
 | `view` | pose | `front` `half` `q24` `profile` `q50` `q64` `q77` `side` `q112` `away` `q158` `back` |
 | `head` | pose | any drawn angle, or a mirrored one: `~half` `~q24` `~profile` `~q50` `~q64` `~q77` `~side` `~q112` `~away` `~q158` (looks the other way); `null` follows the body's `view` |
-| `emotion` | pose | `neutral` `sleep` `happy` `joy` `surprised` `sad` `smug` `scared` `angry` `dead` `determined` `calm` `excited` `annoyed` `gape` — or a weight blend `{ "happy": 0.5, "surprised": 0.5 }` |
+| `emotion` | pose | `neutral` `sleep` `happy` `joy` `surprised` `sad` `smug` `scared` `angry` `dead` `determined` `calm` `excited` `annoyed` `gape`, the anime emotions `dizzy` `teary` `crying` `flustered` `embarrassed` `starry` `blank` `wince` `fuming` `nervous` — or a weight blend `{ "happy": 0.5, "surprised": 0.5 }` |
 | `jaw` | pose | `shut`, `gape`; weighted `{ "gape": 1 }` (big) to `{ "gape": 2 }` (unhinged, `GAPE_FULL`) |
 | `mouth` | viseme | `A` `B` `C` `D` `E` `F` `G` `H` `X`, plus `gape` / `{ "gape": w }` (morphs only) — driven by `say` |
+| `faceFx` | pose | `none` `blush` `sweat` `vein` `teary` (tears welling) `tears` (streaming) `crying` (both): a face detail over any emotion |
+| `proportions` | pose | `normal`, `chibi` (about 2.6 heads tall: half the body, a bigger head, feet on the ground); swap with a pose `duration` of 0.2–0.3 s |
 | `look` | aim | `[x, y]`, an actor or prop id, or `null` — driven by `lookAt` |
 | `side` | pose | `right` / `left`, set by the scene from the actor's facing (only on rigs with asymmetric details) |
 
@@ -40,8 +42,12 @@ walking off. Facing left is the actor's `flip`, not a view.
 - Fighting and falls: `stance` `power` `punch` `knocked` `down` `rise` (the last three are timed for
   the scene's `fall` / `getUp` — use those actions, not the clips)
 
-`humanCharacter` has the same set except `texting`, `carry`, `textingTwo`, `gamepad`, `cue`,
-`groove`; its `view` has only `profile` and `front`; its emotions lack `annoyed` and `gape`.
+`humanCharacter` is a `cartoonCharacter` in the anime style: the same controls, views and clips.
+`humanClassic` (the old flat drawing) lacks `texting`, `carry`, `textingTwo`, `gamepad`, `cue`,
+`groove`; its `view` has only `profile` and `front`; its emotions lack `annoyed`, `gape` and the anime set.
+
+Anime looks (`style: "anime"`) also draw the `mouth` letters as Japanese vowels (D a, B i, C e, E o,
+F/G u, H n, A closed); drive them with `cuesFromJapanese` or any cues.
 
 ## Anchors (`cartoonCharacter`)
 

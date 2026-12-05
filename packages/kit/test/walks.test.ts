@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type ToonDoc, type V3, actorPlacement, actorPose, apply, compileRig, compileScene, evaluatePose, makeTrack, multiply, sampleTrack, validateToon, viewPoint } from "@anime-studio/core";
-import { type CartoonLook, type HumanLook, cartoonCharacter, gait, humanCharacter, personalityGaits, skirtRun } from "../src";
+import { type CartoonLook, type HumanLook, cartoonCharacter, gait, humanClassic, personalityGaits, skirtRun } from "../src";
 
 type Keys = (number | string)[][];
 type Clip = { duration: number; loop: boolean; stride: number; clear?: boolean; tracks: Record<string, Keys> };
@@ -19,7 +19,7 @@ const WALKS = ["sneak", "strut", "tired", "march", "scaredRun"] as const;
 const LOCOMOTION = ["walk", "run", ...WALKS] as const;
 const RUNS = ["run", "scaredRun"] as const;
 const builders: [string, () => ToonDoc, string | undefined][] = [
-  ["humanCharacter", () => humanCharacter(ana), undefined],
+  ["humanClassic", () => humanClassic(ana), undefined],
   // The 2.5D cartoon is checked in the true side view (the three-quarter view foreshortens x).
   ["cartoonCharacter", () => cartoonCharacter(kid, { style: "painted" }), "side"],
 ];
@@ -244,7 +244,7 @@ describe.each(builders)("personality walks (%s)", (_name, build, view) => {
 
 describe("walk and run are unchanged", () => {
   const snap = JSON.parse(readFileSync(new URL("./fixtures/walk-snapshot.json", import.meta.url), "utf8"));
-  const docs: Record<string, ToonDoc> = { cartoonKid: cartoonCharacter(kid, { style: "painted" }), cartoonMan: cartoonCharacter(man, { style: "painted" }), human: humanCharacter(ana) };
+  const docs: Record<string, ToonDoc> = { cartoonKid: cartoonCharacter(kid, { style: "painted" }), cartoonMan: cartoonCharacter(man, { style: "painted" }), human: humanClassic(ana) };
   it.each(Object.keys(docs))("%s", (k) => {
     const clips = clipsOf(docs[k]);
     // The walk's tracks byte for byte as they were (the clip now marked `clear`).

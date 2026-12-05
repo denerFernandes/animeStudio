@@ -170,9 +170,10 @@ Lessons from converting a 66-shot storyboard into an episode:
   black; one light direction; hard-edged shadow shapes inside the silhouette (no stroke on
   fills, lines on top); shadows multiplied by a dusty rose so skin shadows stay warm; shade
   curls as one mass (smooth the normals), not curl by curl.
-- **Humans: start from `humanCharacter(look)`** (kit). A dozen fields — skin, hair style and
-  colour, eyes, outfit and colours, glasses, headband, scarf, cape — give a complete character
-  with a front view, hand shapes, every gesture and walk, the fighting set and the emotions. Draw
+- **Humans: start from `cartoonCharacter(look)`** (kit; `style: "anime"` for anime, or
+  `humanCharacter(look)` from a dozen fields — skin, hair style and colour, eyes, outfit and
+  colours, glasses, cape). Either gives a complete 2.5D character drawn from twelve angles, hand
+  shapes, every gesture and walk, the fighting set and the emotions. Draw
   a character by hand only for animals or a look the builder cannot make.
 
 - Declare bones in **setup form** (`from` / `to` in setup space, ground at `y = 0`, facing

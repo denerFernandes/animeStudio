@@ -15,7 +15,8 @@ Pick the path:
 | You need | Path | Effort |
 |---|---|---|
 | A human for a TV-cartoon series (sitcom, family, school, office) | `cartoonCharacter(look)` | minutes |
-| An anime-style hero/villain (spiky hair, capes, glowing eyes), profile + front only | `humanCharacter(look)` | minutes |
+| An anime character (big eyes, locks of hair, 6–7 heads tall, chibi swaps, Japanese mouths), all twelve angles | `cartoonCharacter(look, { style: "anime" })`, or `humanCharacter(look)` from a short look | minutes |
+| The old flat anime hero (profile + front only, glowing eyes, headband, scarf) | `humanClassic(look)` | minutes |
 | A four-legged animal (dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse, dragon) | `animalCharacter(look)` | minutes |
 | A bird, a jelly monster, or a talking object (teapot, mug, lamp, box, can) | `birdCharacter` / `blobCharacter` / `livingPropCharacter` | minutes |
 | Another creature, or a style the kit cannot make | hand-written `*.toon.json` | hours |
@@ -117,18 +118,37 @@ Same controls as people (`emotion`, `look`, `mouth`; animals also `view`), so `s
 `walkTo` just work. Fields, clips and anchors: [references/nonhuman.md](references/nonhuman.md).
 Keep designs original (own colours and markings) — never a recognisable show character.
 
-## 2. `humanCharacter` (anime-style)
+## 2. Anime characters (`style: "anime"`, `humanCharacter`)
 
 ```ts
-import { humanCharacter } from "@anime-studio/kit";
+import { cartoonCharacter, humanCharacter } from "@anime-studio/kit";
+const aoi = cartoonCharacter({ name: "Aoi", build: "teen", female: true, skin: "#fbe2cf", hair: "animeLong",
+  hairColor: "#3b3f8f", eyeColor: "#3f7fd0", top: "blouse", topColor: "#ffffff", bottom: "skirt",
+  bottomColor: "#2d3e74", shoes: "dress" }, { style: "anime" });
 const hiro = humanCharacter({ name: "Hiro", skin: "#f1c7a3", hair: "spiky", hairColor: "#2a2f6b",
-  iris: "#3b8fd9", outfit: "hoodie", top: "#e2543a", pants: "#2c2f3a", shoes: "#f2f2f2", scarf: "#f2c14e" });
+  iris: "#3b8fd9", outfit: "hoodie", top: "#e2543a", pants: "#2c2f3a", shoes: "#f2f2f2" });
 ```
 
-`hair`: spiky mane messy ponytail cap short curly hood · `outfit`: tee hoodie gi coat armor · plus
-`hairTip`, `topDark`, `accent`, `glasses`, `glow` (villain eyes), `headband`, `scarf`, `cape`,
-`bulk`. Views are `profile` and `front` only (no back). It lacks the cartoon's prop clips
-(`texting`, `carry`, `gamepad`…) and the `annoyed` / `gape` emotions. Run `examples/human.ts`.
+`style: "anime"` is the same 2.5D figure as the modern style (twelve angles, every clip, prop and
+control), drawn as anime: 6 heads tall for a teen (6.4 woman, 6.7 man, fewer for the young), slim
+tapering limbs, a pointed jaw, big eyes with a lash line and an iris gradient (`eyeColor`), a tiny
+nose, a small mouth that speaks Japanese vowels (`visemes: "japanese"`). Use the anime hairs:
+`animeSpiky` `animeShort` `animeLong` `animePonytail` `animeTwintails` (the older hairs work but read
+as western cartoon hair). Every cartoon style (modern included) also gets the anime emotions
+(`dizzy` `teary` `crying` `flustered` `embarrassed` `starry` `blank` `wince` `fuming` `nervous`),
+the `faceFx` control (`blush` `sweat` `vein` `teary` `tears` `crying` over any emotion) and the
+`proportions` control (`chibi` / `normal`: a pose with a `duration` of 0.2–0.3 s pops a character to
+2.6 heads tall and back) — see `references/rig-surface.md`.
+
+`humanCharacter(look)` builds a `HumanLook` (`hair`: spiky mane messy ponytail cap short curly hood
+long twintails · `outfit`: tee hoodie gi coat armor · `topDark`, `accent`, `glasses`, `cape`, `bulk`,
+`build`, `female`, `bottom`) as `cartoonCharacter(humanLook(look), { style: "anime" })`. `hairTip`,
+`headband`, `scarf` and `glow` are ignored there; `humanClassic(look)` is the old flat drawing that
+keeps them (profile + front only, fewer clips). Run `examples/human.ts`.
+
+On the sheet check the anime cast like any other (section 4), plus: the bangs from `front`, `side`
+and `back`, an emotion row with `crying`, `flustered`, `dizzy`, `starry`, and a lip strip of `D B F
+C E H` (a i u e o n) in `front` and `profile`.
 
 ## 3. Design a cast that reads
 
@@ -231,6 +251,6 @@ ImageMagick `magick` is optional.
 |---|---|
 | `cast.ts` | four contrasting original characters (`LOOKS`), written as `.toon.json` with measurements |
 | `turnaround.ts` | the line-up, small line-up, per-character turnaround and zoomed emotion sheets |
-| `human.ts` | `humanCharacter`: views, emotions and clips listed, a strip rendered |
+| `human.ts` | `humanCharacter` (anime): views, emotions and clips listed, a strip rendered |
 | `sprout.toon.json` + `sprout.ts` | a complete hand-written rig, validated and rendered (emotions, wave, hop, a viseme) |
 | `lumo.svg` + `import-svg.ts` | a named SVG drawing imported, completed with controls and clips, rendered |

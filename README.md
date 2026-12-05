@@ -124,8 +124,12 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
   planted under `walkTo`; `birdCharacter` (walk, hop, flap, fly, peck), `blobCharacter` (a jelly
   monster that hops) and `livingPropCharacter` (a talking teapot, mug, lamp, box or can). All take
   the same emotions, lip sync, `walkTo` and director as the human cast.
+- **Anime characters**: `style: "anime"` — six to seven heads tall, big eyes with an iris
+  gradient and shines, locks of hair, anime emotions (spiral, `><`, sparkle and dot eyes, tears,
+  blush, a sweat drop, an anger vein) and a chibi switch at runtime, on every angle.
 - **Lip sync**: Preston Blair visemes from Rhubarb (any language via its phonetic recognizer),
-  TTS timestamps, text + audio alignment, text only, or audio amplitude.
+  TTS timestamps, text + audio alignment, text only, or audio amplitude; Japanese vowel mouths
+  (a i u e o n) with cues straight from romaji or kana.
 - **Visual editor**: rig bones over your art, animate by dragging bones and IK handles,
   keyframe timeline with smooth/eased keys, a curve editor (every ease, stepped keys, bezier
   handles), a pose library with copy / paste, onion skin, undo/redo, live validation — and a scene

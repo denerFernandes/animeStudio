@@ -12,7 +12,7 @@ win. Colours are any CSS hex (`#333` works).
 | `name` | display name (string; also used in error messages) |
 | `build` | `baby` `child` `kid` `teen` `woman` `man` `big` `elder` |
 | `skin` | colour |
-| `hair` | `bowl` `sidePart` `afro` `puffs` `ponytail` `long` `perm` `mullet` `buzz` `bald` `bun` `braids` `rollers` `tuft` `receding` `slick` `bob` `curtains` `spiky` |
+| `hair` | `bowl` `sidePart` `afro` `puffs` `ponytail` `long` `perm` `mullet` `buzz` `bald` `bun` `braids` `rollers` `tuft` `receding` `slick` `bob` `curtains` `spiky`; anime: `animeSpiky` `animeShort` `animeLong` `animePonytail` `animeTwintails` (locks and bangs; ponytail/twintails ties in `accent`) |
 | `hairColor` | colour |
 | `top` | `tee` `stripes` `polo` `shirt` `tank` `jersey` `blouse` `dress` `overalls` `jacket` `cardigan` `blazer` |
 | `topColor` | colour (see the table below for what it paints) |
@@ -32,6 +32,7 @@ win. Colours are any CSS hex (`#333` works).
 | `nose` | `button` (default) `round` `long` `wide` | |
 | `moustache` `goatee` `freckles` `wrinkles` `stubble` `flushed` | boolean | face details; a goatee does not follow the gape jaw |
 | `lipstick` | colour | thicker coloured lips |
+| `eyeColor` | colour | the iris of anime eyes (`eyes: "anime"`; default brown) |
 | `hairLine` | boolean | a shaved line on the side of a `buzz` cut (asymmetric: adds the `side` control) |
 
 ## Clothes, prints and colours (optional)
@@ -90,14 +91,15 @@ that the scene sets from the actor's facing every frame. Never animate it yourse
 ## `CartoonOptions` (second argument)
 
 ```ts
-cartoonCharacter(look, { style?, pitch?, anatomy? })
+cartoonCharacter(look, { style?, pitch?, anatomy?, visemes? })
 ```
 
 | Option | Values |
 |---|---|
-| `style` | `"modern"` (the default when omitted), `"painted"`, `"flat"`, or a `CartoonStyle` object (refines `painted`) |
+| `style` | `"modern"` (the default when omitted), `"painted"`, `"flat"`, `"anime"`, or a `CartoonStyle` object (refines `painted`) |
 | `pitch` | degrees the camera looks down (a room camera's pitch). Heads are drawn at 30% of it so the nose never drops over the mouth |
 | `anatomy` | an edited `CartoonAnatomy` (see SKILL.md, "Tune the anatomy") |
+| `visemes` | `"preston"` (Preston Blair mouths; default) or `"japanese"` (the letters drawn as a i u e o n; the anime default) |
 
 Preset styles:
 
@@ -108,6 +110,10 @@ Preset styles:
   thinner seams), cel shadows, tapered arms, fists at rest, oval eyes with a glint.
 - `flat` — one near-black ink `#1b1b1b`, one line weight 2.4, no cel shadow, tube arms, open hands,
   wide eyes, a slouch, a bigger head on a thinner neck.
+- `anime` — six to seven heads tall (`proportions: "anime"`), slim tapering limbs, a pointed jaw,
+  big anime eyes (`eyes: "anime"`: a lash line, an iris gradient from `eyeColor`, two shines), a
+  tiny nose, a small mouth with Japanese vowels (`visemes: "japanese"`), a plum ink `#2a2233` at
+  2.2, cel shadows, open hands. Pair it with the anime hairs.
 
 `CartoonStyle` fields (each optional, unspecified fields come from `painted`):
 
@@ -118,10 +124,11 @@ Preset styles:
 | `line` | one line weight for everything |
 | `limbs` | `tapered` (default) `tube` |
 | `hands` | `fist` (default) `open` — resting hand shape |
-| `eyes` | `oval` `wide` `big` `round` |
+| `eyes` | `oval` `wide` `big` `round` `anime` |
 | `posture` | `upright` (default) `slouch` |
-| `proportions` | `normal` `bigHead` `cartoon` (about three heads tall) `tv` (about five) |
+| `proportions` | `normal` `bigHead` `cartoon` (about three heads tall) `tv` (about five) `anime` (six to seven) |
 | `blush` | boolean |
+| `visemes` | `preston` `japanese` |
 
 The old "modern" look (big head, big eyes with glints, blush) is
 `{ proportions: "cartoon", eyes: "big", blush: true }`.

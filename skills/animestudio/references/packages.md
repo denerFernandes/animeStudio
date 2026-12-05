@@ -7,7 +7,7 @@ https://github.com/denerFernandes/animeStudio/blob/master/docs/API.md
 | Package | Use it when | Key exports |
 |---|---|---|
 | `@anime-studio/core` | Always. Formats, validation, rigs, poses, scenes, camera, lighting, FX, sequences, SVG output | `validateToon`, `validateScene`, `validateSequence`, `parseToon`, `parseScene`, `compileScene`, `evaluateScene`, `frameToSVG`, `compileSequence`, `evaluateSequence`, `sequenceAudio`, `previewScene`, `frameCount`, `frameTime`, `jsonSchemas`, types `ToonDoc`, `SceneDoc`, `SequenceDoc`, `ActionDef`, `RenderFrame` |
-| `@anime-studio/kit` | You need characters without drawing them | `cartoonCharacter(look, opts?)` (TV-cartoon humans, 2.5D, the default choice), `humanCharacter(look)` (anime-style), `cartoonAnatomy`, `checkAnatomy`, types `CartoonLook` |
+| `@anime-studio/kit` | You need characters without drawing them | `cartoonCharacter(look, opts?)` (TV-cartoon humans, 2.5D, the default choice), `cartoonCharacter(look, { style: "anime" })` / `humanCharacter(look)` (anime, 2.5D; `humanClassic` the old flat one), `cartoonAnatomy`, `checkAnatomy`, types `CartoonLook` |
 | `@anime-studio/rigid` | Any render. Props with a `body` (balls, crates) need the Rapier bake | `prepareScene(doc, assets)` = `compileScene` + rigid-body bake (async), `bakeRigidBodies`, `sceneHasBodies` |
 | `@anime-studio/director` | Staging a whole episode from a staging + timed lines + a kit, instead of hand-writing scene scripts | `direct`, `check`, `describeKit` (see the `animestudio-script` skill) |
 | `@anime-studio/lipsync` | Mouth cues from TTS timestamps, text or audio | pure helpers; `@anime-studio/lipsync/node` adds `lipsyncFile(path, { text?, language?, engine? })` (Rhubarb if installed, else alignment / amplitude) |

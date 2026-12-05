@@ -21,7 +21,7 @@ export const r = (n: number) => Math.round(n * 100) / 100;
  * corner (R) lifts more in a smile (a profile); `symmetric` lifts both alike (a face seen from the
  * front); `lift` scales how high the corners go.
  */
-export interface MouthStyle { symmetric?: boolean; lift?: number }
+export interface MouthStyle { symmetric?: boolean; lift?: number; visemes?: "preston" | "japanese" }
 export function mouthPath(L: P, R: P, open: number, smile: number, round: number, o: MouthStyle = {}): string {
   const w = R[0] - L[0];
   const k = o.lift ?? 1;
@@ -33,24 +33,16 @@ export function mouthPath(L: P, R: P, open: number, smile: number, round: number
   return `M${r(l[0])} ${r(l[1])} Q${r(mx)} ${r(topY)} ${r(rr[0])} ${r(rr[1])} Q${r(mx)} ${r(botY + open * 0.4)} ${r(l[0])} ${r(l[1])} Z`;
 }
 
-/** Viseme mouths + expression shapes for a mouth with corners L/R. */
+/**
+ * Viseme mouths + expression shapes for a mouth with corners L/R. `style.visemes: "japanese"` draws
+ * the visemes as the Japanese vowels (`JAPANESE_MOUTHS`).
+ */
 export function mouthShapes(L: P, R: P, scale = 1, style: MouthStyle = {}) {
   const m = (o: number, s: number, rd: number) => mouthPath(L, R, o * scale, s, rd, style);
+  const table = mouthTable(style);
   return {
-    base: m(1.5, 0.7, 0),
-    shapes: {
-      A: m(0.8, 0.4, 0.05),
-      B: m(6, 0.6, 0.05),
-      C: m(12, 0.5, 0.1),
-      D: m(18, 0.4, 0),
-      E: m(13, 0.2, 0.45),
-      F: m(7, 0, 0.75),
-      G: m(4, 0.5, 0.1),
-      H: m(10, 0.4, 0.15),
-      smile: m(4, 2.2, 0),
-      frown: m(1.5, -1.4, 0.1),
-      grin: m(14, 2.4, 0),
-    },
+    base: m(...table.base),
+    shapes: Object.fromEntries(Object.entries(table.shapes).map(([k, v]) => [k, m(...v)])) as Record<"A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "smile" | "frown" | "grin", string>,
   };
 }
 
@@ -1379,7 +1371,7 @@ export function fluid<T extends Record<string, unknown>>(clips: T, o: { anticipa
  * `teeth` (a white band under the top lip) and the `tongue` (at the bottom). Hidden when closed.
  */
 export function mouthInside(L: P, R: P, scale = 1, style: MouthStyle = {}) {
-  const table = mouthTable();
+  const table = mouthTable(style);
   const shape = (kind: "teeth" | "tongue", open: number, smile: number, round: number) => {
     const o = open * scale;
     const w = R[0] - L[0];
@@ -1396,7 +1388,8 @@ export function mouthInside(L: P, R: P, scale = 1, style: MouthStyle = {}) {
     const botY = (l[1] + rr[1]) / 2 + smile * 4 * k + o;
     if (kind === "teeth") {
       // Along the top lip, as deep as a third of the opening (at most a tooth's height).
-      const t = Math.min(o * 0.34, 7 * scale);
+      // (Japanese mouths: a thin row, the dark inside and the tongue read the vowel.)
+      const t = Math.min(o * (style.visemes === "japanese" ? 0.2 : 0.34), 7 * scale);
       const a: P = [l[0] + w * 0.08, l[1] + 1], b: P = [rr[0] - w * 0.08, rr[1] + 1];
       return `M${r(a[0])} ${r(a[1])} Q${r(mx)} ${r(topY + 1)} ${r(b[0])} ${r(b[1])} Q${r(mx)} ${r(topY + 1 + t * 1.6)} ${r(a[0])} ${r(a[1])} Z`;
     }
@@ -1451,13 +1444,25 @@ export function morphTowards(base: string, target: string, at = 2): string {
 }
 
 /** Open / smile / round of each `mouthShapes` shape. */
-function mouthTable() {
+/**
+ * The Japanese vowel mouths on the Preston Blair letters (open, smile, roundness): `A` closed (m, b,
+ * p), `B` i (wide, flat, the teeth showing), `C` e (half open, wide), `D` a (open), `E` o (round),
+ * `F` u (small, pushed forward), `G` u too (Japanese has no f/v: fu), `H` n (nearly closed, the
+ * tongue up), the rest a small closed smile.
+ */
+export const JAPANESE_MOUTHS: Record<string, [number, number, number]> = {
+  A: [0.6, 0.3, 0.1], B: [7, 1.2, 0], C: [14, 0.8, 0.05], D: [24, 0.2, 0.14], E: [18, -0.1, 0.46], F: [9, -0.2, 0.64], G: [8, -0.1, 0.58], H: [4, 0.4, 0.22],
+};
+
+function mouthTable(style: MouthStyle = {}) {
+  const preston = {
+    A: [0.8, 0.4, 0.05], B: [6, 0.6, 0.05], C: [12, 0.5, 0.1], D: [18, 0.4, 0], E: [13, 0.2, 0.45], F: [7, 0, 0.75],
+    G: [4, 0.5, 0.1], H: [10, 0.4, 0.15],
+  } as Record<string, [number, number, number]>;
+  const jp = style.visemes === "japanese";
   return {
-    base: [1.5, 0.7, 0] as [number, number, number],
-    shapes: {
-      A: [0.8, 0.4, 0.05], B: [6, 0.6, 0.05], C: [12, 0.5, 0.1], D: [18, 0.4, 0], E: [13, 0.2, 0.45], F: [7, 0, 0.75],
-      G: [4, 0.5, 0.1], H: [10, 0.4, 0.15], smile: [4, 2.2, 0], frown: [1.5, -1.4, 0.1], grin: [14, 2.4, 0],
-    } as Record<string, [number, number, number]>,
+    base: (jp ? [1.2, 0.5, 0.1] : [1.5, 0.7, 0]) as [number, number, number],
+    shapes: { ...(jp ? JAPANESE_MOUTHS : preston), smile: [4, 2.2, 0], frown: [1.5, -1.4, 0.1], grin: [14, 2.4, 0] } as Record<string, [number, number, number]>,
   };
 }
 

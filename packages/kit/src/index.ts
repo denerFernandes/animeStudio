@@ -10,3 +10,4 @@ export * from "./critter";
 export * from "./animal";
 export * from "./creature";
 export * from "./livingProp";
+export * from "./anime";

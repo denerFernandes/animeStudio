@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type ToonDoc, compileRig, evaluatePose, makeTrack, matAngle, parsePath, pathPoints, renderCharacter, resolveChannel, validateToon, type RenderNode } from "@anime-studio/core";
 import * as kit from "../src";
-import { type CartoonLook, type HumanLook, THIGH_R, cartoonAnatomy, cartoonCharacter, cartoonInfo, checkAnatomy, furnitureRig, humanCharacter, sofaModel, withTones, withViews } from "../src";
+import { type CartoonLook, type HumanLook, THIGH_R, cartoonAnatomy, cartoonCharacter, cartoonInfo, checkAnatomy, furnitureRig, humanClassic, sofaModel, withTones, withViews } from "../src";
 
 type Doc = Record<string, any>;
 type Bone = { id: string; from: [number, number]; to?: [number, number] };
@@ -33,7 +33,7 @@ function lookDelta(doc: ToonDoc, point: [number, number] | ((pivot: [number, num
 }
 
 describe("A2: the look control follows its target", () => {
-  const ana = humanCharacter(human);
+  const ana = humanClassic(human);
   const doc = cartoonCharacter(kid, { style: "painted" });
   it("derives `forward` from the head bone's rest direction (facing +x)", () => {
     for (const d of [ana, doc]) {
@@ -55,7 +55,7 @@ describe("A2: the look control follows its target", () => {
 });
 
 describe("A5: only the views a spec draws exist", () => {
-  const ana = humanCharacter(human);
+  const ana = humanClassic(human);
   it("the human has a profile and a front, no back", () => {
     expect(validateToon(ana).ok).toBe(true);
     expect(Object.keys((ana.controls as Doc).view.poses).sort()).toEqual(["front", "profile"]);
@@ -98,7 +98,7 @@ describe("M9: the near ear is drawn over the head in three-quarter views", () =>
 });
 
 describe("M10: front irises keep the eyes' condition", () => {
-  const ana = humanCharacter(human);
+  const ana = humanClassic(human);
   it("pupilsF and the eye drawings show in the front view with the matching eyes only", () => {
     expect(part(ana, "pupilsF")!.visibleWhen).toEqual({ part: "eyes", variant: ["open", "wide", "half"], and: { part: "view", variant: "front" } });
     expect(part(ana, "eyeF_closed")!.visibleWhen).toEqual({ part: "eyes", variant: "closed", and: { part: "view", variant: "front" } });
@@ -208,7 +208,7 @@ describe("B20: legs-fit checks the thigh as drawn", () => {
 });
 
 describe("B21/B22/B23: the human's front mouth, colours and dead code", () => {
-  const ana = humanCharacter(human);
+  const ana = humanClassic(human);
   it("the front mouth smiles symmetrically", () => {
     const pts = pathPoints(parsePath(part(ana, "mouthF")!.shapes.smile as string));
     const xs = pts.map((p) => p[0]);

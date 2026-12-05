@@ -42,6 +42,12 @@ Add `audio: "<id>"` (declared in the scene's `audio`) to play the voice with it,
    spreads letters over the duration and puts long rests at punctuation, so short exclamations
    ("Oh! Hi!") open the mouth only briefly. Give it the real spoken duration and check a frame on
    an open vowel.
+6. **Japanese text** (anime): `cuesFromJapanese(text, { start, duration })` from
+   `@anime-studio/lipsync` takes romaji or kana (`"konnichiwa"`, `"こんにちは"`) and gives one cue
+   per mora on its vowel (`JAPANESE_VISEMES`: a D, i B, u F, e C, o E, n H, closed A for m/b/p),
+   rests at punctuation. Put the cues on the `say` action. An anime character
+   (`style: "anime"`, or `visemes: "japanese"`) draws every letter as a Japanese vowel, so cues from
+   Rhubarb or alignment play on it too (`PRESTON_TO_JAPANESE` says which vowel each letter shows).
 
 `--engine auto` (default) picks rhubarb if installed, else align (with `--text`), else amplitude.
 In code: `lipsyncFile(path, { text, language, engine })` from `@anime-studio/lipsync/node`;

@@ -6,6 +6,10 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+Upgrading: `humanCharacter(look)` now builds an anime character on the 2.5D pipeline (twelve angles)
+from the same `HumanLook`. Its drawing and its parts change; the previous flat drawing is kept as
+`humanClassic(look)`, so switch to that name to keep a character exactly as it was.
+
 ### Added
 
 - Deformers on characters (`deformers` in `*.toon.json`, FORMAT 2.11b): warps of whole parts'
@@ -115,6 +119,28 @@ change defaults and drawings; documents written for an earlier version keep vali
     rubber-hose limbs; a bouncy two-bounce walk, a hop, a lid that rattles, a teapot that pours.
   - Shared pieces: `hopCycle` (whole-body hops planted on each landing), `fitClips`,
     `critterInfo`, `critterEmotions`, `clipSpeed`, `jawMouth`, `frontMouth`, `eyePair`, `browPair`.
+- An anime style for `cartoonCharacter`: `style: "anime"` (and the `CartoonStyle` fields
+  `eyes: "anime"`, `proportions: "anime"`, `visemes`). Figures six to seven heads tall (fewer for the
+  young) with slim tapering limbs and a pointed jaw; big anime eyes with a thick lash line, an iris
+  gradient (`eyeColor` on the look) and a large and a small shine; the hairs `animeSpiky`,
+  `animeShort`, `animeLong`, `animePonytail` and `animeTwintails` (tapering locks and bangs as
+  volumes, any style).
+- New eye variants for every cartoon style: `dot`, `squeeze` (`><`), `spiral`, `sparkle` and
+  `teary`. New face details: `blush` hatching, `tears` (`well`, `stream` or `both`), a `sweat`
+  drop and an anger `vein` (`FACE_FX`), drawn per head angle.
+- A `faceFx` control (`none`, `blush`, `sweat`, `vein`, `teary`, `tears`, `crying`), and the anime
+  emotions `dizzy`, `teary`, `crying`, `flustered`, `embarrassed`, `starry`, `blank`, `wince`,
+  `fuming` and `nervous` on every cartoon character. `validateScene` lists them.
+- A `proportions` control on every cartoon character. `chibi` halves the body and grows the head
+  so the figure is `CHIBI_HEADS` (2.6) heads tall; `normal` goes back. A pose action with a
+  `duration` swaps between them over a few frames. In core, a scaled root now scales a 2.5D body:
+  the 3D pose and the solids scale with it (`Rig3dFrame.k`), and the feet stay planted.
+- Japanese vowel mouths: `visemes: "japanese"` (the anime default; an option of any style) draws
+  the viseme letters as a, i, u, e, o, n and closed (`JAPANESE_MOUTHS`). In `@anime-studio/lipsync`:
+  `cuesFromJapanese(text, { start, duration })` for romaji or kana, `japaneseMorae`, `kanaToRomaji`,
+  `JAPANESE_VISEMES` and `PRESTON_TO_JAPANESE`.
+- `humanLook(look)` (a `HumanLook` as a `CartoonLook`), `humanInfo`, and the `HumanLook` fields
+  `build`, `female` and `bottom`, plus the hairs `long` and `twintails`.
 
 ### Changed
 
@@ -124,6 +150,11 @@ change defaults and drawings; documents written for an earlier version keep vali
 - A style on an effect that does not take one is now a validation error (`style` belongs to
   `caption` and `impactFrame` only), and so is a caption style on an `impactFrame` or the other way
   round.
+- `humanCharacter(look, opts?)` is `cartoonCharacter(humanLook(look), { style: "anime", ...opts })`.
+  `hairTip`, `headband`, `scarf` and `glow` are not drawn on the new figure; `humanClassic` still
+  draws them.
+- `mouthShapes` reads its viseme shapes from a table (`MouthStyle.visemes` picks the Japanese one).
+  The Preston Blair drawings are unchanged.
 
 ### Fixed
 

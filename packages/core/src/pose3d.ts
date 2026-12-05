@@ -183,6 +183,11 @@ export interface Rig3dFrame {
   ik3d: number[];
   /** How the picture-space face clearance moved each arm this frame (per `CompiledRig3d.clear` entry). */
   face: FaceClear[];
+  /**
+   * The uniform scale of the 3D body (the world scale of the first 3D bone's parent: a scaled root);
+   * `pos` is already scaled about the first bone's joint, solids scale their shapes by it. Default 1.
+   */
+  k?: number;
 }
 
 /**
@@ -261,6 +266,10 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   const view = typeof vc === "string" ? vc : vc && typeof vc === "object" && !Array.isArray(vc) ? Object.entries(vc as Record<string, number>).sort((x, y) => y[1] - x[1])[0]?.[0] ?? "profile" : "profile";
   const yaw = ((r3.views[view] ?? r3.views.profile ?? 0) * Math.PI) / 180;
   const pitch = (r3.pitch * Math.PI) / 180;
+  // A scaled root (`bones.root.scaleX/Y`: a chibi swap) scales the whole 3D body uniformly: the pose
+  // is solved at rest size and scaled about the first bone's joint at the projection.
+  const R0 = rig.bones[r3.bones[0].index].parent;
+  const K = R0 >= 0 ? Math.sqrt(Math.abs(world[R0][0] * world[R0][3] - world[R0][1] * world[R0][2])) || 1 : 1;
   // Leg IK in the side plane (forward = the 2D target's x, down = its y).
   const sideIk: number[] = [];
   for (const c of r3.sideIk) {
@@ -274,7 +283,9 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     const l1 = Math.hypot(B.from[1] - A.from[1], B.from[2] - A.from[2]), l2 = Math.hypot(end[1] - B.from[1], end[2] - B.from[2]);
     // The target is in character space like a 2D chain's (rest tip + offsets): the hip joint moving
     // (a crouch, the bob of a walk: `bones.hips.y`) does not carry the planted foot with it.
-    const hipDy = world[a][5] - rig.bones[a].setupWorld[5];
+    // (Under a scaled root: the hip's move in the root's units, the root's own move included.)
+    const hipDy = K === 1 ? world[a][5] - rig.bones[a].setupWorld[5]
+      : (world[a][5] - world[R0][5]) / K - (rig.bones[a].setupWorld[5] - rig.bones[R0].setupWorld[5]) + (world[R0][5] - rig.bones[R0].setupWorld[5]) / K;
     const tz = end[2] - A.from[2] + s.ikX[c], ty = end[1] - A.from[1] + s.ikY[c] + (ikOffset?.[k.id]?.[1] ?? 0) - hipDy;
     // Soft IK: near full reach the foot eases out to it (the reach approaches the leg's length
     // exponentially over the last `SOFT_IK` of it) instead of the knee snapping straight the frame
@@ -443,15 +454,19 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   if (r3.torso.length && r3.torsoGap) for (const cl of r3.clear) if (!held.has(cl.lower) && clearTorso(rig, r3, s, rot, pos, cl, yaw, pitch)) fk();
   const depth = new Map<number, number>(), tipDepth = new Map<number, number>(), tipView = new Map<number, V3>();
   const limbs = new Set(r3.chains.flatMap((c) => (c.limb === false ? [] : c.bones)));
+  // (The body scaled about the first joint: `K`.)
+  const P0 = pos[0];
+  const scaled = (q: V3): V3 => (K === 1 ? q : [P0[0] + (q[0] - P0[0]) * K, P0[1] + (q[1] - P0[1]) * K, P0[2] + (q[2] - P0[2]) * K]);
+  const posS = K === 1 ? pos : pos.map(scaled);
   // Desired world (unsquashed basis + squash) of each 3D bone, set into the 2D state in rig order.
   const basis = new Map<number, Mat>(), full = new Map<number, Mat>();
   for (let i = 0; i < n; i++) {
     const B = r3.bones[i], bone = rig.bones[B.index];
-    const tip = tipOf(i);
-    const a = viewPoint(pos[i], yaw, pitch), t = viewPoint(tip, yaw, pitch);
+    const tip = scaled(tipOf(i));
+    const a = viewPoint(posS[i], yaw, pitch), t = viewPoint(tip, yaw, pitch);
     // Depth for the draw order: towards the camera horizontally (the pitch would rank by height).
     const hz = (q: V3) => -q[0] * Math.sin(yaw) + q[2] * Math.cos(yaw);
-    depth.set(B.index, (hz(pos[i]) + hz(tip)) / 2);
+    depth.set(B.index, (hz(posS[i]) + hz(tip)) / 2);
     tipDepth.set(B.index, hz(tip));
     tipView.set(B.index, [t[0] + off[0], t[1] + off[1], t[2]]);
     const o: Vec2 = [a[0] + off[0], a[1] + off[1]];
@@ -499,7 +514,7 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     basis.set(B.index, bm);
     full.set(B.index, sq === 1 ? bm : multiply(bm, [sq, 0, 0, 1 / sq, 0, 0]));
   }
-  return { depth, tipDepth, tipView, pos, rot, yaw, pitch, off, sideIk, ik3d, face };
+  return { depth, tipDepth, tipView, pos: posS, rot, yaw, pitch, off, sideIk, ik3d, face, ...(K === 1 ? {} : { k: K }) };
 }
 
 /** Body space of a view-space point (`viewPoint` inverted): screen x, y (without the offset) and depth. */

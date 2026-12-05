@@ -86,6 +86,10 @@ angles). Every clip, emotion and view name used here exists on them; check other
 - Emotions (`pose` control `emotion`, `duration` 0.2–0.5): `neutral happy joy surprised sad smug
   scared angry dead determined calm excited annoyed sleep gape`. Change the face **just before**
   the body (0.1 s): the thought shows first.
+- Anime emotions (every kit cartoon character): `dizzy teary crying flustered embarrassed starry
+  blank wince fuming nervous`; `faceFx` (`blush sweat vein teary tears crying`) adds a face detail
+  over any emotion; `proportions: "chibi"` with `duration` 0.2 pops a character to a chibi for a
+  comic beat (`"normal"` back).
 - `lookAt` an actor id, a prop id or `[x, y]`; `null` clears. Look before speaking, look at the
   speaker while listening, look at what you are about to react to.
 - A reaction is a chain, each link a hair before the next: `fx` (surprise/exclaim/question) →

@@ -293,7 +293,7 @@ it about the body's sideways axis (the plane of a side view: what a clip authore
 current `view` (`views`, degrees: 0 faces the camera) and `pitch`; the 2D bones are set to match
 (place, direction, and for the chains' bones — limbs — foreshortening as a squash; a torso or a
 head is a drawing of a volume and is never squashed; the bones' 2D scales — rest, channels, a scaled
-parent — are composed as in the 2D pipeline, so a scaled rig projects where its 3D skeleton says). A bone that does not inherit its parent's
+parent — are composed as in the 2D pipeline, so a scaled rig projects where its 3D skeleton says). A scaled parent of the 3D skeleton (the root's `scaleX` / `scaleY`: the kit's chibi swap) scales the 3D body uniformly, by the square root of the parent's world scale determinant: the pose is solved at rest size (leg IK measured in the parent's units, so planted feet stay on the ground) and scaled about the first 3D bone's joint before the projection, and `solid` parts scale their shapes — offsets, radii, sizes — with it (`Rig3dFrame.k`). A bone that does not inherit its parent's
 rotation (`inheritRotation: false`: a foot staying level) turns with the body, not its parent. Leg IK (feet planted while walking) is solved in the
 side plane first — forward and height from the chain's `ik.<id>.x` / `.y`, folding the way `ik.<id>.bend` says, the
 ground under the foot by its height — so walks foreshorten from the front. A leg is a two-bone IK chain of 3D bones
@@ -1133,6 +1133,24 @@ shape and the Preston Blair viseme set:
 
 Cues can come from Rhubarb (recorded audio), TTS character timestamps, text with a duration,
 or audio amplitude — see `@anime-studio/lipsync`.
+
+**Japanese mouths.** Anime mouths flap on the five vowels and n. The viseme set stays A–H and X;
+a character drawn with Japanese mouths (the kit's `visemes: "japanese"`, the anime style's default)
+draws each letter as a vowel, so cues from any source play on it unchanged, and
+`cuesFromJapanese(text, { start, duration })` (`@anime-studio/lipsync`) writes cues for romaji or
+kana directly:
+
+| Viseme | Japanese mouth | Preston Blair sounds it stands in for |
+|---|---|---|
+| `A` | closed (m, b, p) | M, B, P |
+| `B` | i | K, S, T, EE |
+| `C` | e | EH, AE |
+| `D` | a | AA |
+| `E` | o | AO, ER |
+| `F` | u | UW, OO, W |
+| `G` | u (Japanese has no f/v: fu) | F, V |
+| `H` | n | L |
+| `X` | rest | — |
 
 ---
 

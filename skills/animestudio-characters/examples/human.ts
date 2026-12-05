@@ -1,6 +1,7 @@
 /**
- * The other kit builder: `humanCharacter(look)` — an anime-style human with a profile and a front
- * view (no back drawing), the fighting set and flowing hair/cape physics.
+ * The other kit builder: `humanCharacter(look)` — an anime human from a short look, built by
+ * `cartoonCharacter` in the `anime` style (twelve angles, every clip; `humanClassic` is the old flat
+ * drawing).
  *
  * Run from the repo root:  npx tsx skills/animestudio-characters/examples/human.ts
  * Needs `rsvg-convert`. Writes out/hiro.toon.json and out/hiro.png (profile, front, punch, happy).

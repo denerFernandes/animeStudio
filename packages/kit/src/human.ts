@@ -17,7 +17,7 @@ const SW = 4;
 const r = (n: number) => Math.round(n * 100) / 100;
 const stroke = (w = SW) => `stroke="palette(ink)" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
 
-export type HumanHair = "spiky" | "mane" | "messy" | "ponytail" | "cap" | "hood" | "short" | "curly";
+export type HumanHair = "spiky" | "mane" | "messy" | "ponytail" | "cap" | "hood" | "short" | "curly" | "long" | "twintails";
 export type HumanOutfit = "tee" | "hoodie" | "gi" | "coat" | "armor";
 
 export interface HumanLook {
@@ -41,6 +41,12 @@ export interface HumanLook {
   cape?: string;
   /** Broader shoulders and chest (villains, adults). */
   bulk?: number;
+  /** The figure (`humanCharacter`; default `teen`, `man` with a `bulk` of 1.15 or more). */
+  build?: "child" | "kid" | "teen" | "woman" | "man" | "big" | "elder";
+  /** A girl or a woman (`humanCharacter`; default: with a `ponytail`, `long` hair or `twintails`). */
+  female?: boolean;
+  /** What is worn below (`humanCharacter`; default `pants`, in the `pants` colour). */
+  bottom?: "pants" | "shorts" | "skirt" | "longSkirt";
 }
 
 // ------------------------------------------------------------------ face (profile)
@@ -179,6 +185,9 @@ function hairShapes(look: HumanLook): HairArt {
         front: `<path d="M18 -470 C50 -476 80 -458 78 -430 L96 -418 L72 -414 C66 -432 56 -446 40 -450 C30 -452 22 -448 16 -440 Z" fill="palette(topDark)" ${stroke()}/>`,
         locks: [],
       };
+    default:
+      // (`long` and `twintails` are mapped by `humanClassic` before drawing.)
+      return hairShapes({ ...look, hair: look.hair === "long" ? "mane" : "ponytail" });
   }
 }
 
@@ -235,7 +244,15 @@ function outfitArt(look: HumanLook) {
 
 // ------------------------------------------------------------------ the builder
 
-export function humanCharacter(look: HumanLook): ToonDoc {
+/**
+ * The classic `humanCharacter` drawing (before 0.4): a flat profile and a generated front view on
+ * the kit skeleton — no 2.5D turnaround. `humanCharacter` now builds the anime figure on the solid
+ * pipeline (`anime.ts`); this keeps the old drawing for existing scenes.
+ */
+export function humanClassic(look: HumanLook): ToonDoc {
+  // (The classic drawing has no long hair or twin tails: the nearest it draws.)
+  if (look.hair === "long") look = { ...look, hair: "mane" };
+  else if (look.hair === "twintails") look = { ...look, hair: "ponytail" };
   const b = look.bulk ?? 1;
   const hair = hairArt(look);
   const out = outfitArt(look);
