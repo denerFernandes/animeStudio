@@ -1,6 +1,6 @@
 {
   "name": "@anime-studio/core",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Deterministic 2D/2.5D cartoon animation engine: the JSON character, scene and sequence formats, rigs with IK and physics, poses, camera, lighting, FX and SVG rendering.",
   "keywords": [
     "animation",

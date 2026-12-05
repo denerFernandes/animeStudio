@@ -6,7 +6,18 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
-Upgrading: `humanCharacter(look)` now builds an anime character on the 2.5D pipeline (twelve angles)
+## [0.4.0] — 2026-12-05
+
+▶ [What's new in 0.4 — the video](examples/whats-new-0.4/whats-new.mp4) (40 s, rendered with `toon video`).
+
+This release brings both the 0.4 roadmap ("an anime toolkit") and the 0.5 roadmap ("beyond humans
+and code"): the anime style, timing and compositing, particles and an effects library, animals and
+creatures, deformers and drivers, PSD/Krita import, Lottie export, the editor's scene tools, format
+migrations and the documentation site.
+
+Upgrading: the fields marked *experimental* in the [stability table](docs/FORMAT.md#stability) are
+new in this release and may still change in a minor version; everything written for 0.3 keeps
+validating. `humanCharacter(look)` now builds an anime character on the 2.5D pipeline (twelve angles)
 from the same `HumanLook`. Its drawing and its parts change; the previous flat drawing is kept as
 `humanClassic(look)`, so switch to that name to keep a character exactly as it was.
 
@@ -325,7 +336,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/denerFernandes/animeStudio/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/denerFernandes/animeStudio/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/denerFernandes/animeStudio/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/denerFernandes/animeStudio/compare/v0.1.0...v0.2.0

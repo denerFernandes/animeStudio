@@ -1,6 +1,6 @@
 {
   "name": "anime-studio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "displayName": "animeStudio",
   "description": "Skills to make cartoons with animeStudio: using the engine and rendering, characters, sets, scripts and dialogue, and animation.",
   "author": {
