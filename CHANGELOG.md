@@ -6,8 +6,6 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
-## [0.5.1] — 2026-12-05
-
 ### Changed
 
 - Human characters, anime style (all three registers): the face is flat skin. The cel shadow that
@@ -23,6 +21,23 @@ change defaults and drawings; documents written for an earlier version keep vali
   × 1.22, wrist × 1.15; the hands keep their size), so they no longer read as sticks beside the
   torso. Look fields, bones, parts, controls, clips and anchors are unchanged; an anatomy passed
   with `anatomy` is drawn as given.
+
+- `heavy` on a `CartoonLook` is weight all over the figure, in every view and style, not a belly
+  seen from the side alone. From the front the trunk is wider and rounder, with love handles and
+  a belly that widens the waist and hangs over the waistband; the hips, thighs and calves and the
+  upper arms fill out (on top of `limbs`), the shoulders carry the arms a little wider and the
+  arms hang clear of the belly; the face has fuller cheeks, a soft double chin under the jaw and a
+  thicker neck, the head the same size. On a `female` look more of the weight goes to the hips,
+  the thighs, the upper arms and the bust and less to the front of the belly, so she reads heavy,
+  not pregnant. The shirt now ends in one clean line under the belly — trousers, shorts and
+  skirts come out from under a flat roll over the waistband instead of a wavy seam, and a
+  skirt's waistband no longer pokes out in the walk. `cartoonInfo().depth.front` and the `chest`
+  anchor follow the deeper belly. A look with `heavy` 0 or absent is drawn byte for byte as
+  before; look fields, bones, controls, clips, anchors and part ids are unchanged.
+
+## [0.5.1] — 2026-12-05
+
+### Changed
 
 - Animals redrawn: every `animalCharacter` species (dog, cat, fox, horse, hog, rabbit, bear,
   sheep, mouse, dragon) is now built like a real quadruped — a ribcage, a pelvis and a head on a

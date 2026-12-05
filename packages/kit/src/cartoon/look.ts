@@ -21,7 +21,12 @@ export type CartoonShoes = "sneakers" | "studded" | "canvas" | "flipflops" | "dr
 export interface CartoonLook {
   name: string;
   build: CartoonBuild;
-  /** Belly (0..1). */
+  /**
+   * Weight (0..1), all over the figure: a wider, deeper trunk whose belly sags over the waistband,
+   * love handles, fuller hips, thighs, calves and upper arms, fuller cheeks, a double chin and a
+   * thicker neck — 0.5 reads chubby, 1 fat. On a `female` look more of it goes to the hips, the
+   * thighs and the bust and less to the front of the belly. Combines with `limbs`.
+   */
   heavy?: number;
   /** Arm and leg thickness: `thin` (default), `normal`, `thick`. */
   limbs?: "thin" | "normal" | "thick";

@@ -24,7 +24,7 @@ win. Colours are any CSS hex (`#333` works).
 
 | Field | Values | Notes |
 |---|---|---|
-| `heavy` | 0..1 | belly (also deepens `cartoonInfo().depth.front`) |
+| `heavy` | 0..1 | weight all over, not a belly alone: a wider, deeper trunk with a belly that sags over the waistband, love handles, fuller hips, thighs, calves and upper arms, fuller cheeks, a double chin, a thicker neck; the arms hang wider to clear it. 0.5 reads chubby, 1 fat. With `female` more goes to hips, thighs and bust, less to the belly's front. Combines with `limbs` (`"thick"`) and `jaw: "chubby"`; also deepens `cartoonInfo().depth.front`. 0 or absent draws exactly the lean figure |
 | `tall` | multiplier, e.g. 1.05 | scales legs and torso |
 | `limbs` | `thin` (default) `normal` `thick` | arm/leg thickness. Not the same as `CartoonStyle.limbs` |
 | `female` | boolean | narrower waist, wider hips, lashes, smaller nose |

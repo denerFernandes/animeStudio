@@ -11,12 +11,13 @@ import { type CartoonAnatomy, cartoonAnatomy, resolveStyle, styledAnatomy } from
  * Director measurements of a cartoon character: the skeleton's (`rigInfo`), its `extent` and
  * `height` measured from the character as drawn at rest in the main view (`drawnBounds`: a big
  * head, hair, a cap's peak, a belly — whatever the anatomy draws; the doc was built at its pitch),
- * the body's half depth from its anatomy.
+ * the body's half depth from its anatomy (`depth.front`: out to the belly of a `heavy` look).
  */
 export function cartoonInfo(doc: ToonDoc, look: CartoonLook, opts: CartoonOptions = {}): RigInfo {
   const a = opts.anatomy ?? (doc.meta as { anatomy?: CartoonAnatomy } | undefined)?.anatomy ?? styledAnatomy(cartoonAnatomy(look), resolveStyle(opts), look);
-  const D = a.body.depth;
-  return rigInfo(doc, { depth: { back: D, front: D * (1 + (look.heavy ?? 0) * 0.6) } });
+  const D = a.body.depth, heavy = look.heavy ?? 0;
+  // (The belly's front, as `girthOf` shapes it: deeper and sagging forward with `heavy`.)
+  return rigInfo(doc, { depth: { back: D, front: D * (1 + heavy * (look.female ? 0.42 : 0.6)) + heavy * D * (look.female ? 0.32 : 0.55) } });
 }
 
 

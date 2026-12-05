@@ -1,7 +1,7 @@
 /**
  * Drawing a volume in a view (`piece`): fills, colour regions, cel shading and outlines; the head and body silhouettes of a view.
  */
-import { type Box3, type Cast, type Grid, type P2, type Sdf, type V3, type View, type ViewLike, cast, contours, curvePath, depthOf, fieldPath, gridFor, normal, toCam } from "../volume";
+import { type Box3, type Cast, type Grid, type P2, type Sdf, type V3, type View, type ViewLike, cast, contours, curvePath, depthOf, ellipsoid, fieldPath, gridFor, normal, toCam } from "../volume";
 import { type CartoonLook } from "./look";
 import { stc } from "./draw";
 import { natural } from "./anatomy";
@@ -205,6 +205,9 @@ export function headView(m: Model, vw: View): HeadView {
   // (Anime faces: the form shadow kept to a rim.)
   const face = m.style.eyes === "anime" ? { shadeAt: FACE_SHADE_AT } : {};
   const noseOver = m.nose && theta < 1.6 ? piece(head, g, { ...face, shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", field: noseVal, keep: (i, j) => jump(i, j) && at(noseVal, i, j) < u * 0.02 }) : "";
+  // A heavy look's roll under the jaw: under the head's drawing, in its shadow (as the neck).
+  const rollSdf = m.chinRoll ? ellipsoid(m.chinRoll[0], m.chinRoll[1]) : undefined;
+  const chinRoll = rollSdf ? piece(cast(rollSdf, g, vw), g, { shade: m.shade, sdf: rollSdf, theta: vw, base: m.shade ? "skinShade" : "skin", line: "skin" }) : "";
   const tailArt = m.tail ? piece(cast(m.tail.sdf, g, vw), g, { shade: m.shade, sdf: m.tail.sdf, theta: vw, color: m.tail.color, base: "hair", edges: ["accent"] }) : "";
   const tailInFront = !!m.tail && depthOf(m.tail.pivot, vw) > depthOf([0, m.y.head, 0], vw) + u * 0.2;
   // The front hair's outline is drawn against the face only, not where it meets the hair behind.
@@ -212,7 +215,7 @@ export function headView(m: Model, vw: View): HeadView {
   return {
     hairBack: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], smooth: u * 0.18 }),
     earsBack: piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin" }),
-    head: piece(head, g, { ...face, shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", shadow: underHair }),
+    head: chinRoll + piece(head, g, { ...face, shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", shadow: underHair }),
     noseOver,
     earsFront: theta > 0.2 && theta < 2 ? piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin", field: earF }) : "",
     hairFront: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], field: front, keep: keepHair, smooth: u * 0.18 }),
@@ -243,6 +246,8 @@ export function bodyView(m: Model, look: CartoonLook, vw: View) {
   // on from it (a dress is one piece).
   const cut = m.y.hip + 5 + (hem ? 5 : 0);
   const atCut = (i: number, j: number) => {
+    // (A heavy torso is drawn whole, down to the underside of its roll over the waistband: no cut.)
+    if (m.roll) return false;
     // (TV proportions: only the bottom edge itself — the torso's sides are inked down to it, the
     // trousers' outline goes on from there.)
     const R = hem ? 1 : 2, band = hem ? 2.5 : 4 + (look.heavy ?? 0) * b.T * 0.15;

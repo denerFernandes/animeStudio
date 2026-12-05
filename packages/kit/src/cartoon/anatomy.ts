@@ -35,7 +35,7 @@ export interface CartoonAnatomy {
   /**
    * Body (character units): hip height, torso length, neck length, head radius (`head`: the face's
    * unit); half widths of the shoulders, waist and hips, half depth of the body — before the look's
-   * shaping (`female`: narrower waist, wider hips; `heavy`: a belly). `arm`: the arm's length from
+   * shaping (`female`: narrower waist, wider hips; `heavy`: weight all over). `arm`: the arm's length from
    * the shoulder to the wrist (default `armLength`: 0.9 × torso + 0.34 × hip — the hands at
    * mid-thigh; the modern style's short arms bring them to the hips).
    */

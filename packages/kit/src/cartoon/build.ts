@@ -63,21 +63,25 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   const tv = natural(style);
   // (TV proportions: the hip joints half way out the hips as drawn, the thighs touching under the
   // seat — one pair of trousers, parting below the crotch.)
-  const sx = b.S - b.arm[0] * 0.35, hx = tv ? m.hipHalf * 0.5 - 1.5 : b.H * 0.5;
+  // (Heavy: the shoulders a little wider and a fuller upper arm set out by most of what it gains.)
+  const sx = b.S - b.arm[0] * 0.35 + m.girth.shoulder + b.arm[0] * 0.5 * (m.girth.arm[0] - 1) * 0.8, hx = tv ? m.hipHalf * 0.5 - 1.5 : b.H * 0.5;
   const armLen = armLength(anatomy.body);
   // A slouch: the shoulders a little lower, the elbows bent back, the hands forward.
   const slouch = style.posture === "slouch";
   const shY = m.y.shoulder + 4 + (slouch ? b.T * 0.04 : 0);
-  const belly = (look.heavy ?? 0) * b.W * 0.35;
-  const waistX = b.W * (look.female ? 0.86 : 1) + (look.heavy ?? 0) * b.W * 0.35 - belly;
-  const hipX = Math.max(waistX * 0.98, (b.H * (look.female ? 1.04 : 1) + (look.heavy ?? 0) * b.H * 0.2) * 0.95) - belly;
+  // (Heavy: the arms hang wider, off the belly's sides as drawn — `Girth`.)
+  const G = m.girth;
+  const belly = G.belly.r[0] - b.W * (look.female ? 0.86 : 1);
+  const waistX = G.belly.r[0] - belly;
+  const hipX = Math.max(waistX * 0.98, G.H * 0.95) - belly;
   const ankle = 12 * b.shoe;
   // Cartoon proportions hang the arms loose (an A, not two posts along the body): the elbow a little
   // out, the hand further out and forward, the arm a little bent.
   // (TV proportions: a little off the body, the hands by the thighs.)
   const loose = style.proportions === "cartoon";
   let [eOut, hOut, hDrop, hFwd] = loose ? [armLen * 0.05, armLen * 0.16, 0.95, 20] : tv ? [0, 0, 0.97, 14] : [0, 0, slouch ? 0.93 : 0.98, slouch ? 28 : 16];
-  if (tv) {
+  // (Heavy, in any proportions: the same, off a belly and the roll over the waistband.)
+  if (tv || G.heavy > 0) {
     // Hanging just clear of the torso as drawn (from a little below the shoulder down), so the arm's
     // outline shows all along its side — no arm melting into a sleeve-coloured side: the elbow and
     // the hand only as far out as that takes.
@@ -87,17 +91,17 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       return x;
     };
     const elbowY = shY + armLen * 0.5, handY = shY + armLen * hDrop;
-    const rArm = (t: number) => b.arm[0] * 0.5 + (b.arm[1] - b.arm[0]) * 0.5 * t;
+    const rArm = (t: number) => b.arm[0] * 0.5 * G.arm[0] + (b.arm[1] * G.arm[2] - b.arm[0] * G.arm[0]) * 0.5 * t;
     const ex0 = Math.max(sx + 3, waistX + b.arm[0] * 0.55) + belly * 0.5, hx0 = Math.max(sx + 4, hipX + b.arm[1] * 0.6) + belly;
     let ex = ex0;
     for (let t = 0.5; t <= 1.001; t += 0.1) ex = Math.max(ex, sx + (half(shY + (elbowY - shY) * t) + rArm(t * 0.5) - sx) / t);
     let hxx = Math.max(hx0, ex + armLen * 0.02);
     for (let t = 0.1; t <= 1.001; t += 0.1) {
       const yy = elbowY + (handY - elbowY) * t;
-      if (yy < m.y.hip) hxx = Math.max(hxx, ex + (half(yy) + rArm(0.5 + t * 0.5) + 1 - ex) / t);
+      if (yy < (m.roll ? m.roll.bottom : m.y.hip)) hxx = Math.max(hxx, ex + (half(yy) + rArm(0.5 + t * 0.5) + 1 - ex) / t);
     }
-    eOut = ex - ex0;
-    hOut = hxx - hx0;
+    eOut = Math.max(eOut, ex - ex0);
+    hOut = Math.max(hOut, hxx - hx0);
   }
   const j = {
     // Arms at rest hang relaxed: the elbow a little bent, the hand a little forward, out past a belly.
@@ -138,8 +142,10 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   // The arm's radii at the shoulder, the elbow and the wrist: tube arms one width; TV proportions a
   // gentle taper.
   const tube = style.limbs === "tube";
-  const elbowR = r((b.arm[0] + b.arm[1]) * 0.25);
-  const [shoulderR, wristR] = tv ? [r(b.arm[0] * 0.5), r(b.arm[1] * 0.5)] : tube ? [elbowR, elbowR] : [r(b.arm[0] * 0.5), r(b.arm[1] * 0.5)];
+  // (Heavy: fuller arms, the upper arm most — a tube arm tapers from it.)
+  const elbowR = r((b.arm[0] + b.arm[1]) * 0.25 * G.arm[1]);
+  const elbow0 = (b.arm[0] + b.arm[1]) * 0.25;
+  const [shoulderR, wristR] = tv ? [r(b.arm[0] * 0.5 * G.arm[0]), r(b.arm[1] * 0.5 * G.arm[2])] : tube ? [r(elbow0 * G.arm[0]), r(elbow0 * G.arm[2])] : [r(b.arm[0] * 0.5 * G.arm[0]), r(b.arm[1] * 0.5 * G.arm[2])];
   // TV proportions: hands drawn as one silhouette with the forearm (no line across the wrist), turned
   // along the forearm at rest.
   const handOpts = (side: "F" | "B") => tv ? { wrist: wristR, cuff: longSleeves, dir: r((Math.atan2(j[`hand${side}`][1] - j[`elbow${side}`][1], j[`hand${side}`][0] - j[`elbow${side}`][0]) * 180) / Math.PI) } : {};
@@ -212,7 +218,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         { from: pt(lo), to: pt(lo, 0.96), r: [elbow, rw] },
       ] },
     ];
-    if (shortSleeves) bodies.push({ ...key("top"), shapes: [{ from: pt(up, -0.04), to: pt(up, 0.42), r: tv ? [r(rs + 1.2), r((rs + elbow) / 2 + 1.6)] : tube ? [r(elbow + 0.8), r(elbow + 0.8)] : [r(b.arm[0] * 0.5 + 5), r(b.arm[0] * 0.5 + 6)], under: true }] });
+    if (shortSleeves) bodies.push({ ...key("top"), shapes: [{ from: pt(up, -0.04), to: pt(up, 0.42), r: tv ? [r(rs + 1.2), r((rs + elbow) / 2 + 1.6)] : tube ? [r(Math.max(elbow, rs) + 0.8), r(Math.max(elbow, mid) + 0.8)] : [r(b.arm[0] * 0.5 * G.arm[0] + 5), r(b.arm[0] * 0.5 * G.arm[0] + 6)], under: true }] });
     return bodies;
   };
   /** A body as an occluder: its shapes hide what is behind them, drawing nothing. */
@@ -467,7 +473,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         eye: { bone: "head", at: [0, r(m.y.eye - m.y.neckTop), r(u * 0.88)] },
         ear: { bone: "head", at: [r(-u * 0.97), r(m.y.ear - m.y.neckTop), 0] },
         earB: { bone: "head", at: [r(u * 0.97), r(m.y.ear - m.y.neckTop), 0] },
-        chest: { bone: "body", at: [r(-b.S * 0.3), r(-b.T * 0.42), r(b.D * (1 + (look.heavy ?? 0) * 0.6) + b.T * 0.32)] },
+        chest: { bone: "body", at: [r(-b.S * 0.3), r(-b.T * 0.42), r(G.belly.z + G.belly.r[2] + b.T * 0.32)] },
       },
     },
     physics,

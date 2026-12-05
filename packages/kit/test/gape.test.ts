@@ -117,7 +117,8 @@ describe("cartoon gape", () => {
 
       it("unhinges at 2: the mouth as wide as the head, the chin a head radius lower, the outline following", () => {
         for (const [view, s] of [["front", "F"], ["half", "H"], ["profile", ""]] as const) {
-          const head = bbox(sample(/d="([^"]+)"/.exec(doc.art![`head${s}`] as string)![1]));
+          // (The head's own outline: the heavy man draws his double chin under it first — a fill and a line.)
+          const head = [...(doc.art![`head${s}`] as string).matchAll(/d="([^"]+)"/g)].map((d) => bbox(sample(d[1])))[name === "man" ? 2 : 0];
           const mouth = bbox(morphAt(partOf(doc, `mouth${s}`)!, { gape: GAPE_FULL }));
           expect(mouth.w, `${view} mouth width`).toBeGreaterThanOrEqual((view === "profile" ? 0.75 : 0.9) * head.w);
           const line = partOf(doc, `jawLine${s}`)!;
@@ -130,7 +131,8 @@ describe("cartoon gape", () => {
           }
           // At rest the jaw's outline is the head's chin (on its outline: inside its box).
           expect(bbox(rest).y1).toBeLessThanOrEqual(head.y1 + 2);
-          expect(bbox(rest).y1).toBeGreaterThan(head.y1 - u * 0.15);
+          // (The heavy man's fuller cheeks round his chin off a little lower.)
+          expect(bbox(rest).y1).toBeGreaterThan(head.y1 - u * (name === "man" ? 0.17 : 0.15));
           // The open mouth inside the dropped jaw, a chin under it.
           expect(mouth.y1).toBeLessThan(bbox(open).y1 - u * 0.08);
           // The jaw's skin has no area at rest (nothing drawn), the full lower head open.

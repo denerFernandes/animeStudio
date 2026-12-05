@@ -3,7 +3,7 @@
  */
 import { type Sdf, type V3, above, blend, box, bumpy, capsule, ellipsoid, grow, intersect, normal, smoothstep, sphere, surfaceZ, taper, union } from "../volume";
 import { type CartoonLook, type CartoonStyle } from "./look";
-import { type Build, type CartoonAnatomy, cartoonAnatomy, m_ry, natural, styleOf } from "./anatomy";
+import { type Build, type CartoonAnatomy, cartoonAnatomy, m_ry, natural, styleOf, THIGH_R } from "./anatomy";
 import { registerOf } from "./registers";
 
 // ------------------------------------------------------------------ the model
@@ -63,8 +63,63 @@ export interface Model {
   belly: [number, number];
   /** The hips ellipsoid's centre forward and half depth, fractions of the body's half depth, and its half height, of the torso's. */
   hipsZ: [number, number, number];
+  /**
+   * A heavy look's roll over the waistband (part of `torso`, which is then drawn uncut): two slabs with
+   * round edges crossed — one wide, one deep — that blend into an oval with a flat underside (`bottom`);
+   * `cloth`: the half width and half depth of the thighs' tops it holds.
+   */
+  roll?: { slabs: { c: V3; half: V3; round: number }[]; bottom: number; cloth: [number, number] };
+  /** A heavy look's roll under the jaw (drawn with the head, under it): [centre, radii]. */
+  chinRoll?: [V3, V3];
+  /** The thigh's radius at the hip, as the legs' solid draws it. */
+  thigh: number;
+  /** How `heavy` fills the figure out (`Girth`): the torso's sizes as drawn and the limbs' factors. */
+  girth: Girth;
   /** The style it is drawn in. */
   style: Required<CartoonStyle>;
+}
+
+/**
+ * A look's `heavy` as the figure is drawn (the lean sizes, and factors of 1, at `heavy` 0): the
+ * waist's and the hips' half widths, the chest's and the belly's ellipsoids (the belly sagging over
+ * the waistband, wider than the waist: love handles), a fuller seat, and what the limbs' radii are
+ * multiplied by — upper arm, elbow, wrist; thigh, calf, ankle.
+ */
+export interface Girth {
+  heavy: number;
+  W: number; H: number;
+  chest: { z: number; r: V3 };
+  belly: { y: number; z: number; r: V3 };
+  /** The hips' half depth grows by this (body depths), their centre half as far back. */
+  seat: number;
+  /** The shoulders' half width grows by this: the arms hang from a wider trunk. */
+  shoulder: number;
+  arm: [number, number, number];
+  leg: [number, number, number];
+}
+
+/**
+ * The girth of a look on a build: `heavy` is weight all over, not a belly alone — a wider, deeper
+ * trunk whose belly sags, fuller hips, thighs, calves and upper arms. On a woman more of it goes to
+ * the hips, the thighs and the bust and less to the front of the belly.
+ */
+export function girthOf(look: CartoonLook, b: Build, chest: number, belly: [number, number]): Girth {
+  const heavy = look.heavy ?? 0, f = !!look.female;
+  const W = b.W * (f ? 0.86 : 1) + heavy * b.W * 0.35 + heavy * b.W * (f ? 0.3 : 0.15);
+  // (The hips' share is measured on the waist: a build's hips may be much wider than it already.)
+  const H = b.H * (f ? 1.04 : 1) + heavy * b.H * 0.2 + heavy * b.W * (f ? 0.45 : 0.2);
+  return {
+    heavy, W, H,
+    chest: { z: heavy * b.D * (f ? 0.34 : 0.1), r: [b.S * chest, b.T * 0.36, b.D * (1 + heavy * (f ? 0.42 : 0.22))] },
+    belly: {
+      y: -b.L - b.T * (belly[0] - heavy * (f ? 0.02 : 0.13)), z: heavy * b.D * (f ? 0.32 : 0.55),
+      r: [W + heavy * b.W * (f ? 0.08 : 0.12), b.T * (belly[1] + heavy * 0.07), b.D * (1 + heavy * (f ? 0.42 : 0.6))],
+    },
+    seat: heavy * (f ? 0.22 : 0.06),
+    shoulder: heavy * b.S * 0.06,
+    arm: [1 + heavy * 0.55, 1 + heavy * 0.4, 1 + heavy * 0.15],
+    leg: [1 + heavy * 0.5, 1 + heavy * 0.4, 1 + heavy * 0.45],
+  };
 }
 
 /** Half width of the part of a face that looks at the camera at a height (a mouth must fit in it). */
@@ -89,6 +144,33 @@ function chinBottom(head: Sdf, from: number, u: number) {
  * side part, something behind an ear) — drawn for a character facing left (the rig is mirrored, so
  * the details land back on the same side of the body).
  */
+/**
+ * The roll over the waistband of a heavy look, about the hips (their ellipsoid: `hipsR`, `hipsFwd`):
+ * its flat underside below the torso's `cut`, further forward than back. It holds the tops of the
+ * thighs (at `hx` either side, `thigh` in radius, with the cloth over them) — the trousers come out
+ * of its underside, inside its edge all round.
+ */
+function rollOf(g: Girth, b: Build, hipsR: V3, hipsFwd: number, cut: number, hx: number, thigh: number): NonNullable<Model["roll"]> {
+  const soft = b.T * (0.07 + g.heavy * 0.05), bottom = cut + 2 + g.heavy * b.T * 0.025;
+  const cloth = thigh + 6;
+  const ry = Math.max(soft, (bottom + b.L + cloth) / 2);
+  const fwd = g.heavy * b.D * 0.25;
+  const rx = Math.max(hipsR[0] * 1.03, hx + cloth) + g.heavy * b.W * 0.06;
+  const rz = Math.max(hipsR[2] * 1.03, cloth + Math.abs(hipsFwd)) + fwd;
+  const slab = (c: V3, half: V3) => ({ c, half, round: Math.min(soft, half[0], half[1], half[2]) * 0.96 });
+  return {
+    bottom,
+    cloth: [hx + thigh, thigh],
+    slabs: [
+      slab([0, bottom - ry, fwd * 0.5], [rx, ry, cloth * 0.78 + fwd * 0.5]),
+      slab([0, bottom - ry, hipsFwd + fwd], [Math.max(hx + cloth * 0.7, rx * 0.72), ry, rz]),
+    ],
+  };
+}
+
+/** A heavy face's cheeks (head radii): centre, radii at `heavy` 0 and what `heavy` 1 adds to them. */
+const FAT_FACE = { x: 0.5, y: 0.56, z: 0.14, r: [0.32, 0.3, 0.42] as V3, g: [0.16, 0.08, 0.1] as V3 };
+
 export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAnatomy(look), style: Required<CartoonStyle> = styleOf(undefined)): Model {
   const shade = style.shade;
   const M = mirror ? -1 : 1;
@@ -97,8 +179,6 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   const heavy = look.heavy ?? 0;
   const u = b.u;
   const L = b.L, T = b.T;
-  const W = b.W * (look.female ? 0.86 : 1) + heavy * b.W * 0.35;
-  const H = b.H * (look.female ? 1.04 : 1) + heavy * b.H * 0.2;
   const hip = -L, waist = -L - T * 0.1, torsoTop = -L - T, shoulder = torsoTop + T * 0.1;
   const neckTop = torsoTop - b.n;
   const hy = neckTop - u * 0.92;
@@ -126,7 +206,15 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
       : jaw === "pointy" ? blend(u * 0.2, hell([0, hy + u * 0.42, u * 0.1], [u * 0.74, u * 0.7, u * 0.76]), hell([0, hy + u * 0.9, u * 0.3], [u * 0.24, u * 0.24, u * 0.3]))
         : jaw === "chubby" ? hell([0, hy + u * 0.42, u * 0.1], [u * 0.94, u * 0.72, u * 0.86])
           : hell([0, hy + u * 0.42, u * 0.1], [u * 0.8, u * 0.72, u * 0.8]);
-  const skullFace = blend(u * 0.3, cranium, face);
+  // Heavy: a fuller face on the same cranium — round cheeks low on the face, down to the jaw (jowls).
+  const cheek = (s: number) => hell([s * u * FAT_FACE.x, hy + u * FAT_FACE.y, u * FAT_FACE.z], [u * (FAT_FACE.r[0] + heavy * FAT_FACE.g[0]), u * (FAT_FACE.r[1] + heavy * FAT_FACE.g[1]), u * (FAT_FACE.r[2] + heavy * FAT_FACE.g[2])]);
+  const lean = blend(u * 0.3, cranium, face);
+  const skullFace = heavy > 0 ? blend(u * 0.22, lean, cheek(-1), cheek(1)) : lean;
+  // … and a soft roll under the jaw (a double chin): drawn under the head and over the collar
+  // (`headView`), it shows below the chin as a second curve from the front and fills the angle under
+  // the jaw from the side. (One of the head's ellipsoids: the head's occluder and keep-outs hold it.)
+  const chinRoll: [V3, V3] | undefined = heavy > 0 ? [[0, hy + u * (1.02 + heavy * 0.03), u * 0.1], [u * (0.4 + heavy * 0.22), u * (0.14 + heavy * 0.12), u * (0.4 + heavy * 0.14)]] : undefined;
+  if (chinRoll) headParts.push(chinRoll);
   // A nose with volume (it catches the light and casts a shadow), on the face.
   const zn = surfaceZ(skullFace, 0, y.nose) ?? u * 0.8;
   const noseKind = look.nose ?? "button";
@@ -142,7 +230,8 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   const ears = union(ellipsoid([-u * 0.98, y.ear, -u * 0.06], [u * 0.17, u * 0.3, u * 0.23]), ellipsoid([u * 0.98, y.ear, -u * 0.06], [u * 0.17, u * 0.3, u * 0.23]));
 
   // Hair.
-  const skull = skullFace;
+  // (The hair sits on the lean head: fuller cheeks come out under it, they do not push it out.)
+  const skull = lean;
   const shell = (g: number) => grow(skull, g);
   /** Hairline: `front` at the middle of the forehead, lower by `temple` at the sides, `back` at the nape. */
   const line = (front: number, temple: number, back: number) => (x: number, z: number) => {
@@ -484,7 +573,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   }
 
   // Neck and torso (the pelvis is part of it: the trousers' top).
-  const neckR = u * (look.build === "big" ? 0.5 : look.build === "man" ? 0.36 : 0.26) * (1 + heavy * 0.2) * (style.proportions === "bigHead" ? 0.85 : 1);
+  const neckR = u * (look.build === "big" ? 0.5 : look.build === "man" ? 0.36 : 0.26) * (1 + heavy * 0.2 + heavy * 0.12) * (style.proportions === "bigHead" ? 0.85 : 1);
   // (TV proportions: its base in the middle of the shoulders, inside the torso's top from every
   // side — set back, its end showed as a square stub behind the chest in profile.)
   const neckZ = natural(style) ? 0 : -b.D * 0.15;
@@ -503,23 +592,35 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   // proportions make a heavy body's hips taller, so its side runs straight from the belly into the
   // trousers (no pinch above the hips), and the hips no deeper than the thighs side by side (no seat
   // sticking out behind the trousers in profile).
+  const girth = girthOf(look, b, chest, belly);
+  const { W, H } = girth;
   const hipsZ: [number, number, number] = natural(style) ? [0, Math.min(0.92, ((Math.max(W * 0.98, H * 0.95) * 0.5 + 0.5) * 1.12) / b.D), 0.2 + heavy * 0.2] : [0, 0.92, 0.2];
-  const torso = blend(
-    T * 0.12,
-    ellipsoid([0, -L - T * 0.68, 0], [b.S * chest, T * 0.36, b.D]),
-    ellipsoid([0, -L - T * belly[0], heavy * b.D * 0.55], [W, T * belly[1], b.D * (1 + heavy * 0.6)]),
-    ellipsoid([0, -L + T * 0.02, b.D * hipsZ[0]], [Math.max(W * 0.98, H * 0.95), T * hipsZ[2], b.D * hipsZ[1]]),
-    capsule([-b.S + sh * 0.6, shoulder, 0], [b.S - sh * 0.6, shoulder, 0], sh),
-    // Anime proportions: the shoulder line slopes from the base of the neck down to the shoulder's
-    // end (the trapezius), not a straight bar with square corners.
-    ...(style.proportions === "anime" ? [-1, 1].map((sd) => capsule([0, shoulder - T * SHOULDER_SLOPE, -b.D * 0.1], [sd * (b.S - sh * 0.6), shoulder, 0], sh * 0.8)) : []),
-  );
+  const hipsR: V3 = [Math.max(W * 0.98, H * 0.95), T * hipsZ[2], b.D * (hipsZ[1] + girth.seat)], hipsFwd = b.D * (hipsZ[0] - girth.seat * 0.5);
+  const upper: Sdf[] = [
+    ellipsoid([0, -L - T * 0.68, girth.chest.z], girth.chest.r),
+    ellipsoid([0, girth.belly.y, girth.belly.z], girth.belly.r),
+  ];
+  const yoke = capsule([-b.S + sh * 0.6 - girth.shoulder, shoulder, 0], [b.S - sh * 0.6 + girth.shoulder, shoulder, 0], sh);
+  // Anime proportions: the shoulder line slopes from the base of the neck down to the shoulder's
+  // end (the trapezius), not a straight bar with square corners.
+  const slope: Sdf[] = style.proportions === "anime" ? [-1, 1].map((sd) => capsule([0, shoulder - T * SHOULDER_SLOPE, -b.D * 0.1], [sd * (b.S - sh * 0.6 + girth.shoulder), shoulder, 0], sh * 0.8)) : [];
+  const leanTorso = blend(T * 0.12, upper[0], upper[1], ellipsoid([0, -L + T * 0.02, hipsFwd], hipsR), yoke, ...slope);
+  // Heavy: the weight rolls over the waistband all round — a soft roll at the hip line, wider and
+  // deeper than the hips and lower in front, that the shirt hangs over: the torso is drawn down to
+  // its underside (no cut), the trousers or a skirt coming out from under it. (A dress is one piece:
+  // it keeps the cut.) The volume is the occluder's own (`torsoOccluder`), so the trousers start
+  // exactly at the drawn edge.
+  // (The thighs as the legs' solid draws them: `legsSolid`.)
+  // (Other proportions: the thighs fill out with `heavy` as far as the hips do, not past them.)
+  const [hipX, thighR] = natural(style) ? [hipsR[0] * 0.5 - 1.5, hipsR[0] * 0.5] : [b.H * 0.5, Math.min(b.leg[0] * THIGH_R * girth.leg[0], Math.max(b.leg[0] * THIGH_R, hipsR[0] - b.H * 0.5))];
+  const roll = heavy > 0 && look.top !== "dress" ? rollOf(girth, b, hipsR, hipsFwd, -L + 5 + (natural(style) ? 5 : 0), hipX, thighR) : undefined;
+  const torso = roll ? blend(T * 0.12, upper[0], upper[1], ellipsoid([0, -L + 5 - hipsR[1], hipsFwd], hipsR), yoke, ...slope, ...roll.slabs.map((s) => box(s.c, s.half, s.round))) : leanTorso;
   // Flat at the hip joints: the legs come out of it (no rounded "diaper" under the trousers).
   const body = torso;
   // (TV proportions: drawn a little lower than the hips' volume — the trousers, drawn over it and a
   // line's half width narrower, leave its side lines showing down to where their own start.)
   const cutY = -L + 5 + (natural(style) ? 5 : 0);
-  const torsoCut: Sdf = (x, yy, z) => Math.max(body(x, yy, z), yy - cutY);
+  const torsoCut: Sdf = roll ? body : (x, yy, z) => Math.max(body(x, yy, z), yy - cutY);
   // The inside of the collar behind the neck: a darker tone (TV proportions: flat, the neck's
   // outline is the collar's line).
   const collar = natural(style) ? "top" : "topDark";
@@ -617,7 +718,8 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   const torsoBase = (p: V3): string => {
     if (item && item(p[0], p[1], p[2]) < 0.8) return p[1] > pocketTop ? "pocket" : p[1] < pocketTop - T * 0.032 ? "band" : "item";
     if (look.apron && p[2] > 0 && Math.abs(p[0]) < b.S * 0.72 && p[1] > torsoTop + T * 0.28) return "apron";
-    if (look.top !== "dress" && p[1] > waist + heavy * T * 0.16) return "bottom";
+    // (Heavy: the shirt hangs over the waistband, down to the roll's underside.)
+    if (look.top !== "dress" && !roll && p[1] > waist + heavy * T * 0.16) return "bottom";
     return printed(p, topKey(p));
   };
 
@@ -642,7 +744,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     if (look.stubble && z > -u * 0.1 && nose(x, yy, z) > u * 0.02 && (yy > y.mouth + u * 0.1 || (yy > y.nose + u * 0.16 && yy < y.mouth - u * 0.06 && Math.abs(x) < u * 0.34))) return "stubble";
     return "skin";
   };
-  return { shade, sh, chest, belly, hipsZ, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
+  return { shade, sh, chest, belly, hipsZ, girth, chinRoll, roll, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
 }
 
 /** How far above the shoulders' ends the shoulder line starts at the neck (anime proportions), as a fraction of the torso's length. */
