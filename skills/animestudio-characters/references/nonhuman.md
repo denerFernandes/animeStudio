@@ -23,12 +23,22 @@ const speed = animalSpeed(biscuit);   // { walk, trot, run } px/s at scale 1
 | `muzzle` | the species' muzzle shape by default (`dog`, `cat`, `fox`, `horse`, `hog`, `rabbit`, `bear`, `sheep`, `mouse`, `dragon`) |
 | others | `nose`, `earInner`, `mane` (colour), `hoof`, `collar` (colour), `wings` (colour or `true`), `horns`, `whiskers`, `eyes` (size ×), `size` (×), `build` (`slim` `normal` `chunky`), `legs` (length ×) |
 
-Views: `profile` (facing right, the main one), `front`, `back` (the `view` control). Front and back
-are simpler drawings (no wings): use them for a beat facing the camera, not for walking.
+Construction (the quadrupeds skill): a ribcage, a pelvis and a head on a flexible spine; a back line
+with withers and croup (a bear's shoulder hump, an arched back for rabbit, mouse and cat); a belly
+that tucks up to the flank for dog, cat, fox and horse; the chest's prow in front of the front
+legs; front elbows back, hind stifles forward and hocks back; paws, hooves, trotters, claws or
+plantigrade feet (rabbit, bear); the far legs darker and set apart. Species keep relative sizes:
+a horse is the tallest, a bear and a hog about dog-to-pony size, a mouse tiny. `meta.kit.anatomy`
+records the masses and joints (handy for checking a sheet or placing props).
+
+Views: `profile` (facing right, the main one), `half` (three quarters: the body foreshortened, the
+far legs between the near ones, a three-quarter face), `front`, `back` (the `view` control). Front
+and back are simpler still drawings (no wings, legs that do not step): use them for a beat facing
+the camera, not for walking. The gaits play in `profile` and `half`.
 
 Clips: gaits `walk` `trot` `run` (= `gallop`) `sneak`; `idle` `turn` `sit` `lie` `sleep` `beg` `wag`
 `sniff` `bark` `pant` `shake` `stretch` `paw` `talk` `nod` `howl` `jump` `rear`; with wings `flap`
-`fly`. Anchors: `head` `face` `eye` `mouth` `nose` `top` `hand` (the mouth — what a dog carries)
+`fly`. Anchors: `head` `face` `eye` `mouth` `nose` `top` `hand` (the near front toe; a dog carries things at `mouth`)
 `handB` `hip` `seat` (a rider) `tail`.
 
 ## `birdCharacter(look)`

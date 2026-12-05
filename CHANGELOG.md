@@ -6,6 +6,23 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Changed
+
+- Animals redrawn: every `animalCharacter` species (dog, cat, fox, horse, hog, rabbit, bear,
+  sheep, mouse, dragon) is now built like a real quadruped — a ribcage, a pelvis and a head on a
+  flexible spine, a back line with withers and croup, a belly tuck-up per species, the chest's prow
+  in front of the front legs, a neck at the species angle, tapered legs with the front elbow back
+  and the hind stifle forward and hock back, paws, hooves, trotters, claws or plantigrade feet, and
+  the far legs a darker tone set apart from the near ones. Relative sizes are sensible (the horse
+  the tallest, the bear smaller than before, the mouse tiny). A new `half` (three-quarter) view;
+  `meta.kit.anatomy` records the masses and joints; the `hand` anchor sits at the front toe.
+- Animal gaits: the walk is a true lateral sequence (hind 0, fore .25, other hind .5, other fore
+  .75), the trot moves diagonal pairs, the gallop stretches and gathers the spine, rabbit and
+  mouse bound; hips and shoulders bob as two offset balls, the head lags and the tail follows
+  through, and planted feet never slide. `QuadrupedGait` takes optional `shoulderPhase`, `spine`,
+  `stretch`, `toe` and `center`; existing gaits written for it work as before. Bone, part, control,
+  clip and anchor names are unchanged.
+
 ## [0.5.0] — 2026-12-05
 
 Two new ways to draw anime, inspired by the line of shōnen adventure TV and of hand-drawn feature

@@ -77,7 +77,7 @@ angles). Every clip, emotion and view name used here exists on them; check other
 - **Animals and other non-humans**: pass the gait as `clip` and its own speed — `walkTo` with
   `clip: "trot", speed: animalSpeed(doc).trot` (also `walk`, `run`/`gallop`, `sneak`); birds `walk`,
   `hop`, `run`, or `fly` (stride 0: give any speed); blobs and living props `walk`, `hop`, `run`.
-  `clipSpeed(doc, clip)` gives any clip's natural speed. Animals travel in `profile`.
+  `clipSpeed(doc, clip)` gives any clip's natural speed. Animals travel in `profile` (or the three-quarter `half` view).
 - Never overlap two `walkTo` for the same actor. A new one takes over from where the actor is.
 - Details, gait table, speeds and foreshortened walks: [references/locomotion.md](references/locomotion.md).
 

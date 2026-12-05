@@ -31,7 +31,7 @@ describe("animalCharacter", () => {
     expect(c.look.type).toBe("aim");
     expect(c.mouth.type).toBe("viseme");
     expect(c.mouth.part).toEqual(expect.arrayContaining(["mouth", "jaw", "mouthFront"]));
-    expect(Object.keys(c.view.poses!)).toEqual(["profile", "front", "back"]);
+    expect(Object.keys(c.view.poses!)).toEqual(["profile", "front", "half", "back"]);
   });
 
   it("opens the jaw for open visemes", () => {
@@ -60,6 +60,81 @@ describe("animalCharacter", () => {
         // Ground position = character-space position + the body's travel.
         expect(Math.abs(a[0] + travel(ta) - (b[0] + travel(tb))), `${gait} ${chain}`).toBeLessThan(1.5);
         expect(Math.abs(a[1] - b[1]), `${gait} ${chain} height`).toBeLessThan(1.5);
+      }
+    }
+  });
+
+  /** The construction the kit records in meta.kit.anatomy. */
+  type Anatomy = {
+    ribcage: { c: [number, number]; rx: number; ry: number };
+    pelvis: { c: [number, number]; rx: number; ry: number };
+    flank: [number, number];
+    chestBottom: [number, number];
+    joints: Record<string, [number, number]>;
+  };
+  const anatomy = (species: (typeof ANIMAL_SPECIES)[number]) => (animalCharacter({ name: species, species, color: "#8a6a4a" }).meta as { kit: { anatomy: Anatomy } }).kit.anatomy;
+  const inside = (p: [number, number], e: { c: [number, number]; rx: number; ry: number }, slack = 1.15) => ((p[0] - e.c[0]) / e.rx) ** 2 + ((p[1] - e.c[1]) / e.ry) ** 2 <= slack * slack;
+
+  it("hangs the legs inside the masses: the front leg from the ribcage, the hind leg from the pelvis", () => {
+    for (const species of ANIMAL_SPECIES) {
+      const a = anatomy(species);
+      expect(inside(a.joints.shoulder, a.ribcage), `${species} shoulder`).toBe(true);
+      expect(inside(a.joints.hip, a.pelvis), `${species} hip`).toBe(true);
+    }
+  });
+
+  it("bends the legs the right way: front elbow back, hind stifle forward and hock back", () => {
+    for (const species of ANIMAL_SPECIES) {
+      const j = anatomy(species).joints;
+      expect(j.hock[0], `${species} hock behind stifle`).toBeLessThan(j.stifle[0]);
+      expect(j.stifle[0], `${species} stifle forward of the hip→hock line`).toBeGreaterThan(Math.min(j.hip[0], j.hock[0]));
+      expect(j.elbow[0], `${species} elbow behind the shoulder`).toBeLessThan(j.shoulder[0]);
+      expect(j.elbow[0], `${species} elbow behind the wrist`).toBeLessThan(j.wrist[0]);
+    }
+  });
+
+  it("tucks the belly up in front of the stifle for the lean runners", () => {
+    for (const species of ["dog", "cat", "fox", "horse"] as const) {
+      const a = anatomy(species);
+      const R = a.ribcage.ry * 2;
+      expect(a.chestBottom[1] - a.flank[1], species).toBeGreaterThan(0.15 * R);
+    }
+  });
+
+  it("walks in lateral sequence: hind 0, fore .25, other hind .5, other fore .75", () => {
+    for (const species of ["dog", "cat", "fox", "horse", "hog", "bear", "sheep", "dragon"] as const) {
+      const doc = animalCharacter({ name: species, species, color: "#8a6a4a" });
+      const clip = doc.clips!.walk as { duration: number; tracks: Record<string, (number | string)[][]> };
+      // A foot lands where its x track enters a "linear" (planted) span.
+      const land = (chain: string) => {
+        // (A span that wraps over the loop's start begins at t = 0 without a real landing: skip it.)
+        const xs = clip.tracks[`ik.${chain}.x`];
+        const wraps = xs[xs.length - 1][2] === "linear";
+        const i = xs.findIndex((k, n) => n >= 1 && k[2] === "linear" && !(wraps && n === 1));
+        return (((xs[i - 1][0] as number) / clip.duration) % 1 + 1) % 1;
+      };
+      const h = land("footF");
+      const rel = (chain: string) => (((land(chain) - h) % 1) + 1) % 1;
+      expect(rel("handF"), `${species} near fore`).toBeCloseTo(0.25, 1);
+      expect(rel("footB"), `${species} far hind`).toBeCloseTo(0.5, 1);
+      expect(rel("handB"), `${species} far fore`).toBeCloseTo(0.75, 1);
+    }
+  });
+
+  it("keeps a planted foot still on the ground for every species and gait (stride matches speed)", () => {
+    for (const species of ANIMAL_SPECIES) {
+      const doc = animalCharacter({ name: species, species, color: "#8a6a4a" });
+      for (const gait of ["walk", "trot", "run"]) {
+        const clip = doc.clips![gait] as { duration: number; stride: number; tracks: Record<string, (number | string)[][]> };
+        for (const chain of ["footF", "handF", "footB", "handB"]) {
+          const xs = clip.tracks[`ik.${chain}.x`];
+          const i = xs.findIndex((k) => k[2] === "linear");
+          const t0 = xs[i - 1][0] as number, t1 = xs[i][0] as number;
+          const ta = t0 + (t1 - t0) * 0.1, tb = t0 + (t1 - t0) * 0.9;
+          const a = boneAt(doc, gait, ta, chain), b = boneAt(doc, gait, tb, chain);
+          const travel = (t: number) => (clip.stride * t) / clip.duration;
+          expect(Math.abs(a[0] + travel(ta) - (b[0] + travel(tb))), `${species} ${gait} ${chain}`).toBeLessThan(2);
+        }
       }
     }
   });

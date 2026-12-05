@@ -48,10 +48,15 @@ runs shorter (a long skirt shuffles) — do not expect a sprinter's stride.
 
 | Clip | Footfalls | Use |
 |---|---|---|
-| `walk` | lateral sequence: hind, fore on the same side, other hind, other fore; three feet down most of the time | strolling, sniffing about |
+| `walk` | lateral sequence: hind 0, fore on the same side .25, other hind .5, other fore .75; three feet down most of the time (rabbit and mouse hop instead) | strolling, sniffing about |
 | `trot` | diagonal pairs together, a short float between | a purposeful dog, a horse on its way |
 | `run` / `gallop` | rotary (dog, cat, fox, bear), transverse (horse, hog, sheep) or a bound (rabbit, mouse): hinds, then fores, a gathered and an extended suspension | chases, fleeing |
 | `sneak` | a slow crouched walk, head low | stalking |
+
+The body moves as two bouncing balls, the hips and the shoulders, a quarter cycle apart, so the
+spine rocks; the gallop stretches and gathers the spine; the head lags the body and the tail
+follows through. Planted feet travel back exactly one stride per cycle, so they never slide
+under `walkTo` at the gait's own speed.
 
 Speeds: `animalSpeed(doc)` → `{ walk, trot, run }` (px/s at scale 1; multiply by the actor's scale).
 Birds walk slowly (small steps, head bob), `hop` with both feet, and `fly` (stride 0) at any speed.
