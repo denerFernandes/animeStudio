@@ -338,7 +338,8 @@ function JsonValue({ label, value, onCommit }: { label: string; value: unknown; 
   );
 }
 
-const SECTIONS = ["palette", "art", "anchors", "ik", "physics", "colliders", "controls", "behaviors", "meta"] as const;
+const SECTIONS = ["palette", "art", "anchors", "ik", "physics", "colliders", "controls", "behaviors", "deformers", "drivers", "meta"] as const;
+const LIST_SECTIONS = new Set<string>(["ik", "physics", "colliders", "behaviors", "deformers", "drivers"]);
 
 function DocumentInspector({ doc, dispatch }: { doc: ToonDoc; dispatch: Dispatch<Action> }) {
   const [section, setSection] = useState<(typeof SECTIONS)[number]>("palette");
@@ -373,7 +374,7 @@ function DocumentInspector({ doc, dispatch }: { doc: ToonDoc; dispatch: Dispatch
       <JsonValue
         key={section}
         label={section}
-        value={doc[section] ?? (section === "ik" || section === "physics" || section === "colliders" || section === "behaviors" ? [] : {})}
+        value={doc[section] ?? (LIST_SECTIONS.has(section) ? [] : {})}
         onCommit={(v) => {
           const next = { ...doc, [section]: v } as ToonDoc;
           const r = validateToon(next);

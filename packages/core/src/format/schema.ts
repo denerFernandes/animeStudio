@@ -327,6 +327,77 @@ export const ClipSchema = z.strictObject({
   tracks: TracksSchema,
 });
 
+// Deformers and drivers (see deform.ts, drivers.ts) ---------------------------
+
+const DeformerBase = {
+  id: z.string().min(1),
+  parts: z.array(z.string()).min(1).describe("Parts whose drawings it deforms (any type, all their SVG shapes); several deformers on one part apply in document order"),
+  bone: z.string().describe("The bone the deformer's frame follows: its geometry is given in setup space and moves with this bone"),
+  mix: Unit.optional().describe("How much of the deformation is applied (default 1); channel `deformers.<id>.mix`"),
+  subdivide: z.number().positive().optional().describe("Longest curve segment (setup units) left unsplit before deforming; smaller follows the deformation more closely (default: from the deformer's size)"),
+};
+
+export const LatticeDeformerSchema = z.strictObject({
+  ...DeformerBase,
+  type: z.literal("lattice"),
+  box: z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()]).describe("The lattice's rest rectangle [x, y, width, height] in setup space"),
+  cols: z.number().int().min(2).max(8).describe("Control points across (2–8)"),
+  rows: z.number().int().min(2).max(8).describe("Control points down (2–8)"),
+  interpolation: z.enum(["bezier", "linear"]).optional().describe("bezier (default): one smooth Bernstein patch (free-form deformation); linear: bilinear per cell"),
+  bind: z.record(z.string(), z.string()).optional().describe("Control point index (row-major: row × cols + col) → a bone it moves with instead of `bone`"),
+});
+
+export const BendDeformerSchema = z.strictObject({
+  ...DeformerBase,
+  type: z.literal("bend"),
+  from: Vec2Schema.describe("Start of the bend axis (setup space): points before it do not move"),
+  to: Vec2Schema.describe("End of the bend axis: the art along from→to curls into a circular arc; points past it follow the end rigidly"),
+  angle: z.number().optional().describe("Rest bend angle in degrees across the whole axis (default 0; + bends clockwise on screen); channel `deformers.<id>.angle`"),
+});
+
+export const BulgeDeformerSchema = z.strictObject({
+  ...DeformerBase,
+  type: z.literal("bulge"),
+  center: Vec2Schema.describe("Centre (setup space)"),
+  radius: z.number().positive().describe("Radius of influence"),
+  amount: z.number().optional().describe("Rest amount (default 0): > 0 swells, < 0 pinches; kept in (-0.95, 1.2) where it never folds; channel `deformers.<id>.amount`"),
+});
+
+export const SquashDeformerSchema = z.strictObject({
+  ...DeformerBase,
+  type: z.literal("squash"),
+  from: Vec2Schema.describe("The fixed base of the axis (setup space), e.g. the feet"),
+  to: Vec2Schema.describe("The top of the axis, e.g. the top of the head"),
+  amount: z.number().optional().describe("Rest amount (default 0): the art is stretched ×(1+amount) along the axis and ×1/(1+amount) across (volume kept); < 0 squashes; channel `deformers.<id>.amount`"),
+  taper: z.number().optional().describe("Rest taper (default 0): the width grows by this fraction from base to top (< 0 narrows the top); channel `deformers.<id>.taper`"),
+});
+
+export const CurveDeformerSchema = z.strictObject({
+  ...DeformerBase,
+  type: z.literal("curve"),
+  points: z
+    .array(z.strictObject({ at: Vec2Schema.describe("Rest position (setup space)"), bone: z.string().optional().describe("A bone this point moves with (default: the deformer's bone)") }))
+    .min(2)
+    .describe("The spine: a smooth curve through these points; the art follows it as it moves (offsets per point: channels `deformers.<id>.points.<i>.x|y`)"),
+});
+
+export const DeformerSchema = z
+  .discriminatedUnion("type", [LatticeDeformerSchema, BendDeformerSchema, BulgeDeformerSchema, SquashDeformerSchema, CurveDeformerSchema])
+  .describe("A deformer bending the drawings of whole parts: a free-form lattice, a bend, a bulge/pinch, a squash/taper or a curve along a spline");
+
+export const DriverSchema = z
+  .strictObject({
+    driver: z
+      .string()
+      .describe("What drives it: a character channel (bones.<id>.rotation, controls.<id> with a number, parts.<id>.morph.<shape>, deformers.<id>.<channel>) or the weight of a pose of a pose control (controls.<id>.<pose>)"),
+    target: z.string().describe("The numeric channel it adds to: bones.<id>.<prop>, parts.<id>.morph.<shape>, deformers.<id>.<channel>, ik.<id>.x|y"),
+    map: z
+      .array(KeyframeSchema)
+      .min(1)
+      .describe("The curve from the driver's value to the amount added: keys [input, output] or [input, output, ease] (smooth between keys like a track, held past the ends)"),
+  })
+  .describe("A driven key (smart-bone style): the driver's value, mapped through a curve, is added to the target after the pose is solved");
+
 export const ToonSchema = z.strictObject({
   $schema: z.string().optional(),
   format: z.literal("toon"),
@@ -345,6 +416,8 @@ export const ToonSchema = z.strictObject({
   controls: z.record(z.string(), ControlSchema).optional(),
   behaviors: z.array(BehaviorSchema).optional(),
   clips: z.record(z.string(), ClipSchema).optional(),
+  deformers: z.array(DeformerSchema).optional().describe("Deformers bending the drawings of whole parts (lattice, bend, bulge, squash, curve)"),
+  drivers: z.array(DriverSchema).optional().describe("Driven keys: a driver channel mapped through a curve onto a target channel (correctives), applied in order"),
   rig3d: z
     .strictObject({
       bones: z
@@ -970,6 +1043,8 @@ export type AimControlDef = z.infer<typeof AimControlSchema>;
 export type PoseControlDef = z.infer<typeof PoseControlSchema>;
 export type BehaviorDef = z.infer<typeof BehaviorSchema>;
 export type ClipDef = z.infer<typeof ClipSchema>;
+export type DeformerDef = z.infer<typeof DeformerSchema>;
+export type DriverDef = z.infer<typeof DriverSchema>;
 export type ToonDoc = z.infer<typeof ToonSchema>;
 
 export type BodyDef = z.infer<typeof BodySchema>;

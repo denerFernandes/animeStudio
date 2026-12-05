@@ -398,6 +398,9 @@ export function defaultChannelValue(rig: Rig, ref: ChannelRef): Value | undefine
       return rig.physics[ref.index].mix;
     case "control":
       return undefined;
+    case "deformer":
+      // The mix is set; the deformer's own channels are offsets added to its rest values.
+      return ref.slot === 0 ? (rig.deformers[ref.index].defaults[0] ?? 1) : 0;
   }
 }
 

@@ -70,7 +70,9 @@ Scene-level placement channels (actor `x`, `y`, camera, …) are absolute.
   "colliders": [ /* Collider */ ],
   "controls": { /* name → Control */ },
   "behaviors": [ /* Behavior */ ],
-  "clips": { /* name → Clip */ }
+  "clips": { /* name → Clip */ },
+  "deformers": [ /* Deformer — lattice, bend, bulge, squash, curve */ ],
+  "drivers": [ /* Driver — driven keys */ ]
 }
 ```
 
@@ -511,6 +513,77 @@ Each behavior has a `behaviors.<id>.mix` channel (default 1).
 `sineInOut`, `backIn`, `backOut`, `backInOut` (anticipation / overshoot), `elasticOut`,
 `bounceOut`, or `[x1, y1, x2, y2]` (CSS cubic-bezier).
 
+### 2.11b `deformers`
+
+Deformers bend the drawings of whole parts — any part type, every shape in its art, not one path:
+a head turned by warping it, a body squashing, an ear or a tail bending. Each frame a deformer is a
+map of character space onto itself; the part's shapes (`path`, `rect`, `circle`, `ellipse`, `line`,
+`polyline`, `polygon`) are converted to absolute cubic Béziers, segments longer than `subdivide` are
+split, their points are mapped and the path data is written back, so the result is plain SVG
+(resvg and browsers alike). Nested `transform`s inside the art are followed; text, images, patterns,
+markers, symbols, `<use>` references and bounding-box clip paths are not deformed. Stroke widths stay as drawn. **At
+rest a deformer is the identity and the drawing is left untouched, byte for byte.**
+
+Common fields: `id`, `type`, `parts` (part ids), `bone` (the deformer's frame follows this bone:
+its geometry is written in setup space and moves with the bone), `mix` (0..1, default 1),
+`subdivide` (setup units; default from the deformer's size). Several deformers on one part apply
+in array order (a bend in the ear's frame, then the head's lattice, then the whole body's squash).
+
+| `type` | Fields | Channels (`deformers.<id>.…`) |
+|---|---|---|
+| `lattice` | `box: [x, y, w, h]` (setup space), `cols`, `rows` (2–8 control points each way), `interpolation` (`bezier` default: one smooth Bernstein patch, the classic free-form deformation; `linear`: bilinear per cell), `bind?` (`{ "<index>": bone }`: a control point that moves with another bone) | `points.<i>.x`, `points.<i>.y` (offsets, setup units, in the deformer's frame; `i` row-major: `row × cols + col`) |
+| `bend` | `from`, `to` (the axis), `angle?` (rest angle, degrees) | `angle`: the art along `from → to` curls into a circular arc of this total angle (+ clockwise on screen); points before `from` stay, points past `to` follow the end rigidly |
+| `bulge` | `center`, `radius`, `amount?` | `amount`: > 0 swells, < 0 pinches, falling off smoothly to the radius; kept in (−0.95, 1.2), where it never folds |
+| `squash` | `from` (the fixed base, e.g. the feet), `to` (the top), `amount?`, `taper?` | `amount`: ×(1+amount) along the axis, ×1/(1+amount) across (volume kept; < 0 squashes); `taper`: the width grows by this fraction from base to top (< 0 narrows the top) |
+| `curve` | `points: [{ at, bone? }]` (≥ 2, setup space): the spine, a smooth Catmull-Rom curve through them; each point moves with its `bone` (default the deformer's) | `points.<i>.x`, `points.<i>.y` (offsets). The art is carried along the spine (length along it stretches with it, the distance across is kept) — a tail drawn as one piece following its bones |
+
+A lattice point outside the box is carried with the nearest point of the box's edge. All channels
+are offsets added to the rest value (`angle`, `amount`, `taper` in the document); direct tracks add
+them on top of clips like bone offsets, and `mix` is set. Pose controls can write them (a `look`
+pose moving the head lattice's inner columns), and drivers can (2.11c).
+
+```json
+"deformers": [
+  { "id": "earBend", "type": "bend", "parts": ["ear"], "bone": "ear", "from": [-46, -300], "to": [-86, -402] },
+  { "id": "turn", "type": "lattice", "parts": ["head", "eyes", "ear"], "bone": "head", "box": [-112, -420, 224, 266], "cols": 4, "rows": 3 },
+  { "id": "squash", "type": "squash", "parts": ["body", "head", "eyes", "ear"], "bone": "root", "from": [0, 0], "to": [0, -330] },
+  { "id": "tailCurve", "type": "curve", "parts": ["tail"], "bone": "body",
+    "points": [{ "at": [42, -30], "bone": "tail1" }, { "at": [104, -22], "bone": "tail2" }, { "at": [160, -34], "bone": "tail3" }, { "at": [209, -78], "bone": "tail3" }] }
+]
+```
+
+`examples/characters/pom.toon.json` uses every type, and `examples/scenes/pom-deformers.scene.json`
+plays them.
+
+### 2.11c `drivers`
+
+Driven keys (smart-bone style correctives): `{ driver, target, map }`. After the pose is solved
+(IK and aim included), each driver's value is read, mapped through `map` and **added** to the
+target; drivers run in array order, so one may read what an earlier one drove. They run again after
+baked physics (what they added before is taken back first), so a spring-driven bone drives too.
+
+- `driver`: a character channel read from the solved pose — `bones.<id>.<prop>` (the bone's offset
+  from its rest pose: an elbow's angle is its forearm's `rotation`), `controls.<id>` (a numeric
+  value), `parts.<id>.morph.<shape>`, `parts.<id>.opacity`, `deformers.<id>.<channel>`, `ik.<id>.…` —
+  or the weight of one pose of a pose control, `controls.<id>.<pose>` (1 while the control shows that
+  pose, its weight in a blend, else 0).
+- `target`: `bones.<id>.<prop>`, `parts.<id>.morph.<shape>`, `deformers.<id>.<channel>` or
+  `ik.<id>.x|y`. A driven bone is moved after IK.
+- `map`: keys `[input, output]` or `[input, output, ease]`, like a track with the input in place of
+  time: smooth between keys (monotone, no overshoot), held past the first and last key.
+
+```json
+"drivers": [
+  { "driver": "bones.forearmR.rotation", "target": "parts.upperArmR.morph.flex", "map": [[0, 0], [-120, 1]] },
+  { "driver": "controls.look.right", "target": "deformers.earBend.angle", "map": [[0, 0], [1, -16]] },
+  { "driver": "deformers.squash.amount", "target": "deformers.earBend.angle", "map": [[-0.2, -30], [0, 0], [0.2, 10]] }
+]
+```
+
+The editor edits both as JSON sections of the character (Inspector → Section `deformers` /
+`drivers`), lists the deformer channels in "add track", and keeps them valid when bones and parts
+are renamed or deleted.
+
 ### 2.12 Character channels
 
 | Channel | Value |
@@ -530,6 +603,8 @@ Each behavior has a `behaviors.<id>.mix` channel (default 1).
 | `controls.<id>` | see controls |
 | `behaviors.<id>.mix` | 0..1 |
 | `physics.<index>.mix` | 0..1 |
+| `deformers.<id>.mix` | 0..1 (rest: the document's `mix`, default 1) |
+| `deformers.<id>.<channel>` | a deformer's own channels (2.11b): `angle`, `amount`, `taper`, `points.<i>.x` / `.y` — offsets added to the rest value |
 
 ### 2.13 Evaluation order (per frame)
 
@@ -547,8 +622,9 @@ Each behavior has a `behaviors.<id>.mix` channel (default 1).
 6. Rotation limits, forward kinematics. 2.5D rigs: the 3D pose, leg IK in the side plane, reaches of
    3D limbs in 3D, the face clearance, the projection (2.6b).
 7. IK (the legs and the held limbs a 2.5D rig already placed are skipped), `aim` controls.
-8. Baked physics (springs, jiggles).
-9. Parts → render tree.
+7c. Drivers (2.11c), on the solved pose.
+8. Baked physics (springs, jiggles); the drivers run again on the moved bones.
+9. Parts → render tree; parts bent by deformers (2.11b) are deformed, in the deformers' order.
 
 ---
 

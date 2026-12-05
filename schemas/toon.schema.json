@@ -2044,6 +2044,697 @@
         "additionalProperties": false
       }
     },
+    "deformers": {
+      "description": "Deformers bending the drawings of whole parts (lattice, bend, bulge, squash, curve)",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "parts": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Parts whose drawings it deforms (any type, all their SVG shapes); several deformers on one part apply in document order"
+              },
+              "bone": {
+                "type": "string",
+                "description": "The bone the deformer's frame follows: its geometry is given in setup space and moves with this bone"
+              },
+              "mix": {
+                "description": "How much of the deformation is applied (default 1); channel `deformers.<id>.mix`",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "subdivide": {
+                "description": "Longest curve segment (setup units) left unsplit before deforming; smaller follows the deformation more closely (default: from the deformer's size)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "type": {
+                "type": "string",
+                "const": "lattice"
+              },
+              "box": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                ],
+                "items": false,
+                "minItems": 4,
+                "maxItems": 4,
+                "description": "The lattice's rest rectangle [x, y, width, height] in setup space"
+              },
+              "cols": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 8,
+                "description": "Control points across (2–8)"
+              },
+              "rows": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 8,
+                "description": "Control points down (2–8)"
+              },
+              "interpolation": {
+                "description": "bezier (default): one smooth Bernstein patch (free-form deformation); linear: bilinear per cell",
+                "type": "string",
+                "enum": [
+                  "bezier",
+                  "linear"
+                ]
+              },
+              "bind": {
+                "description": "Control point index (row-major: row × cols + col) → a bone it moves with instead of `bone`",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "parts",
+              "bone",
+              "type",
+              "box",
+              "cols",
+              "rows"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "parts": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Parts whose drawings it deforms (any type, all their SVG shapes); several deformers on one part apply in document order"
+              },
+              "bone": {
+                "type": "string",
+                "description": "The bone the deformer's frame follows: its geometry is given in setup space and moves with this bone"
+              },
+              "mix": {
+                "description": "How much of the deformation is applied (default 1); channel `deformers.<id>.mix`",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "subdivide": {
+                "description": "Longest curve segment (setup units) left unsplit before deforming; smaller follows the deformation more closely (default: from the deformer's size)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "type": {
+                "type": "string",
+                "const": "bend"
+              },
+              "from": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "Start of the bend axis (setup space): points before it do not move"
+              },
+              "to": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "End of the bend axis: the art along from→to curls into a circular arc; points past it follow the end rigidly"
+              },
+              "angle": {
+                "description": "Rest bend angle in degrees across the whole axis (default 0; + bends clockwise on screen); channel `deformers.<id>.angle`",
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "parts",
+              "bone",
+              "type",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "parts": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Parts whose drawings it deforms (any type, all their SVG shapes); several deformers on one part apply in document order"
+              },
+              "bone": {
+                "type": "string",
+                "description": "The bone the deformer's frame follows: its geometry is given in setup space and moves with this bone"
+              },
+              "mix": {
+                "description": "How much of the deformation is applied (default 1); channel `deformers.<id>.mix`",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "subdivide": {
+                "description": "Longest curve segment (setup units) left unsplit before deforming; smaller follows the deformation more closely (default: from the deformer's size)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "type": {
+                "type": "string",
+                "const": "bulge"
+              },
+              "center": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "Centre (setup space)"
+              },
+              "radius": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Radius of influence"
+              },
+              "amount": {
+                "description": "Rest amount (default 0): > 0 swells, < 0 pinches; kept in (-0.95, 1.2) where it never folds; channel `deformers.<id>.amount`",
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "parts",
+              "bone",
+              "type",
+              "center",
+              "radius"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "parts": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Parts whose drawings it deforms (any type, all their SVG shapes); several deformers on one part apply in document order"
+              },
+              "bone": {
+                "type": "string",
+                "description": "The bone the deformer's frame follows: its geometry is given in setup space and moves with this bone"
+              },
+              "mix": {
+                "description": "How much of the deformation is applied (default 1); channel `deformers.<id>.mix`",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "subdivide": {
+                "description": "Longest curve segment (setup units) left unsplit before deforming; smaller follows the deformation more closely (default: from the deformer's size)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "type": {
+                "type": "string",
+                "const": "squash"
+              },
+              "from": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "The fixed base of the axis (setup space), e.g. the feet"
+              },
+              "to": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "The top of the axis, e.g. the top of the head"
+              },
+              "amount": {
+                "description": "Rest amount (default 0): the art is stretched ×(1+amount) along the axis and ×1/(1+amount) across (volume kept); < 0 squashes; channel `deformers.<id>.amount`",
+                "type": "number"
+              },
+              "taper": {
+                "description": "Rest taper (default 0): the width grows by this fraction from base to top (< 0 narrows the top); channel `deformers.<id>.taper`",
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "parts",
+              "bone",
+              "type",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "parts": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Parts whose drawings it deforms (any type, all their SVG shapes); several deformers on one part apply in document order"
+              },
+              "bone": {
+                "type": "string",
+                "description": "The bone the deformer's frame follows: its geometry is given in setup space and moves with this bone"
+              },
+              "mix": {
+                "description": "How much of the deformation is applied (default 1); channel `deformers.<id>.mix`",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "subdivide": {
+                "description": "Longest curve segment (setup units) left unsplit before deforming; smaller follows the deformation more closely (default: from the deformer's size)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "type": {
+                "type": "string",
+                "const": "curve"
+              },
+              "points": {
+                "minItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "description": "Rest position (setup space)"
+                    },
+                    "bone": {
+                      "description": "A bone this point moves with (default: the deformer's bone)",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "at"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The spine: a smooth curve through these points; the art follows it as it moves (offsets per point: channels `deformers.<id>.points.<i>.x|y`)"
+              }
+            },
+            "required": [
+              "id",
+              "parts",
+              "bone",
+              "type",
+              "points"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "description": "A deformer bending the drawings of whole parts: a free-form lattice, a bend, a bulge/pinch, a squash/taper or a curve along a spline"
+      }
+    },
+    "drivers": {
+      "description": "Driven keys: a driver channel mapped through a curve onto a target channel (correctives), applied in order",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "driver": {
+            "type": "string",
+            "description": "What drives it: a character channel (bones.<id>.rotation, controls.<id> with a number, parts.<id>.morph.<shape>, deformers.<id>.<channel>) or the weight of a pose of a pose control (controls.<id>.<pose>)"
+          },
+          "target": {
+            "type": "string",
+            "description": "The numeric channel it adds to: bones.<id>.<prop>, parts.<id>.morph.<shape>, deformers.<id>.<channel>, ik.<id>.x|y"
+          },
+          "map": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "description": "[x, y]"
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "description": "[x, y]"
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "linear",
+                            "step",
+                            "easeIn",
+                            "easeOut",
+                            "easeInOut",
+                            "sineIn",
+                            "sineOut",
+                            "sineInOut",
+                            "backIn",
+                            "backOut",
+                            "backInOut",
+                            "elasticOut",
+                            "bounceOut"
+                          ]
+                        },
+                        {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 4,
+                          "maxItems": 4
+                        }
+                      ],
+                      "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "t": {
+                      "type": "number"
+                    },
+                    "v": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "description": "[x, y]"
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        }
+                      ]
+                    },
+                    "ease": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "linear",
+                            "step",
+                            "easeIn",
+                            "easeOut",
+                            "easeInOut",
+                            "sineIn",
+                            "sineOut",
+                            "sineInOut",
+                            "backIn",
+                            "backOut",
+                            "backInOut",
+                            "elasticOut",
+                            "bounceOut"
+                          ]
+                        },
+                        {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 4,
+                          "maxItems": 4
+                        }
+                      ],
+                      "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                    }
+                  },
+                  "required": [
+                    "t",
+                    "v"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
+              "description": "[time, value] | [time, value, ease] | { t, v, ease }"
+            },
+            "description": "The curve from the driver's value to the amount added: keys [input, output] or [input, output, ease] (smooth between keys like a track, held past the ends)"
+          }
+        },
+        "required": [
+          "driver",
+          "target",
+          "map"
+        ],
+        "additionalProperties": false,
+        "description": "A driven key (smart-bone style): the driver's value, mapped through a curve, is added to the target after the pose is solved"
+      }
+    },
     "rig3d": {
       "description": "A 2.5D rig: its bones posed in 3D (rotations about the body's sideways axis, plus `turn` and `spread`) and projected for the current view each frame",
       "type": "object",

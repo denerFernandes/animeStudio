@@ -6,6 +6,29 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- Deformers on characters (`deformers` in `*.toon.json`, FORMAT 2.11b): warps of whole parts'
+  drawings — any part type, every shape of its art (rects, circles, ellipses, lines and polygons are
+  converted to paths; nested transforms followed) — written back as plain SVG path data. Types:
+  `lattice` (a 2–8 × 2–8 free-form deformation grid, Bernstein or bilinear, control points animated
+  as `deformers.<id>.points.<i>.x|y` or bound to bones), `bend` (an axis curled into an arc), `bulge`
+  (swell / pinch), `squash` (volume-keeping stretch with taper) and `curve` (the art carried along a
+  spline through points that follow bones: a one-piece tail). At rest a deformer leaves the drawing
+  untouched byte for byte. Exports: `poseDeformer`, `deformNode`, `deformMarkup`, `deformPathData`,
+  `deformTemplate`, `writeTemplate`, `shapeToPathData`, `subdividePath`, `parseTransform`,
+  `compileDeformers`.
+- Driven keys (`drivers`, FORMAT 2.11c): a driver channel of the solved pose — or the weight of a
+  pose control's pose — mapped through a curve and added to a morph weight, a deformer channel, a
+  bone or an IK target (an elbow's angle swelling the bicep, a head turn bending the ears). They run
+  after IK and again after baked physics. Exports: `applyDrivers`, `compileDrivers`, `driverValue`.
+- The editor edits `deformers` and `drivers` as JSON sections, offers deformer channels in "add
+  track", and keeps them valid when bones and parts are renamed or deleted. `toon describe` lists
+  deformer channels and driven keys.
+- `examples/characters/pom.toon.json` and `examples/scenes/pom-deformers.scene.json`: a critter
+  using every deformer type and driver (a lattice head turn, a whole-body squash, bending ears, a
+  curve tail, popping eyes, a bicep corrective).
+
 ### Changed
 
 - The example character `pip` (`examples/characters`, the hello scene and many tests) is redrawn as

@@ -110,11 +110,36 @@ a `view` pose control for multi-view rigs; a `side` pose control (`right`/`left`
 - Ship at least `idle` (loop). Add `walk` if the character will move.
 - `clear: true` (2.5D rigs): the engine keeps the arms off the head (not for face-contact clips).
 
+## `deformers` — bend whole drawings
+
+When rigid cut-out art has to bend, squash or turn, add a deformer instead of redrawing it or
+splitting it into pieces. It works on any part (all of its shapes, nested groups included) and is
+the identity at rest. Geometry is in setup space and follows `bone`; list the `parts` it bends.
+Several on one part apply in array order: put the small local ones first (an ear's bend, an eye's
+bulge, in their own bone's frame), then the head's lattice, then a whole-body squash.
+
+| Goal | Deformer | Animate |
+|---|---|---|
+| Head turn / face warp without a new drawing | `lattice` over the head and everything on it, `cols: 4, rows: 3`, `bone: head` | a `look` pose control that moves the inner columns' `points.<i>.x` (keep the outer columns still: the outline stays put, the features slide and the far side compresses) |
+| Whole-body squash and stretch | `squash`, `from` = feet, `to` = above the head, `bone: root` | `deformers.<id>.amount` (−0.2 lands, +0.15 stretches; more turns the head into a pancake) |
+| An ear, a stalk, a sleeve bending | `bend` along it, `bone` = its bone | `deformers.<id>.angle` |
+| A tail or tentacle drawn as one piece following bones | `curve` with one point per joint (`bone` each), the last at the tip | the bones (clips, springs) |
+| Eyes popping, a cheek puffing | `bulge` | `deformers.<id>.amount` (0.5–0.9 pops) |
+
+## `drivers` — correctives and driven keys
+
+`{ driver, target, map: [[input, output], …] }`, added to the target after IK. Use them so the
+animator only moves the bone and the fix comes along: an elbow's `bones.<forearm>.rotation` driving
+a bicep `morph` shape, `controls.look.right` (a pose weight) bending the ears, a deformer channel
+driving another. `map` is a curve held past its ends. Prefer one driver per target channel per
+cause; they add up.
+
 ## Channels you can animate
 
 `bones.<id>.rotation | x | y | scaleX | scaleY | squash | rotationMix`, `parts.<id>.variant`,
 `parts.<id>.opacity`, `parts.<id>.morph.<shape>`, `ik.<id>.x | y | mix | bend`, `controls.<id>`,
-`behaviors.<id>.mix`, `physics.<index>.mix`.
+`behaviors.<id>.mix`, `physics.<index>.mix`, `deformers.<id>.mix | angle | amount | taper |
+points.<i>.x | points.<i>.y`.
 
 ## Multiple views on one skeleton
 

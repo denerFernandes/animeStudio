@@ -1,0 +1,908 @@
+{
+  "$schema": "../../schemas/toon.schema.json",
+  "format": "toon",
+  "version": 1,
+  "name": "pom",
+  "meta": {
+    "description": "Original round critter built to show deformers and driven keys: a lattice head turn, a whole-body squash, bending ears, a tail carried along a curve by its bones, popping eyes and a bicep corrective driven by the elbow."
+  },
+  "palette": {
+    "fur": "#7FD6C2",
+    "furShade": "#5DB8A4",
+    "line": "#2F4858",
+    "belly": "#F4F1DE",
+    "cheek": "#F5A3B5",
+    "ink": "#22313F",
+    "white": "#FFFFFF",
+    "stripe": "#4FA393",
+    "nose": "#E86A6A"
+  },
+  "art": {
+    "tail": "<path d=\"M39.7 -15.2L44.4 -14.7L50.7 -13.8L58.5 -12.7L67.3 -11.4L76.6 -10.3L86.1 -9.4L95.5 -8.9L104.3 -9L112.4 -9.7L120.2 -10.8L128 -12.2L135.6 -13.9L143.1 -15.9L150.3 -18.3L157.4 -20.9L164.4 -23.9L171.5 -27.6L178.6 -32L185.4 -36.8L191.9 -41.7L197.8 -46.4L202.9 -50.6L207.1 -54.1L210.2 -56.7L199.8 -71.3L196.1 -69L191.4 -65.7L186 -61.9L180.1 -57.8L173.9 -53.7L167.6 -49.9L161.4 -46.6L155.6 -44.1L149.7 -42.1L143.5 -40.2L137.1 -38.7L130.5 -37.4L123.9 -36.3L117.1 -35.6L110.3 -35.1L103.7 -35L96.7 -35.3L88.8 -36.2L80.3 -37.5L71.7 -39.1L63.4 -40.7L55.8 -42.4L49.3 -43.8L44.3 -44.8Z\" fill=\"palette(fur)\" stroke=\"palette(line)\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M82.1 -9.7L90.1 -9L92.8 -35.9L84.8 -36.5Z\" fill=\"palette(stripe)\"/><path d=\"M124.1 -11.4L131.9 -12.9L127.8 -37.1L119.9 -35.6Z\" fill=\"palette(stripe)\"/><path d=\"M160.8 -22.1L168 -25.5L159.2 -45.9L152 -42.5Z\" fill=\"palette(stripe)\"/><path d=\"M188.7 -39.2L195.1 -44L183.3 -60.3L176.9 -55.5Z\" fill=\"palette(stripe)\"/><circle cx=\"205\" cy=\"-64\" r=\"15\" fill=\"palette(belly)\" stroke=\"palette(line)\" stroke-width=\"5\"/>",
+    "earL": "<path d=\"M-64 -292 C-92 -330 -104 -386 -84 -406 C-62 -402 -44 -352 -30 -300 Z\" fill=\"palette(fur)\" stroke=\"palette(line)\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M-58 -304 C-78 -336 -86 -376 -79 -392 C-66 -382 -54 -346 -43 -310 Z\" fill=\"palette(cheek)\"/>",
+    "earR": "<path d=\"M64 -292 C92 -330 104 -386 84 -406 C62 -402 44 -352 30 -300 Z\" fill=\"palette(fur)\" stroke=\"palette(line)\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M58 -304 C78 -336 86 -376 79 -392 C66 -382 54 -346 43 -310 Z\" fill=\"palette(cheek)\"/>",
+    "body": "<path d=\"M-72 -12 C-88 -62 -74 -152 0 -168 C74 -152 88 -62 72 -12 C52 4 -52 4 -72 -12 Z\" fill=\"palette(fur)\" stroke=\"palette(line)\" stroke-width=\"5\" stroke-linejoin=\"round\"/><ellipse cx=\"0\" cy=\"-72\" rx=\"46\" ry=\"54\" fill=\"palette(belly)\"/><g fill=\"palette(furShade)\" stroke=\"palette(line)\" stroke-width=\"5\"><ellipse cx=\"-38\" cy=\"-4\" rx=\"30\" ry=\"14\"/><ellipse cx=\"38\" cy=\"-4\" rx=\"30\" ry=\"14\"/></g>",
+    "head": "<ellipse cx=\"0\" cy=\"-236\" rx=\"94\" ry=\"82\" fill=\"palette(fur)\" stroke=\"palette(line)\" stroke-width=\"5\"/><g fill=\"palette(cheek)\" opacity=\"0.75\"><circle cx=\"-58\" cy=\"-208\" r=\"13\"/><circle cx=\"58\" cy=\"-208\" r=\"13\"/></g><ellipse cx=\"0\" cy=\"-204\" rx=\"38\" ry=\"26\" fill=\"palette(belly)\"/><ellipse cx=\"0\" cy=\"-221\" rx=\"11\" ry=\"7.5\" fill=\"palette(nose)\"/><path d=\"M-15 -205 Q-7.5 -195 0 -205 Q7.5 -195 15 -205\" fill=\"none\" stroke=\"palette(ink)\" stroke-width=\"3.5\" stroke-linecap=\"round\"/>",
+    "eyes": "<g fill=\"palette(white)\" stroke=\"palette(line)\" stroke-width=\"4\"><ellipse cx=\"-33\" cy=\"-250\" rx=\"15\" ry=\"19\"/><ellipse cx=\"33\" cy=\"-250\" rx=\"15\" ry=\"19\"/></g><g fill=\"palette(ink)\"><circle cx=\"-31\" cy=\"-247\" r=\"8.5\"/><circle cx=\"35\" cy=\"-247\" r=\"8.5\"/></g><g fill=\"palette(white)\"><circle cx=\"-28\" cy=\"-252\" r=\"3\"/><circle cx=\"38\" cy=\"-252\" r=\"3\"/></g><g fill=\"none\" stroke=\"palette(ink)\" stroke-width=\"4\" stroke-linecap=\"round\"><path d=\"M-46 -280 Q-33 -287 -20 -281\"/><path d=\"M20 -281 Q33 -287 46 -280\"/></g>",
+    "forearm": "<g fill=\"palette(fur)\" stroke=\"palette(line)\" stroke-width=\"5\" stroke-linejoin=\"round\"><path d=\"M-4 -11 C14 -12 32 -11 46 -9 L46 9 C32 11 14 12 -4 11 Z\"/><circle cx=\"0\" cy=\"0\" r=\"13\"/><circle cx=\"55\" cy=\"0\" r=\"15\"/></g>"
+  },
+  "skeleton": [
+    {
+      "id": "root"
+    },
+    {
+      "id": "body",
+      "parent": "root",
+      "from": [
+        0,
+        0
+      ],
+      "to": [
+        0,
+        -150
+      ]
+    },
+    {
+      "id": "head",
+      "parent": "body",
+      "from": [
+        0,
+        -150
+      ],
+      "to": [
+        0,
+        -300
+      ]
+    },
+    {
+      "id": "earL",
+      "parent": "head",
+      "from": [
+        -46,
+        -300
+      ],
+      "to": [
+        -86,
+        -402
+      ]
+    },
+    {
+      "id": "earR",
+      "parent": "head",
+      "from": [
+        46,
+        -300
+      ],
+      "to": [
+        86,
+        -402
+      ]
+    },
+    {
+      "id": "upperArmR",
+      "parent": "body",
+      "from": [
+        60,
+        -124
+      ],
+      "to": [
+        102,
+        -94
+      ]
+    },
+    {
+      "id": "forearmR",
+      "parent": "upperArmR",
+      "from": [
+        102,
+        -94
+      ],
+      "to": [
+        140,
+        -66
+      ]
+    },
+    {
+      "id": "upperArmL",
+      "parent": "body",
+      "from": [
+        -60,
+        -124
+      ],
+      "to": [
+        -102,
+        -94
+      ]
+    },
+    {
+      "id": "forearmL",
+      "parent": "upperArmL",
+      "from": [
+        -102,
+        -94
+      ],
+      "to": [
+        -140,
+        -66
+      ]
+    },
+    {
+      "id": "tail1",
+      "parent": "body",
+      "from": [
+        42,
+        -30
+      ],
+      "to": [
+        104,
+        -22
+      ]
+    },
+    {
+      "id": "tail2",
+      "parent": "tail1",
+      "from": [
+        104,
+        -22
+      ],
+      "to": [
+        160,
+        -34
+      ]
+    },
+    {
+      "id": "tail3",
+      "parent": "tail2",
+      "from": [
+        160,
+        -34
+      ],
+      "to": [
+        205,
+        -64
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "id": "tail",
+      "type": "rigid",
+      "bone": "body",
+      "art": "tail"
+    },
+    {
+      "id": "earL",
+      "type": "rigid",
+      "bone": "earL",
+      "art": "earL"
+    },
+    {
+      "id": "earR",
+      "type": "rigid",
+      "bone": "earR",
+      "art": "earR"
+    },
+    {
+      "id": "upperArmL",
+      "type": "morph",
+      "bone": "upperArmL",
+      "space": "bone",
+      "base": "M-2 12 C18 13 38 13 52 11 C58 6 58 -6 52 -11 C38 -13 18 -13 -2 -12 Z",
+      "shapes": {
+        "flex": "M-2 12 C6 44 44 44 52 11 C58 6 58 -6 52 -11 C38 -13 18 -13 -2 -12 Z"
+      },
+      "fill": "palette(fur)",
+      "stroke": "palette(line)",
+      "strokeWidth": 5
+    },
+    {
+      "id": "forearmL",
+      "type": "rigid",
+      "bone": "forearmL",
+      "space": "bone",
+      "art": "forearm"
+    },
+    {
+      "id": "upperArmR",
+      "type": "morph",
+      "bone": "upperArmR",
+      "space": "bone",
+      "base": "M-2 -12 C18 -13 38 -13 52 -11 C58 -6 58 6 52 11 C38 13 18 13 -2 12 Z",
+      "shapes": {
+        "flex": "M-2 -12 C6 -44 44 -44 52 -11 C58 -6 58 6 52 11 C38 13 18 13 -2 12 Z"
+      },
+      "fill": "palette(fur)",
+      "stroke": "palette(line)",
+      "strokeWidth": 5
+    },
+    {
+      "id": "forearmR",
+      "type": "rigid",
+      "bone": "forearmR",
+      "space": "bone",
+      "art": "forearm"
+    },
+    {
+      "id": "body",
+      "type": "rigid",
+      "bone": "body",
+      "art": "body"
+    },
+    {
+      "id": "head",
+      "type": "rigid",
+      "bone": "head",
+      "art": "head"
+    },
+    {
+      "id": "eyes",
+      "type": "rigid",
+      "bone": "head",
+      "art": "eyes"
+    }
+  ],
+  "deformers": [
+    {
+      "id": "earBendL",
+      "type": "bend",
+      "parts": [
+        "earL"
+      ],
+      "bone": "earL",
+      "from": [
+        -46,
+        -300
+      ],
+      "to": [
+        -86,
+        -402
+      ]
+    },
+    {
+      "id": "earBendR",
+      "type": "bend",
+      "parts": [
+        "earR"
+      ],
+      "bone": "earR",
+      "from": [
+        46,
+        -300
+      ],
+      "to": [
+        86,
+        -402
+      ]
+    },
+    {
+      "id": "eyePopL",
+      "type": "bulge",
+      "parts": [
+        "eyes"
+      ],
+      "bone": "head",
+      "center": [
+        -33,
+        -252
+      ],
+      "radius": 32
+    },
+    {
+      "id": "eyePopR",
+      "type": "bulge",
+      "parts": [
+        "eyes"
+      ],
+      "bone": "head",
+      "center": [
+        33,
+        -252
+      ],
+      "radius": 32
+    },
+    {
+      "id": "turn",
+      "type": "lattice",
+      "parts": [
+        "head",
+        "eyes",
+        "earL",
+        "earR"
+      ],
+      "bone": "head",
+      "box": [
+        -112,
+        -420,
+        224,
+        266
+      ],
+      "cols": 4,
+      "rows": 3
+    },
+    {
+      "id": "squash",
+      "type": "squash",
+      "parts": [
+        "tail",
+        "earL",
+        "earR",
+        "upperArmL",
+        "forearmL",
+        "upperArmR",
+        "forearmR",
+        "body",
+        "head",
+        "eyes"
+      ],
+      "bone": "root",
+      "from": [
+        0,
+        0
+      ],
+      "to": [
+        0,
+        -330
+      ]
+    },
+    {
+      "id": "tailCurve",
+      "type": "curve",
+      "parts": [
+        "tail"
+      ],
+      "bone": "body",
+      "points": [
+        {
+          "at": [
+            42,
+            -30
+          ],
+          "bone": "tail1"
+        },
+        {
+          "at": [
+            104,
+            -22
+          ],
+          "bone": "tail2"
+        },
+        {
+          "at": [
+            160,
+            -34
+          ],
+          "bone": "tail3"
+        },
+        {
+          "at": [
+            209,
+            -78
+          ],
+          "bone": "tail3"
+        }
+      ]
+    }
+  ],
+  "controls": {
+    "look": {
+      "type": "pose",
+      "poses": {
+        "right": {
+          "deformers.turn.points.1.x": 12,
+          "deformers.turn.points.2.x": 9,
+          "deformers.turn.points.5.x": 42,
+          "deformers.turn.points.6.x": 34,
+          "deformers.turn.points.9.x": 14,
+          "deformers.turn.points.10.x": 10,
+          "deformers.turn.points.7.x": -6,
+          "deformers.turn.points.4.x": 4
+        },
+        "left": {
+          "deformers.turn.points.1.x": -9,
+          "deformers.turn.points.2.x": -12,
+          "deformers.turn.points.5.x": -34,
+          "deformers.turn.points.6.x": -42,
+          "deformers.turn.points.9.x": -10,
+          "deformers.turn.points.10.x": -14,
+          "deformers.turn.points.4.x": 6,
+          "deformers.turn.points.7.x": -4
+        }
+      }
+    }
+  },
+  "drivers": [
+    {
+      "driver": "bones.forearmR.rotation",
+      "target": "parts.upperArmR.morph.flex",
+      "map": [
+        [
+          0,
+          0
+        ],
+        [
+          -120,
+          1
+        ]
+      ]
+    },
+    {
+      "driver": "bones.forearmL.rotation",
+      "target": "parts.upperArmL.morph.flex",
+      "map": [
+        [
+          0,
+          0
+        ],
+        [
+          120,
+          1
+        ]
+      ]
+    },
+    {
+      "driver": "controls.look.right",
+      "target": "deformers.earBendL.angle",
+      "map": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          -16
+        ]
+      ]
+    },
+    {
+      "driver": "controls.look.right",
+      "target": "deformers.earBendR.angle",
+      "map": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          -20
+        ]
+      ]
+    },
+    {
+      "driver": "controls.look.left",
+      "target": "deformers.earBendL.angle",
+      "map": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          20
+        ]
+      ]
+    },
+    {
+      "driver": "controls.look.left",
+      "target": "deformers.earBendR.angle",
+      "map": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          16
+        ]
+      ]
+    },
+    {
+      "driver": "deformers.squash.amount",
+      "target": "deformers.earBendL.angle",
+      "map": [
+        [
+          -0.2,
+          -30
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0.2,
+          10
+        ]
+      ]
+    },
+    {
+      "driver": "deformers.squash.amount",
+      "target": "deformers.earBendR.angle",
+      "map": [
+        [
+          -0.2,
+          30
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0.2,
+          -10
+        ]
+      ]
+    }
+  ],
+  "clips": {
+    "hop": {
+      "duration": 1.1,
+      "loop": true,
+      "tracks": {
+        "deformers.squash.amount": [
+          [
+            0,
+            0
+          ],
+          [
+            0.2,
+            -0.17
+          ],
+          [
+            0.34,
+            0.16
+          ],
+          [
+            0.56,
+            0.03
+          ],
+          [
+            0.8,
+            0.12
+          ],
+          [
+            0.9,
+            -0.2
+          ],
+          [
+            1.1,
+            0
+          ]
+        ],
+        "bones.root.y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.24,
+            0
+          ],
+          [
+            0.56,
+            -120,
+            "easeOut"
+          ],
+          [
+            0.88,
+            0,
+            "easeIn"
+          ],
+          [
+            1.1,
+            0
+          ]
+        ],
+        "bones.tail1.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.3,
+            4
+          ],
+          [
+            0.6,
+            -6
+          ],
+          [
+            0.92,
+            2
+          ],
+          [
+            1.1,
+            0
+          ]
+        ],
+        "bones.tail2.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.36,
+            6
+          ],
+          [
+            0.66,
+            -9
+          ],
+          [
+            0.98,
+            3
+          ],
+          [
+            1.1,
+            0
+          ]
+        ],
+        "bones.tail3.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.42,
+            8
+          ],
+          [
+            0.72,
+            -12
+          ],
+          [
+            1.04,
+            4
+          ],
+          [
+            1.1,
+            0
+          ]
+        ],
+        "bones.upperArmR.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.34,
+            -20
+          ],
+          [
+            0.56,
+            -35
+          ],
+          [
+            0.9,
+            15
+          ],
+          [
+            1.1,
+            0
+          ]
+        ],
+        "bones.upperArmL.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.34,
+            20
+          ],
+          [
+            0.56,
+            35
+          ],
+          [
+            0.9,
+            -15
+          ],
+          [
+            1.1,
+            0
+          ]
+        ]
+      }
+    },
+    "flex": {
+      "duration": 1.6,
+      "tracks": {
+        "bones.upperArmR.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.4,
+            -28
+          ],
+          [
+            1.2,
+            -28
+          ],
+          [
+            1.6,
+            0
+          ]
+        ],
+        "bones.forearmR.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.45,
+            -125,
+            "backOut"
+          ],
+          [
+            1.2,
+            -118
+          ],
+          [
+            1.6,
+            0
+          ]
+        ],
+        "bones.upperArmL.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.4,
+            28
+          ],
+          [
+            1.2,
+            28
+          ],
+          [
+            1.6,
+            0
+          ]
+        ],
+        "bones.forearmL.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.45,
+            125,
+            "backOut"
+          ],
+          [
+            1.2,
+            118
+          ],
+          [
+            1.6,
+            0
+          ]
+        ]
+      }
+    },
+    "wag": {
+      "duration": 0.9,
+      "loop": true,
+      "tracks": {
+        "bones.tail1.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.225,
+            3
+          ],
+          [
+            0.675,
+            -7
+          ],
+          [
+            0.9,
+            0
+          ]
+        ],
+        "bones.tail2.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.3,
+            4
+          ],
+          [
+            0.75,
+            -11
+          ],
+          [
+            0.9,
+            0
+          ]
+        ],
+        "bones.tail3.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.375,
+            5
+          ],
+          [
+            0.825,
+            -15
+          ],
+          [
+            0.9,
+            0
+          ]
+        ]
+      }
+    },
+    "surprise": {
+      "duration": 1,
+      "tracks": {
+        "deformers.eyePopL.amount": [
+          [
+            0,
+            0
+          ],
+          [
+            0.12,
+            0.9,
+            "backOut"
+          ],
+          [
+            0.6,
+            0.6
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "deformers.eyePopR.amount": [
+          [
+            0,
+            0
+          ],
+          [
+            0.12,
+            0.9,
+            "backOut"
+          ],
+          [
+            0.6,
+            0.6
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "deformers.squash.amount": [
+          [
+            0,
+            0
+          ],
+          [
+            0.12,
+            0.14,
+            "backOut"
+          ],
+          [
+            0.6,
+            0.08
+          ],
+          [
+            1,
+            0
+          ]
+        ]
+      }
+    }
+  }
+}

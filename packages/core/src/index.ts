@@ -11,6 +11,8 @@ export * from "./field";
 export * from "./solid";
 export * from "./physics";
 export * from "./render";
+export * from "./deform";
+export * from "./drivers";
 export * from "./lipsync";
 export * from "./audio";
 export * from "./scene";

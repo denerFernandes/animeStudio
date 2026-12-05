@@ -58,6 +58,9 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
   with precise, actionable errors. See [docs/FORMAT.md](docs/FORMAT.md).
 - **Both cartoon styles**: rigid cut-out parts (flat paper cut-out style) and bending limbs (skinned paths,
   procedural rubber-hose limbs), mixable in one character.
+- **Deformers and driven keys**: warp whole drawings — a free-form lattice (a head turned without a
+  new drawing), bend, bulge/pinch, squash/taper, a curve carrying a one-piece tail along its bones —
+  and correctives driven by bones (an elbow's angle swelling the bicep), as plain SVG paths.
 - **Fluid by default**: smooth monotone splines between keys, eased cross-fades between clips,
   accelerate/decelerate locomotion, smooth look-at transitions, cross-faded morph mouths.
 - **Cartoon timing**: characters on twos (or threes) over a smooth camera, per-actor overrides,

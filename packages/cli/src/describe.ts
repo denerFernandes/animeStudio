@@ -33,5 +33,16 @@ export function describeCharacter(doc: ToonDoc): string {
   lines.push(`- parts.<id>.opacity for parts: ${rig.parts.map((p) => p.id).join(", ")}`);
   for (const k of rig.ik) lines.push(`- ik.${k.id}.(x|y|mix): IK target offset for ${k.bones.map((b) => rig.bones[b].id).join(" → ")}`);
   for (const b of rig.behaviors) lines.push(`- behaviors.${b.id}.mix (${b.type})`);
+  for (const d of rig.deformers) {
+    const own = d.channels.filter((c) => !c.startsWith("points."));
+    const points = (d.channels.length - own.length) / 2;
+    const names = [...own, ...(points ? [`points.<0..${points - 1}>.x|y`] : [])].join("|");
+    lines.push(`- deformers.${d.id}.(${names}): ${d.type} deformer on ${d.parts.map((p) => rig.parts[p].id).join(", ")}`);
+  }
+  if (rig.drivers.length) {
+    lines.push("");
+    lines.push("## Driven keys (added to their targets automatically)");
+    for (const d of rig.drivers) lines.push(`- ${d.target} ← ${d.driver}`);
+  }
   return lines.join("\n");
 }

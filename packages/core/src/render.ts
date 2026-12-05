@@ -3,6 +3,7 @@ import { type CubicPath, hoseOutline, pathPoints, pathToString, withPoints } fro
 import { type EvaluatedPose, currentVariant } from "./pose";
 import { drawSolid } from "./solid";
 import { type PathStyle, type Rig, type RigPart, namespaceIds } from "./rig";
+import { type DeformerFrame, deformNode, poseDeformer } from "./deform";
 
 /** Framework-agnostic render tree, consumed by the React and string renderers. */
 export type RenderNode =
@@ -196,9 +197,17 @@ function hullPath(pts: Vec2[]): string {
 /** Renders a posed character into render nodes (character space). */
 export function renderCharacter(rig: Rig, pose: EvaluatedPose, keyPrefix = "", only?: (partId: string) => boolean): RenderNode[] {
   const out: RenderNode[] = [];
+  // Deformers posed once per call, when a part they bend is drawn.
+  let frames: (DeformerFrame | undefined)[] | undefined;
+  const frame = (k: number) => {
+    frames ??= [];
+    return (frames[k] ??= poseDeformer(rig.deformers[k], rig.bones, pose.world, pose.state.deform?.[k] ?? rig.deformers[k].defaults));
+  };
   for (const part of pose.drawOrder ?? rig.drawOrder) {
     if (only && !only(part.id)) continue;
-    const node = renderPart(rig, pose, part, keyPrefix);
+    let node = renderPart(rig, pose, part, keyPrefix);
+    const ds = rig.partDeformers[part.index];
+    if (node && ds?.length) node = deformNode(node, ds.map(frame), rig);
     if (node) out.push(node);
   }
   return out;

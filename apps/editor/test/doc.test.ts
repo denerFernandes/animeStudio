@@ -9,6 +9,7 @@ import {
   blankToon,
   clipValue,
   deleteBone,
+  deletePart,
   moveKey,
   movePart,
   removeKey,
@@ -112,5 +113,34 @@ describe("editor document operations", () => {
     expect(channels).toContain("bones.head.rotation");
     expect(channels).toContain("parts.mouth.morph.D");
     expect(channels).toContain("controls.emotion");
+  });
+});
+
+describe("editor operations on deformers and drivers", () => {
+  const pom = JSON.parse(readFileSync(join(__dirname, "../../../examples/characters/pom.toon.json"), "utf8")) as ToonDoc;
+
+  it("lists deformer channels", () => {
+    const channels = allChannels(compileRig(pom));
+    expect(channels).toContain("deformers.turn.points.5.x");
+    expect(channels).toContain("deformers.squash.amount");
+    expect(channels).toContain("deformers.earBendL.angle");
+  });
+
+  it("renames a bone in deformers and drivers", () => {
+    const doc = renameBone(pom, "forearmR", "lowerArmR");
+    expect(valid(doc)).toBe(true);
+    expect(doc.drivers?.[0].driver).toBe("bones.lowerArmR.rotation");
+    const tail = renameBone(pom, "tail3", "tailTip");
+    const curve = tail.deformers?.find((d) => d.id === "tailCurve");
+    expect(curve?.type === "curve" && curve.points.map((p) => p.bone)).toEqual(["tail1", "tail2", "tailTip", "tailTip"]);
+  });
+
+  it("deletes bones and parts without leaving dangling references", () => {
+    for (const bone of ["forearmR", "earL", "tail3", "head"]) expect(valid(deleteBone(pom, bone))).toBe(true);
+    const doc = deletePart(pom, "earL");
+    expect(valid(doc)).toBe(true);
+    expect(doc.deformers?.some((d) => d.id === "earBendL")).toBe(false);
+    expect(doc.drivers?.some((d) => d.target.startsWith("deformers.earBendL."))).toBe(false);
+    expect(valid(deletePart(pom, "tail"))).toBe(true);
   });
 });

@@ -22,6 +22,7 @@ import {
 } from "./math";
 import { type ChannelRef, type Rig, type RigPart, type RigTrack, boneLocalMatrix, composeWorld, visemeVariant } from "./rig";
 import { type FaceCarry, type Rig3dFrame, applyRig3d, rig3dDrawOrder } from "./pose3d";
+import { applyDrivers } from "./drivers";
 
 /** Mutable per-frame state of all character channels. */
 export interface PoseState {
@@ -47,6 +48,8 @@ export interface PoseState {
   controls: Record<string, Value | undefined>;
   behaviorMix: Float64Array;
   physicsMix: Float64Array;
+  /** Each deformer's channel slots (`RigDeformer.channels`: mix, then its own). */
+  deform: Float64Array[];
 }
 
 export function createPoseState(rig: Rig): PoseState {
@@ -72,6 +75,7 @@ export function createPoseState(rig: Rig): PoseState {
     controls: {},
     behaviorMix: new Float64Array(rig.behaviors.length).fill(1),
     physicsMix: Float64Array.from(rig.physics.map((p) => p.mix)),
+    deform: rig.deformers.map((d) => Float64Array.from(d.defaults)),
   };
 }
 
@@ -173,6 +177,12 @@ export function applyChannel(state: PoseState, ref: ChannelRef, value: Value | u
     case "physics":
       if (typeof value === "number") state.physicsMix[ref.index] = blendNumber(state.physicsMix[ref.index], value, w, mode, false);
       return;
+    case "deformer": {
+      if (typeof value !== "number") return;
+      const arr = state.deform[ref.index];
+      arr[ref.slot] = blendNumber(arr[ref.slot], value, w, mode, false);
+      return;
+    }
   }
 }
 
@@ -370,7 +380,8 @@ export function isLayeredChannel(ref: ChannelRef): boolean {
     ref.kind === "bone" ||
     ref.kind === "morph" ||
     (ref.kind === "ik" && ref.prop !== "mix") ||
-    (ref.kind === "part" && ref.prop === "opacity")
+    (ref.kind === "part" && ref.prop === "opacity") ||
+    (ref.kind === "deformer" && ref.slot !== 0)
   );
 }
 
@@ -421,6 +432,8 @@ export interface EvaluatedPose {
   drawOrder?: RigPart[];
   /** The 2.5D projection of this frame (posed 3D bones and the view): solids are drawn from it. */
   frame3d?: Rig3dFrame;
+  /** What the rig's drivers added to their targets (taken back when they run again after physics). */
+  driven?: { ref: ChannelRef; delta: number }[];
 }
 
 /**
@@ -634,7 +647,10 @@ export function evaluatePose(
     }
   }
 
-  return { state: s, world, ...(frame3d ? { drawOrder: rig3dDrawOrder(rig, rig.rig3d!, frame3d), frame3d } : {}) };
+  // 7c. Driven keys (correctives) on the solved pose.
+  const out: EvaluatedPose = { state: s, world, ...(frame3d ? { drawOrder: rig3dDrawOrder(rig, rig.rig3d!, frame3d), frame3d } : {}) };
+  if (applyDrivers(rig, out)) computeWorld(rig, s, world);
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -672,6 +688,8 @@ export function applyPhysicsSample(rig: Rig, pose: EvaluatedPose, sample: Physic
       computeWorld(rig, s, world);
     }
   });
+  // Drivers read the bones as physics left them.
+  if (applyDrivers(rig, pose)) computeWorld(rig, s, world);
 }
 
 /** Current variant shown by a switch part. */

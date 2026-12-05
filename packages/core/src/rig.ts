@@ -27,6 +27,8 @@ import {
   wrapAngle,
 } from "./math";
 import { type CubicPath, equalizePaths, parsePath, pathPoints } from "./paths";
+import { type RigDeformer, compileDeformers } from "./deform";
+import { type RigDriver, compileDrivers } from "./drivers";
 
 export class RigError extends Error {
   constructor(
@@ -114,7 +116,8 @@ export type ChannelRef =
   | { kind: "ik"; index: number; prop: "x" | "y" | "mix" | "bend" }
   | { kind: "control"; name: string }
   | { kind: "behavior"; index: number }
-  | { kind: "physics"; index: number };
+  | { kind: "physics"; index: number }
+  | { kind: "deformer"; index: number; slot: number };
 
 export interface RigTrack {
   channel: string;
@@ -185,6 +188,12 @@ export interface Rig {
   controls: Record<string, RigControl>;
   behaviors: RigBehavior[];
   clips: Record<string, RigClip>;
+  /** Deformers bending whole parts' drawings (`deform.ts`), in application order. */
+  deformers: RigDeformer[];
+  /** For each part, the indices of the deformers that bend it (in order). */
+  partDeformers: number[][];
+  /** Driven keys, applied in order after the pose is solved (`drivers.ts`). */
+  drivers: RigDriver[];
   defs: string;
   palette: Record<string, string>;
 }
@@ -254,7 +263,7 @@ const known = (what: string, keys: Iterable<string>) => {
 };
 
 /** Resolves a character channel path (e.g. `bones.arm.rotation`) to a reference. */
-export function resolveChannel(rig: Pick<Rig, "boneIndex" | "partIndex" | "parts" | "ik" | "controls" | "behaviors" | "physics">, channel: string): ChannelRef {
+export function resolveChannel(rig: Pick<Rig, "boneIndex" | "partIndex" | "parts" | "ik" | "controls" | "behaviors" | "physics"> & { deformers?: RigDeformer[] }, channel: string): ChannelRef {
   const seg = channel.split(".");
   const fail = (msg: string): never => {
     throw new RigError(msg, `channel "${channel}"`);
@@ -305,8 +314,23 @@ export function resolveChannel(rig: Pick<Rig, "boneIndex" | "partIndex" | "parts
       }
       return { kind: "physics", index };
     }
+    case "deformers": {
+      const list = rig.deformers ?? [];
+      const index = list.findIndex((d) => d.id === seg[1]);
+      if (index < 0) fail(`unknown deformer "${seg[1]}".` + known("deformers", list.map((d) => d.id)));
+      const slot = list[index].channels.indexOf(seg.slice(2).join("."));
+      if (slot < 0) fail(`expected deformers.${seg[1]}.(${summarizeSlots(list[index].channels)}).`);
+      return { kind: "deformer", index, slot };
+    }
   }
-  return fail(`channel must start with bones., parts., ik., controls., behaviors. or physics.`);
+  return fail(`channel must start with bones., parts., ik., controls., behaviors., physics. or deformers.`);
+}
+
+/** A deformer's channel names, its point channels shortened to a range. */
+function summarizeSlots(slots: string[]): string {
+  const points = slots.filter((c) => c.startsWith("points."));
+  const other = slots.filter((c) => !c.startsWith("points."));
+  return [...other, ...(points.length ? [`points.<0..${points.length / 2 - 1}>.x|y`] : [])].join("|");
 }
 
 // ---------------------------------------------------------------------------
@@ -662,8 +686,16 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
     }
   });
 
+  // Deformers ---------------------------------------------------------------
+  const fail = (msg: string, path: string): never => {
+    throw new RigError(msg, path);
+  };
+  const deformers = compileDeformers(doc, { boneRef, partRef, fail });
+  const partDeformers: number[][] = parts.map(() => []);
+  for (const d of deformers) for (const p of d.parts) if (!partDeformers[p].includes(d.index)) partDeformers[p].push(d.index);
+
   // Controls (pose entries are resolved after the partial rig exists) --------
-  const partial = { boneIndex, partIndex, parts, ik, behaviors, physics, controls: {} as Record<string, RigControl> };
+  const partial = { boneIndex, partIndex, parts, ik, behaviors, physics, deformers, controls: {} as Record<string, RigControl> };
   const controlDefs = Object.entries(doc.controls ?? {}) as [string, ControlDef][];
   for (const [name] of controlDefs) partial.controls[name] = { type: "pose", name, poses: {} };
   for (const [name, def] of controlDefs) {
@@ -726,6 +758,7 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
   }
 
   const colliders = (doc.colliders ?? []).map((c, i) => ({ bone: boneRef(c.bone, `colliders[${i}]`), radius: c.radius }));
+  const drivers = compileDrivers(doc, (ch) => resolveChannel(partial, ch), partial.controls, fail);
 
   const rig3d = doc.rig3d ? compileRig3d({ bones, boneIndex, partIndex, ik }, doc.rig3d as never) : undefined;
   // Morph parts clipped by another morph part (teeth inside the mouth).
@@ -761,6 +794,9 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
     controls: partial.controls,
     behaviors,
     clips,
+    deformers,
+    partDeformers,
+    drivers,
     defs: doc.defs ? prep(doc.defs) : "",
     palette,
   };

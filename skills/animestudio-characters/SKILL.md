@@ -169,6 +169,9 @@ Start from `examples/sprout.toon.json` (a complete small creature) and check it 
 - Controls named `mouth` (viseme), `look` (aim; a head drawn pointing up takes `forward: 90`),
   `emotion` (pose); behaviours `blink` + `breathe`; springs on ears, tails, leaves.
 - Clips: `idle` (loop, same first and last values) at least; `stride` on walks.
+- Art that must bend (a head turn, a squash, a tail in one piece, popping eyes): `deformers`
+  (lattice, bend, bulge, squash, curve); fixes that follow a bone (a bicep as the elbow bends):
+  `drivers`. See the reference and `examples/characters/pom.toon.json`.
 
 ## 6. Importing an SVG drawing
 

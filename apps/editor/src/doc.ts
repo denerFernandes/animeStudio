@@ -133,6 +133,13 @@ export function deleteBone(doc: ToonDoc, id: string): ToonDoc {
   if (out.anchors) for (const a of Object.values(out.anchors)) if (a.bone === id) a.bone = parent;
   const removedBehaviors = new Set((out.behaviors ?? []).filter((b) => "bone" in b && b.bone === id).map((b) => b.id));
   out.behaviors = out.behaviors?.filter((b) => !removedBehaviors.has(b.id));
+  // Deformers follow the parent instead; a lattice point bound to the bone moves with the lattice again.
+  out.deformers = out.deformers?.map((d) => {
+    const next = { ...d, bone: d.bone === id ? parent : d.bone };
+    if (next.type === "lattice" && next.bind) next.bind = Object.fromEntries(Object.entries(next.bind).filter(([, b]) => b !== id));
+    if (next.type === "curve") next.points = next.points.map((q) => (q.bone === id ? { ...q, bone: parent } : q));
+    return next;
+  });
 
   /** Returns the channel to keep (possibly remapped) or null to drop it. */
   const mapChannel = (ch: string): string | null => {
@@ -156,6 +163,10 @@ export function deleteBone(doc: ToonDoc, id: string): ToonDoc {
     if (c.type === "aim") c.targets = c.targets.filter((t) => t.bone !== id);
     if (c.type === "pose") for (const [name, p] of Object.entries(c.poses)) c.poses[name] = remap(p);
   }
+  out.drivers = out.drivers?.flatMap((d) => {
+    const driver = mapChannel(d.driver), target = mapChannel(d.target);
+    return driver && target ? [{ ...d, driver, target }] : [];
+  });
   // Behaviors / controls that lost all their targets are dropped.
   if (out.controls) {
     out.controls = Object.fromEntries(Object.entries(out.controls).filter(([, c]) => c.type !== "aim" || c.targets.length > 0));
@@ -187,6 +198,13 @@ export function renameBone(doc: ToonDoc, from: string, to: string): ToonDoc {
     if (c.type === "aim") c.targets = c.targets.map((t) => ({ ...t, bone: rn(t.bone) }));
     if (c.type === "pose") for (const [name, p] of Object.entries(c.poses)) c.poses[name] = rnKeys(p);
   }
+  out.deformers = out.deformers?.map((d) => {
+    const next = { ...d, bone: rn(d.bone) };
+    if (next.type === "lattice" && next.bind) next.bind = Object.fromEntries(Object.entries(next.bind).map(([k, b]) => [k, rn(b)]));
+    if (next.type === "curve") next.points = next.points.map((q) => (q.bone ? { ...q, bone: rn(q.bone) } : q));
+    return next;
+  });
+  out.drivers = out.drivers?.map((d) => ({ ...d, driver: rnChannel(d.driver), target: rnChannel(d.target) }));
   return out;
 }
 
@@ -214,9 +232,19 @@ export function movePart(doc: ToonDoc, id: string, delta: number): ToonDoc {
 export function deletePart(doc: ToonDoc, id: string): ToonDoc {
   const out = clone(doc);
   out.parts = out.parts.filter((p) => p.id !== id);
+  // Deformers stop bending it; one left with no parts is removed with its channels.
+  const gone = new Set((out.deformers ?? []).filter((d) => d.parts.length === 1 && d.parts[0] === id).map((d) => d.id));
+  out.deformers = out.deformers?.filter((d) => !gone.has(d.id)).map((d) => ({ ...d, parts: d.parts.filter((p) => p !== id) }));
+  if (out.deformers?.length === 0) delete out.deformers;
+  const dropped = (ch: string) => ch.startsWith(`parts.${id}.`) || (ch.startsWith("deformers.") && gone.has(ch.split(".")[1]));
   for (const clip of Object.values(out.clips ?? {})) {
-    for (const ch of Object.keys(clip.tracks)) if (ch.startsWith(`parts.${id}.`)) delete clip.tracks[ch];
+    for (const ch of Object.keys(clip.tracks)) if (dropped(ch)) delete clip.tracks[ch];
   }
+  for (const c of Object.values(out.controls ?? {})) {
+    if (c.type === "pose") for (const p of Object.values(c.poses)) for (const ch of Object.keys(p)) if (dropped(ch)) delete p[ch];
+  }
+  out.drivers = out.drivers?.filter((d) => !dropped(d.driver) && !dropped(d.target));
+  if (out.drivers?.length === 0) delete out.drivers;
   return out;
 }
 
@@ -355,6 +383,7 @@ export function allChannels(rig: Rig): string[] {
   for (const k of rig.ik) out.push(`ik.${k.id}.x`, `ik.${k.id}.y`, `ik.${k.id}.mix`);
   for (const c of Object.values(rig.controls)) out.push(`controls.${c.name}`);
   for (const b of rig.behaviors) out.push(`behaviors.${b.id}.mix`);
+  for (const d of rig.deformers) for (const c of d.channels) out.push(`deformers.${d.id}.${c}`);
   return out;
 }
 
@@ -376,7 +405,7 @@ function cleanUndefined<T extends object>(o: T): T {
 
 function pruneEmpty(doc: ToonDoc): ToonDoc {
   const out = { ...doc } as Record<string, unknown>;
-  for (const k of ["ik", "physics", "colliders", "behaviors"]) {
+  for (const k of ["ik", "physics", "colliders", "behaviors", "deformers", "drivers"]) {
     if (Array.isArray(out[k]) && (out[k] as unknown[]).length === 0) delete out[k];
   }
   return out as ToonDoc;

@@ -47,7 +47,7 @@ Zod schemas are exported for every document part, each with a matching inferred 
 | Area | Schemas |
 |---|---|
 | Documents | `ToonSchema` (`ToonDoc`), `SceneSchema` (`SceneDoc`), `SequenceSchema` (`SequenceDoc`), `LipsyncSchema` (`LipsyncDoc`), `MouthCueSchema` (`MouthCue`) |
-| Character | `BoneSchema`, `PartSchema` (`RigidPartSchema`, `SwitchPartSchema`, `SkinnedPartSchema`, `HosePartSchema`, `MorphPartSchema`), `AnchorSchema`, `IkSchema`, `PhysicsSchema` (`SpringPhysicsSchema`, `JigglePhysicsSchema`), `ColliderSchema`, `ControlSchema` (`VisemeControlSchema`, `AimControlSchema`, `PoseControlSchema`), `BehaviorSchema`, `ClipSchema` |
+| Character | `BoneSchema`, `PartSchema` (`RigidPartSchema`, `SwitchPartSchema`, `SkinnedPartSchema`, `HosePartSchema`, `MorphPartSchema`), `AnchorSchema`, `IkSchema`, `PhysicsSchema` (`SpringPhysicsSchema`, `JigglePhysicsSchema`), `ColliderSchema`, `ControlSchema` (`VisemeControlSchema`, `AimControlSchema`, `PoseControlSchema`), `BehaviorSchema`, `ClipSchema`, `DeformerSchema` (`DeformerDef`: `LatticeDeformerSchema`, `BendDeformerSchema`, `BulgeDeformerSchema`, `SquashDeformerSchema`, `CurveDeformerSchema`), `DriverSchema` (`DriverDef`) |
 | Scene | `ActorSchema`, `PropSchema`, `CordSchema` (a prop's cord or string), `BodySchema`, `LayerSchema`, `ActionSchema`, `LightingSchema`, `LightSchema`, `SurfaceSchema` (`SurfaceDef`), `HangSchema` (`HangDef`: a `grab`'s `hang`) |
 | Sequence | `ShotTransitionSchema` (`ShotTransitionDef`) |
 | Values | `ValueSchema` (`Value`), `Vec2Schema`, `KeyframeSchema` (`Keyframe`), `TracksSchema` (`Tracks`), `EaseSchema` |
@@ -59,7 +59,7 @@ Zod schemas are exported for every document part, each with a matching inferred 
 | Function | Description |
 |---|---|
 | `compileRig(doc: ToonDoc, options?: { palette?, idPrefix? }): Rig` | Compiles a character: bones (setup matrices), parts (art resolved, palette applied, SVG ids prefixed), IK, physics, colliders, controls, behaviors, clips (tracks resolved). Throws `RigError` with a JSON path |
-| `resolveChannel(rig, channel: string): ChannelRef` | Parses a character channel (`bones.arm.rotation`, `parts.mouth.morph.A`, `ik.foot.x`, `controls.emotion`, …); errors list valid ids |
+| `resolveChannel(rig, channel: string): ChannelRef` | Parses a character channel (`bones.arm.rotation`, `parts.mouth.morph.A`, `ik.foot.x`, `controls.emotion`, `deformers.face.points.5.x`, …); errors list valid ids |
 | `resolvePalette(markup, palette)` | Replaces `palette(name)` tokens |
 | `namespaceIds(markup, prefix)` | Prefixes `id`s and rewrites `url(#…)` / `href="#…"` |
 | `boneLocalMatrix(bone, dx?, dy?, drot?, msx?, msy?, squash?)` | Local matrix of a bone with offsets (squash stretches along the bone) |
@@ -67,14 +67,41 @@ Zod schemas are exported for every document part, each with a matching inferred 
 | `visemeVariant(control, part, viseme)` | Variant / shape for a viseme, following the fallback chain (its fallbacks, then theirs, breadth first) until a drawn one is found; `undefined` only when nothing in the chain is drawn |
 
 Types: `Rig`, `RigBone`, `RigPart`, `RigClip`, `RigIk`, `RigPhysics`, `RigControl`, `RigBehavior`,
-`RigTrack`, `ChannelRef`, `BoneProp`, `PathStyle`, `CompileRigOptions`, `RigError`.
+`RigTrack`, `ChannelRef`, `BoneProp`, `PathStyle`, `CompileRigOptions`, `RigError`. `Rig.deformers`
+(`RigDeformer[]`), `Rig.partDeformers` (per part, the deformers bending it, in order) and
+`Rig.drivers` (`RigDriver[]`) hold the compiled deformers and driven keys; a `ChannelRef` of kind
+`deformer` is `{ index, slot }` (`slot` into `RigDeformer.channels`).
+
+### Deformers — `deform.ts`
+
+Warps of whole parts' drawings (FORMAT 2.11b). `renderCharacter` applies them; these are the pieces.
+
+| Function | Description |
+|---|---|
+| `compileDeformers(doc, { boneRef, partRef, fail })` | Compiles `doc.deformers` (done by `compileRig`): `RigDeformer` with `parts`, `bone`, `channels` (slot names: `mix`, then `angle` / `amount` / `taper` / `points.<i>.x|y`), `defaults` and `subdivide` (the longest segment left unsplit) |
+| `poseDeformer(deformer, bones, world, values): DeformerFrame` | A deformer posed for a frame (`values`: `PoseState.deform[index]`): `map(p)` maps a character-space point, `identity` is true when nothing moves (then drawings are left untouched) |
+| `deformNode(node, frames, owner, outer?)` | Deforms a part's render node by posed deformers in order: a `markup` node keeps its transform (its drawing deformed in its own space), `path` nodes and `group` children are deformed in character space. `owner` (the rig) keys a bounded template cache |
+| `deformMarkup(markup, map, maxLen?)` | Deforms any SVG drawing: every `path`, `rect`, `circle`, `ellipse`, `line`, `polyline` and `polygon` becomes a `path` whose points (absolute cubic Béziers, segments longer than `maxLen` split first) are mapped by `map`; nested `transform`s are followed; patterns, markers, symbols, text, images and bounding-box clip paths are left as they are |
+| `deformTemplate(markup, maxLen)`, `writeTemplate(template, map)`, `DeformTemplate` | The two halves of `deformMarkup`: the drawing split once into fixed text and shapes, then written with mapped points |
+| `deformPathData(d, map, maxLen?)` | The same for path data |
+| `shapeToPathData(tag, attr)` | Path data of a shape element (`undefined` for percentages, `auto` or an empty shape) |
+| `subdividePath(path, maxLen)` | Splits cubic segments longer than `maxLen` (de Casteljau halving) |
+| `parseTransform(s)` | An SVG `transform` attribute as a matrix |
+
+### Driven keys — `drivers.ts`
+
+| Function | Description |
+|---|---|
+| `compileDrivers(doc, resolve, controls, fail)` | Compiles `doc.drivers` (done by `compileRig`): `RigDriver` with the driver `source` (`DriverSource`: a channel, or the weight of a pose control's pose), the target `ref` and the `map` curve |
+| `applyDrivers(rig, pose): boolean` | Adds every driver's mapped value to its target, in order; run at the end of `evaluatePose` and again by `applyPhysicsSample`. Idempotent: what the last call added (`EvaluatedPose.driven`) is taken back first. Returns whether a bone changed (recompute the world) |
+| `driverValue(state, source)` | A driver's current input value |
 
 ### Pose evaluation — `pose.ts`
 
 | Function | Description |
 |---|---|
-| `evaluatePose(rig, input: CharacterInput, resolveAim?): EvaluatedPose` | Pipeline steps 1–7: clips (mixer), direct tracks, pose / viseme controls, behaviors, limits + FK, the 2.5D pose and projection, IK, aim. `input`: `time`, `clips`, `tracks`, `seed`, `aim` overrides, `ikOffset` (extra IK target offsets, e.g. feet on slopes — a 2.5D rig's legs take its height in the side plane), `variants` (switch part variants set over clips and controls: the scene passes a holding hand's `grip`). A clip's control value that cannot be blended (a name) switches at half the clip's weight. On a 2.5D rig a two-bone chain of 3D bones (not a leg) held by `ikTarget` is solved in 3D by `applyRig3d`, and the arms are kept clear of the head in the picture when posed directly or by a clip marked `clear` (`RigClip.clear`); arms a playing clip without `clear` moves are exempt by that clip's weight. `input.face` (`FaceCarry`: the frame before's `Rig3dFrame.face` and the time since) carries the picture-space clearance's way and turn from frame to frame (a scene passes it from the actor's bake) |
-| `applyPhysicsSample(rig, pose, sample)` | Step 8: applies a baked physics sample in place |
+| `evaluatePose(rig, input: CharacterInput, resolveAim?): EvaluatedPose` | Pipeline steps 1–7: clips (mixer), direct tracks, pose / viseme controls, behaviors, limits + FK, the 2.5D pose and projection, IK, aim, then the driven keys (`applyDrivers`; `PoseState.deform` holds each deformer's channel slots). `input`: `time`, `clips`, `tracks`, `seed`, `aim` overrides, `ikOffset` (extra IK target offsets, e.g. feet on slopes — a 2.5D rig's legs take its height in the side plane), `variants` (switch part variants set over clips and controls: the scene passes a holding hand's `grip`). A clip's control value that cannot be blended (a name) switches at half the clip's weight. On a 2.5D rig a two-bone chain of 3D bones (not a leg) held by `ikTarget` is solved in 3D by `applyRig3d`, and the arms are kept clear of the head in the picture when posed directly or by a clip marked `clear` (`RigClip.clear`); arms a playing clip without `clear` moves are exempt by that clip's weight. `input.face` (`FaceCarry`: the frame before's `Rig3dFrame.face` and the time since) carries the picture-space clearance's way and turn from frame to frame (a scene passes it from the actor's bake) |
+| `applyPhysicsSample(rig, pose, sample)` | Step 8: applies a baked physics sample in place, then runs the drivers again on the moved bones |
 | `computeWorld(rig, state, out?)` | Forward kinematics (squash is local: children are not distorted) |
 | `createPoseState(rig)` | Empty channel state |
 | `applyChannel(state, ref, value, weight, mode)` | Writes a channel value (`override` / `additive` blending) |
@@ -297,7 +324,7 @@ Types: `Diagnostic`, `DiagnosticKind`, `DiagnoseOptions`, `DebugOverlayOptions`,
 
 | Function | Description |
 |---|---|
-| `renderCharacter(rig, pose, keyPrefix?): RenderNode[]` | Parts in draw order → render nodes (character space) |
+| `renderCharacter(rig, pose, keyPrefix?): RenderNode[]` | Parts in draw order → render nodes (character space); parts bent by deformers are deformed (`deformNode`), untouched while their deformers are at rest |
 | `frameToSVG(frame: RenderFrame): string` | Standalone SVG document |
 | `RenderNode.svgFilter`, `RenderFrame.defs` | `svgFilter` (group and markup nodes): an SVG filter reference (`url(#id)`, defined in the frame's `defs`) set as the element's own `filter` attribute, so it works in the node's transformed space (line boil) — distinct from `filter`, the screen-space CSS blur on a wrapper; honoured by `frameToSVG`, `<ToonFrame>` and `prefixFrame`. `defs` is the scene's static defs plus, with `animation.boil`, that frame's boil filters |
 | `nodeToString(node)` | One node as SVG markup |
