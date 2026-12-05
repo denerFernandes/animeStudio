@@ -1,0 +1,661 @@
+/**
+ * The 2.5D model of a character: the volumes of the head, face, hair, torso, clothes and accessories built from a look and its anatomy, and the keep-out volumes hands stay out of.
+ */
+import { type Sdf, type V3, above, blend, box, bumpy, capsule, ellipsoid, grow, intersect, normal, smoothstep, sphere, surfaceZ, taper, union } from "../volume";
+import { type CartoonLook, type CartoonStyle } from "./look";
+import { type Build, type CartoonAnatomy, cartoonAnatomy, m_ry, natural, styleOf } from "./anatomy";
+
+// ------------------------------------------------------------------ the model
+
+export interface Model {
+  b: Build;
+  /** Key heights. */
+  y: { hip: number; waist: number; shoulder: number; torsoTop: number; neckTop: number; head: number; eye: number; brow: number; nose: number; mouth: number; ear: number; top: number };
+  head: Sdf;
+  /** The ellipsoids the head (cranium and face) is blended from: [centre, radii] — its occluder. */
+  headParts: [V3, V3][];
+  /** The nose's ellipsoids (on the face; part of `head`). */
+  noseParts: [V3, V3][];
+  ears: Sdf;
+  hair: Sdf;
+  /** The hair as styled, before a hat, a veil or something behind an ear: its bulk round the head. */
+  bulk: Sdf;
+  hairColor: (p: V3) => string;
+  /** A ponytail on its own spring bone: the volume, where it is tied and where it ends. */
+  tail?: { sdf: Sdf; color: (p: V3) => string; pivot: V3; end: V3 };
+  /** A smoother volume the hair is shaded by (anime locks). */
+  hairNormals?: Sdf;
+  /** How far below the head's middle the hair goes (head radii; drawn on a taller grid). */
+  hairDown: number;
+  /** Big hair that bounces (perm, afro, puffs, long hair). */
+  bouncy: boolean;
+  /** A veil hangs from the head (drawn on a taller grid). */
+  veil?: boolean;
+  /** The nose volume (part of `head`), to outline it where it stands out. */
+  nose?: Sdf;
+  headColor: (p: V3) => string;
+  /** Something in the shirt pocket (part of the torso). */
+  torsoItem?: Sdf;
+  neck: Sdf;
+  neckR: number;
+  torso: Sdf;
+  torsoColor: (p: V3) => string;
+  skirt?: Sdf;
+  skirtColor?: (p: V3) => string;
+  eye: { x: number; rx: number; ry: number };
+  mouthW: number;
+  /** How squarely a mouth corner must face the camera to be drawn. */
+  mouthMargin: number;
+  /** Pupil radius (head radii). */
+  pupil: number;
+  /** Room between the mouth and the bottom of the chin (an open mouth stays inside the face). */
+  chinRoom: number;
+  /** Cel shadows drawn on the volumes (false: flat colours). */
+  shade: boolean;
+  /** Radius of the shoulder caps (the torso's capsule across the shoulders). */
+  sh: number;
+  /** The hips' half width as drawn (the torso's bottom). */
+  hipHalf: number;
+  /** The chest's half width, a fraction of the shoulders'. */
+  chest: number;
+  /** The belly ellipsoid's centre and half height, fractions of the torso below the hips' top. */
+  belly: [number, number];
+  /** The hips ellipsoid's centre forward and half depth, fractions of the body's half depth, and its half height, of the torso's. */
+  hipsZ: [number, number, number];
+  /** The style it is drawn in. */
+  style: Required<CartoonStyle>;
+}
+
+/** Half width of the part of a face that looks at the camera at a height (a mouth must fit in it). */
+export function frontHalf(head: Sdf, y: number, u: number) {
+  let x = 0;
+  for (; x < u * 1.2; x += u * 0.02) {
+    const z = surfaceZ(head, x, y);
+    if (z === undefined || normal(head, [x, y, z])[2] < 0.6) break;
+  }
+  return x;
+}
+
+/** The lowest point of the chin under the middle of the mouth. */
+function chinBottom(head: Sdf, from: number, u: number) {
+  let y = from;
+  while (y < from + u * 1.5 && surfaceZ(head, 0, y + u * 0.02) !== undefined) y += u * 0.02;
+  return y;
+}
+
+/**
+ * `mirror`: the body's own left and right swapped for the asymmetric details (a breast pocket, a
+ * side part, something behind an ear) — drawn for a character facing left (the rig is mirrored, so
+ * the details land back on the same side of the body).
+ */
+export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = cartoonAnatomy(look), style: Required<CartoonStyle> = styleOf(undefined)): Model {
+  const shade = style.shade;
+  const M = mirror ? -1 : 1;
+  const A = a.body, F = a.face;
+  const b: Build = { L: A.hip, T: A.torso, n: A.neck, u: A.head, S: A.shoulders, W: A.waist, H: A.hips, D: A.depth, arm: a.limbs.arm, leg: a.limbs.leg, hand: a.limbs.hand, shoe: a.limbs.shoe, eye: F.eye[1] / 0.235 };
+  const heavy = look.heavy ?? 0;
+  const u = b.u;
+  const L = b.L, T = b.T;
+  const W = b.W * (look.female ? 0.86 : 1) + heavy * b.W * 0.35;
+  const H = b.H * (look.female ? 1.04 : 1) + heavy * b.H * 0.2;
+  const hip = -L, waist = -L - T * 0.1, torsoTop = -L - T, shoulder = torsoTop + T * 0.1;
+  const neckTop = torsoTop - b.n;
+  const hy = neckTop - u * 0.92;
+  const eye = { x: u * F.eyeX, rx: u * F.eye[0], ry: u * F.eye[1] };
+  const ey = hy + u * F.eyeY;
+  const y = {
+    hip, waist, shoulder, torsoTop, neckTop, head: hy, eye: ey, brow: ey - eye.ry - u * F.brow,
+    nose: hy + u * F.noseY, mouth: hy + u * F.mouthY, ear: hy + u * F.earY, top: hy - u * 1.14,
+  };
+
+  // Head: a cranium and a face (jaw), blended, and a nose (its ellipsoids kept: the head's occluder).
+  const headParts: [V3, V3][] = [];
+  const hell = (c: V3, rad: V3) => (headParts.push([c, rad]), ellipsoid(c, rad));
+  const cranium = hell([0, hy - u * 0.12, -u * 0.08], [u, u * 1.02, u]);
+  const jaw = look.jaw ?? "round";
+  const face =
+    // Anime: cheeks full at the eyes, the jaw narrowing in straight lines to a small pointed chin.
+    style.eyes === "anime" && jaw !== "square" && jaw !== "chubby"
+      ? blend(u * 0.12, hell([0, hy + u * 0.28, u * 0.1], [u * 0.8, u * 0.6, u * 0.78]), hell([0, hy + u * 0.66, u * 0.22], [u * 0.5, u * 0.34, u * 0.5]), hell([0, hy + u * 0.99, u * 0.32], [u * 0.13, u * 0.15, u * 0.22]))
+      : jaw === "square" ? blend(u * 0.18, hell([0, hy + u * 0.42, u * 0.1], [u * 0.86, u * 0.7, u * 0.8]), hell([-u * 0.46, hy + u * 0.74, u * 0.02], [u * 0.36, u * 0.32, u * 0.5]), hell([u * 0.46, hy + u * 0.74, u * 0.02], [u * 0.36, u * 0.32, u * 0.5]), hell([0, hy + u * 0.92, u * 0.32], [u * 0.36, u * 0.24, u * 0.36]))
+      : jaw === "pointy" ? blend(u * 0.2, hell([0, hy + u * 0.42, u * 0.1], [u * 0.74, u * 0.7, u * 0.76]), hell([0, hy + u * 0.9, u * 0.3], [u * 0.24, u * 0.24, u * 0.3]))
+        : jaw === "chubby" ? hell([0, hy + u * 0.42, u * 0.1], [u * 0.94, u * 0.72, u * 0.86])
+          : hell([0, hy + u * 0.42, u * 0.1], [u * 0.8, u * 0.72, u * 0.8]);
+  const skullFace = blend(u * 0.3, cranium, face);
+  // A nose with volume (it catches the light and casts a shadow), on the face.
+  const zn = surfaceZ(skullFace, 0, y.nose) ?? u * 0.8;
+  const noseKind = look.nose ?? "button";
+  // (A long nose has a bridge up from its tip.)
+  const ns: V3 = [u * F.nose[0], u * F.nose[1], u * F.nose[2]];
+  // (Its ellipsoids kept too, `noseParts`: the head's occluder and keep-outs reach the tip of the nose —
+  // an arm ahead of the face in profile clears the nose, and one behind the head stays behind it.)
+  const noseParts: [V3, V3][] = [];
+  const nell = (c: V3, rad: V3) => (noseParts.push([c, rad]), ellipsoid(c, rad));
+  const tip = nell([0, y.nose, zn + u * F.noseOut], ns);
+  const nose = noseKind === "long" ? blend(u * 0.06, nell([0, y.nose - u * 0.16, zn], [ns[0] * 0.78, u * 0.26, ns[2]]), tip) : tip;
+  const head = blend(u * 0.05, skullFace, nose);
+  const ears = union(ellipsoid([-u * 0.98, y.ear, -u * 0.06], [u * 0.17, u * 0.3, u * 0.23]), ellipsoid([u * 0.98, y.ear, -u * 0.06], [u * 0.17, u * 0.3, u * 0.23]));
+
+  // Hair.
+  const skull = skullFace;
+  const shell = (g: number) => grow(skull, g);
+  /** Hairline: `front` at the middle of the forehead, lower by `temple` at the sides, `back` at the nape. */
+  const line = (front: number, temple: number, back: number) => (x: number, z: number) => {
+    const f = front + temple * Math.min(1, (x / u) ** 2);
+    const s = smoothstep(u * 0.35, -u * 0.45, z);
+    return f * (1 - s) + back * s;
+  };
+  const accent = (inside: Sdf) => (p: V3) => (inside(p[0], p[1], p[2]) < 0 ? "accent" : "hair");
+  let hair: Sdf;
+  let hairNormals: Sdf | undefined;
+  let hairColor: (p: V3) => string = () => "hair";
+  let tail: Model["tail"];
+  switch (look.hair) {
+    case "bowl": {
+      // A bowl cut: a round cap cut straight at the brows, a little lower at the back.
+      const cap = blend(u * 0.2, shell(u * 0.12), ellipsoid([0, hy - u * 0.5, -u * 0.05], [u * 1.16, u * 0.78, u * 1.14]));
+      hair = above(cap, (x, z) => y.brow - u * 0.1 + u * 0.85 * smoothstep(u * 0.45, -u * 0.5, z));
+      break;
+    }
+    case "sidePart": {
+      const quiff = ellipsoid([-M * u * 0.22, hy - u * 0.92, u * 0.22], [u * 0.8, u * 0.34, u * 0.74]);
+      hair = above(blend(u * 0.15, shell(u * 0.1), quiff), line(hy - u * 0.56, u * 0.4, hy + u * 0.45));
+      break;
+    }
+    case "afro":
+      hair = above(union(shell(u * 0.06), bumpy(sphere([0, hy - u * 0.4, -u * 0.15], u * 1.42), u * 0.05, u * 0.34)), line(hy - u * 0.52, u * 0.55, hy + u * 0.55));
+      break;
+    case "puffs": {
+      const puff = (s: number) => bumpy(sphere([s * u * 0.82, hy - u * 0.92, -u * 0.12], u * 0.5), u * 0.04, u * 0.25);
+      const ties = union(ellipsoid([-u * 0.6, hy - u * 0.62, -u * 0.05], [u * 0.2, u * 0.12, u * 0.22]), ellipsoid([u * 0.6, hy - u * 0.62, -u * 0.05], [u * 0.2, u * 0.12, u * 0.22]));
+      hair = union(above(shell(u * 0.07), line(hy - u * 0.56, u * 0.4, hy + u * 0.42)), puff(-1), puff(1), ties);
+      hairColor = accent(ties);
+      break;
+    }
+    case "ponytail": {
+      const fringe = above(intersect(ellipsoid([u * 0.1, hy - u * 0.62, u * 0.5], [u * 0.88, u * 0.4, u * 0.56]), shell(u * 0.14)), () => y.brow + u * 0.04);
+      const fall = blend(u * 0.2, capsule([0, hy - u * 0.62, -u * 1.02], [0, hy + u * 0.2, -u * 1.5], u * 0.3, u * 0.24), capsule([0, hy + u * 0.2, -u * 1.5], [0, hy + u * 1.35, -u * 1.38], u * 0.24, u * 0.08));
+      const tie = ellipsoid([0, hy - u * 0.62, -u * 1.0], [u * 0.3, u * 0.18, u * 0.3]);
+      hair = union(above(shell(u * 0.08), line(hy - u * 0.56, u * 0.42, hy + u * 0.45)), fringe);
+      tail = { sdf: union(fall, tie), color: accent(tie), pivot: [0, hy - u * 0.62, -u * 1.0], end: [0, hy + u * 1.35, -u * 1.38] };
+      break;
+    }
+    case "long": {
+      const fall = intersect(taper(hy - u * 0.4, hy + u * 2.1, [u * 1.1, u * 1.05], [u * 1.04, u * 0.6], -u * 0.32), (x, yy, z) => z - u * 0.3);
+      const fringe = above(intersect(ellipsoid([0, hy - u * 0.62, u * 0.5], [u * 0.9, u * 0.4, u * 0.56]), shell(u * 0.14)), () => y.brow + u * 0.02);
+      hair = union(above(shell(u * 0.1), line(hy - u * 0.56, u * 0.4, hy + u * 0.6)), fall, fringe);
+      break;
+    }
+    case "perm":
+      hair = above(bumpy(ellipsoid([0, hy - u * 0.22, -u * 0.12], [u * 1.48, u * 1.36, u * 1.36]), u * 0.07, u * 0.3), line(hy - u * 0.55, u * 1.15, hy + u * 1.0));
+      break;
+    case "mullet": {
+      const back = ellipsoid([0, hy + u * 0.7, -u * 0.72], [u * 0.78, u * 1.0, u * 0.42]);
+      hair = union(above(shell(u * 0.11), line(hy - u * 0.6, u * 0.4, hy + u * 0.5)), back);
+      break;
+    }
+    case "buzz":
+      hair = above(shell(u * 0.045), line(hy - u * 0.62, u * 0.32, hy + u * 0.5));
+      if (look.hairLine) hairColor = (p) => (M * p[0] < -u * 0.5 && Math.abs(p[1] - (hy - u * 0.42 + (p[2] / u) * u * 0.12)) < u * 0.035 ? "skin" : "hair");
+      break;
+    case "receding": {
+      // Receding at the temples (an M-shaped hairline), a little tuft left in front.
+      const tuft = ellipsoid([u * 0.05, hy - u * 0.82, u * 0.55], [u * 0.22, u * 0.14, u * 0.2]);
+      hair = union(above(shell(u * 0.07), (x, z) => {
+        const f = hy - u * 0.5 - u * 0.32 * Math.min(1, (x / (u * 0.55)) ** 2) * smoothstep(-u * 0.1, u * 0.5, z);
+        const s = smoothstep(u * 0.2, -u * 0.5, z);
+        return f * (1 - s) + (hy + u * 0.45) * s;
+      }), intersect(tuft, shell(u * 0.12)));
+      break;
+    }
+    case "slick":
+      // Combed straight back with gel: smooth, a little volume on top.
+      hair = above(blend(u * 0.2, shell(u * 0.08), intersect(ellipsoid([0, hy - u * 0.72, -u * 0.12], [u * 1.04, u * 0.5, u * 1.08]), shell(u * 0.2))), line(hy - u * 0.62, u * 0.32, hy + u * 0.45));
+      break;
+    case "bob": {
+      // A bob: straight to the jaw, a straight fringe.
+      const fall = intersect(taper(hy - u * 0.4, hy + u * 0.92, [u * 1.12, u * 1.08], [u * 1.06, u * 0.86], -u * 0.2), (x, yy, z) => z - u * 0.32);
+      const fringe = above(intersect(ellipsoid([0, hy - u * 0.62, u * 0.5], [u * 0.92, u * 0.42, u * 0.58]), shell(u * 0.15)), () => y.brow + u * 0.03);
+      hair = union(above(blend(u * 0.2, shell(u * 0.12), ellipsoid([0, hy - u * 0.62, -u * 0.05], [u * 1.2, u * 0.7, u * 1.18])), line(hy - u * 0.56, u * 0.4, hy + u * 0.8)), fall, fringe);
+      break;
+    }
+    case "curtains": {
+      // Parted in the middle, two curtains over the forehead (a curtained haircut).
+      const curtain = (s: number) => intersect(ellipsoid([s * u * 0.46, hy - u * 0.5, u * 0.55], [u * 0.5, u * 0.44, u * 0.42]), shell(u * 0.14), (x, yy) => yy - (y.eye - m_ry(u)), (x) => -s * x + u * 0.03);
+      hair = union(above(blend(u * 0.2, shell(u * 0.1), ellipsoid([0, hy - u * 0.6, -u * 0.1], [u * 1.12, u * 0.6, u * 1.12])), line(hy - u * 0.62, u * 0.3, hy + u * 0.62)), curtain(-1), curtain(1));
+      break;
+    }
+    case "spiky": {
+      // Spiked up with gel.
+      const spikes: Sdf[] = [];
+      for (let i = 0; i < 9; i++) {
+        const a = ((-70 + (i * 140) / 8) * Math.PI) / 180, b2 = i % 3;
+        const base: V3 = [Math.sin(a) * u * 0.62, hy - u * 0.82, (b2 - 1) * u * 0.38];
+        spikes.push(capsule(base, [base[0] * 1.35, hy - u * (1.42 + (i % 2) * 0.1), base[2] * 1.3 + u * 0.05], u * 0.17, u * 0.02));
+      }
+      hair = blend(u * 0.04, above(shell(u * 0.08), line(hy - u * 0.62, u * 0.35, hy + u * 0.45)), ...spikes);
+      break;
+    }
+    case "bald":
+      hair = intersect(shell(u * 0.08), (x, yy, z) => hy - u * 0.32 - yy, (x, yy) => yy - (hy + u * 0.42), (x, yy, z) => z - u * 0.05);
+      break;
+    case "bun": {
+      const bun = sphere([0, hy - u * 0.98, -u * 0.55], u * 0.42);
+      hair = union(above(shell(u * 0.06), line(hy - u * 0.6, u * 0.4, hy + u * 0.42)), bun);
+      break;
+    }
+    case "braids": {
+      const braids: Sdf[] = [];
+      for (let i = 0; i < 9; i++) {
+        const a = ((70 + (i * 220) / 8) * Math.PI) / 180;
+        braids.push(capsule([Math.sin(a) * u * 0.92, hy - u * 0.32, Math.cos(a) * u * 0.92], [Math.sin(a) * u * 1.08, hy + u * 1.55, Math.cos(a) * u * 0.62 - u * 0.25], u * 0.09));
+      }
+      hair = union(above(shell(u * 0.06), line(hy - u * 0.58, u * 0.42, hy + u * 0.42)), ...braids);
+      hairColor = (p) => (p[1] > hy + u * 1.3 ? "accent" : "hair");
+      break;
+    }
+    case "rollers": {
+      const rollers = [-0.5, 0, 0.5].map((x) => capsule([x * u - u * 0.18, hy - u * 1.12, -u * 0.15], [x * u + u * 0.18, hy - u * 1.12, -u * 0.15], u * 0.17));
+      const sides = [-1, 1].map((s) => capsule([s * u * 0.92, hy - u * 0.62, -u * 0.25], [s * u * 0.92, hy - u * 0.62, u * 0.15], u * 0.15));
+      const all = union(...rollers, ...sides);
+      hair = union(above(shell(u * 0.06), line(hy - u * 0.58, u * 0.45, hy + u * 0.45)), all);
+      hairColor = accent(grow(all, 0.5));
+      break;
+    }
+    case "tuft": {
+      const tufts = [-0.35, 0, 0.32].map((x, i) => capsule([x * u, hy - u * 0.95, u * 0.2], [x * u * 1.4 + u * 0.08, hy - u * (1.48 + (i % 2) * 0.1), u * 0.38], u * 0.16, u * 0.03));
+      hair = blend(u * 0.05, above(shell(u * 0.07), line(hy - u * 0.6, u * 0.4, hy + u * 0.45)), ...tufts);
+      break;
+    }
+    case "animeSpiky":
+    case "animeShort":
+    case "animeLong":
+    case "animePonytail":
+    case "animeTwintails": {
+      // Anime hair: a cap over the skull and locks — pointed cones in two segments — that make the
+      // silhouette: bangs over the forehead down to the brows, a lock in front of each ear framing
+      // the face, and, by style, spikes up and back (`animeSpiky`), short locks down the back
+      // (`animeShort`), a long fall to the middle of the back (`animeLong`), a high ponytail
+      // (`animePonytail`) or two tails (`animeTwintails`).
+      const kind = look.hair;
+      const front = (x: number, yy: number) => surfaceZ(skull, x, yy) ?? u * 0.6;
+      const locks: Sdf[] = [];
+      const lock = (a: V3, c: V3, r0: number, bend: V3 = [0, 0, 0]) => {
+        const mid: V3 = [(a[0] + c[0]) / 2 + bend[0], (a[1] + c[1]) / 2 + bend[1], (a[2] + c[2]) / 2 + bend[2]];
+        locks.push(capsule(a, mid, r0, r0 * 0.62), capsule(mid, c, r0 * 0.62, u * 0.015));
+      };
+      // The bangs: from the front of the crown down over the forehead, the tips just above the eyes
+      // (in front of the face: its surface where they end, a little out).
+      // (Separate clumps: the skin shows in a deep V between their tips; the middle one, between the
+      // eyes, the longest.)
+      const n = kind === "animeSpiky" ? 5 : 7;
+      for (let i = 0; i < n; i++) {
+        const t = (i / (n - 1)) * 2 - 1;
+        const mid = Math.abs(t) < 0.2;
+        const tx = t * u * 0.66, ty = y.brow + (mid ? u * 0.26 : u * (0.1 - Math.abs(t) * 0.02 - (i % 2 ? 0.08 : 0)));
+        const tz = front(tx, ty) + u * 0.06;
+        lock([t * u * 0.42, hy - u * 0.78, u * 0.5], [tx + t * u * 0.08, ty, tz], u * (kind === "animeSpiky" ? 0.2 : 0.16), [t * u * 0.05, 0, u * 0.2]);
+      }
+      // The side locks in front of the ears, framing the face.
+      const sideTo = kind === "animeLong" ? y.mouth + u * 0.9 : kind === "animeSpiky" ? y.mouth - u * 0.1 : y.mouth + u * 0.25;
+      for (const sx of [-1, 1]) {
+        lock([sx * u * 0.78, hy - u * 0.62, u * 0.28], [sx * u * 0.84, sideTo, u * 0.3], u * 0.2, [sx * u * 0.14, 0, u * 0.08]);
+        lock([sx * u * 0.9, hy - u * 0.5, -u * 0.05], [sx * u * 0.98, sideTo - u * 0.3, -u * 0.06], u * 0.2, [sx * u * 0.12, 0, 0]);
+      }
+      if (kind === "animeSpiky") {
+        // Spikes up, out and back over the top and the back of the head.
+        const dirs: [number, number][] = [[0, 70], [30, 62], [-30, 62], [70, 45], [-70, 45], [115, 40], [-115, 40], [150, 55], [-150, 55], [180, 30], [140, 15], [-140, 15], [180, 0]];
+        for (const [az, el] of dirs) {
+          const A = (az * Math.PI) / 180, E = (el * Math.PI) / 180;
+          const d: V3 = [Math.sin(A) * Math.cos(E), -Math.sin(E), Math.cos(A) * Math.cos(E)];
+          const c0: V3 = [0, hy - u * 0.3, -u * 0.1];
+          const len = u * (az === 0 ? 0.62 : 0.8 + (Math.abs(az) > 100 ? 0.15 : 0));
+          lock([c0[0] + d[0] * u * 0.5, c0[1] + d[1] * u * 0.5, c0[2] + d[2] * u * 0.5], [c0[0] + d[0] * (u * 0.95 + len), c0[1] + d[1] * (u * 0.95 + len) - u * 0.12, c0[2] + d[2] * (u * 0.95 + len)], u * 0.36, [0, -u * 0.1, 0]);
+        }
+      } else if (kind === "animeShort" || kind === "animePonytail" || kind === "animeTwintails") {
+        // Short locks down the back to the nape, the tips a little out.
+        for (const az of [-150, -120, -90, 90, 120, 150, 180]) {
+          const A = (az * Math.PI) / 180;
+          lock([Math.sin(A) * u * 0.7, hy - u * 0.55, Math.cos(A) * u * 0.7 - u * 0.08], [Math.sin(A) * u * 1.02, hy + u * (kind === "animeShort" ? 0.55 : 0.35), Math.cos(A) * u * 1.0 - u * 0.12], u * 0.3, [Math.sin(A) * u * 0.14, 0, Math.cos(A) * u * 0.14]);
+        }
+      } else {
+        // A long fall down the back, its bottom cut into locks.
+        // (Wide enough at the top to cover the ears.)
+        const fall = intersect(taper(hy - u * 0.5, hy + u * 2.3, [u * 1.26, u * 1.1], [u * 1.12, u * 0.64], -u * 0.32), (x, yy, z) => z - u * 0.25);
+        locks.push(fall);
+        for (let i = 0; i < 7; i++) {
+          const t = (i / 6) * 2 - 1;
+          lock([t * u * 0.9, hy + u * 1.9, -u * 0.55 + Math.abs(t) * u * 0.35], [t * u * 1.0, hy + u * (2.75 + (i % 2) * 0.2), -u * 0.7 + Math.abs(t) * u * 0.4], u * 0.26);
+        }
+      }
+      const cap = blend(u * 0.16, shell(u * 0.11), ellipsoid([0, hy - u * 0.6, -u * 0.1], [u * 1.1, u * 0.66, u * 1.12]));
+      const capped = above(cap, line(hy - u * 0.55, u * 0.45, hy + u * 1.02));
+      hair = blend(u * 0.03, capped, ...locks);
+      // (Shaded as the cap's smooth volume: the locks' bumps would scatter little shadows.)
+      hairNormals = grow(cap, u * 0.1);
+      if (kind === "animePonytail" || kind === "animeTwintails") {
+        const tie = (c: V3) => ellipsoid(c, [u * 0.2, u * 0.16, u * 0.2]);
+        if (kind === "animePonytail") {
+          // High on the back of the head, falling in a curve and ending in a point.
+          const pv: V3 = [0, hy - u * 0.85, -u * 0.92];
+          const fall = blend(u * 0.18, capsule(pv, [0, hy - u * 0.4, -u * 1.55], u * 0.32, u * 0.3), capsule([0, hy - u * 0.4, -u * 1.55], [0, hy + u * 0.8, -u * 1.62], u * 0.3, u * 0.17), capsule([0, hy + u * 0.8, -u * 1.62], [0, hy + u * 1.75, -u * 1.38], u * 0.17, u * 0.015));
+          const t0 = tie(pv);
+          tail = { sdf: union(fall, t0), color: accent(t0), pivot: pv, end: [0, hy + u * 1.75, -u * 1.38] };
+        } else {
+          // Two tails tied high at the sides (they swing with the head).
+          const tails: Sdf[] = [], ties: Sdf[] = [];
+          for (const sx of [-1, 1]) {
+            const pv: V3 = [sx * u * 0.86, hy - u * 0.72, -u * 0.35];
+            ties.push(tie(pv));
+            tails.push(blend(u * 0.16, capsule(pv, [sx * u * 1.45, hy - u * 0.3, -u * 0.55], u * 0.3, u * 0.27), capsule([sx * u * 1.45, hy - u * 0.3, -u * 0.55], [sx * u * 1.5, hy + u * 0.9, -u * 0.5], u * 0.27, u * 0.14), capsule([sx * u * 1.5, hy + u * 0.9, -u * 0.5], [sx * u * 1.25, hy + u * 1.8, -u * 0.35], u * 0.14, u * 0.015)));
+          }
+          const allTies = union(...ties);
+          hair = union(hair, ...tails, allTies);
+          hairColor = accent(allTies);
+        }
+      }
+      // The anime shine: a broken band of light across the crown, on the side facing the camera.
+      const prevColor = hairColor;
+      hairColor = (p) => {
+        const k = prevColor(p);
+        if (k !== "hair") return k;
+        const a = Math.atan2(p[0], p[2]);
+        const band = hy - u * 0.62 + Math.abs(Math.sin(a * 7)) * u * 0.07 - Math.cos(a) * u * 0.05;
+        return p[2] > -u * 0.2 && Math.abs(p[1] - band) < u * 0.045 && Math.abs(a) < 1.25 ? "hairLight" : "hair";
+      };
+      break;
+    }
+  }
+
+  // Below the brows, hair stays beside and behind the face (a perm frames it, never covers an eye);
+  // anime bangs come a little lower in the middle, and the side locks frame the face down the cheeks.
+  const animeHair = look.hair.startsWith("anime");
+  const styled = hair;
+  const clearX = eye.x + eye.rx * 1.1;
+  const midX = eye.x - eye.rx * 0.7;
+  hair = (x, yy, z) => Math.max(styled(x, yy, z), yy > y.brow + (animeHair ? (Math.abs(x) < midX ? u * 0.3 : u * 0.12) : 0) && !(animeHair && Math.abs(x) > clearX) ? z - u * 0.3 : -Infinity);
+  const bulk = hair;
+  if (look.hat) {
+    // Hats sit on the hair: the crown over the skull, a peak (cap) or a short brim (flat cap).
+    // Hats with a brim all round (top hat, bowler, cowboy): a crown on the skull, the brim a disc.
+    // Each is made for the head as drawn (all in head radii): its bottom never below the forehead
+    // line — just above the brows, wherever the face puts them (big eyes put them higher: the hat
+    // sits higher on the head, the crown cut there) — the peak on the crown's front where it is cut.
+    const brimmed = look.hat === "top" || look.hat === "bowler" || look.hat === "cowboy";
+    const forehead = y.brow - u * 0.05;
+    // Each hat's lowest edge for the default face (the crown's, the brim's) and how far the
+    // forehead line lifts the hat.
+    const bottom0 = hy - u * (look.hat === "flatCap" ? 0.26 : brimmed ? 0.55 : 0.32);
+    const dy = Math.min(0, forehead - bottom0);
+    const crownTop = hy - u * (look.hat === "top" ? 2.0 : look.hat === "cowboy" ? 1.55 : 1.35) + dy;
+    const crown = look.hat === "flatCap"
+      ? ellipsoid([0, hy - u * 0.72 + dy, u * 0.05], [u * 1.16, u * 0.46, u * 1.22])
+      : look.hat === "top"
+        ? box([0, (crownTop + hy - u * 0.62 + dy) / 2, -u * 0.02], [u * 0.78, (hy - u * 0.62 - crownTop + dy) / 2, u * 0.78], u * 0.12)
+        : look.hat === "bowler"
+          ? intersect(ellipsoid([0, hy - u * 0.75 + dy, -u * 0.02], [u * 1.02, u * 0.62, u * 1.02]), (x, yy) => yy - (hy - u * 0.58 + dy))
+          : look.hat === "cowboy"
+            ? intersect(ellipsoid([0, hy - u * 0.9 + dy, -u * 0.02], [u * 0.92, u * 0.7, u * 0.86]), (x, yy) => yy - (hy - u * 0.6 + dy))
+            : intersect(grow(skull, u * 0.16), (x, yy) => yy - (hy - u * 0.32 + dy));
+    const back = look.hat === "capBack" ? -1 : 1;
+    const brimR = look.hat === "cowboy" ? u * 1.75 : look.hat === "top" ? u * 1.25 : u * 1.2;
+    // How far the crown's front (back, for a cap turned back) stands out at a height, from the
+    // default cap's at its peak: the peak moves with it.
+    const standOut = (f: Sdf, yy: number) => back * (surfaceZ((x, y2, z) => f(x, y2, back * z), 0, yy) ?? u);
+    const peakY = hy - u * 0.4 - (back < 0 ? u * 0.08 : 0) + dy;
+    const out = look.hat === "cap" || look.hat === "capBack" ? standOut(crown, peakY) - standOut(intersect(grow(skull, u * 0.16), (x, yy) => yy - (hy - u * 0.32)), peakY - dy) : 0;
+    const peak = brimmed
+      ? (x: number, yy: number, z: number) => {
+          // A cowboy brim curls up at the sides.
+          const rr = Math.hypot(x, z + u * 0.02), curl = look.hat === "cowboy" ? Math.max(0, Math.abs(x) - u * 0.9) * 0.45 : 0;
+          return Math.max(rr - brimR, Math.abs(yy - (hy - u * 0.6 + dy - curl)) - u * 0.05);
+        }
+      : look.hat === "flatCap"
+        ? intersect(ellipsoid([0, hy - u * 0.5 + dy, u * 0.78], [u * 0.75, u * 0.08, u * 0.42]), (x, yy, z) => u * 0.6 - z)
+        // (The peak cut where it would enter the head: in front of it, or behind it turned back.)
+        : intersect(ellipsoid([0, peakY, back * u * 0.95 + out], [u * 0.66, u * 0.065, u * 0.62]), (x, yy, z) => u * 0.55 + back * out - back * z);
+    const hat = union(crown, peak);
+    const under = hair, prevColor = hairColor;
+    // A hat sits on the hair: nothing of an ordinary haircut shows above its band, outside the crown
+    // (big hair — an afro, puffs, a perm, long hair, braids — keeps its volume round the hat).
+    const big = ["perm", "afro", "puffs", "long", "braids"].includes(look.hair);
+    const bandY = (brimmed ? hy - u * 0.6 : look.hat === "flatCap" ? hy - u * 0.5 : hy - u * 0.32) + dy;
+    hair = union(intersect(under, (x, yy, z) => -crown(x, yy, z) + 0.5, ...(big ? [] : [((x, yy) => bandY - yy) as Sdf])), hat);
+    hairColor = (p) => (hat(p[0], p[1], p[2]) < 0.6 ? (peak(p[0], p[1], p[2]) < 0.6 ? "hatDark" : "hat") : prevColor(p));
+  }
+  if (look.veil) {
+    // A veil: a thin sheet from the top of the head, round the back, down past the shoulders.
+    // Over the head it is a dome round the cranium as drawn (its section at each height, over the
+    // hair), below its widest it flares out down the back.
+    const [cc, cr] = headParts[0];
+    const veilShell = (x: number, yy: number, z: number) => {
+      const top = hy - u * 0.95, bottom = shoulder + T * 0.35, crown = cr[1] + u * 0.12;
+      if (yy < cc[1] - crown || yy > bottom) return 1;
+      const t = Math.max(0, (yy - top) / (bottom - top));
+      const dome = (yy < cc[1] ? cr[0] * Math.sqrt(Math.max(0, 1 - ((yy - cc[1]) / crown) ** 2)) : cr[0] + (yy - cc[1]) * 0.6) + u * 0.12;
+      const rad = Math.min(dome, u * (1.08 + t * 0.55)), cz = -u * (0.1 + t * 0.35);
+      const d = Math.hypot(x, z - cz) - rad;
+      return Math.max(Math.abs(d) - u * 0.03, z - (u * 0.35 - t * u * 0.6));
+    };
+    const under = hair, prev = hairColor;
+    hair = union(under, veilShell);
+    hairColor = (p) => (veilShell(p[0], p[1], p[2]) < 0.8 ? "veil" : prev(p));
+  }
+  if (look.earItem) {
+    // Resting in the fold above the near ear; its tip (a filter, a sharpened point) towards the face.
+    const pencil = look.earItem === "pencil";
+    const a: V3 = [-M * u * 1.04, y.ear - u * 0.26, -u * 0.48], c: V3 = [-M * u * 1.0, y.ear - u * 0.38, u * (pencil ? 0.42 : 0.32)];
+    const item = capsule(a, c, u * (pencil ? 0.055 : 0.05), u * (pencil ? 0.02 : 0.05));
+    const styled2 = hair, prev = hairColor;
+    hair = union(styled2, item);
+    hairColor = (p) => (item(p[0], p[1], p[2]) < 0.6 ? (p[2] > u * (pencil ? 0.28 : 0.12) ? "earTip" : "earItem") : prev(p));
+  }
+
+  // Neck and torso (the pelvis is part of it: the trousers' top).
+  const neckR = u * (look.build === "big" ? 0.5 : look.build === "man" ? 0.36 : 0.26) * (1 + heavy * 0.2) * (style.proportions === "bigHead" ? 0.85 : 1);
+  // (TV proportions: its base in the middle of the shoulders, inside the torso's top from every
+  // side — set back, its end showed as a square stub behind the chest in profile.)
+  const neckZ = natural(style) ? 0 : -b.D * 0.15;
+  // (… and straight up under the middle of the skull: leaning back to it, the head read as set back.)
+  const neck = capsule([0, torsoTop + 10, neckZ], [0, hy + u * 0.55, natural(style) ? 0 : -u * 0.12], neckR);
+  // The shoulders: round caps the arms come out of (a blouse's puffed), or, with tube arms, flush
+  // with the arm — no ball shoulders.
+  const sh = style.limbs === "tube" ? b.arm[0] * 0.5 : look.top === "blouse" ? b.arm[0] * 1.05 : b.arm[0] * 0.75;
+  // The chest's half width (of the shoulders'): TV proportions taper from the shoulders down, so an
+  // arm hangs beside the chest, not into it.
+  const chest = natural(style) ? 0.85 : 1;
+  // The belly's height and half height (of the torso's): TV proportions keep it above the hips' cut,
+  // where the occluder, which has no cut, would hide the top of the legs under the drawing's edge.
+  const belly: [number, number] = natural(style) ? [0.37, 0.35] : [0.32, 0.38];
+  // The hips' centre forward, half depth (of the body's depth) and half height (of the torso's): TV
+  // proportions make a heavy body's hips taller, so its side runs straight from the belly into the
+  // trousers (no pinch above the hips), and the hips no deeper than the thighs side by side (no seat
+  // sticking out behind the trousers in profile).
+  const hipsZ: [number, number, number] = natural(style) ? [0, Math.min(0.92, ((Math.max(W * 0.98, H * 0.95) * 0.5 + 0.5) * 1.12) / b.D), 0.2 + heavy * 0.2] : [0, 0.92, 0.2];
+  const torso = blend(
+    T * 0.12,
+    ellipsoid([0, -L - T * 0.68, 0], [b.S * chest, T * 0.36, b.D]),
+    ellipsoid([0, -L - T * belly[0], heavy * b.D * 0.55], [W, T * belly[1], b.D * (1 + heavy * 0.6)]),
+    ellipsoid([0, -L + T * 0.02, b.D * hipsZ[0]], [Math.max(W * 0.98, H * 0.95), T * hipsZ[2], b.D * hipsZ[1]]),
+    capsule([-b.S + sh * 0.6, shoulder, 0], [b.S - sh * 0.6, shoulder, 0], sh),
+  );
+  // Flat at the hip joints: the legs come out of it (no rounded "diaper" under the trousers).
+  const body = torso;
+  // (TV proportions: drawn a little lower than the hips' volume — the trousers, drawn over it and a
+  // line's half width narrower, leave its side lines showing down to where their own start.)
+  const cutY = -L + 5 + (natural(style) ? 5 : 0);
+  const torsoCut: Sdf = (x, yy, z) => Math.max(body(x, yy, z), yy - cutY);
+  // The inside of the collar behind the neck: a darker tone (TV proportions: flat, the neck's
+  // outline is the collar's line).
+  const collar = natural(style) ? "top" : "topDark";
+  const topKey = (p: V3): string => {
+    const [x, yy, z] = p;
+    const nearNeck = Math.hypot(x, z - neckZ) < neckR + 6 && yy < torsoTop + T * 0.14;
+    switch (look.top) {
+      case "stripes":
+        if (nearNeck) return collar;
+        return Math.floor((yy - torsoTop) / (T * (look.stripeWidth ?? 0.13))) % 2 ? "top2" : "top";
+      case "jersey":
+        if (nearNeck || (z > 0 && Math.abs(x) < (torsoTop + T * 0.24 - yy) * 0.5)) return "top2";
+        return Math.floor((x + b.S * 2) / (b.S * 0.32)) % 2 ? "top2" : "top";
+      case "polo":
+        if (z > 0 && Math.abs(x) < neckR * 1.9 && yy < torsoTop + T * 0.16) return "top2";
+        return "top";
+      case "shirt":
+        if (z > 0 && Math.abs(x) < neckR * 1.8 && yy < torsoTop + T * 0.14) return "top2";
+        // The breast pocket is on the wearer's left.
+        if (z > 0 && M * x > b.S * 0.22 && M * x < b.S * 0.62 && yy > -L - T * 0.76 && yy < -L - T * 0.56) return "pocket";
+        return "top";
+      case "tank":
+        if (Math.abs(x) > b.S * 0.56 && yy < shoulder + T * 0.24) return "skin";
+        if (Math.abs(x) < b.S * 0.3 && yy < torsoTop + T * 0.22 && z > 0) return "skin";
+        return "top";
+      case "overalls":
+        // The trousers' waist all round under the bib (the shirt never shows below it at the sides).
+        if (yy > -L - T * (natural(style) ? 0.3 : 0.14)) return "bottom";
+        if (yy > -L - T * 0.5 && (z > 0 ? Math.abs(x) < b.S * 0.56 : Math.abs(x) < b.S * 0.6)) return "bottom";
+        if (Math.abs(Math.abs(x) - b.S * 0.42) < b.S * 0.1) return "bottom";
+        return nearNeck ? collar : "top";
+      case "blazer": {
+        // A closed suit jacket: a V opening showing the shirt, lapels along it.
+        const v = (yy - torsoTop) * 0.34 + neckR * 0.6;
+        if (z > 0 && yy < torsoTop + T * 0.55 && Math.abs(x) < v) return "top";
+        if (z > 0 && yy < torsoTop + T * 0.6 && Math.abs(x) < v + b.S * 0.16) return "lapel";
+        return "top2";
+      }
+      case "jacket":
+      case "cardigan":
+        return z > 0 && Math.abs(x) < b.S * 0.28 ? (nearNeck ? collar : "top") : "top2";
+      default:
+        return nearNeck ? collar : "top";
+    }
+  };
+  const period = b.S * 0.17;
+  const printed = (p: V3, k: string) => {
+    if (k !== "top" || !look.pattern) return k;
+    const [x, yy] = p;
+    // Vertical stripes follow the cloth around the body (the angle around it), not straight x.
+    const around = Math.atan2(x, p[2] + b.D * 0.2) * b.S * 0.9 + b.S * 4;
+    if (look.pattern === "pinstripes") return Math.abs((around % period) - period / 2) < period * 0.13 ? "stripe" : k;
+    if (look.pattern === "stripes") return Math.floor((yy - torsoTop) / (T * (look.stripeWidth ?? 0.13))) % 2 ? "stripe" : k;
+    if (look.pattern === "polka") {
+      // Dots on a grid around the body (every other row shifted).
+      const row = Math.floor((yy - torsoTop) / (period * 1.6)), ax = around + (row % 2) * period * 0.8;
+      const cx = (Math.floor(ax / (period * 1.6)) + 0.5) * period * 1.6, cy = torsoTop + (row + 0.5) * period * 1.6;
+      return Math.hypot(ax - cx, yy - cy) < period * 0.42 ? "stripe" : k;
+    }
+    return (Math.floor(around / period) + Math.floor((yy - torsoTop) / period)) % 2 ? "stripe" : k;
+  };
+  // Something in the pocket: the part inside is covered by the pocket.
+  const pocketTop = -L - T * 0.76, pocketX = M * b.S * 0.42;
+  const pz = look.pocketItem ? (surfaceZ(torso, pocketX, pocketTop + T * 0.06) ?? b.D) : 0;
+  const item = look.pocketItem ? box([pocketX, pocketTop + T * 0.035, pz + b.S * 0.03], [b.S * 0.15, T * 0.085, b.S * 0.045], 1.5) : undefined;
+  // A sweater over the shoulders: around the back, the sleeves knotted on the chest.
+  const sweater = look.sweater
+    ? union(
+        capsule([-b.S * 0.95, shoulder - T * 0.02, -b.D * 0.35], [b.S * 0.95, shoulder - T * 0.02, -b.D * 0.35], T * 0.1),
+        capsule([-b.S * 0.85, shoulder, b.D * 0.2], [-b.S * 0.1, torsoTop + T * 0.32, b.D * 1.05], T * 0.065),
+        capsule([b.S * 0.85, shoulder, b.D * 0.2], [b.S * 0.1, torsoTop + T * 0.32, b.D * 1.05], T * 0.065),
+        sphere([0, torsoTop + T * 0.33, b.D * 1.08], T * 0.075),
+      )
+    : undefined;
+  const extras = (p: V3, k: string): string => {
+    const [x, yy, z] = p;
+    if (sweater && sweater(x, yy, z) < 0.8) return "sweater";
+    if (look.tie && z > 0 && yy > torsoTop + T * 0.06 && yy < -L - T * 0.12) {
+      const w = yy < torsoTop + T * 0.13 ? b.S * 0.07 : b.S * (0.06 + 0.06 * Math.min(1, (yy - torsoTop) / T));
+      if (Math.abs(x) < w && k !== "top2" && k !== "lapel") return "tie";
+    }
+    if (look.necklace) {
+      const d = Math.hypot(x, (z + b.D * 0.15) * 0.9);
+      if (yy < torsoTop + T * 0.2 && d > neckR + 2 && d < neckR + 7 && z > -b.D * 0.3) {
+        if (look.necklace.kind === "chain") return "jewel";
+        return Math.floor(Math.atan2(x, z + b.D) * 14 + 100) % 2 ? "jewel" : k;
+      }
+    }
+    if (look.suspenders && yy > torsoTop + T * 0.04 && Math.abs(Math.abs(x) - b.S * 0.42 - (yy - torsoTop) * 0.06) < b.S * 0.075) return "strap";
+    return k;
+  };
+  // A flower in the lapel (the wearer's left, over the heart).
+  const flower = (p: V3) => look.boutonniere && p[2] > 0 && Math.hypot(M * p[0] - b.S * 0.48, p[1] - (-L - T * 0.8)) < b.S * 0.11;
+  const torsoColor = (p: V3): string => (flower(p) ? "flower" : extras(p, torsoBase(p)));
+  const torsoBase = (p: V3): string => {
+    if (item && item(p[0], p[1], p[2]) < 0.8) return p[1] > pocketTop ? "pocket" : p[1] < pocketTop - T * 0.032 ? "band" : "item";
+    if (look.apron && p[2] > 0 && Math.abs(p[0]) < b.S * 0.72 && p[1] > torsoTop + T * 0.28) return "apron";
+    if (look.top !== "dress" && p[1] > waist + heavy * T * 0.16) return "bottom";
+    return printed(p, topKey(p));
+  };
+
+  // Skirts and dresses (on the hips).
+  let skirt: Sdf | undefined, skirtColor: ((p: V3) => string) | undefined;
+  const hem = look.bottom === "longSkirt" ? -L * 0.16 : -L * 0.5;
+  if (look.bottom === "skirt" || look.bottom === "longSkirt") {
+    skirt = taper(waist - 4, hem, [Math.max(W, H) * 1.08, b.D * 1.06], [H * 1.5 + 10, b.D * 1.5], heavy * b.D * 0.3);
+    skirtColor = () => (look.top === "dress" ? "top" : "bottom");
+  }
+  if (look.apron) {
+    const panel = intersect(taper(waist - 2, -L * 0.42, [W * 1.08, b.D * 1.06 + heavy * 6], [H * 1.2, b.D * 1.1], heavy * b.D * 0.4), (x, yy, z) => -z + 2);
+    skirt = skirt ? union(skirt, panel) : panel;
+    const prev = skirtColor;
+    skirtColor = (p) => (p[2] > 4 ? "apron" : prev ? prev(p) : "bottom");
+  }
+  // Face colours: a rosy nose and cheeks, a shadow of beard.
+  const headColor = (p: V3): string => {
+    const [x, yy, z] = p;
+    if (look.flushed && (nose(x, yy, z) < u * 0.02 || (z > 0 && Math.hypot(Math.abs(x) - u * 0.48, yy - (y.eye + u * 0.42)) < u * 0.17))) return "flush";
+    // Stubble: the chin and jaw below the mouth and the upper lip — not the cheeks.
+    if (look.stubble && z > -u * 0.1 && nose(x, yy, z) > u * 0.02 && (yy > y.mouth + u * 0.1 || (yy > y.nose + u * 0.16 && yy < y.mouth - u * 0.06 && Math.abs(x) < u * 0.34))) return "stubble";
+    return "skin";
+  };
+  return { shade, sh, chest, belly, hipsZ, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
+}
+
+/**
+ * The torso as a hand keeps out of it (body space, at rest): an ellipsoid over the trunk from the
+ * chest to the hips, as wide and deep as the torso is drawn below the shoulders (a belly, wide hips,
+ * a sweater, something in the pocket), grown by `margin`.
+ */
+export function torsoKeepOut(m: Model, margin: number): [V3, V3] {
+  const { b } = m;
+  const top = m.y.torsoTop + b.T * 0.2, bottom = m.y.hip;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  const sx = b.S / 30, sz = b.D / 20;
+  for (let yy = top; yy <= bottom; yy += b.T / 16)
+    for (let x = -b.S * 2.5; x <= b.S * 2.5; x += sx)
+      for (let z = -b.D * 3; z <= b.D * 3; z += sz)
+        if (m.torso(x, yy, z) < 0) (x0 = Math.min(x0, x), x1 = Math.max(x1, x), z0 = Math.min(z0, z), z1 = Math.max(z1, z));
+  return [[(x0 + x1) / 2, m.y.hip - b.T * 0.48, (z0 + z1) / 2], [(x1 - x0) / 2 + margin, b.T * 0.56, (z1 - z0) / 2 + margin]];
+}
+
+/**
+ * The head as a hand keeps out of it (body space, at rest): the cranium with the hair's bulk round it
+ * — one ellipsoid fitted to both (the hair above the jaw: a fall down the back does not count), a
+ * little bigger where the box's corners leave hair out (at most 5 %) — then the face's own
+ * ellipsoids (jaw, chin), each grown by `margin` (a hand's half thickness), and the nose's as they are
+ * (it stands out of the face in profile). Built from the model, so it is the head as drawn for any
+ * anatomy (a big head, a perm, a bun, a long nose).
+ */
+export function headKeepOut(m: Model, margin: number): [V3, V3][] {
+  const u = m.b.u;
+  const [[cc, cr], ...face] = m.headParts;
+  const limit = cc[1] + cr[1] * 0.5;
+  let x0 = cc[0] - cr[0], x1 = cc[0] + cr[0], y0 = cc[1] - cr[1], z0 = cc[2] - cr[2], z1 = cc[2] + cr[2];
+  const y1 = cc[1] + cr[1];
+  const hair: V3[] = [];
+  const step = u / 10;
+  for (let yy = cc[1] - u * 2.6; yy <= limit; yy += step)
+    for (let x = -u * 2.2; x <= u * 2.2; x += step)
+      for (let z = -u * 2.2; z <= u * 2.2; z += step) {
+        if (m.bulk(x, yy, z) >= 0) continue;
+        hair.push([x, yy, z]);
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, yy); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      }
+  const c: V3 = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], rad: V3 = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2];
+  let k = 1;
+  for (const p of hair) k = Math.max(k, Math.hypot((p[0] - c[0]) / rad[0], (p[1] - c[1]) / rad[1], (p[2] - c[2]) / rad[2]));
+  k = Math.min(k, 1.05);
+  const grown = (r3: V3, s = 1): V3 => [r3[0] * s + margin, r3[1] * s + margin, r3[2] * s + margin];
+  // (The nose as drawn: a hand resting on the face — over the eyes, at the mouth — sits in front of it,
+  // not a hand's thickness off it.)
+  return [[c, grown(rad, k)], ...face.map(([fc, fr]): [V3, V3] => [fc, grown(fr)]), ...m.noseParts];
+}

@@ -1,0 +1,256 @@
+/**
+ * Drawing a volume in a view (`piece`): fills, colour regions, cel shading and outlines; the head and body silhouettes of a view.
+ */
+import { type Box3, type Cast, type Grid, type P2, type Sdf, type V3, type View, type ViewLike, cast, contours, curvePath, depthOf, fieldPath, gridFor, normal, toCam } from "../volume";
+import { type CartoonLook } from "./look";
+import { stc } from "./draw";
+import { natural } from "./anatomy";
+import { type Model } from "./model";
+
+// ------------------------------------------------------------------ drawing a view
+
+/** Light from the upper left, in front (view space). */
+export const LIGHT: V3 = (() => {
+  const v: V3 = [-0.5, -0.62, 0.6];
+  const l = Math.hypot(...v);
+  return [v[0] / l, v[1] / l, v[2] / l];
+})();
+/** Cel shading: surfaces turned away from the light more than this are in shadow. */
+const SHADE_AT = -0.02;
+
+export interface PieceOpts {
+  sdf: Sdf;
+  theta: ViewLike;
+  /** Colour region of a surface point (palette key), else `base`. */
+  color?: (p: V3) => string;
+  base: string;
+  /** Regions outlined with a thin line (collars, pockets…). */
+  edges?: string[];
+  /** Silhouette field to use instead of the cast's (a piece seen only where it is in front). */
+  field?: ArrayLike<number>;
+  /** Extra shadow on a cell (cast shadows: under the hair, under the chin). */
+  shadow?: (cell: number) => boolean;
+  /** Draw the outline only where this holds (cells). */
+  keep?: (i: number, j: number) => boolean;
+  /** Palette key of the outline (default: `base`). */
+  line?: string;
+  /** Scale of the shading: normals averaged over this distance (curls shade as one mass). */
+  smooth?: number;
+  /** Cel shadows drawn (default true; false: flat colour). */
+  shade?: boolean;
+  /**
+   * Colour regions traced with the silhouette's own edge where they reach it (default: the style's,
+   * `SNUG`), so the base colour never peeks out at a region's corner on the outline.
+   */
+  snug?: boolean;
+  /** Draw the `edges` regions' lines only where this holds (cells): not along a cut the drawing goes on from. */
+  edgeKeep?: (i: number, j: number) => boolean;
+}
+
+/** Colour regions traced snug to the silhouette (set for a build, as `WEIGHT`). */
+export const SNUG = { on: false };
+
+/**
+ * A volume drawn flat, the way a cartoon is painted: the fill, its colour regions, cel shading
+ * (the side turned away from the light, cast shadows) and an outline in a dark tone of its colour.
+ */
+export function piece(c: Cast, g: Grid, o: PieceOpts): string {
+  const field = o.field ?? c.val;
+  const outline = fieldPath(field, g);
+  if (!outline) return "";
+  const n = g.w * g.h;
+  const key: string[] = new Array(n);
+  const light = new Float32Array(n).fill(1);
+  const keys = new Set<string>([o.base]);
+  for (let i = 0; i < n; i++) {
+    if (field[i] > 0 || Number.isNaN(c.hit[i * 3])) continue;
+    const p: V3 = [c.hit[i * 3], c.hit[i * 3 + 1], c.hit[i * 3 + 2]];
+    key[i] = o.color ? o.color(p) : o.base;
+    keys.add(key[i]);
+    const nm = normal(o.sdf, p, o.smooth);
+    const [nx, ny, nz] = toCam(nm, o.theta);
+    light[i] = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2] - SHADE_AT;
+    if (o.shadow?.(i)) light[i] = Math.min(light[i], -0.3);
+  }
+  let out = `<path d="${outline}" fill="palette(${o.base})" fill-rule="evenodd"/>`;
+  const snug = o.snug ?? SNUG.on;
+  for (const k of keys) {
+    if (k === o.base) continue;
+    const mask = new Float32Array(n);
+    // (Snug: the silhouette's own field across its edge, half a cell either side of a region's edge inside.)
+    if (snug) for (let i = 0; i < n; i++) mask[i] = field[i] >= 0 ? field[i] : key[i] === k ? Math.max(field[i], -g.step * 0.5) : g.step * 0.5;
+    else for (let i = 0; i < n; i++) mask[i] = key[i] === k ? -1 : 1;
+    const d = fieldPath(mask, g, 4);
+    const edged = o.edges?.includes(k);
+    if (d) out += `<path d="${d}" fill="palette(${k})" fill-rule="evenodd"${edged && !o.edgeKeep ? ` ${stc(k, 1.8)}` : ""}/>`;
+    if (d && edged && o.edgeKeep) {
+      const e = strokeWhere(mask, g, o.edgeKeep);
+      if (e) out += `<path d="${e}" fill="none" ${stc(k, 1.8)}/>`;
+    }
+  }
+  // Shadows, region by region (a smooth terminator: the lighting is a continuous field).
+  for (const k of o.shade === false ? [] : keys) {
+    const f = new Float32Array(n);
+    for (let i = 0; i < n; i++) f[i] = key[i] === k ? light[i] * 20 : 1;
+    const d = fieldPath(f, g, 6);
+    if (d) out += `<path d="${d}" fill="palette(${k.endsWith("Shade") ? k : `${k}Shade`})" fill-rule="evenodd"/>`;
+  }
+  const line = o.line ?? o.base;
+  if (o.keep) {
+    const d = strokeWhere(field, g, o.keep);
+    return out + (d ? `<path d="${d}" fill="none" ${stc(line)}/>` : "");
+  }
+  return out + `<path d="${outline}" fill="none" fill-rule="evenodd" ${stc(line)}/>`;
+}
+
+/** Open outline pieces of a field, keeping only points where `keep` holds. */
+function strokeWhere(val: ArrayLike<number>, g: Grid, keep: (i: number, j: number) => boolean): string {
+  let d = "";
+  for (const loop of contours(val, g.w, g.h)) {
+    const n = loop.length;
+    const ok = loop.map(([i, j]) => keep(Math.round(i), Math.round(j)));
+    if (ok.every(Boolean)) {
+      d += " " + curvePath(loop.map(([i, j]) => [g.x0 + i * g.step, g.y0 + j * g.step] as P2), g.step, true);
+      continue;
+    }
+    const start = ok.indexOf(false);
+    let run: P2[] = [];
+    const flush = () => {
+      if (run.length > 3) d += " " + curvePath(run, g.step, false);
+      run = [];
+    };
+    for (let s = 1; s <= n; s++) {
+      const i = (start + s) % n;
+      if (ok[i]) run.push([g.x0 + loop[i][0] * g.step, g.y0 + loop[i][1] * g.step]);
+      else flush();
+    }
+    flush();
+  }
+  return d.trim();
+}
+
+export interface HeadView {
+  hairBack: string;
+  earsBack: string;
+  head: string;
+  earsFront: string;
+  hairFront: string;
+  /** A ponytail behind the head (most views) or in front of it (seen from behind). */
+  tailBack: string;
+  tailFront: string;
+  /** The nose again, drawn over the mouth: in a three-quarter view it hides the mouth's far corner. */
+  noseOver: string;
+  /** Screen bounds of everything drawn (for the measurements). */
+  bounds: [number, number, number, number];
+}
+
+export function headView(m: Model, vw: View): HeadView {
+  const theta = vw.yaw;
+  const u = m.b.u;
+  const box: Box3 = { x: [-u * 2, u * 2], y: [m.y.top - u * 0.9, m.y.head + u * m.hairDown], z: [-u * 1.9, u * 1.6] };
+  const g = gridFor([box], vw, u / 26);
+  const head = cast(m.head, g, vw), hair = cast(m.hair, g, vw), ears = cast(m.ears, g, vw);
+  const n = g.w * g.h;
+  // In front of the head: hair nearer than the face (spilling a little past its outline, so the
+  // head's outline does not show through), and ears that stick out of the face (3/4 view).
+  const front = new Float32Array(n), earF = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    // Head and ears together: what the hair can be in front of.
+    const hv = Math.min(head.val[i], ears.val[i]), hd = Math.max(head.depth[i], ears.depth[i]);
+    const both = hv < 0 && hair.val[i] < 0;
+    front[i] = Math.max(hair.val[i], hv - 3.2, both ? hd - hair.depth[i] : -Infinity);
+    // (Depths only where the rays hit: a miss is −Infinity, and a difference with it would be
+    // ±Infinity — not a field value the outline can be traced through.)
+    earF[i] = ears.val[i] < 0 ? Math.max(ears.val[i], head.val[i] < 0 ? head.depth[i] - ears.depth[i] : 1, hair.val[i] < 0 ? hair.depth[i] - ears.depth[i] : -Infinity) : ears.val[i];
+  }
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let j = 0; j < g.h; j++)
+    for (let i = 0; i < g.w; i++) {
+      const k = j * g.w + i;
+      if (head.val[k] < 0 || hair.val[k] < 0 || ears.val[k] < 0) {
+        const X = g.x0 + i * g.step, Y = g.y0 + j * g.step;
+        x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+      }
+    }
+  const at = (arr: ArrayLike<number>, i: number, j: number) => arr[Math.max(0, Math.min(g.h - 1, j)) * g.w + Math.max(0, Math.min(g.w - 1, i))];
+  // Cast shadows on the face: under the front hair (the light comes from above, a little left).
+  const drop = Math.round((u * 0.12) / g.step), side = Math.round((u * 0.04) / g.step);
+  const underHair = (k: number) => {
+    const i = k % g.w, j = Math.floor(k / g.w);
+    for (let d = 1; d <= drop; d++) if (at(front, i - Math.round((side * d) / drop), j - d) < 0) return true;
+    return false;
+  };
+  // A jump in depth: where the nose stands out of the face (outlined there, like a drawn nose).
+  const jump = (i: number, j: number) => {
+    let d = 0;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0]]) d = Math.max(d, Math.abs(at(head.depth, i + a, j + b) - at(head.depth, i, j)));
+    return d > g.step * 2;
+  };
+  // The nose as its own layer over the mouth (filled and shaded like the face, outlined only where
+  // it stands out), so the far corner of a mouth seen from three-quarters goes behind it.
+  const noseVal = new Float32Array(n).fill(1);
+  if (m.nose && theta < 1.6)
+    for (let i = 0; i < n; i++) if (head.val[i] < 0 && !Number.isNaN(head.hit[i * 3])) noseVal[i] = m.nose(head.hit[i * 3], head.hit[i * 3 + 1], head.hit[i * 3 + 2]) - u * 0.015;
+  // (Over the hair too: hair at the side of the face never hides the nose.)
+  const noseOver = m.nose && theta < 1.6 ? piece(head, g, { shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", field: noseVal, keep: (i, j) => jump(i, j) && at(noseVal, i, j) < u * 0.02 }) : "";
+  const tailArt = m.tail ? piece(cast(m.tail.sdf, g, vw), g, { shade: m.shade, sdf: m.tail.sdf, theta: vw, color: m.tail.color, base: "hair", edges: ["accent"] }) : "";
+  const tailInFront = !!m.tail && depthOf(m.tail.pivot, vw) > depthOf([0, m.y.head, 0], vw) + u * 0.2;
+  // The front hair's outline is drawn against the face only, not where it meets the hair behind.
+  const keepHair = (i: number, j: number) => !(at(hair.val, i, j) < -2 && at(head.val, i, j) > -1.5) && !(at(hair.val, i + 1, j) < -2 && at(hair.val, i - 1, j) < -2 && at(hair.val, i, j + 1) < -2 && at(hair.val, i, j - 1) < -2 && at(head.val, i, j) > -4);
+  return {
+    hairBack: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], smooth: u * 0.18 }),
+    earsBack: piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin" }),
+    head: piece(head, g, { shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", shadow: underHair }),
+    noseOver,
+    earsFront: theta > 0.2 && theta < 2 ? piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin", field: earF }) : "",
+    hairFront: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], field: front, keep: keepHair, smooth: u * 0.18 }),
+    tailBack: tailArt && !tailInFront ? tailArt : "",
+    tailFront: tailArt && tailInFront ? tailArt : "",
+    bounds: [x0, y0, x1, y1],
+  };
+}
+
+export function bodyView(m: Model, look: CartoonLook, vw: View) {
+  const theta = vw.yaw;
+  void theta;
+  const { b } = m;
+  const box: Box3 = { x: [-b.S - 30, b.S + 30], y: [m.y.torsoTop - 12, m.y.hip + b.T * 0.3], z: [-b.D * 1.2, b.D * 2.2] };
+  const g = gridFor([box], vw, 2);
+  // The shirt's hem — where the trousers' colour starts — one ink line (TV proportions: not along
+  // the cut at the hips the legs go on from).
+  const hem = natural(m.style);
+  const edges = ["pocket", "apron", "item", "band", "sweater", "lapel", "tie", "strap", ...(["polo", "shirt", "jacket", "cardigan"].includes(look.top) ? ["top2"] : []), "bottom"];
+  const tc = cast(m.torso, g, vw);
+  // The head and neck shade the top of the chest.
+  const neckShadow = (k: number) => {
+    const i = k % g.w, j = Math.floor(k / g.w);
+    const X = g.x0 + i * g.step, Y = g.y0 + j * g.step;
+    return ((X - 2) / (m.neckR * 1.7)) ** 2 + ((Y - m.y.torsoTop) / (b.T * 0.13)) ** 2 < 1;
+  };
+  // No line along the torso's bottom (its cut at the hips): the legs, the trousers or a skirt carry
+  // on from it (a dress is one piece).
+  const cut = m.y.hip + 5 + (hem ? 5 : 0);
+  const atCut = (i: number, j: number) => {
+    // (TV proportions: only the bottom edge itself — the torso's sides are inked down to it, the
+    // trousers' outline goes on from there.)
+    const R = hem ? 1 : 2, band = hem ? 2.5 : 4 + (look.heavy ?? 0) * b.T * 0.15;
+    for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+      const k = (j + dj) * g.w + (i + di);
+      // (A belly's lower edge over the trousers is the torso's bottom too.)
+      if (k >= 0 && k < g.w * g.h && tc.val[k] < 0 && tc.hit[k * 3 + 1] > cut - band) return true;
+    }
+    return false;
+  };
+  const torso = piece(tc, g, { shade: m.shade, sdf: m.torso, theta: vw, color: m.torsoColor, base: "top", edges, shadow: neckShadow, keep: (i, j) => !atCut(i, j), ...(hem ? { edgeKeep: (i: number, j: number) => !atCut(i, j) } : {}) });
+  const nb: Box3 = { x: [-m.neckR - 4, m.neckR + 4], y: [m.y.torsoTop - 4 + (natural(m.style) ? 18 : 0), m.y.head + m.b.u * 0.7], z: [-m.b.u, m.b.u * 0.5] };
+  const ng = gridFor([nb], vw, 1.5);
+  // The neck is in the head's shadow.
+  const neck = piece(cast(m.neck, ng, vw), ng, { shade: m.shade, sdf: m.neck, theta: vw, base: m.shade ? "skinShade" : "skin", line: "skin" });
+  let skirt = "";
+  if (m.skirt) {
+    const sb: Box3 = { x: [-b.H * 2 - 20, b.H * 2 + 20], y: [m.y.waist - 8, 0], z: [-b.D * 2, b.D * 2.4] };
+    const sg = gridFor([sb], vw, 2);
+    skirt = piece(cast(m.skirt, sg, vw), sg, { shade: m.shade, sdf: m.skirt, theta: vw, color: m.skirtColor, base: m.skirtColor?.([0, m.y.hip, 0]) ?? "bottom", edges: ["apron"] });
+  }
+  return { torso, neck, skirt };
+}

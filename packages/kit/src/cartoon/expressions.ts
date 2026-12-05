@@ -1,0 +1,252 @@
+/**
+ * Face effects and expressions: blush, tears, sweat and veins, the chibi switch, anime emotions, and the gape (the jaw dropped to swallow something).
+ */
+import { parsePath } from "@anime-studio/core";
+import { type P, gapeMouth, morphTowards } from "../rig";
+import { type P2, type V3, type View, cast, gridFor, smoothstep } from "../volume";
+import { r } from "./draw";
+import { type CartoonAnatomy } from "./anatomy";
+import { type Model } from "./model";
+import { LIGHT } from "./piece";
+
+/** The eye variants that show the iris (pupils) — and, on anime eyes, the lash line over it. */
+export const IRIS = ["open", "wide", "half", "teary"] as const;
+
+/**
+ * The face details: a switch per detail (its states besides `off`), each state drawn per angle as
+ * `fx<Detail><suffix>_<state>` (the face's surface: blush hatching, tears, a sweat drop, a vein).
+ * Tears `both` shows the welled-up eyes and the streams.
+ */
+export const FACE_FX: Record<"blush" | "tears" | "sweat" | "vein", string[]> = { blush: ["on"], tears: ["well", "stream", "both"], sweat: ["on"], vein: ["on"] };
+/** A face detail's drawing id: `blush_on` → `fxBlush_on` (`fxBlushF_on` with the front's suffix). */
+export const fxId = (key: string, suffix = "") => {
+  const [d, v] = key.split("_");
+  return `fx${d[0].toUpperCase()}${d.slice(1)}${suffix}_${v}`;
+};
+/** When a face detail's drawing shows: its switch in that state (tears: `both` too). */
+export const fxGate = (kind: string, state: string) => {
+  const part = kind[2].toLowerCase() + kind.slice(3);
+  return { part, variant: part === "tears" ? [state, "both"] : state };
+};
+/** The face details' parts of an angle (rigid on the head, shown by their switches). */
+export const fxParts = (fxs: Record<string, string>, suffix: string): Record<string, unknown>[] =>
+  Object.entries(fxs).filter(([, art]) => art).map(([k]) => {
+    const [d, v] = k.split("_");
+    return { id: fxId(k, suffix), type: "rigid", bone: "head", art: fxId(k, suffix), visibleWhen: { part: d, variant: d === "tears" ? [v, "both"] : v } };
+  });
+/** How tall a chibi is, in heads (`proportions` control). */
+export const CHIBI_HEADS = 2.6;
+/**
+ * The `proportions` control of an anatomy: `normal`, or `chibi` — the root at half scale (the body
+ * and the limbs, the 3D pose with them) and the head scaled up so the figure is `CHIBI_HEADS` tall.
+ */
+export function chibiControl(a: CartoonAnatomy) {
+  const B = a.body, headH = (1.14 + a.face.chinY) * B.head, H = B.hip + B.torso + B.neck + B.head * 2.06;
+  const s = 0.5, hk = r(Math.max(1, (H / headH - 1) / (CHIBI_HEADS - 1)));
+  return { type: "pose", poses: { normal: {}, chibi: { "bones.root.scaleX": s, "bones.root.scaleY": s, "bones.head.scaleX": hk, "bones.head.scaleY": hk } } };
+}
+
+/** The `faceFx` control: a face detail over any emotion. */
+export const FACE_FX_CONTROL = {
+  type: "pose",
+  poses: {
+    none: {},
+    blush: { "parts.blush.variant": "on" },
+    sweat: { "parts.sweat.variant": "on" },
+    vein: { "parts.vein.variant": "on" },
+    teary: { "parts.tears.variant": "well" },
+    tears: { "parts.tears.variant": "stream" },
+    crying: { "parts.tears.variant": "both" },
+  },
+};
+/**
+ * The anime emotions every cartoon character has (anime eyes draw them best): spiral eyes, tears,
+ * blush, a sweat drop, an anger vein, sparkling, dot and `><` eyes.
+ */
+export const ANIME_EMOTIONS: Record<string, Record<string, unknown>> = {
+  dizzy: { "parts.eyes.variant": "spiral", "parts.mouth.morph.C": 0.35, "parts.mouth.morph.frown": 0.3, "parts.brows.morph.sad": 0.6, "parts.sweat.variant": "on", "bones.head.rotation": 9 },
+  teary: { "parts.eyes.variant": "teary", "parts.tears.variant": "well", "parts.mouth.morph.frown": 0.6, "parts.brows.morph.sad": 0.8, "bones.head.rotation": 5 },
+  crying: { "parts.eyes.variant": "teary", "parts.tears.variant": "both", "parts.mouth.morph.frown": 0.7, "parts.mouth.morph.D": 0.9, "parts.brows.morph.sad": 1, "bones.head.rotation": 7 },
+  flustered: { "parts.eyes.variant": "wide", "parts.blush.variant": "on", "parts.sweat.variant": "on", "parts.mouth.morph.frown": 0.3, "parts.mouth.morph.B": 0.4, "parts.brows.morph.sad": 0.7, "bones.head.rotation": 4 },
+  embarrassed: { "parts.eyes.variant": "open", "parts.blush.variant": "on", "parts.mouth.morph.smile": 0.4, "parts.brows.morph.sad": 0.5, "bones.head.rotation": 7 },
+  starry: { "parts.eyes.variant": "sparkle", "parts.mouth.morph.grin": 0.8, "parts.brows.morph.up": 0.8, "bones.head.rotation": -6 },
+  blank: { "parts.eyes.variant": "dot", "parts.mouth.morph.A": 0.6 },
+  wince: { "parts.eyes.variant": "squeeze", "parts.mouth.morph.D": 0.55, "parts.mouth.morph.frown": 0.5, "parts.brows.morph.sad": 1, "bones.head.rotation": 4 },
+  fuming: { "parts.eyes.variant": "open", "parts.vein.variant": "on", "parts.mouth.morph.frown": 0.9, "parts.mouth.morph.B": 0.4, "parts.brows.morph.cross": 1, "bones.head.rotation": 4 },
+  nervous: { "parts.eyes.variant": "open", "parts.sweat.variant": "on", "parts.mouth.morph.smile": 0.5, "parts.brows.morph.sad": 0.8 },
+};
+
+/** Weight of the `gape` morph that draws the jaw fully unhinged (weight 1: a big cartoon gape). */
+export const GAPE_FULL = 2;
+/** Degrees the 3D `jaw` bone turns a weight of gape (its occluder follows the drawn jaw down). */
+export const JAW_TURN = 36;
+/**
+ * How much of the upper arm (from the shoulder) is drawn under the head whatever its depth (the
+ * cartoon convention of a head drawn over its shoulders); the rest of the arm keeps its true depth.
+ */
+export const SHOULDER_UNDER = 0.5;
+
+/**
+ * The jaw's occluder: cones from the cheeks and the middle of the face (on the head) to the chin (on
+ * the jaw bone), each thinned until it is inside the head's occluder at rest (the head's volume grown
+ * by `grow`) — they only reach out of it as the jaw drops.
+ */
+export function jawCones(m: Model, to: V3, grow: number) {
+  const u = m.b.u, nt = m.y.neckTop;
+  // (Deep in the head and wide there, narrower at the chin: what counts is how much of the picture
+  // they cover once the chin has dropped.)
+  const cones = [
+    ...[-1, 0, 1].map((sx) => ({
+      a: [sx * u * 0.45, m.y.mouth - u * 0.22, sx ? -u * 0.05 : u * 0.1] as V3,
+      b: [sx * u * 0.4, -u * 0.12, sx ? -u * 0.25 : -u * 0.12] as V3,
+      r: [u * 0.45, u * 0.3] as [number, number],
+    })),
+    // (The cheeks round out to the head's width.)
+    ...[-1, 1].map((sx) => ({ a: [sx * u * 0.6, m.y.nose, -u * 0.35] as V3, b: [sx * u * 0.55, -u * 0.3, -u * 0.6] as V3, r: [u * 0.42, u * 0.3] as [number, number] })),
+  ];
+  return cones.map(({ a, b, r: r0 }) => {
+    const tip: V3 = [to[0] + b[0], to[1] + b[1], to[2] + b[2]];
+    let k = 1;
+    // (Points all round spheres along the cone: a golden-angle spiral.)
+    const inside = () => {
+      for (let h = 0; h <= 1; h += 0.125) for (let i = 0; i < 40; i++) {
+        const c: V3 = [a[0] + (tip[0] - a[0]) * h, a[1] + (tip[1] - a[1]) * h, a[2] + (tip[2] - a[2]) * h];
+        const rad = (r0[0] + (r0[1] - r0[0]) * h) * k;
+        const z = 1 - ((i + 0.5) / 40) * 2, q = Math.sqrt(1 - z * z), t = i * 2.39996;
+        if (m.head(c[0] + Math.cos(t) * q * rad, c[1] + Math.sin(t) * q * rad, c[2] + z * rad) > grow * 0.5) return false;
+      }
+      return true;
+    };
+    for (let i = 0; i < 30 && !inside(); i++) k *= 0.92;
+    return { from: { bone: "head", at: [r(a[0]), r(a[1] - nt), r(a[2])] }, to: { bone: "jaw", t: 1, at: b.map(r) }, r: [r(r0[0] * k), r(r0[1] * k)] };
+  });
+}
+
+/**
+ * The gape of a view: the mouth opened to swallow something whole, with the lower head following it.
+ * Everything is drawn for the jaw **unhinged** (weight `GAPE_FULL`) and the `gape` shapes are made
+ * half way there (`morphTowards`): the morph is linear, so weight 1 is a big gape (the mouth ≈ 2.2×
+ * viseme D tall, the chin ≈ 0.45 head radius lower) and weight 2 the unhinged jaw — the mouth as
+ * wide as the head, the chin ≈ 0.9 head radius below its rest — every weight between them (and a
+ * close from 2 to 0) a valid shape.
+ *
+ * The jaw is morph parts over the head's drawing, made from the head's outline in this view (rays
+ * from the middle of the face, between the nose and the mouth, to the outline below): `jawLine`,
+ * the lower outline (at rest exactly on the drawn chin), `jaw`, the skin between that outline and a
+ * band inside the rest chin (no area at rest), and for cel-shaded looks `jawShade`, its side away
+ * from the light. Opening, the lower head stretches down and its cheeks round out to the head's full
+ * width, the old chin covered by the skin.
+ *
+ * The mouth's top lip stays clear of the nose (`touchesNose`, the face's rule: lowered until it
+ * is); below, the mouth goes past the rest chin by design — the jaw drops with it.
+ */
+export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth: string; teeth: string; tongue: string }, touchesNose: (p: P2) => boolean) {
+  const u = m.b.u;
+  const g = gridFor([{ x: [-u * 1.7, u * 1.7], y: [m.y.top - u * 0.1, m.y.head + u * 1.5], z: [-u * 1.7, u * 1.7] }], vw, u / 30);
+  const hc = cast(m.head, g, vw);
+  // The head's field between grid points (negative inside its outline).
+  const field = (X: number, Y: number) => {
+    const fi = (X - g.x0) / g.step, fj = (Y - g.y0) / g.step;
+    const i = Math.floor(fi), j = Math.floor(fj);
+    if (i < 0 || j < 0 || i >= g.w - 1 || j >= g.h - 1) return 1;
+    const a = fi - i, b = fj - j, v = (ii: number, jj: number) => hc.val[jj * g.w + ii];
+    return (v(i, j) * (1 - a) + v(i + 1, j) * a) * (1 - b) + (v(i, j + 1) * (1 - a) + v(i + 1, j + 1) * a) * b;
+  };
+  // The head's widest reach on each side.
+  let xmin = Infinity, xmax = -Infinity;
+  for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) if (hc.val[j * g.w + i] < 0) {
+    xmin = Math.min(xmin, g.x0 + i * g.step);
+    xmax = Math.max(xmax, g.x0 + i * g.step);
+  }
+  // The jaw hinges between the nose and the mouth; rays from there to the outline below.
+  const Yj = (at.nose + at.mid[1]) / 2;
+  const cx = Math.max(xmin + u * 0.35, Math.min(xmax - u * 0.35, at.mid[0]));
+  const ray = (phi: number): P2 => {
+    const dx = Math.cos(phi), dy = Math.sin(phi);
+    let t0 = 0, t1 = 0;
+    for (let t = 0; t < u * 3; t += u / 60) {
+      if (field(cx + dx * t, Yj + dy * t) > 0) { t1 = t; break; }
+      t0 = t;
+    }
+    for (let k = 0; k < 14; k++) {
+      const t = (t0 + t1) / 2;
+      if (field(cx + dx * t, Yj + dy * t) > 0) t1 = t;
+      else t0 = t;
+    }
+    const t = (t0 + t1) / 2;
+    return [cx + dx * t, Yj + dy * t];
+  };
+  const N = 16;
+  const phis = Array.from({ length: N + 1 }, (_, i) => (i / N) * Math.PI);
+  const B = phis.map(ray);
+  // Unhinged: the lower head stretched down by `drop`, its cheeks out to the head's widest (and a
+  // little past it: they round out), from the hinge — where it meets the head's outline — down.
+  const drop = u * 0.9;
+  const b = Math.max(...B.map((q) => q[1])) - Yj + drop;
+  const a0 = [B[0][0] - cx, cx - B[N][0]], a1 = [(xmax - cx) * 1.08, (cx - xmin) * 1.08];
+  const jawAt = (phi: number): P2 => {
+    const sn = Math.sin(phi), c = Math.cos(phi), k = c >= 0 ? 0 : 1;
+    const a = a0[k] + (a1[k] - a0[k]) * (1 - (1 - Math.min(1, sn * 1.4)) ** 3);
+    return [cx + a * c, Yj + b * sn];
+  };
+  const U = phis.map(jawAt);
+  // Catmull-Rom through points, as cubic segments.
+  const segs = (p: P2[]) => p.slice(0, -1).map((q, i) => {
+    const p0 = p[Math.max(0, i - 1)], p2 = p[i + 1], p3 = p[Math.min(p.length - 1, i + 2)];
+    return `C${r(q[0] + (p2[0] - p0[0]) / 6)} ${r(q[1] + (p2[1] - p0[1]) / 6)} ${r(p2[0] - (p3[0] - q[0]) / 6)} ${r(p2[1] - (p3[1] - q[1]) / 6)} ${r(p2[0])} ${r(p2[1])}`;
+  }).join(" ");
+  const line = (p: P2[]) => `M${r(p[0][0])} ${r(p[0][1])} ${segs(p)}`;
+  // The jaw's skin: from its outline up to a band inside the rest chin (covering the drawn chin's
+  // line from the smallest gape on, keeping the head's own drawing and shading above it).
+  const Bin = B.map((q): P2 => {
+    const d = Math.hypot(q[0] - cx, q[1] - Yj) || 1, k = Math.min(u * 0.3, d * 0.6) / d;
+    return [q[0] + (cx - q[0]) * k, q[1] + (Yj - q[1]) * k];
+  });
+  const jawLine = { base: line(B), shapes: { gape: morphTowards(line(B), line(U), GAPE_FULL) } };
+  const jawBase = `${line(B)} ${segs([...B].reverse())} Z`, jawOpen = `${line(U)} ${segs([...Bin].reverse())} Z`;
+  const jaw = { base: jawBase, shapes: { gape: morphTowards(jawBase, jawOpen, GAPE_FULL) } };
+  // Cel shaded looks: the side of the dropped jaw turned away from the light (lower right) in
+  // shadow, up to the rest chin (whose drawing is shaded there too) — none at rest.
+  const inner = U.map((q, i): P2 => {
+    const a = U[Math.max(0, i - 1)], c = U[Math.min(N, i + 1)];
+    const tx = c[0] - a[0], ty = c[1] - a[1], l = Math.hypot(tx, ty) || 1;
+    // (The outward normal: the curve runs right → bottom → left, the outside on its right.)
+    const nx = ty / l, ny = -tx / l;
+    const f = smoothstep(0.05, 0.45, -(nx * LIGHT[0] + ny * LIGHT[1]));
+    return [q[0] + (Bin[i][0] - q[0]) * f, q[1] + (Bin[i][1] - q[1]) * f];
+  });
+  const shadeBase = `${line(B)} ${segs([...B].reverse())} Z`, shadeOpen = `${line(U)} ${segs([...inner].reverse())} Z`;
+  const jawShade = m.shade ? { base: shadeBase, shapes: { gape: morphTowards(shadeBase, shadeOpen, GAPE_FULL) } } : undefined;
+  // The mouth unhinged: its corners on the jaw's sides a third of the way down (pulled down and out
+  // to the head's width), the top lip under the nose, the round lower edge a chin's thickness above
+  // the dropped chin.
+  const margin = u * 0.06, sc = 0.3;
+  const cr = jawAt(Math.asin(sc)), cl = jawAt(Math.PI - Math.asin(sc));
+  const l: P = [cl[0] + margin, cl[1]], rr: P = [cr[0] - margin, cr[1]];
+  const bottom = Yj + b - u * 0.16;
+  const sample = (d: string) => parsePath(d).flatMap((sp) => {
+    const out: P2[] = [];
+    let p0 = sp.start;
+    for (const [c1, c2, e] of sp.segments) {
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8, mt = 1 - t;
+        out.push([mt ** 3 * p0[0] + 3 * mt * mt * t * c1[0] + 3 * mt * t * t * c2[0] + t ** 3 * e[0], mt ** 3 * p0[1] + 3 * mt * mt * t * c1[1] + 3 * mt * t * t * c2[1] + t ** 3 * e[1]]);
+      }
+      p0 = e;
+    }
+    return out;
+  });
+  let top = at.mid[1] - u * 0.06, made = gapeMouth(l, rr, top, bottom, { out: (rr[0] - l[0]) * 0.07, teeth: u * 0.13 }), clear = false;
+  for (let i = 0; i < 30; i++) {
+    const half = morphTowards(at.mouth, made.mouth, GAPE_FULL);
+    if (![...sample(made.mouth), ...sample(half)].some(touchesNose)) { clear = true; break; }
+    top += u * 0.015;
+    made = gapeMouth(l, rr, top, bottom, { out: (rr[0] - l[0]) * 0.07, teeth: u * 0.13 });
+  }
+  return {
+    mouth: morphTowards(at.mouth, made.mouth, GAPE_FULL),
+    teeth: morphTowards(at.teeth, made.teeth, GAPE_FULL),
+    tongue: morphTowards(at.tongue, made.tongue, GAPE_FULL),
+    jaw, jawShade, jawLine, clear,
+  };
+}

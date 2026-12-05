@@ -163,6 +163,7 @@ from the same `HumanLook`. Its drawing and its parts change; the previous flat d
   The Preston Blair drawings are unchanged.
 - Internal: director `direct.ts` split into modules (`packages/director/src/direct/`); no API change.
 - Internal: `scene.ts` split into modules under `packages/core/src/scene/`; no API change.
+- internal: kit cartoon.ts split into modules; no API change.
 
 ### Fixed
 

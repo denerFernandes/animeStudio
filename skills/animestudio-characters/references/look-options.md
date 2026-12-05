@@ -1,6 +1,6 @@
 # `CartoonLook` and `CartoonOptions` — every allowed value
 
-Source of truth: `packages/kit/src/cartoon.ts` (types `CartoonLook`, `CartoonBuild`, `CartoonHair`,
+Source of truth: `packages/kit/src/cartoon/look.ts` (types `CartoonLook`, `CartoonBuild`, `CartoonHair`,
 `CartoonHat`, `CartoonTop`, `CartoonBottom`, `CartoonShoes`, `CartoonPattern`, `CartoonNose`,
 `CartoonJaw`, `CartoonStyle`, `CartoonOptions`). If a value here disagrees with the types, the types
 win. Colours are any CSS hex (`#333` works).
@@ -56,7 +56,7 @@ win. Colours are any CSS hex (`#333` works).
 | `pocketItem` | `{ color, band? }` | a small box sticking out of the shirt pocket (asymmetric) |
 | `earItem` | `pencil` `cigarette` | resting behind the ear (asymmetric) |
 
-What `topColor` and `top2` paint, per `top` (read from `topKey` in cartoon.ts):
+What `topColor` and `top2` paint, per `top` (read from `topKey` in `cartoon/model.ts`):
 
 | `top` | `topColor` | `top2` |
 |---|---|---|
