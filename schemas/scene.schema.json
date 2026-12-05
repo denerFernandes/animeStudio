@@ -430,6 +430,182 @@
           "art": {
             "type": "string"
           },
+          "tile": {
+            "description": "Tile the art endlessly along x and/or y, over whatever part the frame shows (a looping pan background)",
+            "type": "object",
+            "properties": {
+              "x": {
+                "description": "Repeat the art every this many art px horizontally (draw one period from x = 0)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "y": {
+                "description": "Repeat the art every this many art px vertically (draw one period from y = 0)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "additionalProperties": false
+          },
+          "scroll": {
+            "description": "Scroll speed of the art, art px per second (a number: along x): it slides by itself (hold-and-slide; with `tile`, an endless run-cycle background). Change it with the `scroll` action",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[x, y]"
+              }
+            ]
+          },
+          "blend": {
+            "description": "Blend mode (CSS mix-blend-mode) with what is drawn under it: multiply for a shadow plate, screen for light",
+            "type": "string",
+            "enum": [
+              "normal",
+              "multiply",
+              "screen",
+              "overlay",
+              "darken",
+              "lighten",
+              "color-dodge",
+              "color-burn",
+              "hard-light",
+              "soft-light",
+              "difference",
+              "exclusion",
+              "hue",
+              "saturation",
+              "color",
+              "luminosity"
+            ]
+          },
+          "filter": {
+            "description": "Filter presets, applied to the item's drawing",
+            "type": "object",
+            "properties": {
+              "blur": {
+                "description": "Gaussian blur, px (in the item's own units: it scales with the item and the camera) — a blurred background plate",
+                "type": "number",
+                "minimum": 0
+              },
+              "glow": {
+                "description": "A soft halo around the drawing (a number: its radius, px) — a beam, a magic glow",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "radius": {
+                        "description": "px (default 12)",
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "color": {
+                        "description": "Halo colour (default #fff6b0)",
+                        "type": "string"
+                      },
+                      "strength": {
+                        "description": "Halo opacity 0..1 (default 0.9)",
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "brightness": {
+                "description": "Brightness factor (1 = as drawn)",
+                "type": "number",
+                "minimum": 0
+              },
+              "saturate": {
+                "description": "Saturation factor (1 = as drawn, 0 = grey)",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          },
+          "clip": {
+            "description": "Clip: only the part of the item inside these shapes is drawn (a character seen through a window, an inset)",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Shapes (path, rect, circle, ellipse, polygon) outside which the item is not drawn, in scene space"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "art": {
+                    "type": "string",
+                    "description": "Shapes (path, rect, circle, ellipse, polygon) outside which the item is not drawn (SVG markup)"
+                  },
+                  "space": {
+                    "description": "\"scene\" (default: scene coordinates, moved by the camera with the item's parallax — a window in the set), \"screen\" (fixed to the frame — an inset), \"local\" (the item's own art coordinates: moves with it)",
+                    "type": "string",
+                    "enum": [
+                      "scene",
+                      "screen",
+                      "local"
+                    ]
+                  }
+                },
+                "required": [
+                  "art"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "mask": {
+            "description": "Mask: like clip, with soft edges (gradients)",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "A luminance mask: white shows the item, black hides it, greys and gradients fade it, in scene space"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "art": {
+                    "type": "string",
+                    "description": "A luminance mask: white shows the item, black hides it, greys and gradients fade it (SVG markup)"
+                  },
+                  "space": {
+                    "description": "\"scene\" (default: scene coordinates, moved by the camera with the item's parallax — a window in the set), \"screen\" (fixed to the frame — an inset), \"local\" (the item's own art coordinates: moves with it)",
+                    "type": "string",
+                    "enum": [
+                      "scene",
+                      "screen",
+                      "local"
+                    ]
+                  }
+                },
+                "required": [
+                  "art"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
           "x": {
             "type": "number"
           },
@@ -555,6 +731,142 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1
+          },
+          "blend": {
+            "description": "Blend mode (CSS mix-blend-mode) with what is drawn under it: multiply for a shadow plate, screen for light",
+            "type": "string",
+            "enum": [
+              "normal",
+              "multiply",
+              "screen",
+              "overlay",
+              "darken",
+              "lighten",
+              "color-dodge",
+              "color-burn",
+              "hard-light",
+              "soft-light",
+              "difference",
+              "exclusion",
+              "hue",
+              "saturation",
+              "color",
+              "luminosity"
+            ]
+          },
+          "filter": {
+            "description": "Filter presets, applied to the item's drawing",
+            "type": "object",
+            "properties": {
+              "blur": {
+                "description": "Gaussian blur, px (in the item's own units: it scales with the item and the camera) — a blurred background plate",
+                "type": "number",
+                "minimum": 0
+              },
+              "glow": {
+                "description": "A soft halo around the drawing (a number: its radius, px) — a beam, a magic glow",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "radius": {
+                        "description": "px (default 12)",
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "color": {
+                        "description": "Halo colour (default #fff6b0)",
+                        "type": "string"
+                      },
+                      "strength": {
+                        "description": "Halo opacity 0..1 (default 0.9)",
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "brightness": {
+                "description": "Brightness factor (1 = as drawn)",
+                "type": "number",
+                "minimum": 0
+              },
+              "saturate": {
+                "description": "Saturation factor (1 = as drawn, 0 = grey)",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          },
+          "clip": {
+            "description": "Clip: only the part of the item inside these shapes is drawn (a character seen through a window, an inset)",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Shapes (path, rect, circle, ellipse, polygon) outside which the item is not drawn, in scene space"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "art": {
+                    "type": "string",
+                    "description": "Shapes (path, rect, circle, ellipse, polygon) outside which the item is not drawn (SVG markup)"
+                  },
+                  "space": {
+                    "description": "\"scene\" (default: scene coordinates, moved by the camera with the item's parallax — a window in the set), \"screen\" (fixed to the frame — an inset), \"local\" (the item's own art coordinates: moves with it)",
+                    "type": "string",
+                    "enum": [
+                      "scene",
+                      "screen",
+                      "local"
+                    ]
+                  }
+                },
+                "required": [
+                  "art"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "mask": {
+            "description": "Mask: like clip, with soft edges (gradients)",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "A luminance mask: white shows the item, black hides it, greys and gradients fade it, in scene space"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "art": {
+                    "type": "string",
+                    "description": "A luminance mask: white shows the item, black hides it, greys and gradients fade it (SVG markup)"
+                  },
+                  "space": {
+                    "description": "\"scene\" (default: scene coordinates, moved by the camera with the item's parallax — a window in the set), \"screen\" (fixed to the frame — an inset), \"local\" (the item's own art coordinates: moves with it)",
+                    "type": "string",
+                    "enum": [
+                      "scene",
+                      "screen",
+                      "local"
+                    ]
+                  }
+                },
+                "required": [
+                  "art"
+                ],
+                "additionalProperties": false
+              }
+            ]
           },
           "x": {
             "type": "number"
@@ -856,6 +1168,142 @@
             "additionalProperties": false,
             "description": "A cord or string from the prop to a point, an actor's anchor, another prop or up out of the picture, drawn every frame"
           },
+          "blend": {
+            "description": "Blend mode (CSS mix-blend-mode) with what is drawn under it: multiply for a shadow plate, screen for light",
+            "type": "string",
+            "enum": [
+              "normal",
+              "multiply",
+              "screen",
+              "overlay",
+              "darken",
+              "lighten",
+              "color-dodge",
+              "color-burn",
+              "hard-light",
+              "soft-light",
+              "difference",
+              "exclusion",
+              "hue",
+              "saturation",
+              "color",
+              "luminosity"
+            ]
+          },
+          "filter": {
+            "description": "Filter presets, applied to the item's drawing",
+            "type": "object",
+            "properties": {
+              "blur": {
+                "description": "Gaussian blur, px (in the item's own units: it scales with the item and the camera) — a blurred background plate",
+                "type": "number",
+                "minimum": 0
+              },
+              "glow": {
+                "description": "A soft halo around the drawing (a number: its radius, px) — a beam, a magic glow",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "radius": {
+                        "description": "px (default 12)",
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "color": {
+                        "description": "Halo colour (default #fff6b0)",
+                        "type": "string"
+                      },
+                      "strength": {
+                        "description": "Halo opacity 0..1 (default 0.9)",
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "brightness": {
+                "description": "Brightness factor (1 = as drawn)",
+                "type": "number",
+                "minimum": 0
+              },
+              "saturate": {
+                "description": "Saturation factor (1 = as drawn, 0 = grey)",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          },
+          "clip": {
+            "description": "Clip: only the part of the item inside these shapes is drawn (a character seen through a window, an inset)",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Shapes (path, rect, circle, ellipse, polygon) outside which the item is not drawn, in scene space"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "art": {
+                    "type": "string",
+                    "description": "Shapes (path, rect, circle, ellipse, polygon) outside which the item is not drawn (SVG markup)"
+                  },
+                  "space": {
+                    "description": "\"scene\" (default: scene coordinates, moved by the camera with the item's parallax — a window in the set), \"screen\" (fixed to the frame — an inset), \"local\" (the item's own art coordinates: moves with it)",
+                    "type": "string",
+                    "enum": [
+                      "scene",
+                      "screen",
+                      "local"
+                    ]
+                  }
+                },
+                "required": [
+                  "art"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "mask": {
+            "description": "Mask: like clip, with soft edges (gradients)",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "A luminance mask: white shows the item, black hides it, greys and gradients fade it, in scene space"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "art": {
+                    "type": "string",
+                    "description": "A luminance mask: white shows the item, black hides it, greys and gradients fade it (SVG markup)"
+                  },
+                  "space": {
+                    "description": "\"scene\" (default: scene coordinates, moved by the camera with the item's parallax — a window in the set), \"screen\" (fixed to the frame — an inset), \"local\" (the item's own art coordinates: moves with it)",
+                    "type": "string",
+                    "enum": [
+                      "scene",
+                      "screen",
+                      "local"
+                    ]
+                  }
+                },
+                "required": [
+                  "art"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
           "x": {
             "type": "number"
           },
@@ -1019,6 +1467,7 @@
                       "enum": [
                         "linear",
                         "step",
+                        "hold",
                         "easeIn",
                         "easeOut",
                         "easeInOut",
@@ -1053,7 +1502,7 @@
                       "maxItems": 4
                     }
                   ],
-                  "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                  "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
                 }
               ],
               "items": false,
@@ -1113,6 +1562,7 @@
                       "enum": [
                         "linear",
                         "step",
+                        "hold",
                         "easeIn",
                         "easeOut",
                         "easeInOut",
@@ -1147,7 +1597,7 @@
                       "maxItems": 4
                     }
                   ],
-                  "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                  "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
                 }
               },
               "required": [
@@ -1296,6 +1746,7 @@
                     "enum": [
                       "linear",
                       "step",
+                      "hold",
                       "easeIn",
                       "easeOut",
                       "easeInOut",
@@ -1330,7 +1781,7 @@
                     "maxItems": 4
                   }
                 ],
-                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
               }
             },
             "required": [
@@ -1390,6 +1841,7 @@
                     "enum": [
                       "linear",
                       "step",
+                      "hold",
                       "easeIn",
                       "easeOut",
                       "easeInOut",
@@ -1424,7 +1876,7 @@
                     "maxItems": 4
                   }
                 ],
-                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
               }
             },
             "required": [
@@ -1475,6 +1927,7 @@
                     "enum": [
                       "linear",
                       "step",
+                      "hold",
                       "easeIn",
                       "easeOut",
                       "easeInOut",
@@ -1509,7 +1962,7 @@
                     "maxItems": 4
                   }
                 ],
-                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
               }
             },
             "required": [
@@ -2336,6 +2789,7 @@
                     "enum": [
                       "linear",
                       "step",
+                      "hold",
                       "easeIn",
                       "easeOut",
                       "easeInOut",
@@ -2370,7 +2824,7 @@
                     "maxItems": 4
                   }
                 ],
-                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
               },
               "follow": {
                 "description": "Actor id to follow from `at` (for `duration`, or until the next follow/frame); null stops",
@@ -2729,13 +3183,17 @@
                 "type": "string"
               },
               "style": {
-                "description": "caption: title | impact | ko | place",
+                "description": "caption: title | impact | ko | place. impactFrame: flash (default: the frame white, then black) | silhouette (actors and props as solid shapes on a plain backdrop, swapping tones halfway) | invert (the drawing's colours inverted) | posterize (the drawing in two tones, swapping halfway)",
                 "type": "string",
                 "enum": [
                   "title",
                   "impact",
                   "ko",
-                  "place"
+                  "place",
+                  "flash",
+                  "silhouette",
+                  "invert",
+                  "posterize"
                 ]
               },
               "angle": {
@@ -2882,6 +3340,231 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "actor": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "const": "afterimage"
+              },
+              "duration": {
+                "description": "Seconds the actor leaves copies behind (default 0.5); the trail drains away after it",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "count": {
+                "description": "Copies drawn at once (default 4)",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "spacing": {
+                "description": "Seconds between copies (default two drawings: 2 frames on ones and twos, 3 on threes…)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "color": {
+                "description": "Tint colour (default #5ec8ff)",
+                "type": "string"
+              },
+              "tint": {
+                "description": "How much the copies are tinted: 0 = the drawing, 1 = a flat coloured shape (default 0.6)",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "opacity": {
+                "description": "Opacity of the nearest copy (default 0.5); farther ones fade out",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "at",
+              "actor",
+              "action"
+            ],
+            "additionalProperties": false,
+            "description": "Afterimages: tinted, fading copies of the actor's past drawings left behind it (a dash, a dodge)"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Start time in seconds"
+              },
+              "actor": {
+                "description": "Only this actor (default: the scene's timing, for every actor without its own)",
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "const": "timing"
+              },
+              "twos": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                  }
+                ],
+                "description": "Frames per drawing from now on: 1 (ones: a sakuga beat), 2 (twos), 3 or 4 (a hold)"
+              }
+            },
+            "required": [
+              "at",
+              "action",
+              "twos"
+            ],
+            "additionalProperties": false,
+            "description": "Changes the cartoon timing (frames per drawing) from `at`, for the scene or one actor"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Start time in seconds"
+              },
+              "actor": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "const": "stretch"
+              },
+              "amount": {
+                "type": "number",
+                "minimum": -0.9,
+                "description": "Stretch along `angle`: 0.5 = 1.5× as long (and 1/1.5 as thick); negative squashes (-0.3 = 0.7× along, 1/0.7 across)"
+              },
+              "angle": {
+                "description": "Direction of the stretch on screen, degrees (default 90: vertical; 0 = horizontal)",
+                "type": "number"
+              },
+              "duration": {
+                "description": "Seconds (default 0.4): in over the first 20%, held, springing back past rest once",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "anchor": {
+                "description": "The point that stays put: \"origin\" (default, the feet), \"body\" (the chest) or a rig anchor",
+                "type": "string"
+              }
+            },
+            "required": [
+              "at",
+              "actor",
+              "action",
+              "amount"
+            ],
+            "additionalProperties": false,
+            "description": "Squash and stretch on demand: the actor's whole drawing stretched (area kept) for a gag"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Start time in seconds"
+              },
+              "actor": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "const": "smear"
+              },
+              "duration": {
+                "description": "Seconds (default 0.3)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "amount": {
+                "description": "Smear amount 0..1 during the span (default 1), as `animation.smear`",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "at",
+              "actor",
+              "action"
+            ],
+            "additionalProperties": false,
+            "description": "Smears on demand: the actor's fast moves are smeared during the span (as `animation.smear`), whatever the scene's setting"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Start time in seconds"
+              },
+              "action": {
+                "type": "string",
+                "const": "scroll"
+              },
+              "layer": {
+                "type": "string"
+              },
+              "speed": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[x, y]"
+                  }
+                ],
+                "description": "New scroll speed, art px per second (a number: along x); 0 stops it"
+              },
+              "duration": {
+                "description": "Seconds to change speed (default 0.3, smooth); 0 = at once",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "at",
+              "action",
+              "layer",
+              "speed"
+            ],
+            "additionalProperties": false,
+            "description": "Changes a layer's scroll speed: a background sliding under a held character starts, stops or speeds up"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Start time in seconds"
+              },
               "action": {
                 "type": "string",
                 "const": "light"
@@ -2941,6 +3624,7 @@
                     "enum": [
                       "linear",
                       "step",
+                      "hold",
                       "easeIn",
                       "easeOut",
                       "easeInOut",
@@ -2975,7 +3659,7 @@
                     "maxItems": 4
                   }
                 ],
-                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
               }
             },
             "required": [

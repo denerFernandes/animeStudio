@@ -64,7 +64,7 @@ but stay readable.
 |---|---|---|---|---|
 | `focusLines` | screen, behind the actors (`layer`) | Wedges converging on the centre, new pattern every 2 frames (`color`) | Shock, reveal, shout | 1.2 |
 | `speedLines` | screen, behind the actors (`layer`) | Streaks across the frame (`angle`, `fill`) | A dash | 0.8 |
-| `impactFrame` | screen | Whole frame white then black (`fill`, `color`) | The instant a hit lands | 0.14 |
+| `impactFrame` | screen | `style`: `flash` (default: whole frame `fill` then `color`), `silhouette` (actors, props and what is in front as solid `color` shapes on a plain `fill` backdrop, tones swap halfway), `invert` (every colour inverted), `posterize` (two tones by brightness, swapping halfway) | The instant a hit lands; keep it 2–3 frames (0.08–0.125 s) | 0.14 |
 | `caption` | screen | `text` in a `style`: `title` (big yellow), `impact` (red, shaking), `ko` (huge), `place` (italic name sliding in bottom left) | Title cards, place names | 2 |
 | `burst` | scene | Jagged yellow star, red heart, white core, about a head across; default anchor `body` (chest) | A punch landing: on the hitter's `fist` or the target's chest, never the face | 0.35 |
 | `aura` | behind actor | Animated tongues of flame from the feet (default anchor `origin`), smooth flicker, soft glow (`fill`) | Powering up | 3 |

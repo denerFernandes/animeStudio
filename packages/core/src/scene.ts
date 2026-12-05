@@ -4,7 +4,7 @@ import { getEasing } from "./easing";
 import type { ActionDef, ActorDef, LayerDef, LightingDef, LipsyncDoc, MouthCue, PropDef, SceneDoc, ToonDoc, Value } from "./format/schema";
 import { type Key, type Track, makeTrack, normalizeTrack, sampleTrack } from "./keyframes";
 import { cuesFromText } from "./lipsync";
-import { BEHIND_FX, BODY_ANCHOR_AT, FX_DEFAULT_ANCHOR, FX_DEFAULT_LAYER, FX_DURATIONS, type FxLayer, type FxType, LAYERED_FX, SCREEN_FX, fxMarkup } from "./fx";
+import { BEHIND_FX, BODY_ANCHOR_AT, CAPTION_STYLES, FX_DEFAULT_ANCHOR, FX_DEFAULT_LAYER, FX_DURATIONS, type FxLayer, type FxType, LAYERED_FX, SCREEN_FX, fxMarkup } from "./fx";
 import { EFFECT_LAYERS, isEffect } from "./fxlib";
 import { type CompiledParticles, compileParticles } from "./particles";
 import { particleNodes } from "./sceneParticles";
@@ -62,6 +62,30 @@ import {
   unknownKeyLight,
 } from "./lighting";
 import { sanitizeSvg } from "./sanitize";
+import {
+  AFTERIMAGE_DEFAULTS,
+  type CompositeBlend,
+  type ClipSpace,
+  type ImpactStyle,
+  type ItemFilter,
+  type ScrollKey,
+  STRETCH_DEFAULTS,
+  afterimageFilter,
+  afterimageOpacity,
+  afterimageTimes,
+  clipDef,
+  hasItemFilter,
+  impactFilter,
+  invertColor,
+  itemFilterDef,
+  lookId,
+  maskDef,
+  posterizeColor,
+  scrollOffset,
+  stretchEnvelope,
+  stretchMatrix,
+  tiledMarkup,
+} from "./anime";
 import { type CharacterInput, type ClipInstance, type EvaluatedPose, applyPhysicsSample, evaluatePose } from "./pose";
 import { type RenderFrame, type RenderNode, nodeToString, renderCharacter } from "./render";
 import { type ChannelRef, type Rig, type RigPart, type RigTrack, RigError, compileRig, namespaceIds, resolveChannel } from "./rig";
@@ -106,8 +130,16 @@ export interface CompiledActor {
   seed: number;
   /** Frames per drawing (1 = smooth, 2 = on twos…): the actor's own `twos`, else the scene's. */
   twos: number;
+  /**
+   * Frames per drawing over time, when `timing` actions change it (absent otherwise: `twos` all
+   * along): from each span's `frame` (scene frame index) on, `twos` frames per drawing, the drawings
+   * counted from that frame. The first span starts at frame 0 with `twos`.
+   */
+  timing?: TimingSpan[];
   /** Moving-hold drift 0..1: the actor's own `holds`, else the scene's (0 for things that are not alive). */
   holds: number;
+  /** Blend mode, filter presets, clip and mask (only present when the actor has any). */
+  composite?: CompiledLook;
   clips: ClipInstance[];
   tracks: RigTrack[];
   placement: Partial<Record<PlacementProp, Track>>;
@@ -202,9 +234,50 @@ function hangLength(art: string, point: Vec2): number {
   return Math.max(4, below > 0 ? below / 2 : (b[3] - b[1]) / 2);
 }
 
+/** A span of constant cartoon timing (see `CompiledActor.timing`). */
+export interface TimingSpan {
+  frame: number;
+  twos: number;
+}
+
+/** How a layer, prop or actor is composited (its `blend`, `filter`, `clip` and `mask`), resolved and sanitized. */
+export interface CompiledLook {
+  blend?: CompositeBlend;
+  filter?: ItemFilter;
+  clip?: { art: string; space: ClipSpace };
+  mask?: { art: string; space: ClipSpace };
+  /** The art's measured size (layers and props with a filter): room is left around it for blurs and glows. */
+  size?: [number, number];
+}
+
+/** An `afterimage` action: copies of the actor's past drawings left behind it. */
+export interface CompiledAfterimage {
+  actor: string;
+  start: number;
+  duration: number;
+  count: number;
+  /** Seconds between copies. */
+  spacing: number;
+  color: string;
+  tint: number;
+  opacity: number;
+}
+
+/** A `stretch` action: the actor's drawing stretched along `angle` by `1 + amount × envelope`. */
+export interface CompiledStretch {
+  actor: string;
+  start: number;
+  duration: number;
+  amount: number;
+  angle: number;
+  anchor: string;
+}
+
 export interface CompiledProp {
   id: string;
   def: PropDef;
+  /** Blend mode, filter presets, clip and mask (only present when the prop has any). */
+  composite?: CompiledLook;
   markup: string;
   placement: Partial<Record<PlacementProp, Track>>;
   grabs: Grab[];
@@ -218,6 +291,10 @@ export interface CompiledLayer {
   id: string;
   def: LayerDef;
   placement: Partial<Record<PlacementProp, Track>>;
+  /** Scrolling art: its speed at the start (art px/s) and its changes (`scroll` actions). Only when it scrolls. */
+  scroll?: { initial: Vec2; keys: ScrollKey[] };
+  /** Blend mode, filter presets, clip and mask (only present when the layer has any). */
+  composite?: CompiledLook;
 }
 
 export interface AudioEvent extends AudioClip {
@@ -310,6 +387,12 @@ export interface CompiledScene {
    * props wobble, redrawn every two frames).
    */
   animation: { twos: number; holds: number; smear?: number; arcs?: number; boil?: number };
+  /** `afterimage` actions (only present when there are some). */
+  afterimages?: CompiledAfterimage[];
+  /** `stretch` actions (only present when there are some). */
+  stretches?: CompiledStretch[];
+  /** `smear` actions: spans where an actor smears whatever `animation.smear` says (only present when there are some). */
+  smearSpans?: { actor: string; start: number; end: number; amount: number }[];
   rigid?: RigidBodySampler;
   /**
    * What compiles but is probably a mistake (two `walkTo` of one actor overlapping in time), for
@@ -523,6 +606,20 @@ function checkPoseValue(rig: Rig, control: string, value: unknown, path: string)
 }
 
 /** Compiles a validated scene and its assets into an evaluable scene. */
+/** The look of a layer, prop or actor (`blend`, `filter`, `clip`, `mask`), its shapes sanitized; undefined when it has none. */
+function compileLook(def: Pick<ActorDef, "blend" | "filter" | "clip" | "mask">, art?: string): CompiledLook | undefined {
+  const shape = (v: ActorDef["clip"]) => (v === undefined ? undefined : typeof v === "string" ? { art: sanitizeSvg(v), space: "scene" as ClipSpace } : { art: sanitizeSvg(v.art), space: v.space ?? "scene" });
+  const look: CompiledLook = {
+    ...(def.blend && def.blend !== "normal" ? { blend: def.blend } : {}),
+    ...(hasItemFilter(def.filter) ? { filter: def.filter } : {}),
+    ...(def.clip !== undefined ? { clip: shape(def.clip) } : {}),
+    ...(def.mask !== undefined ? { mask: shape(def.mask) } : {}),
+  };
+  const box = look.filter && art ? markupBounds(art) : undefined;
+  if (box) look.size = [box[2] - box[0], box[3] - box[1]];
+  return Object.keys(look).length ? look : undefined;
+}
+
 export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene {
   const rigCache = new Map<string, Rig>();
   const smear = clamp(doc.animation?.smear ?? 0, 0, 1);
@@ -585,6 +682,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
       seed: typeof def.seed === "string" ? hashString(def.seed) : (def.seed ?? hashString(def.id)),
       twos: framesPerDrawing(def.twos, animation.twos),
       holds: clamp(def.holds ?? animation.holds, 0, 1),
+      ...(compileLook(def) ? { composite: compileLook(def) } : {}),
       clips: [],
       tracks: [],
       placement: {},
@@ -605,7 +703,8 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
     }
     // Art from the document is sanitized here, once (it ends up in the DOM: see `sanitizeSvg`).
     const safe: PropDef = { ...def, art: sanitizeSvg(def.art), ...(def.back !== undefined ? { back: sanitizeSvg(def.back) } : {}) };
-    return { id: def.id, def: safe, markup: safe.art, placement: {}, grabs: [], impulses: [], ground };
+    const look = compileLook(def, def.art);
+    return { id: def.id, def: safe, markup: safe.art, placement: {}, grabs: [], impulses: [], ground, ...(look ? { composite: look } : {}) };
   });
   const propBuffers = new Map(
     props.map((p) => {
@@ -613,7 +712,17 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
       return [p.id, Object.fromEntries(PLACEMENT.map((k) => [k, new KeyBuffer(init[k])])) as Record<PlacementProp, KeyBuffer>];
     }),
   );
-  const layers: CompiledLayer[] = (doc.layers ?? []).map((def) => ({ id: def.id, def: { ...def, art: sanitizeSvg(def.art) }, placement: {} }));
+  const speedOf = (v: number | Vec2): Vec2 => (typeof v === "number" ? [v, 0] : [v[0], v[1]]);
+  const layers: CompiledLayer[] = (doc.layers ?? []).map((def) => {
+    const look = compileLook(def, def.art);
+    return {
+      id: def.id,
+      def: { ...def, art: sanitizeSvg(def.art) },
+      placement: {},
+      ...(def.scroll !== undefined ? { scroll: { initial: speedOf(def.scroll), keys: [] } } : {}),
+      ...(look ? { composite: look } : {}),
+    };
+  });
   const layerBuffers = new Map(
     layers.map((l) => {
       const init = initialPlacement(l.def);
@@ -731,6 +840,11 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
   const fx: CompiledFx[] = [];
   const particles: CompiledParticles[] = [];
   const audio: AudioEvent[] = [];
+  const afterimages: CompiledAfterimage[] = [];
+  const stretches: CompiledStretch[] = [];
+  const smearSpans: NonNullable<CompiledScene["smearSpans"]> = [];
+  /** `timing` actions: the scene's (actor undefined) and each actor's, in time order. */
+  const timings: { at: number; actor?: string; twos: number }[] = [];
   const script = (doc.script ?? []).map((a, i) => ({ a, i })).sort((x, y) => x.a.at - y.a.at || x.i - y.i);
 
   const audioEvent = (id: string, at: number, volume: number, path: string, extra: Omit<AudioClip, "start" | "volume"> & { kind: AudioEvent["kind"] }) => {
@@ -1141,6 +1255,12 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
         if (a.layer && !LAYERED_FX.includes(a.type) && !effect) throw new SceneError(`fx "${a.type}" has no layer: only ${LAYERED_FX.join(" and ")} and the effects library take one (the others are placed by their type).`, path);
         if (a.layer === "replace" && effect) throw new SceneError(`fx "${a.type}" takes layer "behind" or "over" ("replace" is only for ${LAYERED_FX.join(" and ")}).`, path);
         if (typeof a.to === "string" && !actorIds.has(a.to) && !propIds.has(a.to)) throw new SceneError(`unknown target "${a.to}" (not an actor or a prop id).`, path);
+        if (a.style !== undefined) {
+          const caption = (CAPTION_STYLES as readonly string[]).includes(a.style);
+          if (a.type === "caption" && !caption) throw new SceneError(`caption style "${a.style}" is not a caption look. Use one of: ${CAPTION_STYLES.join(", ")}.`, path);
+          if (a.type === "impactFrame" && caption) throw new SceneError(`impactFrame style "${a.style}" is a caption look. Use one of: flash, silhouette, invert, posterize.`, path);
+          if (a.type !== "caption" && a.type !== "impactFrame") throw new SceneError(`fx "${a.type}" has no style: only caption and impactFrame take one.`, path);
+        }
         const dflt = fxDefaultPoint(a.type, a.style, doc.width, doc.height);
         fx.push({
           type: a.type,
@@ -1183,6 +1303,45 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
       case "light":
         lightingBuffer(a.channel, path).transition(a.at, a.value, a.duration ?? 0, easeOf(a.ease, "sineInOut"));
         return;
+      case "afterimage": {
+        requireActor(a.actor, path);
+        afterimages.push({
+          actor: a.actor,
+          start: a.at,
+          duration: a.duration ?? AFTERIMAGE_DEFAULTS.duration,
+          count: a.count ?? AFTERIMAGE_DEFAULTS.count,
+          // (Resolved once the timing is known: two drawings of the actor at `at`.)
+          spacing: a.spacing ?? 0,
+          color: a.color ?? AFTERIMAGE_DEFAULTS.color,
+          tint: a.tint ?? AFTERIMAGE_DEFAULTS.tint,
+          opacity: a.opacity ?? AFTERIMAGE_DEFAULTS.opacity,
+        });
+        return;
+      }
+      case "timing":
+        if (a.actor !== undefined) requireActor(a.actor, path);
+        timings.push({ at: a.at, ...(a.actor !== undefined ? { actor: a.actor } : {}), twos: framesPerDrawing(a.twos, 1) });
+        return;
+      case "stretch": {
+        const { rig } = requireActor(a.actor, path);
+        const anchor = a.anchor ?? STRETCH_DEFAULTS.anchor;
+        if (anchor !== "origin" && anchor !== "body" && !rig.anchors[anchor]) {
+          throw new SceneError(`unknown anchor "${anchor}" on actor "${a.actor}". Known anchors: ${Object.keys(rig.anchors).join(", ") || "none"}, origin, body.`, path);
+        }
+        stretches.push({ actor: a.actor, start: a.at, duration: a.duration ?? STRETCH_DEFAULTS.duration, amount: a.amount, angle: a.angle ?? STRETCH_DEFAULTS.angle, anchor });
+        return;
+      }
+      case "smear":
+        requireActor(a.actor, path);
+        smearSpans.push({ actor: a.actor, start: a.at, end: a.at + (a.duration ?? 0.3), amount: clamp(a.amount ?? 1, 0, 1) });
+        return;
+      case "scroll": {
+        const layer = layers.find((l) => l.id === a.layer);
+        if (!layer) throw new SceneError(`unknown layer "${a.layer}". Known layers: ${layers.map((l) => l.id).join(", ") || "none"}.`, path);
+        layer.scroll ??= { initial: [0, 0], keys: [] };
+        layer.scroll.keys.push({ t: a.at, v: speedOf(a.speed), ramp: a.duration ?? 0.3 });
+        return;
+      }
       case "fall":
         compileFall(a, path);
         return;
@@ -1432,6 +1591,37 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
     walk.speed = rate;
     if (need / rate > 1.001) walk.stride = Math.min(WALK_STRIDE_MAX, need / rate);
   }
+  // Cartoon timing changed by `timing` actions: each actor's frames per drawing over time, from its
+  // own changes, else its own `twos`, else the scene's (both at whole frames).
+  if (timings.length) {
+    const frameOf = (at: number) => Math.round(at * doc.fps);
+    const sceneAt = (fr: number) => {
+      let v = animation.twos;
+      for (const k of timings) if (k.actor === undefined && frameOf(k.at) <= fr) v = k.twos;
+      return v;
+    };
+    for (const actor of actors) {
+      const own = timings.filter((k) => k.actor === actor.id);
+      const frames = [...new Set([0, ...timings.filter((k) => k.actor === undefined || k.actor === actor.id).map((k) => frameOf(k.at))])].sort((x, y) => x - y);
+      const spans: TimingSpan[] = [];
+      for (const fr of frames) {
+        let v: number | undefined;
+        for (const k of own) if (frameOf(k.at) <= fr) v = k.twos;
+        v ??= actor.def.twos !== undefined ? framesPerDrawing(actor.def.twos, 1) : sceneAt(fr);
+        if (!spans.length || spans[spans.length - 1].twos !== v) spans.push({ frame: fr, twos: v });
+      }
+      actor.twos = spans[0].twos;
+      if (spans.length > 1) actor.timing = spans;
+    }
+  }
+  // An afterimage's copies are two drawings apart by default.
+  for (const e of afterimages) {
+    if (e.spacing > 0) continue;
+    const actor = actors.find((a) => a.id === e.actor)!;
+    e.spacing = Math.max(2, twosAt(actor, Math.round(e.start * doc.fps))) / doc.fps;
+  }
+  for (const layer of layers) layer.scroll?.keys.sort((x, y) => x.t - y.t);
+
   for (const actor of actors) {
     const b = actorBuffers.get(actor.id)!;
     actor.clips = b.clips;
@@ -1509,6 +1699,9 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
     particles,
     audio: audio.sort((x, y) => x.start - y.start),
     animation,
+    ...(afterimages.length ? { afterimages } : {}),
+    ...(stretches.length ? { stretches } : {}),
+    ...(smearSpans.length ? { smearSpans } : {}),
     ...(warnings.length ? { warnings } : {}),
   };
   // Every actor knows its scene: riding resolves the ridden actor, drawings need the frame rate.
@@ -1587,9 +1780,33 @@ export function inSmoothTime<T>(fn: () => T): T {
  * The small tolerance keeps a frame time computed as `frame / fps` on its own frame.
  */
 export function drawingTime(scene: CompiledScene, actor: CompiledActor, t: number): number {
+  if (actor.timing) {
+    // Keyed timing: the drawings of each span are counted from the span's first frame.
+    const fr = t * scene.fps;
+    const span = timingSpan(actor, fr);
+    if (!(span.twos > 1)) return t;
+    return (span.frame + Math.floor((fr - span.frame) / span.twos + 1e-6) * span.twos) / scene.fps;
+  }
   const n = actor.twos;
   if (!(n > 1)) return t;
   return (Math.floor((t * scene.fps) / n + 1e-6) * n) / scene.fps;
+}
+
+/** The timing span of an actor in force at scene frame `fr` (fractional frames allowed). */
+function timingSpan(actor: CompiledActor, fr: number): TimingSpan {
+  const spans = actor.timing;
+  if (!spans) return { frame: 0, twos: actor.twos };
+  let span = spans[0];
+  for (const s of spans) {
+    if (s.frame <= fr + 1e-6) span = s;
+    else break;
+  }
+  return span;
+}
+
+/** Frames per drawing of an actor at scene frame `fr`: its `twos`, or what its `timing` actions made it then. */
+export function twosAt(actor: CompiledActor, fr: number): number {
+  return timingSpan(actor, fr).twos;
 }
 
 /** The time an actor is drawn at while a frame is evaluated (smooth inside the bakes). */
@@ -2737,6 +2954,8 @@ interface SmearGhost {
 
 /** An actor's smears in a frame: its placement, the whole-body stretch (screen space), the limb ghosts (farthest first) and how fast each bone's parts move. */
 interface ActorSmear {
+  /** The smear amount in force for this actor (the scene's, or a `smear` action's). */
+  amount: number;
   place: Mat;
   body?: Mat;
   ghosts: SmearGhost[];
@@ -2841,6 +3060,165 @@ function boilFilter(key: string, boil: number, drawnTime: number, fps: number, m
   };
 }
 
+/**
+ * Afterimage copies of an actor at `t`: for each `afterimage` under way, its copies at earlier
+ * drawings (`afterimageTimes`), each drawn where the actor was then (its pose and placement at that
+ * time, through this frame's camera `view`), tinted and faded, just behind the actor. The tint
+ * filters are appended to `defs`.
+ */
+function afterimageNodes(scene: CompiledScene, actor: CompiledActor, t: number, view: Mat, z: number, defs: string[]): { z: number; node: RenderNode }[] {
+  const out: { z: number; node: RenderNode }[] = [];
+  const td = drawingTime(scene, actor, t);
+  (scene.afterimages ?? []).forEach((e, i) => {
+    if (e.actor !== actor.id) return;
+    const copies = afterimageTimes(e.start, e.start + e.duration, e.count, e.spacing, td);
+    if (!copies.length) return;
+    const id = `afterimage-${actor.id}-${i}`;
+    defs.push(afterimageFilter(id, e.color, e.tint));
+    for (const [k, tk] of copies) {
+      const pl = actorPlacementState(actor, tk);
+      const opacity = afterimageOpacity(e.opacity, k, e.count) * pl.opacity;
+      if (!(opacity > 0.005)) continue;
+      out.push({
+        // At the actor's own depth, drawn just before it (the farthest first): over the set and
+        // whatever is under the actor, under the actor itself.
+        z,
+        node: {
+          kind: "group",
+          key: `${id}-${k}`,
+          transform: multiply(view, placementMatrix(pl)),
+          opacity,
+          svgFilter: `url(#${id.replace(/[^\w-]/g, "_")})`,
+          children: renderCharacter(actor.rig, actorPose(scene, actor, tk), `${actor.id}-a${i}k${k}-`),
+        },
+      });
+    }
+  });
+  return out;
+}
+
+/** Smear amount of an actor at drawing time `td`: the scene's, raised by any `smear` action under way. */
+function smearAmount(scene: CompiledScene, actor: CompiledActor, td: number): number {
+  let amount = scene.animation.smear ?? 0;
+  for (const sp of scene.smearSpans ?? []) if (sp.actor === actor.id && td >= sp.start - 1e-9 && td < sp.end) amount = Math.max(amount, sp.amount);
+  return amount;
+}
+
+/** A point of a posed actor in character space: `origin` (between the feet), `body` (the chest) or a rig anchor. */
+function actorPoint(actor: CompiledActor, pose: EvaluatedPose, name: string): Vec2 {
+  const at = (n: string): Vec2 => {
+    const a = actor.rig.anchors[n];
+    return apply(multiply(pose.world[a.bone], actor.rig.bones[a.bone].setupWorldInv), a.at);
+  };
+  if (name === "origin") return [0, 0];
+  if (name === "body" && !actor.rig.anchors.body) {
+    const head = actor.rig.anchors.head ? at("head") : ([0, 0] as Vec2);
+    return [head[0] * BODY_ANCHOR_AT, head[1] * BODY_ANCHOR_AT];
+  }
+  return actor.rig.anchors[name] ? at(name) : [0, 0];
+}
+
+/**
+ * The `stretch` actions under way on an actor at its drawing time, as one screen-space matrix (each
+ * about its anchor on screen, seen through `m0`); undefined when none is.
+ */
+function stretchWarp(scene: CompiledScene, actor: CompiledActor, pose: EvaluatedPose, m0: Mat, td: number): Mat | undefined {
+  let warp: Mat | undefined;
+  for (const st of scene.stretches ?? []) {
+    if (st.actor !== actor.id) continue;
+    const env = stretchEnvelope((td - st.start) / st.duration);
+    if (env === 0) continue;
+    const s = stretchMatrix(apply(m0, actorPoint(actor, pose, st.anchor)), st.angle, 1 + st.amount * env);
+    warp = warp ? multiply(s, warp) : s;
+  }
+  return warp;
+}
+
+/**
+ * Composites a layer's, prop's or actor's look onto its nodes: the filter presets inside each node
+ * (in the item's own units), the blend mode, clip and mask on its screen-space wrapper. The clip and
+ * mask shapes are placed by `space`: the scene through `view`, the screen as is, the item's own art
+ * through `local`. Their defs are appended to `defs`.
+ */
+function applyLook(look: CompiledLook | undefined, key: string, nodes: RenderNode[], view: Mat, local: Mat, defs: string[]): void {
+  if (!look) return;
+  const place = (space: ClipSpace): Mat => (space === "scene" ? view : space === "local" ? local : [1, 0, 0, 1, 0, 0]);
+  let filter: string | undefined;
+  if (look.filter) {
+    const id = lookId("look", key);
+    defs.push(itemFilterDef(id, look.filter, look.size));
+    filter = `url(#${id})`;
+  }
+  let clip: string | undefined, mask: string | undefined;
+  if (look.clip) {
+    const id = lookId("clip", key);
+    defs.push(clipDef(id, look.clip.art, place(look.clip.space)));
+    clip = `url(#${id})`;
+  }
+  if (look.mask) {
+    const id = lookId("mask", key);
+    defs.push(maskDef(id, look.mask.art, place(look.mask.space)));
+    mask = `url(#${id})`;
+  }
+  nodes.forEach((n, i) => {
+    if (n.kind === "path") return;
+    if (filter) {
+      if (n.kind === "markup") nodes[i] = { ...n, markup: `<g filter="${filter}">${n.markup}</g>` };
+      else nodes[i] = { ...n, children: [{ kind: "group", key: `${n.key}-look`, svgFilter: filter, children: n.children }] };
+    }
+    const node = nodes[i] as Exclude<RenderNode, { kind: "path" }>;
+    nodes[i] = { ...node, ...(look.blend ? { blend: look.blend } : {}), ...(clip ? { clip } : {}), ...(mask ? { mask } : {}) };
+  });
+}
+
+/** Render items of a frame before sorting: draw order `z`, insertion `order`. */
+interface FrameItem {
+  z: number;
+  order: number;
+  node: RenderNode;
+}
+
+/**
+ * Restyles a frame's sorted items for the `impactFrame` under way, if it is not a plain flash:
+ * `silhouette` — everything from just under the lowest actor or prop upwards (captions excepted) as
+ * solid shapes of one tone on a backdrop of the other, the set under it left out; `invert` — every
+ * item and the background with inverted colours; `posterize` — every item and the background in two
+ * tones by brightness. Silhouette and posterize swap their tones halfway, as a flash goes white then
+ * black. Shading and the lighting overlay are left out of silhouettes and posterized frames.
+ */
+function impactItems(scene: CompiledScene, t: number, items: FrameItem[], defs: string[]): FrameItem[] {
+  let e: CompiledFx | undefined;
+  for (const f of scene.fx) if (f.type === "impactFrame" && f.variant && f.variant !== "flash" && t >= f.start && t <= f.start + f.duration) e = f;
+  if (!e) return items;
+  const style = e.variant as Exclude<ImpactStyle, "flash">;
+  const swap = (t - e.start) / e.duration >= 0.5 - 1e-6;
+  const ink = e.color, paper = e.fill ?? "#ffffff";
+  const [shape, back] = swap ? [paper, ink] : [ink, paper];
+  const id = `impact-${e.seed}`;
+  defs.push(impactFilter(id, style, shape, back));
+  const ref = `url(#${id})`;
+  const restyle = (n: RenderNode): RenderNode =>
+    n.kind !== "path" && !n.svgFilter ? { ...n, svgFilter: ref } : { kind: "group", key: n.key, svgFilter: ref, children: [{ ...n, key: `${n.key}-in` } as RenderNode] };
+  const W = scene.width, H = scene.height;
+  const rect = (fill: string) => `<rect x="0" y="0" width="${W}" height="${H}" fill="${fill}"/>`;
+  if (style === "invert") {
+    const bg = scene.background ? [{ z: -Infinity, order: -1, node: { kind: "markup", key: "impact-bg", markup: rect(invertColor(scene.background)) } as RenderNode }] : [];
+    return [...bg, ...items.map((it) => ({ ...it, node: restyle(it.node) }))];
+  }
+  const keep = items.filter((it) => !it.node.key.startsWith("shade-") && it.node.key !== "lighting");
+  if (style === "posterize") {
+    const bg = scene.background ? [{ z: -Infinity, order: -1, node: { kind: "markup", key: "impact-bg", markup: rect(posterizeColor(scene.background, shape, back)) } as RenderNode }] : [];
+    return [...bg, ...keep.map((it) => ({ ...it, node: restyle(it.node) }))];
+  }
+  // Silhouette: the backdrop just under the first actor, afterimage or prop drawn (items are sorted:
+  // what is drawn before it — the set, effects behind the actors — is covered and left out).
+  let first = keep.findIndex((it) => it.z < 1e6 && /^(actor|prop|afterimage)-/.test(it.node.key));
+  if (first < 0) first = keep.findIndex((it) => it.z >= 1e6);
+  if (first < 0) first = keep.length;
+  const backdrop: FrameItem = { z: first < keep.length ? keep[first].z : Infinity, order: -1, node: { kind: "markup", key: "impact-backdrop", markup: rect(back) } };
+  return [backdrop, ...keep.slice(first).map((it) => (it.z < 1e6 ? { ...it, node: restyle(it.node) } : it))];
+}
+
 /** Evaluates a full scene frame at time `t` (seconds). Pure and deterministic. */
 export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
   const cam = cameraAt(scene, t);
@@ -2859,26 +3237,37 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
     return cssBlur(Math.hypot(dof, mx), Math.hypot(dof, my));
   };
 
-  const items: { z: number; order: number; node: RenderNode }[] = [];
+  let items: FrameItem[] = [];
   let order = 0;
+  /** Per-frame defs of looks (filters, clips, masks), afterimage tints and impact frames. */
+  const lookDefs: string[] = [];
 
   for (const layer of scene.layers) {
     const depth = layer.def.parallax ?? 1;
     const p = samplePlacement(layer.placement, layer.def, t);
-    const m = multiply(viewMatrix(scene, cam, depth), placementMatrix(p));
-    const mPrev = camPrev ? multiply(viewMatrix(scene, camPrev, depth), placementMatrix(samplePlacement(layer.placement, layer.def, t - dtPrev))) : null;
-    items.push({
-      z: p.z,
-      order: order++,
-      node: {
+    const view = viewMatrix(scene, cam, depth);
+    const base = multiply(view, placementMatrix(p));
+    // Scrolling art slides inside the layer's frame (the offset counts for motion blur too).
+    const scrolled = (m: Mat, at: number): Mat => {
+      if (!layer.scroll) return m;
+      const o = scrollOffset(layer.scroll.initial, layer.scroll.keys, Math.max(0, at));
+      return multiply(m, [1, 0, 0, 1, o[0], o[1]]);
+    };
+    const m = scrolled(base, t);
+    const mPrev = camPrev ? scrolled(multiply(viewMatrix(scene, camPrev, depth), placementMatrix(samplePlacement(layer.placement, layer.def, t - dtPrev))), t - dtPrev) : null;
+    const tile = layer.def.tile;
+    const nodes: RenderNode[] = [
+      {
         kind: "markup",
         key: `layer-${layer.id}`,
         transform: m,
         opacity: p.opacity < 1 ? p.opacity : undefined,
         filter: blurFor(depth, m, mPrev),
-        markup: layer.def.art,
+        markup: tile && (tile.x || tile.y) ? tiledMarkup(`tile-${layer.id}`, layer.def.art, m, [tile.x, tile.y], scene.width, scene.height) : layer.def.art,
       },
-    });
+    ];
+    applyLook(layer.composite, `layer-${layer.id}`, nodes, view, base, lookDefs);
+    items.push({ z: p.z, order: order++, node: nodes[0] });
   }
 
   const light = scene.lighting ? lightingAt(scene.lighting.def, scene.lighting.tracks, t) : null;
@@ -2889,6 +3278,10 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
   // Smears: a fast move drawn stretched along its path (cartoon timing). Off: nothing below runs.
   const smear = scene.animation.smear ?? 0;
   const smears = new Map<string, ActorSmear>();
+  // Whole-drawing warps of each actor (smear stretch, `stretch` actions): what it holds is warped too.
+  const warps = new Map<string, Mat>();
+  // The `stretch` part alone: effects at the actor's anchors move with it.
+  const stretchWarps = new Map<string, Mat>();
   // Line boil: one filter per actor and prop in this frame's defs (layers stay still). Off: none.
   const boil = scene.animation.boil ?? 0;
   let boilDefs = "";
@@ -2909,9 +3302,11 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
     // frame's smear: it is the same drawing), both seen through this frame's camera — the camera's
     // own move is not a smear. The first drawing has nothing to compare with.
     let sm: ActorSmear | undefined;
-    if (smear > 0) {
+    const smearA = scene.smearSpans ? smearAmount(scene, actor, drawingTime(scene, actor, t)) : smear;
+    if (smearA > 0) {
       const td = drawingTime(scene, actor, t);
-      const tp = td - actor.twos / scene.fps;
+      // The previous drawing: the one shown on the frame before this drawing's first frame.
+      const tp = actor.timing ? (td - 1 / scene.fps >= -1e-9 ? drawingTime(scene, actor, td - 1 / scene.fps) : -1) : td - actor.twos / scene.fps;
       if (tp >= -1e-9) {
         const pp = actorPlacementState(actor, tp);
         const o = apply(view, [p.x, p.y]);
@@ -2919,14 +3314,20 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
         const tall = poseHeight(actor.rig, pose) * Math.hypot(m0[2], m0[3]);
         const q = limbSpeeds(actor.rig, pose, actorPose(scene, actor, tp), m0);
         sm = {
+          amount: smearA,
           place: placementMatrix(p),
-          body: smearAlong(smear, o, [o[0] - op[0], o[1] - op[1]], tall, SMEAR_BODY, 0.25 * tall)?.m,
-          ...limbGhosts(scene, actor, td, tp, q, smear),
+          body: smearAlong(smearA, o, [o[0] - op[0], o[1] - op[1]], tall, SMEAR_BODY, 0.25 * tall)?.m,
+          ...limbGhosts(scene, actor, td, tp, q, smearA),
         };
         smears.set(actor.id, sm);
       }
     }
-    const m = sm?.body ? multiply(sm.body, m0) : m0;
+    // A `stretch` under way stretches the (smeared) drawing on screen; what the hand holds goes with it.
+    const stretched = scene.stretches ? stretchWarp(scene, actor, pose, m0, drawingTime(scene, actor, t)) : undefined;
+    const warp = stretched ? (sm?.body ? multiply(stretched, sm.body) : stretched) : sm?.body;
+    if (warp) warps.set(actor.id, warp);
+    if (stretched) stretchWarps.set(actor.id, stretched);
+    const m = warp ? multiply(warp, m0) : m0;
     /** The parts `only` keeps: their limb ghosts (if any), then the drawing itself. */
     const draw = (prefix: string, only?: (id: string) => boolean): RenderNode[] => [
       ...(sm?.ghosts.length ? ghostNodes(actor.rig, sm.ghosts, prefix, only) : []),
@@ -2968,15 +3369,24 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
       ...(boiled ? { svgFilter: boiled.ref } : {}),
       children: draw(`${actor.id}-`, under || overParts.size ? (id) => !under?.parts.has(id) && !overParts.has(id) : undefined),
     };
+    const looked: { z: number; node: RenderNode }[] = [];
     if (overParts.size) {
       const node: RenderNode = { ...actorNode, key: `actor-${actor.id}-hand`, id: undefined, children: draw(`${actor.id}-h-`, (id) => overParts.has(id)) };
-      items.push({ z: z + 2e-3, order: order++, node });
+      looked.push({ z: z + 2e-3, node });
     }
     if (under) {
       const node: RenderNode = { ...actorNode, key: `actor-${actor.id}-behind`, id: undefined, children: draw(`${actor.id}-b-`, (id) => under.parts.has(id)) };
-      items.push({ z: under.z - 1e-3, order: order++, node });
+      looked.push({ z: under.z - 1e-3, node });
     }
-    items.push({ z, order: order++, node: actorNode });
+    // Afterimages: tinted copies of past drawings, just behind the actor, where it was then.
+    if (scene.afterimages) looked.push(...afterimageNodes(scene, actor, t, view, z, lookDefs));
+    looked.push({ z, node: actorNode });
+    if (actor.composite) {
+      const nodes = looked.map((l) => l.node);
+      applyLook(actor.composite, `actor-${actor.id}`, nodes, view, m0, lookDefs);
+      nodes.forEach((n, i) => (looked[i].node = n));
+    }
+    for (const l of looked) items.push({ z: l.z, order: order++, node: l.node });
     // Shading copies the actor's art, so it must fade with it (and vanish with a hidden actor). It is
     // the most expensive part of a frame without a GPU: skipped for actors too small to show it, and
     // without the rim light in crowd shots (`shading.crowd`).
@@ -2989,7 +3399,8 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
       // The masks get their own copy of the (unblurred, id-less) actor art. A boiled copy keeps its
       // boil, so the masks wobble with the drawing: the copy's references are namespaced by the
       // shading (`shade-<actor id>`), so its boil filter gets a namespaced twin.
-      const art = nodeToString({ ...actorNode, id: undefined, filter: undefined, opacity: undefined });
+      const main = looked[looked.length - 1].node as typeof actorNode;
+      const art = nodeToString({ ...main, id: undefined, filter: undefined, opacity: undefined, blend: undefined });
       const lit = crowded ? { ...light, shading: { ...light.shading, rimOpacity: 0 } } : light;
       const shade = shadingMarkup(lit, key, actor.id, art, apply(m0, local), Math.hypot(m0[0], m0[1]), scene.width, scene.height, box);
       const markup = shade && boiled ? namespaceIds(boiled.def, `shade-${actor.id}`) + shade : shade;
@@ -3009,12 +3420,13 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
     const mPrev = camPrev ? multiply(viewMatrix(scene, camPrev, depth), placementMatrix(propPlacement(scene, prop, t - dtPrev))) : null;
     let m = m0;
     const ghosts: RenderNode[] = [];
-    if (smear > 0 && holder && holderActor) {
+    if (holder && holderActor) {
       // Held: it stretches with its holder's whole body, and has ghosts with the holding hand's
       // (as many, as faded): the prop where the in-between pose's hand holds it, carried from the
       // holder's place at that smooth time to its place now.
       const sm = smears.get(holder.actor);
-      if (sm?.body) m = multiply(sm.body, m0);
+      const warp = warps.get(holder.actor);
+      if (warp) m = multiply(warp, m0);
       const bone = holderActor.rig.anchors[holder.anchor]?.bone;
       const hq = sm && bone !== undefined ? sm.boneQ[bone] : 0;
       if (sm && hq > 0) {
@@ -3024,7 +3436,7 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
           const gp = inSmoothTime(() => placementMatrix(propPlacement(scene, prop, g.time, new Map([[holder.actor, g.pose]]))));
           const ga = inSmoothTime(() => actorPlacement(holderActor, g.time));
           const gm = multiply(view, multiply(sm.place, multiply(invert(ga), gp)));
-          ghosts.push({ kind: "markup", key: `prop-${prop.id}-g${g.k}`, transform: sm.body ? multiply(sm.body, gm) : gm, opacity: p.opacity * g.opacity * smear * hq, markup: prop.markup });
+          ghosts.push({ kind: "markup", key: `prop-${prop.id}-g${g.k}`, transform: warp ? multiply(warp, gm) : gm, opacity: p.opacity * g.opacity * sm.amount * hq, markup: prop.markup });
         }
       }
     } else if (smear > 0 && t - dtPrev >= -1e-9) {
@@ -3055,11 +3467,9 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
     // A held prop boils with its holder's drawings; a free prop is smooth (every two frames).
     const boiled = boil > 0 ? boilFilter(`prop-${prop.id}`, boil, holderActor ? drawingTime(scene, holderActor, t) : t, scene.fps, m) : undefined;
     if (boiled) boilDefs += boiled.def;
-    for (const node of ghosts) items.push({ z: propZ, order: order++, node });
-    items.push({
-      z: propZ,
-      order: order++,
-      node: {
+    const propNodes: RenderNode[] = [
+      ...ghosts,
+      {
         kind: "markup",
         key: `prop-${prop.id}`,
         transform: m,
@@ -3068,13 +3478,17 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
         ...(boiled ? { svgFilter: boiled.ref } : {}),
         markup: p.side === "back" && prop.def.back ? prop.def.back : prop.markup,
       },
-    });
+    ];
+    applyLook(prop.composite, `prop-${prop.id}`, propNodes, viewMatrix(scene, cam, depth), m0, lookDefs);
+    for (const node of propNodes) items.push({ z: propZ, order: order++, node });
   }
 
   // Cartoon effects, attached to actors (follow, flip and scale with them) or at scene points.
   for (const e of scene.fx) {
     const u = (t - e.start) / e.duration;
     if (u < 0 || u > 1) continue;
+    // A silhouette, inverted or posterized impact frame restyles the frame instead (`impactItems`).
+    if (e.type === "impactFrame" && e.variant && e.variant !== "flash") continue;
     let m: Mat;
     let z = 100;
     let backdrop: { color: string; box: [number, number, number, number] } | undefined;
@@ -3113,7 +3527,10 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
         local = anchorAt(name);
       }
       const am = multiply(viewMatrix(scene, cam, actor.def.parallax ?? 1), actorPlacement(actor, t));
-      const p = apply(am, [local[0] + e.offset[0], local[1] + e.offset[1]]);
+      // A `stretch` under way carries the effect's anchor with the stretched drawing (not its size).
+      const sw = stretchWarps.get(actor.id);
+      const p0 = apply(am, [local[0] + e.offset[0], local[1] + e.offset[1]]);
+      const p = sw ? apply(sw, p0) : p0;
       // Keep the actor's flip and scale, but not its rotation (effects stay upright). Symbols that
       // read like text (?, !, Z, notes) are never mirrored: they are moved to the other side instead.
       const sx = Math.hypot(am[0], am[1]) * e.scale;
@@ -3176,11 +3593,12 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
   });
 
   items.sort((a, b) => a.z - b.z || a.order - b.order);
+  items = impactItems(scene, t, items, lookDefs);
   return {
     width: scene.width,
     height: scene.height,
     background: scene.background,
-    defs: scene.defs + boilDefs,
+    defs: scene.defs + boilDefs + lookDefs.join(""),
     nodes: items.map((i) => i.node),
   };
 }

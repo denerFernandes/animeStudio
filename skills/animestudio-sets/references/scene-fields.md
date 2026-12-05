@@ -38,12 +38,32 @@ the same scene coordinates and let parallax spread them when the camera moves.
 
 ## Layer
 
-`{ id, art, ...placement }`. `art` is SVG markup (a string). Use for everything that never
+`{ id, art, tile?, scroll?, ...placement }`. `art` is SVG markup (a string). Use for everything that never
 interacts: sky, walls, floors, far scenery, foreground framing.
+
+- `tile: { x?, y? }`: the art repeats every x (and/or y) art px over the whole visible plane —
+  draw one period from the origin, overlapping by 1 px so no seam shows.
+- `scroll`: art px/s (number along x, or `[vx, vy]`): the art slides inside the layer by itself.
+  The `scroll` action (`{ at, action: "scroll", layer, speed, duration }`) eases it to a new speed
+  (0 stops it). Hold and slide: a character running in place (`play` a run clip, `loop`) over tiled
+  layers scrolling at different speeds; match the ground to the run (`stride / duration` px/s).
+
+## Compositing (layers, actors, props)
+
+| Field | Value | Use |
+|---|---|---|
+| `blend` | CSS `mix-blend-mode` (`multiply`, `screen`, `overlay`, …) | A shadow plate (`multiply`), light through a window (`screen`) |
+| `filter` | `{ blur?, glow?, brightness?, saturate? }` (`glow`: radius, or `{ radius, color, strength }`) | A blurred background plate, a glowing lamp or magic object, a dimmed or washed-out layer |
+| `clip` | SVG shapes, or `{ art, space }` | Show the item only inside the shapes: someone seen through a window (`clip-rule="evenodd"` cuts holes), an inset |
+| `mask` | SVG markup (gradients allowed), or `{ art, space }` | Luminance: white shows, black hides, gradients fade the edge |
+
+`space`: `scene` (default; a window in the set), `screen` (fixed to the frame), `local` (the
+item's own art). Shapes are sanitized; all of it renders the same in `toon video` and browsers
+(FORMAT §3.10).
 
 ## Actor (the set side of it)
 
-`{ id, character, x, y, scale, z, flip?, ground?, palette?, seed?, shading?, twos?, holds?, rotation?, parallax?, opacity? }`
+`{ id, character, x, y, scale, z, flip?, ground?, palette?, seed?, shading?, twos?, holds?, rotation?, parallax?, opacity?, blend?, filter?, clip?, mask? }`
 
 - `x`, `y`: the point between the feet. `flip: true` faces left.
 - `shading: false` opts out of cel shading (a TV screen, a sign rig).
@@ -51,7 +71,7 @@ interacts: sky, walls, floors, far scenery, foreground framing.
 
 ## Prop
 
-`{ id, art, back?, body?, ground?, cord?, ...placement }`
+`{ id, art, back?, body?, ground?, cord?, blend?, filter?, clip?, mask?, ...placement }`
 
 - `art`: SVG around the prop's origin. `back`: its other side (only used by a `grab` `fit` with
   `face`, e.g. a phone held up).

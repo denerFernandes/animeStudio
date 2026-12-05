@@ -9,7 +9,7 @@ import type {
   ToonDoc,
   Value,
 } from "./format/schema";
-import { type Track, normalizeTrack } from "./keyframes";
+import { type Track, normalizeKey, normalizeTrack } from "./keyframes";
 import {
   type Mat,
   type Vec2,
@@ -752,7 +752,9 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
         } catch (e) {
           throw new RigError((e as Error).message, `clips.${name}`);
         }
-        return { channel, ref, track: normalizeTrack(keys, def.loop ? { loop: { duration: def.duration } } : {}) };
+        // A stepped clip holds every key until the next one (drawings without in-betweens).
+        const src = def.stepped ? keys.map((k) => { const n = normalizeKey(k); return { t: n.t, v: n.v, ease: "hold" as const }; }) : keys;
+        return { channel, ref, track: normalizeTrack(src, def.loop ? { loop: { duration: def.duration } } : {}) };
       }),
     };
   }

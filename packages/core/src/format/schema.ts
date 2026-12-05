@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EASING_NAMES } from "../easing";
+import { BLEND_MODES, CLIP_SPACES, IMPACT_STYLES } from "../anime";
 import { CAPTION_STYLES, FX_LAYERS, FX_TYPES } from "../fx";
 import { ParticlesActionSchema } from "./particlesSchema";
 
@@ -16,7 +17,7 @@ export const EaseSchema = z
     z.enum(EASING_NAMES as [string, ...string[]]),
     z.tuple([z.number(), z.number(), z.number(), z.number()]),
   ])
-  .describe("Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key.");
+  .describe('Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; "hold" instead holds this key\'s value until the next key (which snaps in), the key itself reached by the default spline');
 
 export const ValueSchema = z.union([
   z.number(),
@@ -327,6 +328,10 @@ export const ClipSchema = z.strictObject({
     .boolean()
     .optional()
     .describe("2.5D rigs: the engine keeps this clip's arms clear of the face in the picture (the picture-space face clearance). Off by default: a clip is authored motion, its arms are left where it puts them"),
+  stepped: z
+    .boolean()
+    .optional()
+    .describe('Pose to pose without in-betweens: every key is held until the next one snaps in (as if each had `ease: "hold"`; a key\'s own ease is ignored). Limited animation, blocking'),
   tracks: TracksSchema,
 });
 
@@ -477,7 +482,66 @@ export const BodySchema = z.strictObject({
   angularVelocity: z.number().optional(),
 });
 
-export const LayerSchema = z.strictObject({ id: z.string(), art: z.string(), ...Placement });
+/** A clip or mask shape and the space it is drawn in. */
+const ShapeRef = (what: string) =>
+  z.union([
+    z.string().describe(`${what}, in scene space`),
+    z.strictObject({
+      art: z.string().describe(`${what} (SVG markup)`),
+      space: z
+        .enum(CLIP_SPACES)
+        .optional()
+        .describe('"scene" (default: scene coordinates, moved by the camera with the item\'s parallax — a window in the set), "screen" (fixed to the frame — an inset), "local" (the item\'s own art coordinates: moves with it)'),
+    }),
+  ]);
+
+/** How a layer, prop or actor is composited: blend mode, filter presets, clip and mask. */
+const Look = {
+  blend: z.enum(BLEND_MODES).optional().describe("Blend mode (CSS mix-blend-mode) with what is drawn under it: multiply for a shadow plate, screen for light"),
+  filter: z
+    .strictObject({
+      blur: z.number().min(0).optional().describe("Gaussian blur, px (in the item's own units: it scales with the item and the camera) — a blurred background plate"),
+      glow: z
+        .union([
+          z.number().positive(),
+          z.strictObject({
+            radius: z.number().min(0).optional().describe("px (default 12)"),
+            color: z.string().optional().describe("Halo colour (default #fff6b0)"),
+            strength: z.number().min(0).max(1).optional().describe("Halo opacity 0..1 (default 0.9)"),
+          }),
+        ])
+        .optional()
+        .describe("A soft halo around the drawing (a number: its radius, px) — a beam, a magic glow"),
+      brightness: z.number().min(0).optional().describe("Brightness factor (1 = as drawn)"),
+      saturate: z.number().min(0).optional().describe("Saturation factor (1 = as drawn, 0 = grey)"),
+    })
+    .optional()
+    .describe("Filter presets, applied to the item's drawing"),
+  clip: ShapeRef("Shapes (path, rect, circle, ellipse, polygon) outside which the item is not drawn")
+    .optional()
+    .describe("Clip: only the part of the item inside these shapes is drawn (a character seen through a window, an inset)"),
+  mask: ShapeRef("A luminance mask: white shows the item, black hides it, greys and gradients fade it")
+    .optional()
+    .describe("Mask: like clip, with soft edges (gradients)"),
+};
+
+export const LayerSchema = z.strictObject({
+  id: z.string(),
+  art: z.string(),
+  tile: z
+    .strictObject({
+      x: z.number().positive().optional().describe("Repeat the art every this many art px horizontally (draw one period from x = 0)"),
+      y: z.number().positive().optional().describe("Repeat the art every this many art px vertically (draw one period from y = 0)"),
+    })
+    .optional()
+    .describe("Tile the art endlessly along x and/or y, over whatever part the frame shows (a looping pan background)"),
+  scroll: z
+    .union([z.number(), Vec2Schema])
+    .optional()
+    .describe("Scroll speed of the art, art px per second (a number: along x): it slides by itself (hold-and-slide; with `tile`, an endless run-cycle background). Change it with the `scroll` action"),
+  ...Look,
+  ...Placement,
+});
 
 export const SurfaceSchema = z
   .strictObject({
@@ -597,6 +661,7 @@ export const ActorSchema = z.strictObject({
   seed: z.union([z.number(), z.string()]).optional(),
   twos: Twos.optional().describe("Frames per drawing for this actor, overriding the scene's `animation.twos` (`false` / 1 = smooth: a clock, a car)"),
   holds: z.number().min(0).max(1).optional().describe("Moving-hold drift for this actor, overriding the scene's `animation.holds` (0: a clock, a parked car, furniture)"),
+  ...Look,
   ...Placement,
 });
 
@@ -628,6 +693,7 @@ export const PropSchema = z.strictObject({
   body: BodySchema.optional(),
   ground: GroundRef.optional(),
   cord: CordSchema.optional(),
+  ...Look,
   ...Placement,
 });
 
@@ -901,7 +967,10 @@ export const ActionSchema = z.discriminatedUnion("action", [
     color: z.string().optional().describe("Ink color (default #1D2833)"),
     fill: z.string().optional().describe("Secondary color (drops, hearts, sparkles…)"),
     text: z.string().optional().describe("caption: the text"),
-    style: z.enum(CAPTION_STYLES).optional().describe("caption: title | impact | ko | place"),
+    style: z
+      .enum([...CAPTION_STYLES, ...IMPACT_STYLES] as [string, ...string[]])
+      .optional()
+      .describe("caption: title | impact | ko | place. impactFrame: flash (default: the frame white, then black) | silhouette (actors and props as solid shapes on a plain backdrop, swapping tones halfway) | invert (the drawing's colours inverted) | posterize (the drawing in two tones, swapping halfway)"),
     angle: z.number().optional().describe("speedLines: direction of travel in degrees (0 = to the right)"),
     layer: z
       .enum(FX_LAYERS)
@@ -932,6 +1001,56 @@ export const ActionSchema = z.discriminatedUnion("action", [
     fadeOut: z.number().min(0).optional().describe("Seconds to fall to silence before the stop (needs duration, or a loop: it fades out at the scene's end)"),
     duck: z.number().min(0).max(1).optional().describe("Volume factor while anyone speaks (a `say` with audio): 0.3 keeps a music bed at 30 % under the lines"),
   }),
+  z
+    .strictObject({
+      ...At,
+      ...ActorRef,
+      action: z.literal("afterimage"),
+      duration: z.number().positive().optional().describe("Seconds the actor leaves copies behind (default 0.5); the trail drains away after it"),
+      count: z.number().int().min(1).max(12).optional().describe("Copies drawn at once (default 4)"),
+      spacing: z.number().positive().optional().describe("Seconds between copies (default two drawings: 2 frames on ones and twos, 3 on threes…)"),
+      color: z.string().optional().describe("Tint colour (default #5ec8ff)"),
+      tint: z.number().min(0).max(1).optional().describe("How much the copies are tinted: 0 = the drawing, 1 = a flat coloured shape (default 0.6)"),
+      opacity: z.number().min(0).max(1).optional().describe("Opacity of the nearest copy (default 0.5); farther ones fade out"),
+    })
+    .describe("Afterimages: tinted, fading copies of the actor's past drawings left behind it (a dash, a dodge)"),
+  z
+    .strictObject({
+      ...At,
+      actor: z.string().optional().describe("Only this actor (default: the scene's timing, for every actor without its own)"),
+      action: z.literal("timing"),
+      twos: Twos.describe("Frames per drawing from now on: 1 (ones: a sakuga beat), 2 (twos), 3 or 4 (a hold)"),
+    })
+    .describe("Changes the cartoon timing (frames per drawing) from `at`, for the scene or one actor"),
+  z
+    .strictObject({
+      ...At,
+      ...ActorRef,
+      action: z.literal("stretch"),
+      amount: z.number().min(-0.9).describe("Stretch along `angle`: 0.5 = 1.5× as long (and 1/1.5 as thick); negative squashes (-0.3 = 0.7× along, 1/0.7 across)"),
+      angle: z.number().optional().describe("Direction of the stretch on screen, degrees (default 90: vertical; 0 = horizontal)"),
+      duration: z.number().positive().optional().describe("Seconds (default 0.4): in over the first 20%, held, springing back past rest once"),
+      anchor: z.string().optional().describe('The point that stays put: "origin" (default, the feet), "body" (the chest) or a rig anchor'),
+    })
+    .describe("Squash and stretch on demand: the actor's whole drawing stretched (area kept) for a gag"),
+  z
+    .strictObject({
+      ...At,
+      ...ActorRef,
+      action: z.literal("smear"),
+      duration: z.number().positive().optional().describe("Seconds (default 0.3)"),
+      amount: z.number().min(0).max(1).optional().describe("Smear amount 0..1 during the span (default 1), as `animation.smear`"),
+    })
+    .describe("Smears on demand: the actor's fast moves are smeared during the span (as `animation.smear`), whatever the scene's setting"),
+  z
+    .strictObject({
+      ...At,
+      action: z.literal("scroll"),
+      layer: z.string(),
+      speed: z.union([z.number(), Vec2Schema]).describe("New scroll speed, art px per second (a number: along x); 0 stops it"),
+      duration: z.number().min(0).optional().describe("Seconds to change speed (default 0.3, smooth); 0 = at once"),
+    })
+    .describe("Changes a layer's scroll speed: a background sliding under a held character starts, stops or speeds up"),
   z.strictObject({
     ...At,
     action: z.literal("light"),

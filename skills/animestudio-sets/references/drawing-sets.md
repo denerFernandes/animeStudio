@@ -105,6 +105,12 @@ then always agree.
 Overscan every parallax ≥ 0.3 layer by the camera's travel × parallax (≥ 400–500 px each side for
 follows and zoom-outs), and set `camera.bounds` to the drawn area.
 
+A background that never ends (a run, a train window, a sky streaming past): draw one period and
+give the layer `tile: { x: period }` (and `scroll` for it to slide by itself) instead of a very
+wide drawing — the engine fills the visible plane whatever the camera does. Overlap the period by
+1 px so no hairline seam shows between copies. Faster `scroll` for nearer layers gives parallax
+with a still camera.
+
 ## SVG craft
 
 - Write sets as TypeScript functions returning SVG strings (template literals, small helpers like

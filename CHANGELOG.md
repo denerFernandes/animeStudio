@@ -47,12 +47,37 @@ change defaults and drawings; documents written for an earlier version keep vali
   `beam` or the start of a `lightning` bolt: an actor, a prop or a scene point, followed every frame)
   and `tilt` (how round a ground ring looks). Core exports `EFFECT_TYPES`, `EFFECT_DURATIONS`,
   `EFFECT_ANCHORS`, `EFFECT_LAYERS`, `isEffect` and `effectMarkup`.
+- Anime timing on demand (FORMAT 3.8). The `timing` action changes the frames per drawing (ones,
+  twos, threes) from a frame on, for the whole scene or one actor; the drawings are counted from the
+  frame it takes effect (`twosAt`, `TimingSpan`). The `afterimage` action leaves tinted, fading
+  copies of an actor's past drawings behind a dash. The `stretch` action squashes or stretches an
+  actor's whole drawing at an authored moment (area kept, one spring back). The `smear` action turns
+  smears on for one actor over a span.
+- Held keys: `ease: "hold"` holds a key's value until the next key snaps in (scene tracks and clip
+  keys); a clip's `stepped: true` holds all its keys (FORMAT 2.11).
+- Real impact frames: `impactFrame` takes `style: "silhouette" | "invert" | "posterize"` (the
+  default `flash` is unchanged). Silhouette draws actors, props and what is in front as solid ink
+  shapes on a plain backdrop, the tones swapping halfway (FORMAT 3.4).
+- Looping and sliding backgrounds: layer `tile: { x?, y? }` repeats the art over the visible plane,
+  layer `scroll` slides it, and the `scroll` action eases a layer to a new speed. Used together,
+  they make hold-and-slide runs (FORMAT 3.9).
+- Compositing fields on layers, props and actors: `blend` (CSS blend modes), `filter` (`blur`,
+  `glow`, `brightness`, `saturate`), `clip` and `mask` (sanitized shapes in scene, screen or local
+  space). `RenderNode` gains `blend`, `clip` and `mask` (`NodeComposite`), which `frameToSVG`,
+  `<ToonFrame>` and `prefixFrame` honour (FORMAT 3.10).
+- `anime.ts` building blocks are exported from core: `impactFilter`, `afterimageFilter`,
+  `stretchMatrix`, `scrollOffset`, `tiledMarkup`, `itemFilterDef`, `clipDef`, `maskDef` and the
+  rest (API.md).
+- `examples/anime-0.4/build.ts`: demos of the above with the kit cast (stills and clips).
 
 ### Changed
 
 - The example character `pip` (`examples/characters`, the hello scene and many tests) is redrawn as
   an original little frog in a raincoat and rain boots; its skeleton, parts, controls and clips are
   unchanged.
+- A style on an effect that does not take one is now a validation error (`style` belongs to
+  `caption` and `impactFrame` only), and so is a caption style on an `impactFrame` or the other way
+  round.
 
 ### Fixed
 

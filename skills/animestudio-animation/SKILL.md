@@ -138,6 +138,10 @@ Nobody walks while seated: `getUp` first (the director does it for you). See
   hand-drawn look; the result reads more fluid without them. `holds`, `arcs`, `anticipation` and
   `life` add acting without stepping the motion.
 - The kit's gesture clips already have anticipation and overshoot built in (`fluid()`).
+- Anime timing on demand, for one beat (all off by default): `timing` (ones/twos/threes from a
+  time on, scene or actor), held keys (`ease: "hold"`, clip `stepped`), `afterimage` (a dash
+  leaves tinted copies), `stretch` (squash/stretch at a chosen moment), `smear` (smears for one
+  move), and silhouette/invert/posterize impact frames.
 - Principles applied, numbers and examples: [references/timing.md](references/timing.md).
 
 ## What goes wrong

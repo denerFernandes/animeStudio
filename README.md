@@ -70,6 +70,11 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
   anticipation and settle (`animation.anticipation`: leans into walks, landing squashes, limb
   overshoots), life (`animation.life`: blinks on head turns, saccades, head nods on stressed words),
   arcs on IK moves (`animation.arcs`) and takes / double takes (`take`).
+- **Anime timing and compositing**: timing keyed inside a shot (ones for the action, threes for a
+  hold), held keys for pose-to-pose motion, afterimages trailing a dash, squash and stretch or smears
+  at chosen moments, silhouette / inverted / posterized impact frames, looping and sliding
+  backgrounds for hold-and-slide runs, and blend modes, blur and glow, clips and masks on any layer,
+  prop or actor — all of which render the same in `toon video` and the browser.
 - **Personality walks**: sneak, strut, tired, march and scared run for every kit character — built
   from one gait with knee lift, crouch, tiptoe, hip sway, overlapping head lag, arm styles, slump,
   dragged feet and a double bounce (the sneak a classic cartoon creep: crouched and leaning in, big

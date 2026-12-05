@@ -29,3 +29,4 @@ export * from "./debug";
 export * from "./preview";
 export * from "./sanitize";
 export * from "./bounds";
+export * from "./anime";

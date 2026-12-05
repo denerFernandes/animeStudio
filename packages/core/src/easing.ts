@@ -1,6 +1,7 @@
 export type EasingName =
   | "linear"
   | "step"
+  | "hold"
   | "easeIn"
   | "easeOut"
   | "easeInOut"
@@ -19,6 +20,7 @@ export type Ease = EasingName | [number, number, number, number];
 export const EASING_NAMES: EasingName[] = [
   "linear",
   "step",
+  "hold",
   "easeIn",
   "easeOut",
   "easeInOut",
@@ -46,6 +48,9 @@ function bounceOut(t: number): number {
 const named: Record<EasingName, (t: number) => number> = {
   linear: (t) => t,
   step: (t) => (t >= 1 ? 1 : 0),
+  // On a key, `hold` shapes the segment after it (the key's value is held until the next key, which
+  // snaps in; see `sampleTrack`). Used alone as the ease of one move, it holds the start to the end.
+  hold: (t) => (t >= 1 ? 1 : 0),
   easeIn: (t) => t * t * t,
   easeOut: (t) => 1 - Math.pow(1 - t, 3),
   easeInOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),

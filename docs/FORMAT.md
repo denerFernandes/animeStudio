@@ -495,6 +495,9 @@ Each behavior has a `behaviors.<id>.mix` channel (default 1).
   wave beside the head, a punch); leave it off where the contact is the intent (a drink, a facepalm, a
   phone at the ear). Off by default: a clip is authored motion and its arms are left where it puts them
   (the 3D keep-out of the head still applies: the whole arm stays out of it).
+- `stepped` (boolean, default `false`): pose to pose without in-betweens — every key is held until
+  the next one snaps in, as if each had `ease: "hold"` (their own eases are ignored). Limited
+  animation, blocking, a held-drawing gag.
 - `duration` (s), `loop` (default `false`), `stride` (px: the body's travel per cycle for
   locomotion clips — the planted foot's speed × `duration`; with flights, a run's cycle, more than
   the planted feet's own travel; used by `walkTo` to avoid foot sliding).
@@ -508,8 +511,16 @@ Each behavior has a `behaviors.<id>.mix` channel (default 1).
   contact with the ground).
 - Values: number, string (always stepped), or `[x, y]` (component-wise).
 - Before the first key the first value holds; after the last key the last value holds.
+- **Held keys.** Two eases make a value jump instead of travel. `"step"` on a key holds the
+  previous value until this key, then jumps to it. `"hold"` on a key works the other way round: the
+  key is reached like a key without `ease` (the spline), then its value is **held until the next key,
+  which snaps in** — whatever that key's own ease (a held drawing; the segment after a held key has no
+  in-betweens). A key that snaps in after a hold leaves at rest (the spline eases out of it), and the
+  held segment does not bend the spline around it. A track whose keys are all `"hold"` is fully
+  stepped. The same holds for scene `tracks` (3.2). Used as the ease of a single move (a `set`, a
+  `camera` move), `"hold"` behaves like `"step"`.
 
-**Easings:** `linear`, `step`, `easeIn`, `easeOut`, `easeInOut` (cubic), `sineIn`, `sineOut`,
+**Easings:** `linear`, `step`, `hold`, `easeIn`, `easeOut`, `easeInOut` (cubic), `sineIn`, `sineOut`,
 `sineInOut`, `backIn`, `backOut`, `backInOut` (anticipation / overshoot), `elasticOut`,
 `bounceOut`, or `[x1, y1, x2, y2]` (CSS cubic-bezier).
 
@@ -663,7 +674,7 @@ are renamed or deleted.
   `bounds`).
 - `world`: physics settings for rigid bodies (`gravity` px/s², `ground` y, optional `walls`) and
   walkable `surfaces` (see 3.6).
-- `animation`: cartoon timing — characters drawn on twos, moving holds, smears, arcs and line boil (see 3.8).
+- `animation`: cartoon timing — characters drawn on twos, moving holds, smears, arcs and line boil (see 3.8; keyed with `timing` actions).
 
 ### 3.0 Lighting
 
@@ -714,9 +725,11 @@ All three share placement fields: `x`, `y`, `rotation`, `scale` (number or `[sx,
 
 | Kind | Extra fields |
 |---|---|
-| Layer | `id`, `art` |
+| Layer | `id`, `art`, `tile?` and `scroll?` (a looping, sliding background: 3.9) |
 | Actor | `id`, `character`, `flip` (face left), `palette` overrides, `seed`, `shading` (receive cel shading, default true), `ground?` (3.6), `twos?` and `holds?` (its own cartoon timing, overriding the scene's; 3.8) |
 | Prop | `id`, `art`, `back?` (its other side, drawn as seen from behind: shown while a `fit` with `face` turns the front away), `body?`, `ground?` (3.6), `cord?` |
+
+All three also take `blend`, `filter`, `clip` and `mask`: how the item is composited (3.10).
 
 `cord`: a cord or string drawn every frame from the prop (`point`, its art's coordinates) to `to` —
 a scene point `[x, y]`, `{ actor, anchor }`, `{ prop, point? }` or `"up"` (straight up out of the
@@ -778,6 +791,11 @@ takes over from wherever the first has got to.
 | `shake` | `duration` (0.5), `amount` (px, 10), `frequency` (Hz, 12) | Seeded camera shake |
 | `sound` | `audio`, `volume` (1), `from`, `duration`, `loop`, `fadeIn`, `fadeOut`, `duck` | Plays a sound: an effect, an ambience or a music bed. `from` starts it that many seconds into the file (one music track carried across the scenes of an episode: each scene starts it where the last one left off); `duration` stops it (default: the whole file); `loop` repeats the file until `duration`, or the end of the scene / shot; `fadeIn` / `fadeOut` (s) rise from and fall to silence (a fade out needs a stop: `duration`, or a loop, which stops at the scene's end); `duck` (0–1) is the volume factor while anyone speaks (a `say` with `audio`): `0.3` keeps a music bed at 30 % under the lines, going down 0.15 s before each line and back over 0.4 s after it |
 | `light` | `channel` (lighting channel), `value`, `duration` (0), `ease` (`sineInOut`) | Animates lighting (sunrise, lamp switching on, flash) |
+| `afterimage` | `actor`, `duration` (0.5), `count` (4, at most 12), `spacing` (s; default two drawings), `color` (`#5ec8ff`), `tint` (0.6), `opacity` (0.5) | Afterimages: tinted, fading copies of the actor's past drawings left behind it (a dash, a dodge). See 3.8 |
+| `timing` | `twos` (`true` = 2, `false` = 1, or 1–4), `actor?` | Changes the frames per drawing from `at` on: of the scene (every actor without its own), or of one actor. Ones for a burst of sakuga, threes for a hold. See 3.8 |
+| `stretch` | `actor`, `amount` (≥ −0.9), `angle` (90: vertical), `duration` (0.4), `anchor` (`origin`) | Squash and stretch on demand: the actor's whole drawing stretched by `1 + amount` along `angle` and `1 / (1 + amount)` across it (area kept; negative squashes), about `anchor` (`origin` = the feet, `body` = the chest, or a rig anchor). See 3.8 |
+| `smear` | `actor`, `duration` (0.3), `amount` (1) | Smears on demand: during the span the actor smears its fast moves as with `animation.smear` = `amount` (the larger of the two counts), whatever the scene says. See 3.8 |
+| `scroll` | `layer`, `speed` (art px/s: a number along x, or `[vx, vy]`), `duration` (0.3) | Changes a layer's scroll speed from where it is to `speed` over `duration` (smoothstep; 0 = at once): a background sliding under a held character starts, speeds up, stops. See 3.9 |
 
 **Knock-downs (`fall`, `getUp`).** A fall moves the whole actor — its `x`, `y`, `rotation` (and,
 landing, `scale`) placement channels, taking over what they had planned (a walk under way: its clip
@@ -918,11 +936,27 @@ characters.
 |---|---|---|---|
 | `focusLines` | Wedges converging on the centre of the frame, a new pattern every two frames (`color`, e.g. `#ffffff` or ink), behind the actors by default (`layer`) | A shock, a reveal, a shout | 1.2 s |
 | `speedLines` | Streaks across the frame (`angle`: direction, `fill`: colour), behind the actors by default (`layer`) | A dash, a fast move | 0.8 s |
-| `impactFrame` | The whole frame white, then black (`fill`, `color`) | The instant a hit lands | 0.14 s |
+| `impactFrame` | `style`: `flash` (default) — the whole frame white, then black (`fill`, `color`); `silhouette`, `invert`, `posterize` — the drawing itself restyled (below) | The instant a hit lands | 0.14 s |
 | `burst` | Jagged yellow star with a red heart and a white core, growing and flickering, about a head across; at the `body` (chest) by default | A punch landing (on the target's chest or the attacker's `fist`) | 0.35 s |
 | `aura` | Animated tongues of flame behind the actor, rising from the feet (default anchor `origin`), smoothly flickering, with a soft glow (`fill`: outer colour) | Powering up, a fighting spirit | 3 s |
 | `ghost` | A little ghost with a halo floating up from the actor (use `anchor: "origin"`) | A comic death, a knock-out | 4 s |
 | `caption` | Screen text with `text` and `style`: `title` (big, yellow, ink outline), `impact` (red, white outline, shaking), `ko` (huge, yellow, red outline), `place` (italic name sliding in at the bottom left) | Title cards, "CRITICAL FAIL!", "K.O.", place names | 2 s |
+
+**Impact frames (`impactFrame` `style`).** Anime sells a hit with one to three frames where the
+drawing itself turns into a graphic: the characters as solid shapes, the colours inverted. The frame
+is restyled with SVG filters that resvg (`toon video`) and browsers draw the same:
+
+| `style` | Look |
+|---|---|
+| `flash` (default) | The whole frame `fill` (white) for the first half, then `color` (ink) |
+| `silhouette` | Every actor, prop and afterimage — and everything drawn after the first of them (foreground layers, effects in front) — becomes a solid shape of `color` (ink, `#1D2833`) on a plain `fill` backdrop (white) that covers the set; halfway through, the two tones swap (white shapes on ink). The shapes' alpha is made hard: faint shadows drop out, half-transparent parts fill in, edges stay smooth. Captions, cel shading and the lighting overlay are left out |
+| `invert` | Every node's colours inverted (`1 − c` per channel), and the background too |
+| `posterize` | The whole drawing in two tones by brightness (Rec. 601 luma under ½ → `color`, else `fill`), the background too; the tones swap halfway. Shading and the lighting overlay are left out |
+
+`style` is also how captions pick their look (`title`, `impact`, `ko`, `place`): a caption style on
+an `impactFrame`, an impact style on a `caption`, or a style on any other effect is an error. Keep
+impact frames short (`duration` 2–3 frames: 0.08–0.125 s at 24 fps); on a 4-frame impact two
+frames show each tone.
 
 ```json
 { "at": 7.8, "actor": "azul", "action": "fx", "type": "surprise" }
@@ -1218,11 +1252,114 @@ that need it and consider the `raster` capture mode for heavy ones. In debug ren
 of a boiled node is drawn outside its filtered content, so it stays verifiable; `toon debug` sees
 the same nodes every frame.
 
+**Keyed timing (`timing` action).** Limited animation changes its timing inside a shot: ones for a
+burst of sakuga, twos for the acting, threes or fours for a hold. A `timing` action sets the frames
+per drawing from `at` (rounded to the nearest frame) on — the scene's (`actor` omitted: every actor
+without its own `twos`) or one actor's. An actor's frames per drawing at a frame is its latest own
+`timing` action, else its own `twos`, else the scene's latest `timing` action, else
+`animation.twos`. The drawings of each span are counted from the span's first frame: switching to
+threes at frame 48 shows frames 48, 51, 54… (`drawingTime`, API; `CompiledActor.timing` lists the
+spans). Everything 'What is a drawing' says follows the drawings of the span in force; smears compare
+a drawing with the drawing shown on the frame before it.
+
+```json
+{ "at": 1.2, "action": "timing", "twos": 1 }
+{ "at": 2.4, "action": "timing", "twos": 3, "actor": "maya" }
+```
+
+**Afterimages (`afterimage` action).** A dash or a dodge leaves copies of the character behind it —
+not a blur, not a smear: whole past drawings, tinted and fading. From `at`, for `duration` seconds,
+copy k (1 = nearest, up to `count`) shows the actor as it was `k × spacing` seconds before the
+drawing on screen — its pose and its placement then, seen through the current camera — so the trail
+lies where the actor went. A copy exists while its own time lies inside `[at, at + duration]`: the
+trail grows in as the dash starts and drains away after it (for `count × spacing`). Each copy is the
+drawing mixed with a flat `color` silhouette of itself by `tint` (an SVG filter: 0 = the drawing, 1 =
+a flat shape), at opacity `opacity × (1 − (k − 1) / count)` (times the actor's opacity), drawn at the
+actor's depth just before it (over the set and what is under the actor, under the actor itself; the
+farthest first). `spacing` defaults to two drawings of the actor at `at` (`max(2, twos) / fps`). On
+twos the copies are past drawings too. Held props, effects and smears are not copied. Distinct from a
+smear (the current drawing stretched, or a limb drawn several times between two drawings) and from
+the `ghost` effect (a cartoon ghost floating up).
+
+```json
+{ "at": 9.0, "actor": "kai", "action": "walkTo", "x": 1560, "duration": 0.5, "clip": "run" }
+{ "at": 9.0, "actor": "kai", "action": "afterimage", "duration": 0.5, "count": 4 }
+```
+
+**Squash and stretch on demand (`stretch` action).** A gag needs a stretch at an authored moment —
+a take, a squash before a leap — not only when the actor moves fast. A `stretch` scales the actor's
+whole drawing on screen by `f = 1 + amount × e(u)` along `angle` (degrees on screen, 90 = vertical,
+0 = horizontal) and `1 / f` across it, about its `anchor`'s point on screen, with `u` the progress over
+`duration` and the envelope `e`: in over the first 20% (easing out), held to 60%, then back to rest
+springing past it once (to about −10%) and settling at 0 at the end. It is sampled at the actor's
+drawing time (on twos it steps with the drawings). Several at once multiply. What the actor holds is
+stretched with it, and effects at its anchors follow the stretched point (keeping their size). It is a
+view-time warp: tracks, physics and the pose are untouched.
+
+**Smears on demand (`smear` action).** From `at` for `duration`, the actor smears as if
+`animation.smear` were `amount` (or the scene's value, if larger): its fast moves are drawn stretched
+along the path and its fast limbs as multiples, exactly as **Smears** above describes. A slow move
+still does not smear. Use it for one dash or one swing in a scene that is otherwise smooth.
+
 **Motion blur** compares each item with the previous frame. For an actor on twos, a held frame
 shows the same drawing as the frame before it, so it gets no motion blur. A frame where the
 drawing changes is compared with the previous drawing, so it gets the blur of the whole
 two-frame move. Smears and motion blur can both be on (usually one uses one or the other): the blur
 is measured on the unsmeared move and applied to the smeared drawing.
+
+### 3.9 Looping and sliding backgrounds
+
+Limited animation keeps a character in place — a run cycle, a drawing held — and moves the world
+under it (hold and slide). Two layer fields do it:
+
+| Field | Value | Effect |
+|---|---|---|
+| `tile` | `{ "x"?: px, "y"?: px }` | The art repeats every `x` art px horizontally (and/or `y` vertically), over whatever part of the layer's plane the frame shows, whatever the camera, placement and scroll. Draw one period starting at the art's origin (`0 ≤ x < period`); a copy more is drawn at each end for art that overhangs, so art may reach a little past the period — overlapping by a pixel hides the hairline seam antialiasing leaves between copies. The art is written once (a `<defs>` group in the layer) and placed with `<use>`; at most 48 copies along an axis |
+| `scroll` | art px/s: a number (along x) or `[vx, vy]` | The art slides inside the layer at this speed, by itself, from the start of the scene. With `tile` it is an endless background |
+
+The `scroll` action changes the speed later: from the speed at `at` to `speed`, over `duration`
+(smoothstep), or at once with `duration: 0`; a change during another takes over from the speed
+reached. The offset is the exact integral of the speed (`scrollOffset`, API), so any frame comes out
+the same in any order; it counts for motion blur. Give far layers slower speeds than near ones for
+parallax, and match the ground to the run: a cycle's `stride` over its `duration` (art px/s at
+scale 1).
+
+```jsonc
+"layers": [
+  { "id": "hills", "art": "…", "tile": { "x": 1920 }, "scroll": -90 },
+  { "id": "road",  "art": "…", "tile": { "x": 360 },  "scroll": -600 }
+],
+"script": [
+  { "at": 0, "actor": "kai", "action": "play", "clip": "run", "loop": true, "duration": 2.9 },
+  { "at": 2.4, "action": "scroll", "layer": "road", "speed": 0, "duration": 0.6 }
+]
+```
+
+### 3.10 Compositing: blend, filter, clip and mask
+
+Layers, props and actors take four compositing fields:
+
+| Field | Value | Effect |
+|---|---|---|
+| `blend` | `normal`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity` | How the item mixes with what is drawn under it (CSS `mix-blend-mode`): `multiply` for a shadow plate, `screen` for light through a window |
+| `filter` | `{ blur?, glow?, brightness?, saturate? }` | Filter presets on the item's drawing, in the item's own units (they scale with it and the camera): `blur` (px, Gaussian — a blurred background plate), `glow` (a soft halo under the drawing: a number = its radius px, or `{ radius (12), color (#fff6b0), strength (0.9) }` — a beam, a magic object), `brightness` and `saturate` (factors, 1 = as drawn). Applied in the order saturate, brightness, blur, glow |
+| `clip` | shapes (SVG markup), or `{ art, space }` | Only the part of the item inside the shapes is drawn: a character seen through a window, an inset. Shapes only (path, rect, circle, ellipse, polygon, text, use — no groups); `clip-rule="evenodd"` on a path cuts holes (a wall with a window cut out) |
+| `mask` | SVG markup, or `{ art, space }` | A luminance mask: white shows the item, black hides it, greys and gradients fade it (soft edges). Any markup, gradients included |
+
+`space` places the clip or mask shapes: `scene` (default: scene coordinates, through the camera with
+the item's own `parallax` — a window in the set), `screen` (fixed to the frame — a picture-in-picture
+inset), `local` (the item's own art coordinates: it moves with the item).
+
+How it renders: the filter is an SVG filter set inside each of the item's nodes (in its units); the
+blend, clip and mask go on a screen-space wrapper around the node (`RenderNode` `blend` / `clip` /
+`mask`, API), the clip path and mask defined in the frame's defs every frame (`clip-<key>`,
+`mask-<key>`, `look-<key>` for the filter; keys `layer-<id>`, `prop-<id>`, `actor-<id>`). An actor's
+compositing applies to all its nodes (the hand drawn over a held prop, the parts behind a mount, its
+afterimages); its cel shading follows the clip. The filter's region leaves room for the blur and the
+glow (from the art's measured size for layers and props, else half the item's box on each side). Shapes
+and colours from the document are sanitized like art. All of it draws the same in resvg (`toon video`)
+and browsers; in the React renderer, which splits a frame into stacked SVG layers, a blend mode only
+mixes with what is in its own layer.
 
 ---
 

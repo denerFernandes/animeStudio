@@ -165,7 +165,7 @@ reaching): its mix is multiplied by `1 − ik mix`.
 | `interpolateValue(a, b, t)` | Numbers, `[x, y]`, weight records, **hex colors**; other strings step |
 | `mixColor(a, b, t)` / `parseHex(color)` | Hex color blending / parsing |
 | `normalizeKey(k)`, `trackEnd(track)` | Helpers |
-| `getEasing(ease)` / `cubicBezier(x1, y1, x2, y2)` | Easing functions; `EASING_NAMES` lists the named ones |
+| `getEasing(ease)` / `cubicBezier(x1, y1, x2, y2)` | Easing functions; `EASING_NAMES` lists the named ones (`hold` included: on a key it holds that key's value until the next key snaps in; as a plain easing function it is a step, like `step`) |
 
 ### Paths — `paths.ts`
 
@@ -186,7 +186,8 @@ reaching): its mix is multiplied by `1 − ik mix`.
 | `poseNames(rig, control)` | The names a pose control accepts — its poses, and for a 2.5D rig's `view` its drawn views — or undefined when `control` is not a pose control. What `compileScene` checks pose values against |
 | `evaluateScene(scene, t): RenderFrame` | Full frame at time t: layers, actors (with baked physics and shading), props (rigid bodies, grabs), cartoon effects, lighting overlays, sorted by `z`. With `animation.smear` on, fast actors and free props are drawn stretched along their move and fast limbs (and props held in those hands) get faded ghost copies at in-between poses (FORMAT §3.8): ghost part nodes are keyed `<prefix>g<k>-<part>` just before the main drawing in the same group, ghost props `prop-<id>-g<k>` |
 | `actorPose(scene, actor, t)` | Final pose of an actor (including physics). On twos it is the pose of the drawing shown at t: the pose, its aim and reach targets and the physics sample are all taken at `drawingTime` |
-| `drawingTime(scene, actor, t)` | Time of the drawing an actor shows at t: `t` on ones (`actor.twos` ≤ 1), else `⌊t × fps / n⌋ × n / fps` (on twos, frames 2k and 2k+1 show frame 2k's drawing). Its pose and placement are evaluated at that time; the camera, layers, free props, lighting and audio stay smooth |
+| `drawingTime(scene, actor, t)` | Time of the drawing an actor shows at t: `t` on ones (`actor.twos` ≤ 1), else `⌊t × fps / n⌋ × n / fps` (on twos, frames 2k and 2k+1 show frame 2k's drawing). With keyed timing (`timing` actions: `CompiledActor.timing`, a `TimingSpan[]` of `{ frame, twos }` from the first frame each takes effect) the drawings are counted from the start of the span in force. Its pose and placement are evaluated at that time; the camera, layers, free props, lighting and audio stay smooth |
+| `twosAt(actor, frame)` | Frames per drawing of a compiled actor at a frame (its `timing` spans, else `actor.twos`, else 1) |
 | `inSmoothTime(fn)` | Runs `fn` with every actor on ones and without moving holds — what the bakes do (springs, camera follow/frame, rigid bodies): a simulation reads the motion as authored, its samples are then shown at drawing times |
 | `actorBake(scene, actor)` | Lazily computed physics bake for an actor. It gives the same result whichever API needed it first (a rider's seat, a look at the rider): the bake resolves aims and mounts afresh, and it runs over the smooth motion (no drawings on twos, no moving holds), so cartoon timing never changes it. A pose of the actor needed while its own bake runs is taken before physics |
 | `actorPlacement(actor, t)` | Character → scene matrix (of the drawing shown at t, with the moving-hold drift) |
@@ -366,7 +367,8 @@ Types: `Diagnostic`, `DiagnosticKind`, `DiagnoseOptions`, `DebugOverlayOptions`,
 | `frameToSVG(frame: RenderFrame): string` | Standalone SVG document |
 | `RenderNode.svgFilter`, `RenderFrame.defs` | `svgFilter` (group and markup nodes): an SVG filter reference (`url(#id)`, defined in the frame's `defs`) set as the element's own `filter` attribute, so it works in the node's transformed space (line boil) — distinct from `filter`, the screen-space CSS blur on a wrapper; honoured by `frameToSVG`, `<ToonFrame>` and `prefixFrame`. `defs` is the scene's static defs plus, with `animation.boil`, that frame's boil filters |
 | `nodeToString(node)` | One node as SVG markup |
-| `prefixFrame(frame, prefix)` | Copy of a frame with every SVG id prefixed (to composite two frames) |
+| `prefixFrame(frame, prefix)` | Copy of a frame with every SVG id prefixed (to composite two frames); `svgFilter`, `clip` and `mask` references are renamed with them |
+| `NodeComposite` (`blend?`, `clip?`, `mask?`) | Compositing of a group or markup node: a CSS `mix-blend-mode`, and `url(#…)` references to a `clipPath` / `mask` defined in the frame's `defs`. Renderers put them on a screen-space wrapper around the node (outside the `filter` wrapper); `normal` adds nothing. Set by scenes from the `blend` / `clip` / `mask` fields of layers, props and actors (FORMAT 3.10) |
 
 `RenderNode` kinds: `group` (`id?`, `transform?`, `opacity?`, `filter?`, `children`), `markup`
 (static art, `filter?`), `path` (`d`, `attrs`). `filter` is a CSS filter value (e.g. `blur(2px)`)
@@ -416,6 +418,34 @@ the file: a `sound`'s `from`), `maxDuration` (the stop), `loop`, `fadeIn`, `fade
 | Function | Description |
 |---|---|
 | `sanitizeSvg(markup)` | Strips what could run code or load from outside out of SVG markup from documents, which frameToSVG output (and the React / Remotion packages, through `dangerouslySetInnerHTML`) puts in the DOM: `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<meta>`, `<link>`, `<base>` (with their content; `svg:`-prefixed and any case too), every `on*` attribute, `href` / `xlink:href` / `src` values other than a local `#id` or an embedded `data:image/…` (character references and blanks decoded first: `&#106;avascript:` is caught), any attribute whose value is a `javascript:` / `vbscript:` URL, and the values of a `<set>` / `<animate>` animating a link. Everything else is kept byte for byte (a tag is rewritten only when something is removed from it): filters, gradients, `clipPath`, `<use href="#…">`, text, `<style>`. Idempotent. Applied by `compileRig` to every part's art, switch variants and `defs` (after the palette, whose values are document text too), by `compileScene` to layer and prop art and generated effect markup, and by `importSvg` to the imported drawing |
+
+### Anime timing and compositing — `anime.ts`
+
+Building blocks of the afterimages, impact frames, stretch, scrolling and tiled layers and the
+compositing fields (FORMAT 3.4, 3.8–3.10). Scenes use them; they are exported for tools and tests.
+All filters are written for resvg and browsers alike (`color-interpolation-filters="sRGB"`).
+
+| Export | Description |
+|---|---|
+| `safeColor(c, fallback)` | A document colour made safe inside a double-quoted attribute (quotes, `<>&` and backslashes stripped), or `fallback` when nothing is left |
+| `AFTERIMAGE_DEFAULTS` | `{ duration: 0.5, count: 4, color: "#5ec8ff", tint: 0.6, opacity: 0.5 }` |
+| `afterimageFilter(id, color, tint)` | SVG filter mixing a drawing with a flat `color` silhouette of itself by `tint` (arithmetic composite) |
+| `afterimageTimes(start, end, count, spacing, td)` | `[k, time]` of each afterimage copy visible at drawing time `td`: copy k shows `td − k × spacing`, kept while that time lies in `[start, end]` |
+| `afterimageOpacity(opacity, k, count)` | `opacity × (1 − (k − 1) / count)` |
+| `IMPACT_STYLES`, `ImpactStyle` | `flash`, `silhouette`, `invert`, `posterize` |
+| `impactFilter(id, style, ink, paper)` | SVG filter of a non-flash impact style: `silhouette` (hard alpha filled with `ink`), `invert` (`1 − c`), `posterize` (luma under ½ → `ink`, else `paper`) |
+| `invertColor(c)`, `posterizeColor(c, ink, paper)` | The same on one hex colour (the frame background) |
+| `STRETCH_DEFAULTS` | `{ angle: 90, duration: 0.4, anchor: "origin" }` |
+| `stretchEnvelope(u)` | Envelope of a `stretch` over its progress `u` ∈ [0, 1]: in over 20% (easing out), held to 60%, a damped spring back past rest to 0 |
+| `stretchMatrix(p, angle, f)` | Matrix scaling by `f` along `angle` (degrees) and `1 / f` across it about point `p` (f ≥ 0.1) |
+| `ScrollKey`, `scrollOffset(initial, keys, t)` | A layer's scroll offset at t: the exact integral of its speed (`initial`, then each key `{ t, v, ramp }` easing to `v` over `ramp` s with smoothstep) |
+| `tiledMarkup(id, art, m, period, width, height)` | A tiled layer's markup: the art once in `<defs>` (`id`), placed with `<use>` over the frame's `width × height` seen through the layer matrix `m`, with `period` `[x?, y?]` (at most 48 copies per axis) |
+| `BLEND_MODES`, `CompositeBlend` | The 16 CSS `mix-blend-mode` values |
+| `CLIP_SPACES`, `ClipSpace` | `scene`, `screen`, `local` |
+| `ItemFilter`, `GLOW_DEFAULTS`, `hasItemFilter(fl)` | The `filter` field (`blur`, `glow`, `brightness`, `saturate`); glow defaults `{ radius: 12, color: "#fff6b0", strength: 0.9 }`; whether a filter does anything |
+| `itemFilterDef(id, fl, size?)` | The SVG filter of an `ItemFilter`, its region grown for the blur and glow (relative to `size` when known) |
+| `clipDef(id, art, m)`, `maskDef(id, art, m)` | A `clipPath` / luminance `mask` of sanitized shapes in user space under matrix `m` |
+| `lookId(kind, key)` | The def id of an item's clip, mask or filter: `clip-<key>`, `mask-<key>`, `look-<key>` |
 
 ### Math — `math.ts`
 

@@ -37,6 +37,28 @@ motion; prefer them.
 { "animation": { "holds": 0.4, "arcs": 1, "anticipation": 1, "life": 1 } }  // staging
 ```
 
+## Anime timing, for one beat
+
+The house style stays smooth; these change the timing only where you put them (FORMAT §3.8, §2.11):
+
+| Tool | How | Use |
+|---|---|---|
+| `timing` action | `{ at, action: "timing", twos: 1 \| 2 \| 3, actor? }` — from `at` on; drawings counted from that frame | Ones for a burst of action inside a shot on twos; threes for a held, limited beat. Without `actor` it sets every actor that has no `twos` of its own |
+| Held keys | `ease: "hold"` on a key (scene `tracks` or clip keys): the key's value holds until the next key snaps in; clip `stepped: true` holds every key | Pose-to-pose blocking, a clock hand ticking, a held drawing gag |
+| `afterimage` action | `{ at, actor, action: "afterimage", duration: 0.5, count: 4, color, tint, opacity }` at the same time as the dash | A dash or dodge: tinted, fading copies of the past drawings left along the path |
+| `stretch` action | `{ at, actor, action: "stretch", amount: 0.3, angle: 90, duration: 0.4 }` (negative squashes) | A take, a squash before a leap, a stretch on a spring-up; the whole drawing, area kept, springs back once |
+| `smear` action | `{ at, actor, action: "smear", duration: 0.3 }` | One fast move smeared in an otherwise smooth scene |
+| `impactFrame` `style` | `silhouette`, `invert`, `posterize` (2–3 frames) | The instant a hit lands (sets skill, fx.md) |
+
+```jsonc
+{ "at": 3.0, "action": "timing", "twos": 1 },                                    // ones for the fight
+{ "at": 3.0, "actor": "kai", "action": "walkTo", "x": 1500, "duration": 0.45, "clip": "run" },
+{ "at": 3.0, "actor": "kai", "action": "afterimage", "duration": 0.45 },
+{ "at": 3.45, "actor": "kai", "action": "stretch", "amount": -0.25, "duration": 0.3 }, // lands, squashes
+{ "at": 3.5, "action": "fx", "type": "impactFrame", "style": "silhouette", "duration": 0.125 },
+{ "at": 3.7, "action": "timing", "twos": 2 }
+```
+
 ## Principles, applied
 
 **Anticipation.** Before a big action, a small one the other way. The kit gestures carry it

@@ -56,7 +56,10 @@ function computeTangents(track: Track, opts: TrackOptions): void {
   for (let d = 0; d < dims; d++) {
     const v = comps.map((c) => c![d]);
     const t = track.map((k) => k.t);
-    const slope = (i: number) => (v[i + 1] - v[i]) / Math.max(1e-9, t[i + 1] - t[i]);
+    // A held segment (its first key has `ease: "hold"`) is flat, and the key after it is reached by
+    // a jump: neither carries a slope into the smooth segments around it.
+    const held = (i: number) => track[i].ease === "hold";
+    const slope = (i: number) => (held(i) ? 0 : (v[i + 1] - v[i]) / Math.max(1e-9, t[i + 1] - t[i]));
     const m = new Array(n).fill(0);
     for (let i = 0; i < n; i++) {
       let s0: number | undefined;
@@ -65,6 +68,7 @@ function computeTangents(track: Track, opts: TrackOptions): void {
       else if (seamless && n > 2) s0 = (v[n - 1] - v[n - 2]) / Math.max(1e-9, t[n - 1] - t[n - 2]);
       if (i < n - 1) s1 = slope(i);
       else if (seamless && n > 2) s1 = (v[1] - v[0]) / Math.max(1e-9, t[1] - t[0]);
+      if (i > 0 && held(i - 1)) s0 = undefined; // snapped in after a hold: eases out of it
       if (s0 === undefined || s1 === undefined) continue; // ends: ease in/out
       if (s0 * s1 <= 0) continue; // extreme or hold
       m[i] = (s0 + s1) / 2;
@@ -146,7 +150,9 @@ function hermite(p0: number, p1: number, m0: number, m1: number, span: number, u
 /**
  * Samples a track at time `t`. Returns `undefined` for an empty track.
  * Segments whose arriving key has no `ease` use smooth spline interpolation ("auto");
- * an explicit `ease` (including `linear`) overrides it. Of several keys at the same time the last
+ * an explicit `ease` (including `linear`) overrides it. A key with `ease: "hold"` is reached like an
+ * unset ease (the spline) and then held until the next key, which snaps in (a held drawing): the
+ * segment after a held key keeps its value whatever the next key's ease. Of several keys at the same time the last
  * one wins at that very instant (a stepped change placed on an existing key — at the first key
  * as anywhere else).
  */
@@ -170,14 +176,16 @@ export function sampleTrack(track: Track, t: number): Value | undefined {
   const b = track[hi];
   const span = b.t - a.t;
   if (span <= 0) return b.v;
+  if (a.ease === "hold") return a.v;
   const u = (t - a.t) / span;
-  if (b.ease === undefined && a.m && b.m) {
+  const arrive = b.ease === "hold" ? undefined : b.ease;
+  if (arrive === undefined && a.m && b.m) {
     if (typeof a.v === "number" && typeof b.v === "number") return hermite(a.v, b.v, a.m[0], b.m[0], span, u);
     if (isVec2(a.v) && isVec2(b.v)) {
       return [hermite(a.v[0], b.v[0], a.m[0], b.m[0], span, u), hermite(a.v[1], b.v[1], a.m[1], b.m[1], span, u)];
     }
   }
-  const eased = b.ease === undefined ? getEasing("sineInOut")(u) : getEasing(b.ease)(u);
+  const eased = arrive === undefined ? getEasing("sineInOut")(u) : getEasing(arrive)(u);
   return interpolateValue(a.v, b.v, eased);
 }
 

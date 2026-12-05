@@ -5,9 +5,20 @@ import { drawSolid } from "./solid";
 import { type PathStyle, type Rig, type RigPart, namespaceIds } from "./rig";
 import { type DeformerFrame, deformNode, poseDeformer } from "./deform";
 
+/**
+ * How a node is composited with what is under it, on a screen-space wrapper around everything else
+ * (its transform, its filters): a blend mode (CSS `mix-blend-mode`), and clip path / mask references
+ * (`url(#id)`, defined in the frame's defs, in screen coordinates).
+ */
+export interface NodeComposite {
+  blend?: string;
+  clip?: string;
+  mask?: string;
+}
+
 /** Framework-agnostic render tree, consumed by the React and string renderers. */
 export type RenderNode =
-  | {
+  | (NodeComposite & {
       kind: "group";
       key: string;
       id?: string;
@@ -18,8 +29,8 @@ export type RenderNode =
       /** SVG filter reference (`url(#id)`, defined in the frame's defs) set as the element's `filter` attribute: it works in the node's own (transformed) space, under the CSS `filter` (line boil). */
       svgFilter?: string;
       children: RenderNode[];
-    }
-  | {
+    })
+  | (NodeComposite & {
       kind: "markup";
       key: string;
       transform?: Mat;
@@ -29,7 +40,7 @@ export type RenderNode =
       /** SVG filter reference (`url(#id)`, defined in the frame's defs) set as the element's `filter` attribute: it works in the node's own (transformed) space, under the CSS `filter` (line boil). */
       svgFilter?: string;
       markup: string;
-    }
+    })
   | { kind: "path"; key: string; d: string; opacity?: number; attrs: Record<string, string | number> };
 
 export interface RenderFrame {
@@ -232,8 +243,14 @@ export function nodeToString(node: RenderNode): string {
     // An SVG filter works in the element's own space (inside its transform).
     filter: "svgFilter" in node ? node.svgFilter : undefined,
   };
-  // CSS filters are in screen space: applied on a wrapper without transform.
-  const wrap = (inner: string) => ("filter" in node && node.filter ? `<g style="filter:${node.filter}">${inner}</g>` : inner);
+  // CSS filters are in screen space: applied on a wrapper without transform. Blend, clip and mask
+  // go on one more wrapper outside it (screen space too, composited as a whole).
+  const blur = (inner: string) => ("filter" in node && node.filter ? `<g style="filter:${node.filter}">${inner}</g>` : inner);
+  const wrap = (inner: string) => {
+    if (node.kind === "path" || !(node.blend || node.clip || node.mask)) return blur(inner);
+    const style = node.blend && node.blend !== "normal" ? `mix-blend-mode:${node.blend}` : undefined;
+    return `<g${attrString({ "clip-path": node.clip, mask: node.mask, style })}>${blur(inner)}</g>`;
+  };
   switch (node.kind) {
     case "group":
       return wrap(`<g${attrString({ id: node.id, ...common })}>${node.children.map(nodeToString).join("")}</g>`);
@@ -264,12 +281,17 @@ export function frameToSVG(frame: RenderFrame): string {
 export function prefixFrame(frame: RenderFrame, prefix: string): RenderFrame {
   const ns = (v: string) => namespaceIds(v, prefix);
   const fixUrl = (v: string | undefined) => (v ? v.replace(/url\(#([^)]+)\)/g, (_m, id: string) => `url(#${prefix}-${id})`) : v);
+  const refs = (n: { svgFilter?: string; clip?: string; mask?: string }) => ({
+    ...(n.svgFilter ? { svgFilter: fixUrl(n.svgFilter) } : {}),
+    ...(n.clip ? { clip: fixUrl(n.clip) } : {}),
+    ...(n.mask ? { mask: fixUrl(n.mask) } : {}),
+  });
   const walk = (n: RenderNode): RenderNode => {
     switch (n.kind) {
       case "group":
-        return { ...n, id: n.id ? `${prefix}-${n.id}` : undefined, ...(n.svgFilter ? { svgFilter: fixUrl(n.svgFilter) } : {}), children: n.children.map(walk) };
+        return { ...n, id: n.id ? `${prefix}-${n.id}` : undefined, ...refs(n), children: n.children.map(walk) };
       case "markup":
-        return { ...n, ...(n.svgFilter ? { svgFilter: fixUrl(n.svgFilter) } : {}), markup: ns(n.markup) };
+        return { ...n, ...refs(n), markup: ns(n.markup) };
       case "path":
         return { ...n, attrs: Object.fromEntries(Object.entries(n.attrs).map(([k, v]) => [k, typeof v === "string" ? (fixUrl(v) as string) : v])) };
     }

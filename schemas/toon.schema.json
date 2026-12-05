@@ -1780,6 +1780,10 @@
             "description": "2.5D rigs: the engine keeps this clip's arms clear of the face in the picture (the picture-space face clearance). Off by default: a clip is authored motion, its arms are left where it puts them",
             "type": "boolean"
           },
+          "stepped": {
+            "description": "Pose to pose without in-betweens: every key is held until the next one snaps in (as if each had `ease: \"hold\"`; a key's own ease is ignored). Limited animation, blocking",
+            "type": "boolean"
+          },
           "tracks": {
             "type": "object",
             "propertyNames": {
@@ -1893,6 +1897,7 @@
                             "enum": [
                               "linear",
                               "step",
+                              "hold",
                               "easeIn",
                               "easeOut",
                               "easeInOut",
@@ -1927,7 +1932,7 @@
                             "maxItems": 4
                           }
                         ],
-                        "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                        "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
                       }
                     ],
                     "items": false,
@@ -1987,6 +1992,7 @@
                             "enum": [
                               "linear",
                               "step",
+                              "hold",
                               "easeIn",
                               "easeOut",
                               "easeInOut",
@@ -2021,7 +2027,7 @@
                             "maxItems": 4
                           }
                         ],
-                        "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                        "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
                       }
                     },
                     "required": [

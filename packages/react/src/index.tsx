@@ -28,7 +28,16 @@ export function Node({ node }: { node: RenderNode }) {
   const transform = "transform" in node && node.transform && !isIdentity(node.transform) ? matToString(node.transform) : undefined;
   // CSS filters are in screen space: a wrapper without transform (keeps the element tree stable).
   // An SVG filter (`svgFilter`, line boil) works in the element's own space: set on the element.
-  const wrap = (el: ReactElement) => <g style={"filter" in node && node.filter ? { filter: node.filter } : undefined}>{el}</g>;
+  // Blend, clip and mask (`NodeComposite`) go on one more screen-space wrapper outside it.
+  const blur = (el: ReactElement) => <g style={"filter" in node && node.filter ? { filter: node.filter } : undefined}>{el}</g>;
+  const wrap = (el: ReactElement) =>
+    node.kind !== "path" && (node.blend || node.clip || node.mask) ? (
+      <g clipPath={node.clip} mask={node.mask} style={node.blend && node.blend !== "normal" ? { mixBlendMode: node.blend as CSSProperties["mixBlendMode"] } : undefined}>
+        {blur(el)}
+      </g>
+    ) : (
+      blur(el)
+    );
   switch (node.kind) {
     case "group":
       return wrap(
