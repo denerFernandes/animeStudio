@@ -168,6 +168,8 @@ from the same `HumanLook`. Its drawing and its parts change; the previous flat d
 
 - `toon video` and the CLI rasteriser no longer crash (resvg aborts the whole process) on an element
   or group with `opacity` drawn entirely outside the frame; `guardOpacity` in `@anime-studio/cli`.
+- The same crash on an element with `clip-path` or `mask` that is drawn off the canvas or clipped
+  away (an actor inside a screen-space clip): `guardOpacity` now guards clips and masks too.
 
 ## [0.3.0] — 2026-12-05
 

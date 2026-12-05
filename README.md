@@ -28,6 +28,32 @@ pose = f(document, time)   // every frame is a pure function → parallel, out-o
 **Documentation:** [denerfernandes.github.io/animeStudio](https://denerfernandes.github.io/animeStudio/) — the guides, the API
 reference of every package, the agent skills and a gallery of runnable examples.
 
+## What's new in 0.4
+
+<p align="center">
+  <a href="https://github.com/denerFernandes/animeStudio/releases/tag/v0.4.0">
+    <img src="examples/whats-new-0.4/poster.jpg" alt="What's new in animeStudio 0.4 — click to watch (40 s)" width="720">
+  </a>
+  <br>
+  <sub>▶ <a href="https://github.com/denerFernandes/animeStudio/releases/tag/v0.4.0">Watch what's new in 0.4</a> — rendered with <code>toon video</code> (<a href="examples/whats-new-0.4">source</a>, <a href="examples/whats-new-0.4/whats-new.mp4">mp4</a>).</sub>
+</p>
+
+- **An anime toolkit**: an anime style for characters (big eyes, locks of hair, 6–7 head
+  proportions, a chibi switch, anime emotions and face fx, Japanese vowel lip sync), afterimages,
+  silhouette / invert / posterize impact frames, keyed `timing` (twos, ones, threes), held keys,
+  stretch and smears on demand, tiling and scrolling backgrounds.
+- **Particles and an effects library**: a deterministic `particles` action with presets, and fire,
+  smoke, splash, explosion, beam, magic circle, shockwave and lightning effects.
+- **Beyond humans**: ten animal species with real gaits, birds, a jelly monster and living props.
+- **Deformers and driven keys**: lattice, bend, bulge, squash and curve deformers, and correctives
+  driven by bones.
+- **Compositing**: `blend`, `filter`, `clip` and `mask` on layers, props and actors.
+- **Tools**: PSD/PSB/Krita import, Lottie export, a scene dopesheet, curve editor and pose library in
+  the editor, format migrations (`toon migrate`) with stability tiers, and a
+  [documentation site](https://denerfernandes.github.io/animeStudio/).
+- **Upgrading**: `humanCharacter` now builds the anime 2.5D human; the previous one is
+  `humanClassic`. The fields marked experimental in [FORMAT.md](docs/FORMAT.md#6-versioning) may still change.
+
 ## What's new in 0.3
 
 <p align="center">

@@ -204,6 +204,13 @@ const EXAMPLES: { section: string; intro: string; items: Example[] }[] = [
         text: "A 30-second tour of the features. The cast, the sets, the sound mix and every shot are code.",
       },
       {
+        path: "examples/whats-new-0.4/build.ts",
+        title: "What's new in 0.4",
+        poster: "examples/whats-new-0.4/poster.jpg",
+        video: "examples/whats-new-0.4/whats-new.mp4",
+        text: "The anime toolkit (anime characters, afterimages, impact frames, twos, scrolling sets), particles and an effects library, animals and creatures with their own gaits, deformers, compositing and the new tools, in 40 seconds.",
+      },
+      {
         path: "examples/whats-new-0.3/build.ts",
         title: "What's new in 0.3",
         poster: "examples/whats-new-0.3/poster.jpg",
