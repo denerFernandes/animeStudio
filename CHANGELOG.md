@@ -90,7 +90,6 @@ change defaults and drawings; documents written for an earlier version keep vali
   drag to retime, add from templates, edit in a form or as JSON, delete, duplicate; invalid blocks
   outlined; save validated). A curve editor for clip tracks (every ease, `step` holds, bezier
   handles) and a pose library (save, apply, copy / paste, export / import).
-
 - Format migrations: `migrateDocument` (core) brings a document of an older format `version` up to
   the current one on a copy and refuses a newer one with a message saying to update; the validators
   and every CLI command apply it when they read a document, and `toon migrate <file…> [-o]`
@@ -98,6 +97,25 @@ change defaults and drawings; documents written for an earlier version keep vali
   Every format is still at version 1 (no steps yet).
 - Stability tiers in FORMAT §6: the fields new in 0.4 are marked experimental (their names and
   defaults may still change in a minor release); everything else is stable.
+- Non-human characters in `@anime-studio/kit`, built from a description like `cartoonCharacter`
+  and drawn in the flat TV style:
+  - `animalCharacter(look)`: four-legged animals (`dog`, `cat`, `fox`, `horse`, `hog`, `rabbit`,
+    `bear`, `sheep`, `mouse`, `dragon`) with markings, ears, tails, manes, collars, wings and horns.
+    Gaits from `quadrupedGait`: a lateral-sequence `walk`, a diagonal `trot`, a `run` / `gallop`
+    (rotary, transverse or bounding, with a suspension) and a `sneak`, all with planted paws under
+    `walkTo`; actions `sit`, `lie`, `sleep`, `beg`, `wag`, `sniff`, `bark`, `pant`, `shake`,
+    `stretch`, `paw`, `howl`, `jump`, `rear`, and `flap` / `fly` with wings. Controls `emotion`,
+    `look`, `mouth` (a hinged jaw with teeth and tongue) and `view` (`profile`, `front`, `back`).
+    `animalInfo` and `animalSpeed` give the director's measurements and the natural speeds.
+  - `birdCharacter(look)`: songbird, pigeon, duck, chicken and owl — a head-bobbing `walk`, a
+    two-footed `hop`, `run`, `flap`, `fly`, `land`, `peck`, `sing`; the lower beak lip syncs.
+  - `blobCharacter(look)`: an original jelly monster template (two eyes or one, antennae, horns,
+    spots, optional stubby arms) that hops to move, squashes, stretches, melts and jiggles.
+  - `livingPropCharacter(look)`: a teapot, mug, table lamp, cardboard box or tin can with a face and
+    rubber-hose limbs; a bouncy two-bounce walk, a hop, a lid that rattles, a teapot that pours.
+  - Shared pieces: `hopCycle` (whole-body hops planted on each landing), `fitClips`,
+    `critterInfo`, `critterEmotions`, `clipSpeed`, `jawMouth`, `frontMouth`, `eyePair`, `browPair`.
+
 ### Changed
 
 - The example character `pip` (`examples/characters`, the hello scene and many tests) is redrawn as

@@ -1,6 +1,6 @@
 ---
 name: animestudio-characters
-description: Design and build characters (personagens) for the animeStudio animation engine — a cast from cartoonCharacter(look) or humanCharacter in @anime-studio/kit, a hand-written *.toon.json rig (skeleton, parts, controls, clips), or an SVG / PSD / ORA drawing imported with import-svg or import-psd — and check them with a turnaround line-up sheet across views and emotions. Use it whenever you create, restyle, review or debug a character, cast, look, rig, emotions or turnaround for animeStudio.
+description: Design and build characters (personagens) for the animeStudio animation engine — a cast from cartoonCharacter(look) or humanCharacter in @anime-studio/kit, animals, birds, monsters and talking objects (animalCharacter, birdCharacter, blobCharacter, livingPropCharacter), a hand-written *.toon.json rig (skeleton, parts, controls, clips), or an SVG / PSD / ORA drawing imported with import-svg or import-psd — and check them with a turnaround line-up sheet across views and emotions. Use it whenever you create, restyle, review or debug a character, cast, look, rig, emotions or turnaround for animeStudio.
 ---
 
 # animeStudio characters
@@ -16,7 +16,9 @@ Pick the path:
 |---|---|---|
 | A human for a TV-cartoon series (sitcom, family, school, office) | `cartoonCharacter(look)` | minutes |
 | An anime-style hero/villain (spiky hair, capes, glowing eyes), profile + front only | `humanCharacter(look)` | minutes |
-| An animal, creature, object, or a style the kit cannot make | hand-written `*.toon.json` | hours |
+| A four-legged animal (dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse, dragon) | `animalCharacter(look)` | minutes |
+| A bird, a jelly monster, or a talking object (teapot, mug, lamp, box, can) | `birdCharacter` / `blobCharacter` / `livingPropCharacter` | minutes |
+| Another creature, or a style the kit cannot make | hand-written `*.toon.json` | hours |
 | A character someone already drew | SVG → `importSvg` / `toon import-svg`, or a PSD / ORA (Krita, GIMP) → `importLayered` / `toon import`, then add controls | an hour |
 
 Never invent field values, hair names, clip or emotion names: they are closed sets (see
@@ -100,6 +102,20 @@ const doc = cartoonCharacter(look, { style: "modern", anatomy: a });  // throws 
 `body` (hip, torso, neck, head, shoulders, waist, hips, depth, arm), `limbs`, `face` (in head
 radii: eyeY, eyeX, eye, pupil, brow, noseY, nose, mouthY, mouthW…), `physics`. Per-view mouth
 problems that were auto-corrected are listed in `doc.meta.anatomyIssues`.
+
+### Animals, birds, creatures, living props
+
+```ts
+import { animalCharacter, birdCharacter, blobCharacter, livingPropCharacter } from "@anime-studio/kit";
+const biscuit = animalCharacter({ name: "Biscuit", species: "dog", color: "#c98a4a", collar: "#d94f3d" });
+const tweet = birdCharacter({ name: "Tweet", kind: "songbird", color: "#4f8fd8", crest: true });
+const gloop = blobCharacter({ name: "Gloop", color: "#7ccf6a", antennae: true });
+const earl = livingPropCharacter({ name: "Earl", kind: "teapot", color: "#e07a5f", steam: true });
+```
+
+Same controls as people (`emotion`, `look`, `mouth`; animals also `view`), so `say`, emotions and
+`walkTo` just work. Fields, clips and anchors: [references/nonhuman.md](references/nonhuman.md).
+Keep designs original (own colours and markings) — never a recognisable show character.
 
 ## 2. `humanCharacter` (anime-style)
 

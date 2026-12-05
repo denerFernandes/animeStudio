@@ -118,6 +118,12 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
   follow-through and hand-drawn timing (anticipation, overshoot); its arms are posed in 3D and kept
   out of the head, and off it in the picture from every angle — raised arms go up beside the head
   for any proportions, big hair included.
+- **Animals, creatures and living props**: `animalCharacter` builds a four-legged animal from a
+  description (dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse, or an original dragon) with
+  real gaits — a lateral-sequence walk, a diagonal trot, a gallop with a suspension — and its feet
+  planted under `walkTo`; `birdCharacter` (walk, hop, flap, fly, peck), `blobCharacter` (a jelly
+  monster that hops) and `livingPropCharacter` (a talking teapot, mug, lamp, box or can). All take
+  the same emotions, lip sync, `walkTo` and director as the human cast.
 - **Lip sync**: Preston Blair visemes from Rhubarb (any language via its phonetic recognizer),
   TTS timestamps, text + audio alignment, text only, or audio amplitude.
 - **Visual editor**: rig bones over your art, animate by dragging bones and IK handles,
@@ -164,7 +170,7 @@ npm install -g @anime-studio/cli                    # the `toon` command line
 | Package | What it is |
 |---|---|
 | [`@anime-studio/core`](https://www.npmjs.com/package/@anime-studio/core) | Formats and validation, rigs, poses, scenes, camera, lighting, FX, SVG rendering |
-| [`@anime-studio/kit`](https://www.npmjs.com/package/@anime-studio/kit) | `cartoonCharacter` from a description, walks, runs, gestures, knock-downs |
+| [`@anime-studio/kit`](https://www.npmjs.com/package/@anime-studio/kit) | `cartoonCharacter` from a description, walks, runs, gestures, knock-downs; animals, birds, creatures and living props |
 | [`@anime-studio/director`](https://www.npmjs.com/package/@anime-studio/director) | Stages whole episodes from a staging, timed lines and a kit |
 | [`@anime-studio/rigid`](https://www.npmjs.com/package/@anime-studio/rigid) | Deterministic rigid bodies (Rapier) |
 | [`@anime-studio/lipsync`](https://www.npmjs.com/package/@anime-studio/lipsync) | Lip sync from Rhubarb, TTS timestamps, text and audio |

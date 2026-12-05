@@ -6,3 +6,7 @@ export * from "./human";
 export * from "./volume";
 export * from "./cartoon";
 export * from "./room";
+export * from "./critter";
+export * from "./animal";
+export * from "./creature";
+export * from "./livingProp";

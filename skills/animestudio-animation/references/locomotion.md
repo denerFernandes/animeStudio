@@ -42,6 +42,23 @@ Much slower and a run plays in slow motion; much faster and the legs blur. Give 
 natural speed it crosses about two leg lengths per cycle. A character in a `skirt`/`longSkirt`
 runs shorter (a long skirt shuffles) — do not expect a sprinter's stride.
 
+## Four legs, wings and hops
+
+`animalCharacter` gaits follow real footfalls (Muybridge; Williams, *The Animator's Survival Kit*):
+
+| Clip | Footfalls | Use |
+|---|---|---|
+| `walk` | lateral sequence: hind, fore on the same side, other hind, other fore; three feet down most of the time | strolling, sniffing about |
+| `trot` | diagonal pairs together, a short float between | a purposeful dog, a horse on its way |
+| `run` / `gallop` | rotary (dog, cat, fox, bear), transverse (horse, hog, sheep) or a bound (rabbit, mouse): hinds, then fores, a gathered and an extended suspension | chases, fleeing |
+| `sneak` | a slow crouched walk, head low | stalking |
+
+Speeds: `animalSpeed(doc)` → `{ walk, trot, run }` (px/s at scale 1; multiply by the actor's scale).
+Birds walk slowly (small steps, head bob), `hop` with both feet, and `fly` (stride 0) at any speed.
+Blobs and living props move by hopping (`hop`, the blob's `walk`/`run`) — the body is planted on
+each landing — or, for props, a bouncy two-bounce `walk`. Build your own cycle with
+`quadrupedGait(g)` or `hopCycle(o)` rather than keying `x` by hand.
+
 ## Views for travel
 
 | Movement | View |

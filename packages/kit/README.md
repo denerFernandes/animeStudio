@@ -10,6 +10,12 @@ documents and the time.
 
 Ready-made cartoon characters: `cartoonCharacter(look)` builds a full 2.5D rig from a short description — twelve drawn angles, emotions, lip sync mouths, walks, runs, gestures and knock-downs.
 
+Non-human cast from a description too: `animalCharacter({ species: "dog", color: "#c98a4a" })` (ten
+species, with walk, trot and gallop gaits that keep the feet planted), `birdCharacter`,
+`blobCharacter` and `livingPropCharacter` (a teapot, mug, lamp, box or can with a face and limbs).
+They share the human cast's controls (`emotion`, `look`, `mouth`), so `say`, emotions and `walkTo`
+work the same way.
+
 ## Install
 
 ```bash
