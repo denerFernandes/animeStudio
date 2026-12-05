@@ -5,6 +5,9 @@ import type { ActionDef, ActorDef, LayerDef, LightingDef, LipsyncDoc, MouthCue, 
 import { type Key, type Track, makeTrack, normalizeTrack, sampleTrack } from "./keyframes";
 import { cuesFromText } from "./lipsync";
 import { BEHIND_FX, BODY_ANCHOR_AT, FX_DEFAULT_ANCHOR, FX_DEFAULT_LAYER, FX_DURATIONS, type FxLayer, type FxType, LAYERED_FX, SCREEN_FX, fxMarkup } from "./fx";
+import { EFFECT_LAYERS, isEffect } from "./fxlib";
+import { type CompiledParticles, compileParticles } from "./particles";
+import { particleNodes } from "./sceneParticles";
 import {
   cssBlur,
   type CameraBounds,
@@ -244,8 +247,12 @@ export interface CompiledFx {
   text?: string;
   variant?: string;
   angle?: number;
-  /** speedLines/focusLines: behind the actors, replacing the set, or over everything. */
+  /** speedLines/focusLines: behind the actors, replacing the set, or over everything; effects-library types: behind or over. */
   layer?: FxLayer;
+  /** beam / lightning: the other end (actor id, prop id or scene point). */
+  to?: string | Vec2;
+  /** magicCircle / shockwave / splash: ground-ring roundness. */
+  tilt?: number;
 }
 
 export interface CompiledTransition {
@@ -291,6 +298,8 @@ export interface CompiledScene {
   transitions: CompiledTransition[];
   surfaces: Record<string, Surface>;
   fx: CompiledFx[];
+  /** Particle emitters (`particles` actions). */
+  particles: CompiledParticles[];
   audio: AudioEvent[];
   lighting?: { def: LightingDef; tracks: Record<string, Track> };
   /**
@@ -720,6 +729,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
   const punches: CameraPunch[] = [];
   const transitions: CompiledTransition[] = [];
   const fx: CompiledFx[] = [];
+  const particles: CompiledParticles[] = [];
   const audio: AudioEvent[] = [];
   const script = (doc.script ?? []).map((a, i) => ({ a, i })).sort((x, y) => x.a.at - y.a.at || x.i - y.i);
 
@@ -1127,7 +1137,10 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
           }
         }
         if (a.prop && !propIds.has(a.prop)) throw new SceneError(`unknown prop "${a.prop}". Known props: ${[...propIds].join(", ") || "none"}.`, path);
-        if (a.layer && !LAYERED_FX.includes(a.type)) throw new SceneError(`fx "${a.type}" has no layer: only ${LAYERED_FX.join(" and ")} take one (the others are placed by their type).`, path);
+        const effect = isEffect(a.type);
+        if (a.layer && !LAYERED_FX.includes(a.type) && !effect) throw new SceneError(`fx "${a.type}" has no layer: only ${LAYERED_FX.join(" and ")} and the effects library take one (the others are placed by their type).`, path);
+        if (a.layer === "replace" && effect) throw new SceneError(`fx "${a.type}" takes layer "behind" or "over" ("replace" is only for ${LAYERED_FX.join(" and ")}).`, path);
+        if (typeof a.to === "string" && !actorIds.has(a.to) && !propIds.has(a.to)) throw new SceneError(`unknown target "${a.to}" (not an actor or a prop id).`, path);
         const dflt = fxDefaultPoint(a.type, a.style, doc.width, doc.height);
         fx.push({
           type: a.type,
@@ -1147,7 +1160,24 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
           ...(a.style ? { variant: a.style } : {}),
           ...(a.angle !== undefined ? { angle: a.angle } : {}),
           ...(LAYERED_FX.includes(a.type) ? { layer: a.layer ?? FX_DEFAULT_LAYER } : {}),
+          ...(effect ? { layer: a.layer ?? EFFECT_LAYERS[a.type as keyof typeof EFFECT_LAYERS] } : {}),
+          ...(a.to !== undefined ? { to: a.to as string | Vec2 } : {}),
+          ...(a.tilt !== undefined ? { tilt: a.tilt } : {}),
         });
+        return;
+      }
+      case "particles": {
+        if (a.actor) {
+          const rig = requireActor(a.actor, path).rig;
+          if (a.anchor && a.anchor !== "origin" && a.anchor !== "body" && !rig.anchors[a.anchor]) {
+            throw new SceneError(`unknown anchor "${a.anchor}" on actor "${a.actor}". Known anchors: ${Object.keys(rig.anchors).join(", ") || "none"}, origin, body.`, path);
+          }
+        }
+        if (a.prop && !propIds.has(a.prop)) throw new SceneError(`unknown prop "${a.prop}". Known props: ${[...propIds].join(", ") || "none"}.`, path);
+        if (a.actor && a.prop) throw new SceneError("particles: attach to an actor or a prop, not both.", path);
+        if ((a.actor || a.prop) && a.space === "screen") throw new SceneError('particles: an emitter in "screen" space cannot be attached to an actor or a prop (use "world" or "local").', path);
+        if (a.space === "local" && !a.actor && !a.prop) throw new SceneError('particles: "local" space needs an actor or a prop to move with.', path);
+        particles.push(compileParticles(a, particles.length, { width: doc.width, height: doc.height, duration: doc.duration, worldGround: doc.world?.ground }));
         return;
       }
       case "light":
@@ -1476,6 +1506,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
     transitions,
     surfaces,
     fx,
+    particles,
     audio: audio.sort((x, y) => x.start - y.start),
     animation,
     ...(warnings.length ? { warnings } : {}),
@@ -2755,6 +2786,29 @@ function ghostNodes(rig: Rig, ghosts: SmearGhost[], prefix: string, only?: (part
 }
 
 /** Screen point of a transition target (posed actor head / prop / scene point; default: center). */
+/**
+ * Screen point of an effect's other end: an actor's chest (60 % of the way from its feet to its
+ * posed head), a prop, or a scene point.
+ */
+function fxTargetScreen(scene: CompiledScene, cam: CameraState, target: string | Vec2, t: number, poses: Map<string, EvaluatedPose>): Vec2 {
+  const v = viewMatrix(scene, cam, 1);
+  if (typeof target !== "string") return apply(v, target);
+  const actor = scene.actors.find((a) => a.id === target);
+  if (actor) {
+    const am = multiply(viewMatrix(scene, cam, actor.def.parallax ?? 1), actorPlacement(actor, t));
+    const head = actor.rig.anchors.head;
+    const pose = poses.get(actor.id);
+    const local: Vec2 = head && pose ? apply(multiply(pose.world[head.bone], actor.rig.bones[head.bone].setupWorldInv), head.at) : [0, 0];
+    return apply(am, [local[0] * BODY_ANCHOR_AT, local[1] * BODY_ANCHOR_AT]);
+  }
+  const prop = scene.props.find((p) => p.id === target);
+  if (prop) {
+    const pl = propPlacement(scene, prop, t, poses);
+    return apply(v, [pl.x, pl.y]);
+  }
+  return apply(v, [0, 0]);
+}
+
 function transitionCenter(scene: CompiledScene, cam: CameraState, target: string | Vec2 | undefined, t: number, poses?: Map<string, EvaluatedPose>): Vec2 {
   const p = target === undefined ? null : resolveTargetPoint(scene, target, t, true, poses);
   return p ? apply(viewMatrix(scene, cam, 1), p) : [scene.width / 2, scene.height / 2];
@@ -3066,7 +3120,7 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
       const det = am[0] * am[3] - am[1] * am[2];
       const glyph = e.type === "question" || e.type === "exclaim" || e.type === "zzz" || e.type === "notes";
       m = [det < 0 && !glyph ? -sx : sx, 0, 0, sx, p[0], p[1]];
-      z = actorPlacementState(actor, t).z + (BEHIND_FX.includes(e.type) ? -0.01 : 0.5);
+      z = actorPlacementState(actor, t).z + (BEHIND_FX.includes(e.type) || (isEffect(e.type) && e.layer === "behind") ? -0.01 : 0.5);
     } else {
       const v = viewMatrix(scene, cam, 1);
       const pr = e.prop ? scene.props.find((q) => q.id === e.prop) : undefined;
@@ -3074,11 +3128,29 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
       const p = apply(v, at);
       const s = Math.hypot(v[0], v[1]) * e.scale;
       m = [s, 0, 0, s, p[0], p[1]];
+      if (isEffect(e.type)) {
+        // Effects-library types: on a prop just over it; at a point over the actors; `behind`: under
+        // every actor on screen.
+        if (pr) z = propPlacement(scene, pr, t, poses).z + 0.01;
+        if (e.layer === "behind") {
+          const under = scene.actors.map((a) => actorPlacementState(a, t)).filter((q) => q.opacity > 0.01).map((q) => q.z);
+          z = Math.min(pr ? z - 0.02 : 100, ...under) - 0.02;
+        }
+      }
+    }
+    // beam / lightning: the other end, in fx space (the inverse of the fx matrix: scale, flip, move).
+    let to: Vec2 | undefined;
+    if (e.to !== undefined) {
+      const sp = fxTargetScreen(scene, cam, e.to, t, poses);
+      to = [(sp[0] - m[4]) / m[0], (sp[1] - m[5]) / m[3]];
     }
     // (Colours come from the document: the effect's markup is sanitized like art.)
-    const markup = sanitizeSvg(fxMarkup(e.type, u, t - e.start, { color: e.color, fill: e.fill, seed: e.seed, text: e.text, variant: e.variant, angle: e.angle, width: scene.width, height: scene.height, ...(backdrop ? { backdrop } : {}) }));
+    const markup = sanitizeSvg(fxMarkup(e.type, u, t - e.start, { color: e.color, fill: e.fill, seed: e.seed, text: e.text, variant: e.variant, angle: e.angle, width: scene.width, height: scene.height, duration: e.duration, ...(backdrop ? { backdrop } : {}), ...(to ? { to } : {}), ...(e.tilt !== undefined ? { tilt: e.tilt } : {}) }));
     items.push({ z, order: order++, node: { kind: "markup", key: `fx-${e.seed}-${e.start}`, transform: m, markup } });
   }
+
+  // Particle emitters.
+  for (const node of particleNodes(scene, cam, t, poses, (id) => actorPlacementState(scene.actors.find((a) => a.id === id)!, t))) items.push({ ...node, order: order++ });
 
   if (light) {
     const markup = sanitizeSvg(overlayMarkup(light, screenLights, scene.width, scene.height));

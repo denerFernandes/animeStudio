@@ -773,7 +773,8 @@ takes over from wherever the first has got to.
 | `camera` | `x?`, `y?`, `zoom?`, `rotation?`, `duration` (1), `ease` (`sineInOut`) | Camera move |
 | `camera` (rigs, paths, effects) | `follow`, `frame`, `path`, `punch`, `handheld`, `dolly`, `focus`, `blur`, `motionBlur`, … | See 3.5 |
 | `transition` | `type` (`fade` \| `iris` \| `wipe` \| `flash`), `duration`, `mode` (`outIn` default, `out`, `in`), `color`, `direction` (wipe), `target` (iris center: actor id — its posed head —, prop id or scene point) | Screen transition inside a scene (e.g. an iris closing on a character at the end) |
-| `fx` | `type`, `actor?`, `anchor?` (`head` default — `body` for `burst`, `origin` for `aura`; `origin` = feet, `body` = the chest), `offset?`, `prop?` (at a prop, following it; an unknown id is an error), `x?`/`y?` (scene point; one given alone, the other defaults — scene centre, or the caption's place), `duration?`, `scale` (1), `color?`, `fill?`, `text?`/`style?` (captions), `angle?` (speedLines), `layer?` (speedLines/focusLines: `behind` default, `replace`, `over`) | Cartoon effect (see 3.4) |
+| `fx` | `type`, `actor?`, `anchor?` (`head` default — `body` for `burst`, `origin` for `aura`; `origin` = feet, `body` = the chest), `offset?`, `prop?` (at a prop, following it; an unknown id is an error), `x?`/`y?` (scene point; one given alone, the other defaults — scene centre, or the caption's place), `duration?`, `scale` (1), `color?`, `fill?`, `text?`/`style?` (captions), `angle?` (speedLines), `layer?` (speedLines/focusLines: `behind` default, `replace`, `over`; library effects: `behind` or `over`), `to?` (beam / lightning target: actor id, prop id or scene point), `tilt?` (magicCircle, shockwave, splash: how round the ground ring looks, 0..1) | Cartoon effect, or an effect from the effects library (see 3.4) |
+| `particles` | `preset?`, `duration?`, `actor?`/`anchor?`/`prop?`/`offset?` or `x`/`y`, `space`, `layer`, and the emission, motion and look fields of 3.4b | A deterministic particle emitter: dust trails, sparks, debris, rain, snow, leaves, confetti, smoke, bubbles (see 3.4b) |
 | `shake` | `duration` (0.5), `amount` (px, 10), `frequency` (Hz, 12) | Seeded camera shake |
 | `sound` | `audio`, `volume` (1), `from`, `duration`, `loop`, `fadeIn`, `fadeOut`, `duck` | Plays a sound: an effect, an ambience or a music bed. `from` starts it that many seconds into the file (one music track carried across the scenes of an episode: each scene starts it where the last one left off); `duration` stops it (default: the whole file); `loop` repeats the file until `duration`, or the end of the scene / shot; `fadeIn` / `fadeOut` (s) rise from and fall to silence (a fade out needs a stop: `duration`, or a loop, which stops at the scene's end); `duck` (0–1) is the volume factor while anyone speaks (a `say` with `audio`): `0.3` keeps a music bed at 30 % under the lines, going down 0.15 s before each line and back over 0.4 s after it |
 | `light` | `channel` (lighting channel), `value`, `duration` (0), `ease` (`sineInOut`) | Animates lighting (sunrise, lamp switching on, flash) |
@@ -897,8 +898,8 @@ stay clean on top:
 | `replace` | A plain backdrop over the whole frame in place of the set, the lines on it, the actors on top: `speedLines` on `color` (ink, `#1D2833`) with `fill` streaks (white); `focusLines` on `fill` (white) with `color` wedges. Placed like `behind`; fades in and out with the effect | The classic anime action backdrop |
 | `over` | On top of everything (the behaviour before `layer` existed) | A frame-filling rush of motion over the characters |
 
-`layer` is only for `speedLines` and `focusLines` (an error on other effects). With no actor on
-screen, `behind` and `replace` draw on top.
+`layer` is only for `speedLines`, `focusLines` and the effects library below (an error on other
+effects; `replace` is only for the lines). With no actor on screen, `behind` and `replace` draw on top.
 
 **Burst.** A `burst` belongs at the contact point. On an actor it defaults to the `body` anchor (the
 chest, leaving the face clear); put it on the fist that lands with `actor` (the attacker) and
@@ -929,6 +930,101 @@ characters.
 { "at": 9.0, "action": "fx", "type": "speedLines", "angle": 0, "layer": "replace" }
 { "at": 9.6, "actor": "azul", "action": "fx", "type": "burst", "anchor": "fist" }
 ```
+
+**Effects library.** Bigger 2D anime FX in the flat cartoon style: an ink outline where the effect
+has one, two to four flat tones, no gradients except soft glows. Each is a pure function of time
+(seeded, smooth between frames), placed like any `fx` (on an actor's anchor, on a prop, or at a
+scene point `x`/`y`), scaled with `scale`, tinted with `fill` (the main tone: the others are mixed
+from it) and `color` (the ink). They are sized for a figure about 520 units tall, like `aura`. They
+take `layer`: `behind` (just under the actor they are on; at a prop or a point, under every actor)
+or `over` (over it). `duration` stretches the whole effect (a long fire keeps burning).
+
+| `type` | Look | Typical use | Default anchor | Default layer | Default duration |
+|---|---|---|---|---|---|
+| `fire` | A flame of four nested tones (dark rim, `fill`, a hot middle, a pale core) with tongues licking up, small flames breaking off the top, embers rising and a soft glow; it flares up as it starts and dies down at the end | A campfire, a burning car, a torch | `origin` | `over` | 3 s |
+| `smoke` | Inked puffs rising from the point, a new one every 0.2 s, growing, drifting with a slight lean and thinning out near the top | Smoke from a fire, a chimney, a burnt-out machine | `origin` | `over` | 3 s |
+| `splash` | A crown of water thrown up and falling back: a pale sheet with fingers, a foam core and a dark hole, a swell at the front, drops on ballistic arcs and rings spreading on the surface (`fill`: the water) | Something falling into water, a stomp in a puddle | `origin` | `over` | 0.9 s |
+| `explosion` | A white flash, a spiky fireball of three tones, a dark smoke cloud rolling up, a dust ring on the ground, a shock ring, sparks and debris thrown out | A bomb, a crash, a gag blow-up | `origin` | `over` | 1.4 s |
+| `beam` | A charge orb gathering streaks, then a wavering band of four tones shot towards `to` (default: straight ahead, flipping with the actor) with streaks along it and a flickering star at the end | A ki blast, a laser, a magic ray | `body` | `over` | 1.8 s |
+| `magicCircle` | A circle on the ground seen in perspective (`tilt`: how round it looks, 1 = a full circle, default 0.32): rings, rune marks, a seven-point star and ticks, drawing on, turning, with light rays and motes rising | A spell, a summoning, a transformation | `origin` | `behind` | 3 s |
+| `shockwave` | A white ring with an ink edge spreading fast, a coloured echo ring, a faint disc and ink streaks | A landing, a power-up release, the moment a hit lands | `body` | `over` | 0.6 s |
+| `lightning` | A jagged bolt from `to` (default: straight up out of the frame) down to the point, with forks, flickering on and off, a glow where it strikes and an impact star | A thunderstrike, an electric attack | `origin` | `over` | 0.5 s |
+
+`to` (for `beam` and `lightning`) is an actor id (its chest), a prop id or a scene point `[x, y]`; an
+id that is neither an actor nor a prop is an error. It is read every frame, so a beam follows a target
+that moves.
+
+```json
+{ "at": 1.0, "action": "fx", "type": "fire", "x": 820, "y": 940, "duration": 6 }
+{ "at": 2.0, "actor": "kai", "action": "fx", "type": "beam", "to": "maya" }
+{ "at": 3.0, "actor": "maya", "action": "fx", "type": "magicCircle", "scale": 0.8 }
+{ "at": 4.2, "action": "fx", "type": "lightning", "x": 1400, "y": 950 }
+```
+
+### 3.4b Particles (`particles`)
+
+A particle emitter: many small shapes born, moved and faded by simple physics. Like everything in a
+scene it is deterministic and a pure function of time: each particle comes from a seeded hash of its
+number and moves in closed form (no stepping), so any frame is computed on its own, out of order,
+with the same result, and re-rendering never changes it.
+
+```json
+{ "at": 0, "action": "particles", "preset": "rain" }
+{ "at": 1.0, "actor": "kai", "action": "particles", "preset": "dustTrail", "duration": 3 }
+{ "at": 2.5, "action": "particles", "preset": "sparks", "x": 960, "y": 700 }
+{ "at": 3.0, "action": "particles", "preset": "confetti", "x": 960, "y": 1000, "palette": ["#ff4f6d", "#ffd23f"] }
+```
+
+**Presets.** `preset` starts from a ready look; every other field overrides it. Values are in px of a
+1920 × 1080 scene; `scale` multiplies every length (sizes, speeds, gravity, wind, the emitter, sway,
+outline).
+
+| `preset` | Look | Notes |
+|---|---|---|
+| `dustTrail` | Cream puffs with a soft outline kicked up at the feet, drifting up and back as they grow and fade | Put it on an actor (`origin`); emits only while the actor moves faster than 60 px/s; `behind` the actor; left in the world |
+| `sparks` | A burst of 28 hot streaks, white to yellow to orange, falling and slowing | At a point, an anchor or a prop |
+| `debris` | A burst of 14 inked grey-brown chunks thrown up, spinning, bouncing on the ground where they started and sliding to rest | |
+| `rain` | Dense pale streaks falling slightly slanted across the whole frame, with small splashes on the lower part of the frame | Screen space, already falling at `at` |
+| `snow` | Six-armed flakes drifting down and swaying | Screen space, already falling |
+| `leaves` | Inked autumn leaves falling, swaying and turning, blown sideways | Screen space, already falling |
+| `confetti` | A burst of 140 bright paper pieces shot up, fluttering down, spinning, and settling on the ground where they started | |
+| `smoke` | Inked grey puffs rising, growing, drifting with the wind and fading | A slow column; for a big smoke cloud use `fx` `smoke` |
+| `bubbles` | Pale bubbles with a highlight rising and wobbling | |
+
+**Fields.**
+
+| Field | Default | Meaning |
+|---|---|---|
+| `duration` | to the end of the scene with a `rate`, else 0 | Seconds it emits; the last particles then live out their lifetime |
+| `actor` / `anchor` / `prop` / `offset` | none / `origin` | Attach the emitter: an actor anchor (`origin` between the feet, `body` the chest, or a rig anchor) or a prop, plus an `offset` (px, mirrored on an actor facing left). Unknown ids or anchors, and both an actor and a prop, are errors |
+| `x`, `y` | scene centre | The emitter when not attached (screen coordinates in `screen` space). Weather presets with neither fill the frame's width |
+| `space` | `world` | `world`: a particle stays in the scene where it was born and moves with the camera like the set (a dust trail is left behind); `local`: particles move with the emitter (needs `actor` or `prop`); `screen`: fixed to the frame, never moved by the camera (weather; cannot be attached) |
+| `layer` | `over` | `behind`: on an actor or a prop, just under it; unattached, under every actor (over the set). `over`: just over the actor or prop it is on; unattached, over everything |
+| `z` | none | An explicit draw order (as an actor's `z`), instead of `layer` |
+| `shape` | `circle` | `circle`, `streak` (a line along the motion, longer when faster), `drop`, `flake`, `leaf`, `confetti` (a twisting paper piece), `spark` (a short hot streak), `debris` (an inked chunk), `puff` (a cloud puff: overlapping puffs share one outline), `bubble` |
+| `emitter`, `width`, `height` | `point` | Where particles are born: a point, a horizontal `line` `width` long, or an `area` `width` × `height`, centred on the emitter |
+| `rate`, `burst` | 0, 0 (20 per second if both are 0) | Particles per second, and particles born at once at `at` |
+| `max` | 2000 (at most 10000) | Particles alive at once: the rate is lowered to keep under it. An emitter emits at most 100000 in all |
+| `prewarm` | false | Start as if it had already been emitting for a whole lifetime (rain already falling) |
+| `lifetime`, `speed` | `[1, 1.5]` s, `[80, 160]` px/s | A number or `[min, max]`, picked per particle |
+| `direction`, `spread` | -90 (up), 40 | Launch direction in degrees (0 right, 90 down; mirrored on an actor facing left) and the cone around it (360: every way) |
+| `gravity`, `wind`, `drag` | 0, 0, 0 | Acceleration (px/s²; a number pulls down, negative rises), air velocity (px/s; a number blows sideways) and linear drag (1/s: a particle slows towards the wind's speed and falls at its terminal speed) |
+| `inherit` | 0 | Share of the emitter's velocity given to newborn particles (negative: kicked back, as dust) |
+| `whenMoving` | false | Emit only while the emitter moves: `true` = faster than 60 px/s, or a speed |
+| `size`, `vary` | 6, 0.3 | Size px (a radius for round shapes); an array is stops over the particle's life. `vary`: ± random share per particle |
+| `opacity` | `[1, 1, 0]` | A number or stops over life |
+| `color`, `palette` | `#ffffff` | A colour or stops over life (blended); `palette`: one colour picked at random per particle instead |
+| `ink`, `inkWidth` | none, 2.5 | Outline colour (`"none"`: no outline) and width |
+| `rotation`, `spin` | `[0, 360]`, 0 | Initial angle and spin (degrees, degrees/s), each a number or `[min, max]` |
+| `sway`, `swayRate` | 0, 0.5 | Side-to-side flutter (px, Hz): snow, leaves, confetti |
+| `ground` | none | A ground line: a y (scene y in `world` space, screen y in `screen` space), `[min, max]` (each particle lands at its own depth: rain hitting a street seen in perspective) or `true` (the emitter's height when the particle was born, or `world.ground`) |
+| `onGround`, `bounce`, `friction` | `bounce`, 0.4, 0.6 | At the ground a particle bounces (losing speed: `bounce` is the restitution, `friction` the share of sideways speed kept), `stop`s where it lands, or `die`s |
+| `splash` | false | A small splash where a particle dies on the ground |
+| `scale`, `seed` | 1, from the action's place in the script | Scales every length; the random seed |
+
+Particles are drawn in the flat cartoon style, grouped by colour and opacity so a frame stays light
+(a full-frame rain is about 15 KB of particle SVG and well under 2 ms to evaluate). Particles well
+outside the frame are left out.
 
 ### 3.5 Camera
 

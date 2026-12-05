@@ -18,6 +18,8 @@ export * from "./audio";
 export * from "./scene";
 export * from "./lighting";
 export * from "./fx";
+export * from "./particles";
+export * from "./fxlib";
 export * from "./camera";
 export * from "./surface";
 export { type LyingOptions, type LyingPose, groundParts, hipBone, lyingPose } from "./fall";

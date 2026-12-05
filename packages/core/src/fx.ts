@@ -1,4 +1,5 @@
 import { getEasing } from "./easing";
+import { EFFECT_ANCHORS, EFFECT_DURATIONS, EFFECT_TYPES, effectMarkup, isEffect } from "./fxlib";
 import { mixColor } from "./keyframes";
 import { clamp, formatNumber as f, seededRandom } from "./math";
 
@@ -33,6 +34,8 @@ export const FX_TYPES = [
   "aura",
   "ghost",
   "caption",
+  // The effects-animation library (fxlib.ts).
+  ...EFFECT_TYPES,
 ] as const;
 
 /** Effects drawn in screen space (fixed to the frame, never moved by the camera). */
@@ -54,7 +57,7 @@ export const FX_DEFAULT_LAYER: FxLayer = "behind";
  * Default actor anchor of effects that are not drawn at the head: a `burst` lands on the body (a
  * contact point, never over the face), an `aura` rises from the feet. Others: `head` if present.
  */
-export const FX_DEFAULT_ANCHOR: Partial<Record<FxType, string>> = { burst: "body", aura: "origin" };
+export const FX_DEFAULT_ANCHOR: Partial<Record<FxType, string>> = { burst: "body", aura: "origin", ...EFFECT_ANCHORS };
 /** Where the `body` pseudo-anchor sits, from the feet (0) to the head anchor (1). */
 export const BODY_ANCHOR_AT = 0.6;
 /** Caption looks: a title card, a shouted impact word, a big K.O., a place name. */
@@ -86,6 +89,7 @@ export const FX_DURATIONS: Record<FxType, number> = {
   aura: 3,
   ghost: 4,
   caption: 2,
+  ...EFFECT_DURATIONS,
 };
 
 export interface FxStyle {
@@ -107,6 +111,12 @@ export interface FxStyle {
    * the set — its colour and the frame's box `[x, y, width, height]` in fx space.
    */
   backdrop?: { color: string; box: [number, number, number, number] };
+  /** beam / lightning: the other end, in fx space. */
+  to?: [number, number];
+  /** magicCircle / shockwave / splash: how round the ground ring is seen (1 = a circle, 0.3 = lying on the ground). */
+  tilt?: number;
+  /** The effect's duration (s), for effects that pace themselves by it. */
+  duration?: number;
 }
 
 const backOut = getEasing("backOut");
@@ -237,6 +247,7 @@ function auraMarkup(u: number, t: number, style: FxStyle): string {
  * The anchor is the origin: head-type effects draw above it, `dust`/`impact` around it.
  */
 export function fxMarkup(type: FxType, u: number, t: number, style: FxStyle): string {
+  if (isEffect(type)) return effectMarkup(type, u, t, style);
   const c = style.color;
   const rnd = seededRandom(style.seed);
   const { pop, alpha } = envelope(u);

@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { EASING_NAMES } from "../easing";
 import { CAPTION_STYLES, FX_LAYERS, FX_TYPES } from "../fx";
+import { ParticlesActionSchema } from "./particlesSchema";
+
+export { ParticlesActionSchema };
 
 // ---------------------------------------------------------------------------
 // Shared
@@ -903,7 +906,12 @@ export const ActionSchema = z.discriminatedUnion("action", [
     layer: z
       .enum(FX_LAYERS)
       .optional()
-      .describe('speedLines/focusLines: "behind" the actors, over the set (default); "replace": a plain backdrop (`color` for speedLines, `fill` for focusLines) in place of the set, the actors drawn clean on top; "over": on top of everything. With `actor`, behind / replacing up to that actor only'),
+      .describe('speedLines/focusLines: "behind" the actors, over the set (default); "replace": a plain backdrop (`color` for speedLines, `fill` for focusLines) in place of the set, the actors drawn clean on top; "over": on top of everything. With `actor`, behind / replacing up to that actor only. Effects library (fire, smoke, splash, explosion, beam, magicCircle, shockwave, lightning): "behind" or "over" the actors (magicCircle defaults to behind, the others over)'),
+    to: z
+      .union([z.string(), Vec2Schema])
+      .optional()
+      .describe("beam / lightning: the other end — an actor id (its chest), a prop id or a scene point. Default: a beam 900 units ahead, lightning from straight above"),
+    tilt: z.number().min(0).max(1).optional().describe("magicCircle / shockwave / splash: how round the ground ring is seen (1 = a full circle, 0.3 = lying on the ground)"),
   }),
   z.strictObject({
     ...At,
@@ -932,6 +940,7 @@ export const ActionSchema = z.discriminatedUnion("action", [
     duration: z.number().min(0).optional(),
     ease: EaseSchema.optional(),
   }),
+  ParticlesActionSchema,
 ]);
 
 export const SceneSchema = z.strictObject({

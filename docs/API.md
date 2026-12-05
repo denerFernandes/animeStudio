@@ -48,7 +48,7 @@ Zod schemas are exported for every document part, each with a matching inferred 
 |---|---|
 | Documents | `ToonSchema` (`ToonDoc`), `SceneSchema` (`SceneDoc`), `SequenceSchema` (`SequenceDoc`), `LipsyncSchema` (`LipsyncDoc`), `MouthCueSchema` (`MouthCue`) |
 | Character | `BoneSchema`, `PartSchema` (`RigidPartSchema`, `SwitchPartSchema`, `SkinnedPartSchema`, `HosePartSchema`, `MorphPartSchema`), `AnchorSchema`, `IkSchema`, `PhysicsSchema` (`SpringPhysicsSchema`, `JigglePhysicsSchema`), `ColliderSchema`, `ControlSchema` (`VisemeControlSchema`, `AimControlSchema`, `PoseControlSchema`), `BehaviorSchema`, `ClipSchema`, `DeformerSchema` (`DeformerDef`: `LatticeDeformerSchema`, `BendDeformerSchema`, `BulgeDeformerSchema`, `SquashDeformerSchema`, `CurveDeformerSchema`), `DriverSchema` (`DriverDef`) |
-| Scene | `ActorSchema`, `PropSchema`, `CordSchema` (a prop's cord or string), `BodySchema`, `LayerSchema`, `ActionSchema`, `LightingSchema`, `LightSchema`, `SurfaceSchema` (`SurfaceDef`), `HangSchema` (`HangDef`: a `grab`'s `hang`) |
+| Scene | `ActorSchema`, `PropSchema`, `CordSchema` (a prop's cord or string), `BodySchema`, `LayerSchema`, `ActionSchema`, `ParticlesActionSchema` (the `particles` action), `LightingSchema`, `LightSchema`, `SurfaceSchema` (`SurfaceDef`), `HangSchema` (`HangDef`: a `grab`'s `hang`) |
 | Sequence | `ShotTransitionSchema` (`ShotTransitionDef`) |
 | Values | `ValueSchema` (`Value`), `Vec2Schema`, `KeyframeSchema` (`Keyframe`), `TracksSchema` (`Tracks`), `EaseSchema` |
 
@@ -297,12 +297,50 @@ Used by `evaluateScene` for the `fx` action; exported for custom renderers.
 | Function / constant | Description |
 |---|---|
 | `fxMarkup(type, u, t, { color, fill?, seed, text?, variant?, angle?, width?, height?, backdrop? }): string` | SVG of an effect at normalized progress `u` (0..1), `t` seconds in. Drawn around the origin (the anchor) in character-sized units. Deterministic: the same `type`, `u`, `t` and style give the same markup. `backdrop: { color, box: [x, y, w, h] }` (speedLines/focusLines) paints that box in fx space under the lines (`layer: "replace"`; `evaluateScene` passes the frame's box) |
-| `FX_TYPES` | `surprise`, `exclaim`, `question`, `sweat`, `sparkle`, `dust`, `hearts`, `zzz`, `anger`, `impact`, `gloom`, `notes`, `stars`, `lightbulb`, `birds`, and the anime effects `focusLines`, `speedLines`, `impactFrame`, `burst`, `aura`, `ghost`, `caption` (type `FxType`) |
+| `FX_TYPES` | `surprise`, `exclaim`, `question`, `sweat`, `sparkle`, `dust`, `hearts`, `zzz`, `anger`, `impact`, `gloom`, `notes`, `stars`, `lightbulb`, `birds`, the anime effects `focusLines`, `speedLines`, `impactFrame`, `burst`, `aura`, `ghost`, `caption`, and the effects library (`EFFECT_TYPES`) (type `FxType`) |
 | `SCREEN_FX`, `BEHIND_FX` | Effects drawn in screen space (fixed to the frame) / just behind their actor |
 | `FX_LAYERS`, `LAYERED_FX`, `FX_DEFAULT_LAYER` | The `layer` values of a screen-space line effect — `behind` (under the actors, over the set), `replace` (a plain backdrop in place of the set, the actors on top), `over` (on top of everything) — (type `FxLayer`); the effects that take one (`speedLines`, `focusLines`); the default (`behind`) |
 | `FX_DEFAULT_ANCHOR`, `BODY_ANCHOR_AT` | Default actor anchor of effects not drawn at the head (`burst` → `body`, `aura` → `origin`); where the `body` pseudo-anchor sits between the feet (0) and the head anchor (1): `0.6`, the chest |
 | `CAPTION_STYLES` | `caption` looks: `title`, `impact`, `ko`, `place` |
 | `FX_DURATIONS` | Default duration per effect (seconds) |
+
+### Effects library — `fxlib.ts`
+
+Bigger 2D anime FX drawn by `fxMarkup` for the `fx` action (FORMAT §3.4). Each is a pure function of
+`u`, `t` and its style, drawn in the flat cartoon style (ink outline, two or three flat tones).
+
+| Function / constant | Description |
+|---|---|
+| `EFFECT_TYPES` | `fire`, `smoke`, `splash`, `explosion`, `beam`, `magicCircle`, `shockwave`, `lightning` (type `EffectType`) |
+| `EFFECT_DURATIONS` | Default duration of each (s): fire 3, smoke 3, splash 0.9, explosion 1.4, beam 1.8, magicCircle 3, shockwave 0.6, lightning 0.5 |
+| `EFFECT_ANCHORS` | Default actor anchor: `body` for `beam` and `shockwave`, `origin` (the feet) for the rest |
+| `EFFECT_LAYERS` | Default `layer`: `behind` for `magicCircle` (under the actor's feet), `over` for the rest |
+| `isEffect(type): type is EffectType` | Whether an fx type belongs to the library |
+| `effectMarkup(type, u, t, style): string` | The effect's SVG at progress `u`, `t` s in, around the origin (the anchor). Style: `color` (ink), `fill` (main tone; the other tones are mixed from it), `seed`, `duration` (s, for timing that holds over long effects), `to` (the target in fx space: `beam`'s end, `lightning`'s start; defaults straight ahead / overhead), `tilt` (how round the ground ring of `magicCircle` (0.32), `splash` (0.3) and `shockwave` (1) looks: 1 = a full circle) |
+
+### Particles — `particles.ts`
+
+A deterministic particle system for the `particles` action (FORMAT §3.4b). Every particle is born
+from a seeded hash of its index and moves in closed form, so any frame is computed on its own, in any
+order, with the same result.
+
+| Function / constant | Description |
+|---|---|
+| `PARTICLE_SHAPES` | `circle`, `streak`, `drop`, `flake`, `leaf`, `confetti`, `spark`, `debris`, `puff`, `bubble` (type `ParticleShape`) |
+| `PARTICLE_PRESETS` | `dustTrail`, `sparks`, `debris`, `rain`, `snow`, `leaves`, `confetti`, `smoke`, `bubbles` (type `ParticlePreset`) |
+| `PARTICLE_PRESET_SETTINGS` | Each preset's fields (a partial `ParticleSettings`), applied under the action's own fields |
+| `PARTICLE_EMITTERS` | `point`, `line`, `area` (type `ParticleEmitter`) |
+| `PARTICLE_SPACES` | `world` (scene coordinates, through the camera), `local` (carried along by the emitter), `screen` (fixed to the frame) (type `ParticleSpace`) |
+| `PARTICLE_LAYERS` | `behind`, `over` (type `ParticleLayer`) |
+| `PARTICLE_GROUND_MODES` | What a particle does at the ground: `bounce`, `stop`, `die` (type `ParticleGroundMode`) |
+| `PARTICLE_MAX_TOTAL`, `PARTICLE_MAX_ALIVE` | Particles one emitter may emit in all (100000, a hard cap); the default `max` alive at once (2000; the schema allows up to 10000) |
+| `resolveParticleSettings(options): ParticleSettings` | The full settings of a `particles` action: defaults, then its preset, then its own fields, `scale` applied |
+| `compileParticles(options, index, { width, height, duration, worldGround? }): CompiledParticles` | Compiles one action into an emitter (`compileScene` does this): settings, timing, placement (weather fitted to the frame), seed and a per-emitter ground-hit cache |
+| `particlesEnd(emitter): number` | When the emitter's last particle has died (s) |
+| `particlesMarkup(emitter, t, at, view?): string` | The particles alive at `t` as SVG in the emitter's space. `at(ts)` returns the emitter's `EmitterState` (`at`, `velocity`, `flip`) at a birth time and must be pure; `view` (`[minX, minY, maxX, maxY]`) culls particles far outside the frame |
+| `particleSeed(index, seed?): number` | The seed of the emitter at script position `index` (or its explicit `seed`) |
+
+Types: `ParticleSettings`, `ParticlesOptions`, `CompiledParticles`, `EmitterState`, `Particle`, `ParticlesPlacement`.
 
 ### Debug mode — `debug.ts`
 

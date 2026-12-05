@@ -2661,7 +2661,15 @@
                   "burst",
                   "aura",
                   "ghost",
-                  "caption"
+                  "caption",
+                  "fire",
+                  "smoke",
+                  "splash",
+                  "explosion",
+                  "beam",
+                  "magicCircle",
+                  "shockwave",
+                  "lightning"
                 ],
                 "description": "Cartoon effect"
               },
@@ -2735,13 +2743,42 @@
                 "type": "number"
               },
               "layer": {
-                "description": "speedLines/focusLines: \"behind\" the actors, over the set (default); \"replace\": a plain backdrop (`color` for speedLines, `fill` for focusLines) in place of the set, the actors drawn clean on top; \"over\": on top of everything. With `actor`, behind / replacing up to that actor only",
+                "description": "speedLines/focusLines: \"behind\" the actors, over the set (default); \"replace\": a plain backdrop (`color` for speedLines, `fill` for focusLines) in place of the set, the actors drawn clean on top; \"over\": on top of everything. With `actor`, behind / replacing up to that actor only. Effects library (fire, smoke, splash, explosion, beam, magicCircle, shockwave, lightning): \"behind\" or \"over\" the actors (magicCircle defaults to behind, the others over)",
                 "type": "string",
                 "enum": [
                   "behind",
                   "replace",
                   "over"
                 ]
+              },
+              "to": {
+                "description": "beam / lightning: the other end — an actor id (its chest), a prop id or a scene point. Default: a beam 900 units ahead, lightning from straight above",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[x, y]"
+                  }
+                ]
+              },
+              "tilt": {
+                "description": "magicCircle / shockwave / splash: how round the ground ring is seen (1 = a full circle, 0.3 = lying on the ground)",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
               }
             },
             "required": [
@@ -2946,6 +2983,467 @@
               "action",
               "channel",
               "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Start time in seconds"
+              },
+              "action": {
+                "type": "string",
+                "const": "particles"
+              },
+              "preset": {
+                "description": "Start from a preset (dustTrail, sparks, debris, rain, snow, leaves, confetti, smoke, bubbles); every other field overrides it",
+                "type": "string",
+                "enum": [
+                  "dustTrail",
+                  "sparks",
+                  "debris",
+                  "rain",
+                  "snow",
+                  "leaves",
+                  "confetti",
+                  "smoke",
+                  "bubbles"
+                ]
+              },
+              "duration": {
+                "description": "Seconds it emits (default: to the end of the scene with a rate, 0 for a burst alone); its particles then live out their lifetime",
+                "type": "number",
+                "minimum": 0
+              },
+              "actor": {
+                "description": "Attach the emitter to this actor",
+                "type": "string"
+              },
+              "anchor": {
+                "description": "Actor anchor (default \"origin\", between the feet; \"body\" = the chest)",
+                "type": "string"
+              },
+              "prop": {
+                "description": "Attach the emitter to this prop",
+                "type": "string"
+              },
+              "offset": {
+                "description": "Offset from the anchor / prop (px; mirrored on an actor facing left)",
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "x": {
+                "description": "Emitter point when not attached (scene x; screen x in screen space)",
+                "type": "number"
+              },
+              "y": {
+                "description": "Emitter point when not attached (scene y; screen y in screen space)",
+                "type": "number"
+              },
+              "space": {
+                "description": "\"world\": left in the scene where born (default); \"local\": moving with the emitter; \"screen\": fixed to the frame",
+                "type": "string",
+                "enum": [
+                  "world",
+                  "local",
+                  "screen"
+                ]
+              },
+              "layer": {
+                "description": "\"behind\" the actors (just under the attached actor) or \"over\" them",
+                "type": "string",
+                "enum": [
+                  "behind",
+                  "over"
+                ]
+              },
+              "z": {
+                "description": "Explicit draw order (overrides layer)",
+                "type": "number"
+              },
+              "shape": {
+                "description": "circle | streak | drop | flake | leaf | confetti | spark | debris | puff | bubble",
+                "type": "string",
+                "enum": [
+                  "circle",
+                  "streak",
+                  "drop",
+                  "flake",
+                  "leaf",
+                  "confetti",
+                  "spark",
+                  "debris",
+                  "puff",
+                  "bubble"
+                ]
+              },
+              "emitter": {
+                "description": "Where particles are born: \"point\", a horizontal \"line\" `width` long, or an \"area\" `width` × `height`",
+                "type": "string",
+                "enum": [
+                  "point",
+                  "line",
+                  "area"
+                ]
+              },
+              "width": {
+                "description": "Emitter line length / area width (px)",
+                "type": "number",
+                "minimum": 0
+              },
+              "height": {
+                "description": "Emitter area height (px)",
+                "type": "number",
+                "minimum": 0
+              },
+              "rate": {
+                "description": "Particles per second",
+                "type": "number",
+                "minimum": 0
+              },
+              "burst": {
+                "description": "Particles born at once at `at`",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "max": {
+                "description": "Cap on particles alive at once (default 2000, at most 10000): the rate is lowered to keep under it",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 10000
+              },
+              "prewarm": {
+                "description": "Start as if already emitting for a whole lifetime (rain already falling)",
+                "type": "boolean"
+              },
+              "lifetime": {
+                "description": "Seconds a particle lives: a number or [min, max]",
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ]
+              },
+              "speed": {
+                "description": "Launch speed px/s: a number or [min, max]",
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ]
+              },
+              "direction": {
+                "description": "Launch direction in degrees: 0 = right, 90 = down, -90 = up (mirrored on an actor facing left)",
+                "type": "number"
+              },
+              "spread": {
+                "description": "Launch cone width in degrees (360 = every way)",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 360
+              },
+              "gravity": {
+                "description": "Acceleration px/s² (a number pulls down; negative rises)",
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[x, y]"
+                  }
+                ]
+              },
+              "wind": {
+                "description": "Air velocity px/s (a number blows sideways)",
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[x, y]"
+                  }
+                ]
+              },
+              "drag": {
+                "description": "Linear drag 1/s: particles slow down towards the wind",
+                "type": "number",
+                "minimum": 0
+              },
+              "size": {
+                "description": "Size px (a radius for round shapes); an array = stops over the particle's life",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                ]
+              },
+              "vary": {
+                "description": "Random size variation per particle (± share)",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "opacity": {
+                "description": "Opacity; an array = stops over life",
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  }
+                ]
+              },
+              "color": {
+                "description": "Colour; an array = stops over life (hex colours blend)",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                ]
+              },
+              "palette": {
+                "description": "One colour picked at random per particle (confetti)",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "ink": {
+                "description": "Outline colour (\"none\": no outline)",
+                "type": "string"
+              },
+              "inkWidth": {
+                "description": "Outline width px",
+                "type": "number",
+                "minimum": 0
+              },
+              "rotation": {
+                "description": "Initial rotation in degrees: a number or [min, max]",
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ]
+              },
+              "spin": {
+                "description": "Spin in degrees/s: a number or [min, max]",
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ]
+              },
+              "sway": {
+                "description": "Side-to-side flutter amplitude px (snow, leaves)",
+                "type": "number",
+                "minimum": 0
+              },
+              "swayRate": {
+                "description": "Flutter rate Hz",
+                "type": "number",
+                "minimum": 0
+              },
+              "ground": {
+                "description": "Ground plane y (scene y in world space, screen y in screen space); [min, max]: each particle lands at its own depth; true: the emitter's y at birth (or world.ground); false: none",
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                ]
+              },
+              "onGround": {
+                "description": "At the ground: bounce (default), stop, or die",
+                "type": "string",
+                "enum": [
+                  "bounce",
+                  "stop",
+                  "die"
+                ]
+              },
+              "bounce": {
+                "description": "Bounce restitution",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "friction": {
+                "description": "Share of sideways speed kept at each bounce",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "splash": {
+                "description": "A small splash where a particle dies on the ground (rain)",
+                "type": "boolean"
+              },
+              "inherit": {
+                "description": "Share of the emitter's velocity given to newborn particles (negative: kicked back)",
+                "type": "number"
+              },
+              "whenMoving": {
+                "description": "Only emit while the emitter moves (true = faster than 60 px/s, or a speed in px/s)",
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                ]
+              },
+              "scale": {
+                "description": "Scales every length of the preset (sizes, speeds, gravity, emitter)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "seed": {
+                "description": "Random seed (default: from the action's position in the script)",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "at",
+              "action"
             ],
             "additionalProperties": false
           }

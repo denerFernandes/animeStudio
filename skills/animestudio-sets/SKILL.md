@@ -19,7 +19,7 @@ options; check the references below.
 |---|---|
 | Every scene, layer, prop, body, cord, ground and channel field | [references/scene-fields.md](references/scene-fields.md) |
 | Lights, shading, grading, every camera option | [references/lighting-camera.md](references/lighting-camera.md) |
-| All 22 `fx` types, `shake`, in-scene transitions | [references/fx.md](references/fx.md) |
+| All 30 `fx` types (cartoon and the effects library), `particles`, `shake`, in-scene transitions | [references/fx.md](references/fx.md) |
 | Drawing sets as SVG, scale, composition 16:9 / 9:16 | [references/drawing-sets.md](references/drawing-sets.md) |
 | Exhaustive spec | [FORMAT.md §3](https://github.com/denerFernandes/animeStudio/blob/master/docs/FORMAT.md#3-scene-document-scenejson) |
 
@@ -166,7 +166,9 @@ options; check the references below.
 ## Effects and transitions
 
 `fx` draws cartoon emanata at an actor's anchor, a prop or a scene point; anime fx
-(`focusLines`, `speedLines`, `impactFrame`, `caption`) are screen-space. `transition`
+(`focusLines`, `speedLines`, `impactFrame`, `caption`) are screen-space; the effects library
+(`fire`, `smoke`, `splash`, `explosion`, `beam`, `magicCircle`, `shockwave`, `lightning`) draws
+big anime FX. `particles` emits dust trails, sparks, debris, weather, confetti. `transition`
 (`fade`, `iris`, `wipe`, `flash`) covers/uncovers the screen inside the scene. All names and
 fields: [fx.md](references/fx.md).
 

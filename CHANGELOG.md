@@ -28,6 +28,25 @@ change defaults and drawings; documents written for an earlier version keep vali
 - `examples/characters/pom.toon.json` and `examples/scenes/pom-deformers.scene.json`: a critter
   using every deformer type and driver (a lattice head turn, a whole-body squash, bending ears, a
   curve tail, popping eyes, a bicep corrective).
+- A deterministic particle system: the `particles` script action (FORMAT §3.4b). Every particle is
+  born from a seeded hash and moves in closed form (gravity, wind, linear drag, sway, spin; ground
+  hits by bisection), so any frame is computed on its own, in any order. Rate and burst emission
+  with `prewarm` and a cap on particles alive (`max`); point, line and area emitters; size, opacity
+  and colour over life; shapes `circle`, `streak`, `drop`, `flake`, `leaf`, `confetti`, `spark`,
+  `debris`, `puff` (overlapping puffs share one outline) and `bubble`; a ground line with `bounce`,
+  `stop` or `die` (and rain splashes); attachment to an actor anchor or a prop, emitting only while
+  it moves (`whenMoving`) and inheriting its velocity; `world`, `local` or `screen` space; `behind`
+  or `over` the actors. Presets in the flat cartoon style: `dustTrail`, `sparks`, `debris`, `rain`,
+  `snow`, `leaves`, `confetti`, `smoke`, `bubbles`. Particles off the frame are culled; a full-frame
+  rain costs about 2 ms a frame to evaluate. Core exports `compileParticles`, `particlesMarkup`,
+  `particlesEnd`, `resolveParticleSettings`, `particleSeed`, the `PARTICLE_*` constants and
+  `ParticlesActionSchema`.
+- An effects library for the `fx` action, drawn as 2D anime FX: `fire`, `smoke`, `splash`,
+  `explosion`, `beam`, `magicCircle`, `shockwave`, `lightning` (FORMAT §3.4). They take `layer`
+  (`behind` / `over`; `magicCircle` lies behind its actor's feet by default), `to` (the target of a
+  `beam` or the start of a `lightning` bolt: an actor, a prop or a scene point, followed every frame)
+  and `tilt` (how round a ground ring looks). Core exports `EFFECT_TYPES`, `EFFECT_DURATIONS`,
+  `EFFECT_ANCHORS`, `EFFECT_LAYERS`, `isEffect` and `effectMarkup`.
 
 ### Changed
 

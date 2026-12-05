@@ -92,7 +92,11 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
   from the hand that swing with the walk (a bag, a bucket, a lantern), plus deterministic Rapier
   rigid bodies for props that collide with characters.
 - **Cartoon FX**: surprise strokes, "!", "?", sweat drops, sparkles, dust puffs, hearts, "zzz",
-  anger veins, impact bursts and gloom lines that follow, flip and scale with characters.
+  anger veins, impact bursts and gloom lines that follow, flip and scale with characters; big anime
+  FX (fire, smoke, water splash, explosion, energy beam, magic circle, shockwave, lightning).
+- **Particles**: deterministic emitters (any frame computes on its own) for dust trails, sparks,
+  debris, rain, snow, falling leaves, confetti, smoke and bubbles, attached to a character or a prop,
+  left in the world or fixed to the screen.
 - **Cinematic camera**: moves and curved paths, follow with dead zone and look-ahead, automatic
   framing, punch-in zooms, handheld drift, vertigo dolly zoom, depth of field with rack focus,
   motion blur, scene bounds, shakes and parallax layers.

@@ -1,4 +1,4 @@
-# Cartoon effects, shake and transitions
+# Cartoon effects, particles, shake and transitions
 
 From `FX_TYPES` / `CAPTION_STYLES` (`packages/core/src/fx.ts`) and the `fx`, `shake` and
 `transition` actions in `packages/core/src/format/schema.ts`. Spec:
@@ -16,7 +16,7 @@ These are the **only** valid `type` values.
 
 | Field | Notes |
 |---|---|
-| `type` | One of the 22 below |
+| `type` | One of the 30 below (22 cartoon + 8 effects library) |
 | `actor` | Attach to an actor: follows, flips and scales with it |
 | `anchor` | Actor anchor (default `head` if the rig has it; `body` for `burst`, `origin` for `aura`); `"origin"` = between the feet, `"body"` = the chest |
 | `offset` | `[x, y]` from the anchor, character setup space |
@@ -28,7 +28,9 @@ These are the **only** valid `type` values.
 | `fill` | Secondary colour (drops, hearts, sparkles, flames, speed lines) |
 | `text`, `style` | `caption` only: `style` is `title` \| `impact` \| `ko` \| `place` |
 | `angle` | `speedLines` only: direction of travel, degrees (0 = right) |
-| `layer` | `speedLines` / `focusLines` only: `behind` (default: over the set, under the actors), `replace` (a plain backdrop instead of the set — `color` for speedLines, `fill` for focusLines — the actors on top), `over` (on top of everything). With `actor`: behind that actor only |
+| `layer` | `speedLines` / `focusLines` only: `behind` (default: over the set, under the actors), `replace` (a plain backdrop instead of the set — `color` for speedLines, `fill` for focusLines — the actors on top), `over` (on top of everything). With `actor`: behind that actor only. Effects library: `behind` or `over` (no `replace`) |
+| `to` | `beam` / `lightning` only: the target — an actor id (its chest), a prop id or `[x, y]`; followed every frame |
+| `tilt` | `magicCircle` / `shockwave` / `splash`: how round the ground ring looks (1 = a full circle) |
 
 Start a reaction fx ~0.05 s before the reaction; time physics fx (`dust`, `impact`) from a rendered
 still of the moment the body lands.
@@ -69,6 +71,61 @@ but stay readable.
 | `ghost` | scene | Little ghost floating up (`anchor: "origin"`) | Comic K.O. | 4 |
 
 A `place` caption is the cheapest way to name a location when a set first appears.
+
+### Effects library (big FX)
+
+Flat 2D anime FX, deterministic, sized for a ~520-unit figure (`scale` for others), tinted with
+`fill`. `duration` stretches them (a fire burning for a whole shot).
+
+| `type` | Look | Use | Anchor | Layer | Default s |
+|---|---|---|---|---|---|
+| `fire` | Four-tone flame, tongues, flames breaking off, embers, glow | Campfire, burning wreck, torch | `origin` | over | 3 |
+| `smoke` | Inked puffs rising and thinning, a new one every 0.2 s | After a fire, a chimney | `origin` | over | 3 |
+| `splash` | Water crown with fingers, foam, drops and rings (`fill`: the water) | Falling into water, a puddle stomp | `origin` | over | 0.9 |
+| `explosion` | Flash, spiky fireball, rolling dark cloud, dust ring, sparks, debris | Bombs, crashes, gag blow-ups | `origin` | over | 1.4 |
+| `beam` | Charge orb, then a wavering 4-tone band to `to` (default ahead) with an impact star | Ki blast, laser | `body` | over | 1.8 |
+| `magicCircle` | Rings, runes and a star drawing on, turning, light rays (`tilt`) | Spell, summoning | `origin` | behind | 3 |
+| `shockwave` | White inked ring spreading fast, echo ring, streaks | Landing, release of power, a hit | `body` | over | 0.6 |
+| `lightning` | Jagged forked bolt from `to` (default overhead), flickering, glow, impact star | Thunderstrike, electric attack | `origin` | over | 0.5 |
+
+```jsonc
+{ "at": 1.0, "action": "fx", "type": "fire", "x": 820, "y": 940, "duration": 6 }
+{ "at": 2.0, "actor": "kai", "action": "fx", "type": "beam", "to": "maya" }
+{ "at": 3.0, "actor": "maya", "action": "fx", "type": "magicCircle", "scale": 0.8 }
+```
+
+Combine them: an `explosion` with a `shake` (15–20 px) and a `debris` particle burst; a `lightning`
+strike with a `flash` transition; `smoke` rising over a `fire` that dies down.
+
+## The `particles` action
+
+Deterministic emitters (any frame computes alone): FORMAT
+[§3.4b](https://github.com/denerFernandes/animeStudio/blob/master/docs/FORMAT.md#34b-particles-particles).
+Start from a `preset`; any field overrides it.
+
+```jsonc
+{ "at": 0, "action": "particles", "preset": "rain" }
+{ "at": 1.0, "actor": "kai", "action": "particles", "preset": "dustTrail", "duration": 3 }
+{ "at": 2.5, "action": "particles", "preset": "sparks", "x": 960, "y": 700, "scale": 0.7 }
+{ "at": 3.0, "action": "particles", "preset": "confetti", "x": 960, "y": 1000 }
+```
+
+| `preset` | What | Where |
+|---|---|---|
+| `dustTrail` | Puffs kicked up at the feet while the actor moves | On an actor (`origin`), behind it, left in the world |
+| `sparks` | Burst of hot streaks | A hit, a grinder, a short circuit |
+| `debris` | Burst of chunks that bounce on the ground where they start | Under an `explosion`, a smashed crate |
+| `rain` / `snow` / `leaves` | Weather filling the frame, already falling | Screen space; rain splashes on the lower frame |
+| `confetti` | Burst of paper shot up, fluttering down, settling | A party, a win |
+| `smoke` | A slow column of puffs | A chimney, a fuse (big clouds: `fx` `smoke`) |
+| `bubbles` | Rising wobbling bubbles | Underwater, a fish tank, soap |
+
+Main fields: `actor`/`anchor`/`prop`/`offset` or `x`/`y`; `space` (`world` default: stays where
+born; `local`: moves with the emitter; `screen`: fixed to the frame, no attachment); `layer`
+(`over` default, `behind`); `duration`; `rate`, `burst`, `max` (≤ 10000); `lifetime`, `speed`,
+`direction` (degrees, 90 = down), `spread`; `gravity`, `wind`, `drag`; `size`, `opacity`, `color`
+(arrays = over life), `palette`; `ink`; `spin`, `sway`; `ground` (`true` = where born) with
+`onGround` `bounce` \| `stop` \| `die`; `whenMoving`; `scale`; `seed`.
 
 ## `shake`
 
