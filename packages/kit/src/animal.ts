@@ -60,7 +60,8 @@ export { type QuadrupedGait, quadrupedGait } from "./quadrupedGait";
 export type AnimalSpecies = "dog" | "cat" | "fox" | "horse" | "hog" | "rabbit" | "bear" | "sheep" | "mouse" | "dragon";
 export type AnimalEars = "pointy" | "floppy" | "long" | "round" | "horse" | "flop" | "fin" | "tall";
 export type AnimalTail = "thin" | "bushy" | "stub" | "pompom" | "curl" | "hair" | "spade" | "long";
-export type AnimalMuzzle = MuzzleKind;
+/** Which species head an animal uses. */
+export type AnimalMuzzle = "dog" | "fox" | "cat" | "horse" | "bear" | "snout" | "rabbit" | "dragon" | "sheep" | "mouse";
 export type AnimalMarking = "belly" | "muzzle" | "socks" | "spots" | "patch" | "blaze" | "tailTip" | "earTips" | "stripes" | "chest";
 
 export interface AnimalLook {
