@@ -141,12 +141,12 @@ from the same `HumanLook`. Its drawing and its parts change; the previous flat d
   `JAPANESE_VISEMES` and `PRESTON_TO_JAPANESE`.
 - `humanLook(look)` (a `HumanLook` as a `CartoonLook`), `humanInfo`, and the `HumanLook` fields
   `build`, `female` and `bottom`, plus the hairs `long` and `twintails`.
-- A documentation site: `pnpm docs` builds, with TypeDoc, the API reference of every published
+- A documentation site: `pnpm run docs` builds, with TypeDoc, the API reference of every published
   package (each package's README as its page), the guides (`docs/`, contributing, changelog), the
-  agent skills with their references and a gallery of the runnable examples into `site/`; links
-  between the pages work on the site. CI validates it (`pnpm docs --check`: broken links and types
-  used but not exported fail), and `.github/workflows/docs.yml` deploys it to GitHub Pages once
-  Pages is enabled with source "GitHub Actions".
+  agent skills with their references and a gallery of the runnable examples, the example videos playing in the page, into `site/`; links
+  between the pages work on the site. CI validates it (`pnpm run docs --check`: broken links and types
+  used but not exported fail), and `.github/workflows/docs.yml` deploys it on every push to
+  <https://denerfernandes.github.io/animeStudio/>.
 
 ### Changed
 

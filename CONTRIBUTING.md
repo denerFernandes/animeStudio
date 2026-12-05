@@ -28,7 +28,7 @@ Useful commands:
 | `pnpm typecheck` | Type-checks packages and examples |
 | `pnpm build` | Builds every package to `packages/*/dist` for npm (`scripts/build.ts`) |
 | `pnpm schemas` | Regenerates `schemas/*.schema.json` after a change to the format (`packages/core/src/format/schema.ts`) |
-| `pnpm docs` | Builds the documentation site into `site/` (see [The documentation site](#the-documentation-site)) |
+| `pnpm run docs` | Builds the documentation site into `site/` (see [The documentation site](#the-documentation-site)) |
 | `pnpm examples` | Rebuilds the example character, scene, audio and lip sync |
 | `pnpm promo` | Renders the feature promo (`examples/promo`) |
 | `pnpm bench` | Per-frame cost of `evaluateScene` and `frameToSVG` on shots of the example videos (see [Performance](#performance)) |
@@ -104,7 +104,7 @@ A change is not done until it is documented, in English:
 
 ### The documentation site
 
-`pnpm docs` (`scripts/docs.ts`) builds the site into `site/` (git-ignored) with
+`pnpm run docs` (`scripts/docs.ts`) builds the site into `site/` (git-ignored) with
 [TypeDoc](https://typedoc.org): the API reference of every published package from its entry points,
 each package's README as its page, the guides in `docs/`, this file, the changelog, the agent skills
 and their references, and a gallery of the examples. Open `site/index.html`, or serve the folder
@@ -117,12 +117,13 @@ and their references, and a gallery of the examples. Open `site/index.html`, or 
   `references/` are found automatically); the gallery's examples are listed there too.
 - Any TypeDoc warning fails the build: a broken `{@link}`, or a type that an export's signature
   uses but the package does not export (export it, or — for an internal helper — add it to
-  `NOT_EXPORTED` in `scripts/docs.ts`). CI runs `pnpm docs --check` (convert and validate, no HTML).
+  `NOT_EXPORTED` in `scripts/docs.ts`). CI runs `pnpm run docs --check` (convert and validate, no HTML).
 - TypeDoc needs the TypeScript compiler API, which TypeScript 7 no longer ships, so it runs on
   TypeScript 6 (the `typescript-for-typedoc` dev dependency); the repo itself still compiles with 7.
-- `.github/workflows/docs.yml` builds the site and deploys it to GitHub Pages. It runs by hand
-  (workflow_dispatch) until the owner enables Pages once with source **GitHub Actions** (Settings →
-  Pages); then add a `push` trigger on `master` so every merge redeploys.
+- `.github/workflows/docs.yml` builds the site and deploys it to GitHub Pages
+  (<https://denerfernandes.github.io/animeStudio/>, source **GitHub Actions**) on every push to
+  `master`, and by hand. The gallery and the home page play the example videos, copied into
+  `site/videos/`.
 
 ## Tests and visual checks
 

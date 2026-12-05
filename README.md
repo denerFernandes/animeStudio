@@ -406,7 +406,7 @@ uses a system Chrome when present, or the browser in `REMOTION_BROWSER`.
 ## Documentation
 
 The [documentation site](https://denerfernandes.github.io/animeStudio/) gathers these pages, the API
-reference generated from the sources and a gallery of the examples; `pnpm docs` builds it locally
+reference generated from the sources and a gallery of the examples; `pnpm run docs` builds it locally
 into `site/`.
 
 - [Format specification](docs/FORMAT.md)

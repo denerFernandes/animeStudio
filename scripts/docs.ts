@@ -3,8 +3,8 @@
  * package (TypeDoc, entry points as published, each package's README as its module page), the
  * hand-written guides, the agent skills and a gallery of the runnable examples.
  *
- *   pnpm docs              # build site/
- *   pnpm docs --check      # convert and validate only (no HTML): what CI runs
+ *   pnpm run docs              # build site/
+ *   pnpm run docs --check      # convert and validate only (no HTML): what CI runs
  *
  * TypeDoc renders markdown documents itself (`projectDocuments`), so the whole site is one tool.
  * The documents are staged first in `node_modules/.cache/animestudio-docs/`, at their repo paths, so
@@ -313,9 +313,19 @@ function gallery(images: Set<string>): string {
       if (e.poster) {
         images.add(e.poster);
         const href = e.watch ?? blob(e.video ?? e.path);
+        if (e.video) {
+          videos.add(e.video);
+          posters.add(e.poster);
+        }
+        // A video plays in the page: its file is copied to site/videos/ after rendering, and the
+        // `https://as-video.invalid/…` placeholder (left alone by the link rewriting) becomes its relative URL.
+        const media = e.video
+          ? `<video controls preload="none" playsinline poster="https://as-video.invalid/${e.poster}" width="480"><source src="https://as-video.invalid/${e.video}" type="video/mp4">` +
+            `<a href="${href}"><img src="${e.poster}" alt="${e.title} — poster" width="480"></a></video>`
+          : `<a href="${href}"><img src="${e.poster}" alt="${e.title} — poster" width="480"></a>`;
         out.push(
           '<figure class="as-card">',
-          `<a href="${href}"><img src="${e.poster}" alt="${e.title} — poster" width="480"></a>`,
+          media,
           `<figcaption><strong>${e.title}</strong><br>${codeToHtml(text)}<br>`,
           `<a href="${blob(e.path)}">source</a>${e.video ? ` · <a href="${blob(e.video)}">mp4</a>` : ""}${e.watch ? ` · <a href="${e.watch}">watch on YouTube</a>` : ""}`,
           "</figcaption>",
@@ -345,10 +355,22 @@ function gallery(images: Set<string>): string {
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 const images = new Set<string>();
+/** Example videos played in the gallery (repo paths), copied to site/videos/. */
+const videos = new Set<string>();
+/** Their posters, copied along. */
+const posters = new Set<string>();
 
 const readme = readFileSync(join(root, "README.md"), "utf8");
 // The page already carries the project name as its title: drop the README's own.
-stageDocument("README.md", readme.replace(/^# animeStudio\n+/, ""), images);
+// On the site the README's video posters (a poster linking to a release) become players.
+const playable = readme.replace(/<a href="[^"]*">\s*<img src="(examples\/[^"]+)\/poster\.jpg" alt="([^"]*)"[^>]*>\s*<\/a>/g, (m, dir: string, alt: string) => {
+  const video = ["whats-new.mp4", "animestudio-promo.mp4"].map((f) => `${dir}/${f}`).find((v) => existsSync(join(root, v)));
+  if (!video) return m;
+  videos.add(video);
+  posters.add(`${dir}/poster.jpg`);
+  return `<video controls preload="none" playsinline poster="https://as-video.invalid/${dir}/poster.jpg" width="720" title="${alt}"><source src="https://as-video.invalid/${video}" type="video/mp4"></video>`;
+});
+stageDocument("README.md", playable.replace(/^# animeStudio\n+/, ""), images);
 for (const p of pages) {
   const content = p.src === "gallery.md" ? gallery(images) : readFileSync(join(root, p.src), "utf8");
   stageDocument(p.src, content, images, p);
@@ -447,5 +469,15 @@ if (check) {
 } else {
   await app.generateDocs(project, out);
   if (app.logger.hasErrors() || app.logger.hasWarnings()) process.exit(1);
+  // The gallery's videos and their posters: copy each file to site/videos/<its repo path> and point
+  // the players at it.
+  for (const v of [...videos, ...posters]) {
+    mkdirSync(dirname(join(out, "videos", v)), { recursive: true });
+    copyFileSync(join(root, v), join(out, "videos", v));
+  }
+  for (const file of [join(out, "index.html"), ...readdirSync(join(out, "documents")).map((f) => join(out, "documents", f))]) {
+    const html = readFileSync(file, "utf8");
+    if (html.includes("https://as-video.invalid/")) writeFileSync(file, html.replace(/https:\/\/as-video\.invalid\/([^"]+)/g, (_m, v: string) => (file.endsWith("index.html") && !file.includes("documents") ? `videos/${v}` : `../videos/${v}`)));
+  }
   console.log(`docs: site written to ${relative(process.cwd(), out) || "."}/ (open site/index.html)`);
 }

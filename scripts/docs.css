@@ -12,6 +12,13 @@
   overflow: hidden;
   background: var(--color-background-secondary);
 }
+.as-card video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
 .as-card img {
   display: block;
   width: 100%;

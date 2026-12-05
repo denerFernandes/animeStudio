@@ -1,11 +1,12 @@
 name: Docs
 
-# Builds the documentation site (`pnpm docs` → site/) and deploys it to GitHub Pages.
-# Deploying needs Pages enabled with source "GitHub Actions" (Settings → Pages); until the owner
-# turns that on it runs only by hand (workflow_dispatch), so pushes do not leave a failed deploy.
-# Once Pages is on, add:  push: { branches: [master] }
+# Builds the documentation site (`pnpm run docs` → site/) and deploys it to GitHub Pages.
+# Pages is enabled with source "GitHub Actions"; every push to master redeploys
+# https://denerfernandes.github.io/animeStudio/.
 
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -34,7 +35,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build the docs
-        run: pnpm docs
+        run: pnpm run docs
 
       - uses: actions/upload-pages-artifact@v5
         with:

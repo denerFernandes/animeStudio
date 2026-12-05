@@ -39,9 +39,9 @@ jobs:
         run: pnpm typecheck
 
       # TypeDoc converts every package and validates the API reference and the guides (broken links,
-      # types used but not exported) without writing HTML; `pnpm docs` builds the site itself.
+      # types used but not exported) without writing HTML; `pnpm run docs` builds the site itself.
       - name: Docs build
-        run: pnpm docs --check
+        run: pnpm run docs --check
 
       - name: Build the npm packages
         run: pnpm build
