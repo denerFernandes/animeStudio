@@ -28,6 +28,18 @@ pose = f(document, time)   // every frame is a pure function → parallel, out-o
 **Documentation:** [denerfernandes.github.io/animeStudio](https://denerfernandes.github.io/animeStudio/) — the guides, the API
 reference of every package, the agent skills and a gallery of runnable examples.
 
+## What's new in 0.5
+
+<p align="center"><img src="docs/images/anime-registers.jpg" alt="The same four characters in the three anime registers: tv, adventure and film" width="720"></p>
+
+- **Three ways to draw anime**: `cartoonCharacter(look, { style: "anime", anime: "adventure" })` —
+  `tv` (the modern TV look, the default), `adventure` (round eyes with a heavy lid and a small
+  pupil, a huge toothy grin, angular hair, a thick black line, a wiry body) and `film` (a round
+  soft face, small dark eyes, rosy cheeks, a big laughing mouth, a warm coloured line and a muted
+  palette). Inspired by the line of shōnen adventure TV and hand-drawn feature films — styles,
+  never characters. Also on `humanCharacter`.
+- **A new promo**, 53 s cut on the beat ([YouTube](https://youtu.be/EiVI1sDqwfs), [source](examples/promo-0.4)).
+
 ## What's new in 0.4
 
 <p align="center">

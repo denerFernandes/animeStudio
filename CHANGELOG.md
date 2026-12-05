@@ -6,6 +6,12 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-05
+
+Two new ways to draw anime, inspired by the line of shōnen adventure TV and of hand-drawn feature
+films (styles only, no characters), and a new promo. Everything written for 0.4 works as before:
+the default anime drawing is unchanged.
+
 ### Added
 
 - Anime registers: `cartoonCharacter(look, { style: "anime", anime })` (also `humanCharacter` and
@@ -359,7 +365,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/denerFernandes/animeStudio/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/denerFernandes/animeStudio/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/denerFernandes/animeStudio/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/denerFernandes/animeStudio/compare/v0.2.0...v0.2.1
