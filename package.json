@@ -13,7 +13,8 @@
     "examples": "tsx examples/build.ts",
     "promo": "tsx examples/promo/render.ts video",
     "whats-new": "tsx examples/whats-new-0.3/build.ts video",
-    "test:visual:update": "UPDATE_GOLDEN=1 vitest run packages/cli/test/visual.test.ts"
+    "test:visual:update": "UPDATE_GOLDEN=1 vitest run packages/cli/test/visual.test.ts",
+    "docs": "tsx scripts/docs.ts"
   },
   "devDependencies": {
     "@anime-studio/core": "workspace:*",
@@ -30,7 +31,9 @@
     "@anime-studio/import-svg": "workspace:*",
     "@anime-studio/cli": "workspace:*",
     "@anime-studio/import-psd": "workspace:*",
-    "@anime-studio/lottie": "workspace:*"
+    "@anime-studio/lottie": "workspace:*",
+    "typedoc": "^0.28.20",
+    "typescript-for-typedoc": "npm:typescript@~6.0.3"
   },
   "engines": {
     "node": ">=22"
@@ -39,6 +42,11 @@
   "pnpm": {
     "overrides": {
       "ws@<8.23.0": "^8.23.1"
+    },
+    "peerDependencyRules": {
+      "allowedVersions": {
+        "typedoc>typescript": "7"
+      }
     }
   }
 }

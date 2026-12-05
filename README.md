@@ -25,6 +25,9 @@ script. Everything renders to SVG and plugs straight into **Remotion** to produc
 pose = f(document, time)   // every frame is a pure function → parallel, out-of-order rendering is safe
 ```
 
+**Documentation:** [denerfernandes.github.io/animeStudio](https://denerfernandes.github.io/animeStudio/) — the guides, the API
+reference of every package, the agent skills and a gallery of runnable examples.
+
 ## What's new in 0.3
 
 <p align="center">
@@ -375,6 +378,10 @@ On some macOS setups Remotion's bundled headless Chrome crashes at GPU initializ
 uses a system Chrome when present, or the browser in `REMOTION_BROWSER`.
 
 ## Documentation
+
+The [documentation site](https://denerfernandes.github.io/animeStudio/) gathers these pages, the API
+reference generated from the sources and a gallery of the examples; `pnpm docs` builds it locally
+into `site/`.
 
 - [Format specification](docs/FORMAT.md)
 - [API reference](docs/API.md)
