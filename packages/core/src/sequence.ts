@@ -202,7 +202,7 @@ export interface SequenceAudioEvent extends AudioClip {
   start: number;
   volume: number;
   kind: "speech" | "sound";
-  /** Seconds to skip at the beginning of the file (event started before the shot). */
+  /** Seconds to skip at the beginning of the file (the sound's `from`, plus the time it played before the shot). */
   trimStart: number;
   /** Max playing time (s): the sound's own stop, or the end of the shot, whichever comes first. */
   maxDuration: number;
@@ -217,18 +217,19 @@ export function sequenceAudio(seq: CompiledSequence): SequenceAudioEvent[] {
     for (const ev of shot.scene.audio) {
       const local = ev.start - shot.from;
       if (local >= shot.duration) continue;
-      const trimStart = Math.max(0, -local);
+      // Seconds of the sound the shot skips (it started before the shot).
+      const skip = Math.max(0, -local);
       // A sound that stopped before the shot starts is not heard in it.
-      const own = ev.maxDuration !== undefined ? ev.maxDuration - trimStart : Infinity;
+      const own = ev.maxDuration !== undefined ? ev.maxDuration - skip : Infinity;
       if (own <= 0) continue;
       out.push({
         ...ev,
         start: shot.start + Math.max(0, local),
-        trimStart,
-        // Fades and the speech span are kept relative to the file, so a clip cut in by a shot
-        // does not fade in again and a cut line ducks only while it is heard.
-        fadeIn: ev.fadeIn && trimStart < ev.fadeIn ? ev.fadeIn - trimStart : undefined,
-        length: ev.length !== undefined ? Math.max(0, ev.length - trimStart) : undefined,
+        trimStart: (ev.trimStart ?? 0) + skip,
+        // Fades and the speech span are kept relative to the sound's start, so a clip cut in by a
+        // shot does not fade in again and a cut line ducks only while it is heard.
+        fadeIn: ev.fadeIn && skip < ev.fadeIn ? ev.fadeIn - skip : undefined,
+        length: ev.length !== undefined ? Math.max(0, ev.length - skip) : undefined,
         // The fade out belongs to the sound's own stop, not to a cut.
         fadeOut: own <= shot.duration - Math.max(0, local) ? ev.fadeOut : undefined,
         maxDuration: Math.min(own, shot.duration - Math.max(0, local)),

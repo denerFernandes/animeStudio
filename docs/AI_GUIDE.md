@@ -24,7 +24,7 @@ Prefer high-level actions over raw tracks:
 |---|---|
 | Move somewhere | `walkTo` (stride-matched, eased, faces the direction) |
 | Talk | `say` with `audio` + `lipsync` (best), or `text` + `duration` |
-| Music / ambience | `sound` with `loop`, `fadeIn`, `fadeOut` and `duck: 0.3` (it dips under every line) |
+| Music / ambience | `sound` with `loop`, `fadeIn`, `fadeOut` and `duck: 0.3` (it dips under every line); `from` carries one track across scenes |
 | Emotion | `pose` with the character's pose control (e.g. `emotion: happy`) |
 | Look at someone / something | `lookAt` with an actor or prop id |
 | React | `fx` (`surprise`, `question`, `sweat`, `dust`, …) |

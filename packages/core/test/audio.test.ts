@@ -84,8 +84,19 @@ describe("audio mix: fades, stops, loops and ducking", () => {
     expect(audio[1]).toMatchObject({ start: 2, trimStart: 2.5, maxDuration: 1.5, fadeIn: undefined, fadeOut: 1 });
   });
 
+  it("starts a sound part way into its file with `from`, through a sequence too", () => {
+    const a = scene({ duration: 4, script: [{ at: 0, action: "sound", audio: "bed", from: 10, duration: 4, fadeIn: 1 }] });
+    expect(compile(a).audio[0]).toMatchObject({ trimStart: 10, maxDuration: 4, fadeIn: 1 });
+    const doc: SequenceDoc = { format: "toon-sequence", version: 1, width: 800, height: 400, fps: 30, scenes: { a: "a" }, shots: [{ scene: "a", from: 1.5 }] };
+    const [ev] = sequenceAudio(compileSequence(doc, { scenes: { a: { doc: a, assets: { characters: { stick } } } } }));
+    // 1.5 s of the sound skipped by the shot, on top of its own 10 s.
+    expect(ev).toMatchObject({ start: 0, trimStart: 11.5, maxDuration: 2.5 });
+    expect(ev.fadeIn).toBeUndefined();
+  });
+
   it("validates the new sound fields", () => {
     expect(validateScene(scene({ script: [{ at: 0, action: "sound", audio: "bed", duck: 2 }] as never })).ok).toBe(false);
     expect(validateScene(scene({ script: [{ at: 0, action: "sound", audio: "bed", loop: true, fadeIn: 0.5, duck: 0.3 }] })).ok).toBe(true);
+    expect(validateScene(scene({ script: [{ at: 0, action: "sound", audio: "bed", from: -1 }] as never })).ok).toBe(false);
   });
 });

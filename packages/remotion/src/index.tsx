@@ -84,7 +84,7 @@ export function ToonComposition({ scene, assets, resolveAudio = staticFile, mute
         ? null
         : ready.audio.map((a, i) => (
             <Sequence key={`${a.id}-${i}`} from={Math.round(a.start * fps)} durationInFrames={a.maxDuration !== undefined ? Math.max(1, Math.round(a.maxDuration * fps)) : Infinity} layout="none">
-              <Audio src={resolveAudio(a.src)} loop={a.loop} volume={(f) => audioGain(a, a.start + f / fps, spans)} />
+              <Audio src={resolveAudio(a.src)} loop={a.loop} volume={(f) => audioGain(a, a.start + f / fps, spans)} trimBefore={a.trimStart ? Math.round(a.trimStart * fps) : undefined} />
             </Sequence>
           ))}
     </AbsoluteFill>

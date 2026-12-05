@@ -844,6 +844,7 @@ export const ActionSchema = z.discriminatedUnion("action", [
     action: z.literal("sound"),
     audio: z.string(),
     volume: z.number().optional(),
+    from: z.number().min(0).optional().describe("Start this many seconds into the file (one music track carried across the scenes of an episode)"),
     duration: z.number().positive().optional().describe("Stop after this many seconds (default: play the whole file, or until the scene ends with loop)"),
     loop: z.boolean().optional().describe("Repeat the file until `duration` or the end of the scene / shot (a music bed, an ambience)"),
     fadeIn: z.number().min(0).optional().describe("Seconds to rise from silence"),

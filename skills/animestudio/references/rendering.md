@@ -63,7 +63,7 @@ are not installed.
    pool over `execFile`); frames are independent, so order does not matter.
 4. Encode: `ffmpeg -framerate FPS -i %05d.png -c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p`.
 5. Audio: `scene.audio` lists events (`say` with `audio`, `sound`) with `src`, `start`, `volume`
-   and the mix fields (`loop`, `maxDuration`, `fadeIn`, `fadeOut`, `duck`, `kind`, `length`).
+   and the mix fields (`trimStart`, `loop`, `maxDuration`, `fadeIn`, `fadeOut`, `duck`, `kind`, `length`).
    `mixAudio(events, duration)` from `@anime-studio/cli` mixes them with `audioGain` (core) and
    `writeWav` saves the result; mux it with `-c:a aac`. Resolve `src` against the scene file's
    folder.

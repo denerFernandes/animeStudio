@@ -6,6 +6,13 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-05
+
+▶ [What's new in 0.3 — the video](examples/whats-new-0.3/whats-new.mp4) (30 s, rendered with `toon video`).
+
+Upgrading: a scene that names a pose its character does not have (an unknown emotion or view) no
+longer validates; the error lists the valid poses. Everything else written for 0.2 works as before.
+
 ### Added
 
 - `toon video <scene|sequence> -o out.mp4`: video export without a browser. Worker threads
@@ -15,7 +22,8 @@ change defaults and drawings; documents written for an earlier version keep vali
   `renderVideo`, `Rasterizer`, `mixAudio` and `writeWav` are exported from `@anime-studio/cli`.
 - `toon render … -o frame.png` rasterises a still with resvg.
 - An audio mix in the engine. The `sound` action gains `duration`, `loop`, `fadeIn`, `fadeOut` and
-  `duck` (music that dips under every `say` line). `audioGain` and `speechSpans` in core give the
+  `duck` (music that dips under every `say` line), and `from` (start part way into the file, so one
+  music track runs on across the scenes of a sequence). `audioGain` and `speechSpans` in core give the
   levels, which `toon video` and both Remotion compositions now play. Audio events carry `kind`,
   and speech carries its spoken `length`.
 - `sanitizeSvg(markup)` (core): strips `<script>`, `<foreignObject>` (and `iframe`, `object`, `embed`,
@@ -59,6 +67,10 @@ change defaults and drawings; documents written for an earlier version keep vali
 - Speed and focus lines are drawn behind the actors by default (they used to streak over faces).
 - `burst` is smaller and defaults to the `body` anchor instead of the head; `aura` is drawn as
   smooth, flickering flame with a soft glow, anchored at the feet.
+
+### Security
+
+- `ws` is overridden to 8.23.1 (Remotion's renderer pinned 8.21.0, open to a memory exhaustion DoS).
 
 ## [0.2.1] — 2026-12-04
 
@@ -141,7 +153,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/denerFernandes/animeStudio/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/denerFernandes/animeStudio/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/denerFernandes/animeStudio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/denerFernandes/animeStudio/releases/tag/v0.1.0

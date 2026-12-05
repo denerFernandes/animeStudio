@@ -65,7 +65,7 @@ Every action has `at` (seconds); actor actions have `actor`. Valid `action` valu
 | Camera | `camera` `x`/`y`/`zoom`/`duration`, or `follow`, `frame: [ids]`, `punch`, `path`… |
 | Cartoon effect | `fx` `type` (`surprise`, `question`, `sweat`, `sparkle`, `dust`, `hearts`, `impact`…) |
 | Impact | `shake` `amount`, `duration` |
-| Sound / light | `sound` `audio` (+ `volume`, `duration`, `loop`, `fadeIn`, `fadeOut`, `duck`); `light` `channel`, `value`, `duration` |
+| Sound / light | `sound` `audio` (+ `volume`, `from`, `duration`, `loop`, `fadeIn`, `fadeOut`, `duck`); `light` `channel`, `value`, `duration` |
 | In-scene transition | `transition` `type` (`fade`, `iris`, `wipe`, `flash`), `mode`, `duration` |
 
 Clip layers mix in order: the `layer: -1` base loops underneath, gestures on layer 0 override it

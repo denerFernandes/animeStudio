@@ -25,25 +25,32 @@ script. Everything renders to SVG and plugs straight into **Remotion** to produc
 pose = f(document, time)   // every frame is a pure function → parallel, out-of-order rendering is safe
 ```
 
-## What's new in 0.2
+## What's new in 0.3
 
 <p align="center">
-  <a href="https://github.com/denerFernandes/animeStudio/releases/tag/v0.2.0">
-    <img src="examples/whats-new/poster.jpg" alt="What's new in animeStudio 0.2 — click to watch (26 s)" width="720">
+  <a href="https://github.com/denerFernandes/animeStudio/releases/tag/v0.3.0">
+    <img src="examples/whats-new-0.3/poster.jpg" alt="What's new in animeStudio 0.3 — click to watch (30 s)" width="720">
   </a>
   <br>
-  <sub>▶ <a href="https://github.com/denerFernandes/animeStudio/releases/tag/v0.2.0">Watch what's new in 0.2</a> — made with animeStudio (<a href="examples/whats-new">source</a>, <a href="examples/whats-new/whats-new.mp4">mp4</a>).</sub>
+  <sub>▶ <a href="https://github.com/denerFernandes/animeStudio/releases/tag/v0.3.0">Watch what's new in 0.3</a> — rendered with <code>toon video</code> (<a href="examples/whats-new-0.3">source</a>, <a href="examples/whats-new-0.3/whats-new.mp4">mp4</a>).</sub>
 </p>
 
-- **A modern TV-cartoon look**, now the default: one ink and one thin line, natural proportions,
-  hands the right way round from every side, a classic profile face.
-- **Longer walks that turn round** through the front instead of flipping, and longer steps when seen
-  at an angle.
-- **Arms that never go through the head**: waves, cheers and reaches clear of any head, hair or hat.
-- **Cartoon runs and knock-downs**: runner's arms, a trip or a punch that lands the back on the
-  floor, and `getUp`.
+- **One command, one video**: `toon video episode.sequence.json -o episode.mp4` renders a scene or a
+  whole sequence without a browser: frames drawn in parallel with resvg, streamed into ffmpeg with
+  the audio mix. MP4, WebM and MOV (both with transparency), GIF or PNG frames.
+- **An audio mix in the engine**: `sound` gains `loop`, `duration`, `fadeIn`, `fadeOut`, `from` and
+  `duck`: music that dips under every line, the same in `toon video` and Remotion.
+- **Effects in the right place**: speed and focus lines behind the actors (or replacing the set),
+  a burst where the punch lands, a flame aura.
+- **Frames 2–8× faster**, with byte-identical output (a two-character dialogue ≈ 13 ms a frame), and a
+  benchmark on every CI run.
+- **Errors that say what to use**: an emotion or view a character does not have is an error listing
+  the valid ones, every script mistake is reported at once, previews fit tall characters, and SVG
+  art is sanitised. Upgrading: a scene that relied on an unknown pose silently falling back no
+  longer validates.
 
-The full list is in the [changelog](CHANGELOG.md).
+The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
+[its video](examples/whats-new/whats-new.mp4) and [release notes](https://github.com/denerFernandes/animeStudio/releases/tag/v0.2.0).
 
 ## Highlights
 
@@ -242,8 +249,12 @@ npx tsx examples/promo/render.ts preview 2:2.6,4:3  # contact sheet of shot:time
 npx tsx examples/promo/sound.ts                     # voice, effects and music (cached in audio/; ELEVENLABS_API_SECRET in .env.test)
 ```
 
-[`examples/whats-new`](examples/whats-new) is the same kind of video for a release: what changed in
-0.2, with the promo's cast, sets and sounds (`pnpm whats-new` → `examples/whats-new/whats-new.mp4`).
+[`examples/whats-new-0.3`](examples/whats-new-0.3) is the same kind of video for a release: what
+changed in 0.3, with the promo's cast, sets and sounds. It writes a scene per shot and a sequence,
+and renders them with `toon video`'s `renderVideo`, one music track carried across the shots with
+`sound.from` (`pnpm whats-new` → `examples/whats-new-0.3/whats-new.mp4`;
+`npx tsx examples/whats-new-0.3/build.ts preview 1.5,9,16.8` for a contact sheet).
+[`examples/whats-new`](examples/whats-new) is 0.2's.
 
 ## Using it in a Remotion project
 

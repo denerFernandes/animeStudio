@@ -1,7 +1,7 @@
 {
   "name": "animestudio",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -12,7 +12,7 @@
     "schemas": "tsx packages/cli/src/bin.ts schema --out schemas",
     "examples": "tsx examples/build.ts",
     "promo": "tsx examples/promo/render.ts video",
-    "whats-new": "tsx examples/whats-new/render.ts video",
+    "whats-new": "tsx examples/whats-new-0.3/build.ts video",
     "test:visual:update": "UPDATE_GOLDEN=1 vitest run packages/cli/test/visual.test.ts"
   },
   "devDependencies": {

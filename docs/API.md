@@ -328,8 +328,8 @@ as pure functions of timeline time.
 | `clipEnd(clip)` | `start + maxDuration` (Infinity when the clip plays to the end of its file) |
 
 `AudioClip` (the fields shared by `AudioEvent` and `SequenceAudioEvent`): `start`, `volume`,
-`kind` (`"speech"` for a `say` line's voice, `"sound"`), `trimStart`, `maxDuration` (the stop),
-`loop`, `fadeIn`, `fadeOut`, `duck`, `length` (how long a line is spoken: its last cue's end).
+`kind` (`"speech"` for a `say` line's voice, `"sound"`), `trimStart` (seconds skipped at the start of
+the file: a `sound`'s `from`), `maxDuration` (the stop), `loop`, `fadeIn`, `fadeOut`, `duck`, `length` (how long a line is spoken: its last cue's end).
 `DuckingOptions`: `attack`, `release`.
 
 ### Previews — `preview.ts`

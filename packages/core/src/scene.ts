@@ -1112,7 +1112,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
       case "sound": {
         // A loop without a duration plays to the end of the scene (and fades out there).
         const maxDuration = a.duration ?? (a.loop ? Math.max(0, doc.duration - a.at) : undefined);
-        audioEvent(a.audio, a.at, a.volume ?? 1, path, { kind: "sound", maxDuration, loop: a.loop, fadeIn: a.fadeIn, fadeOut: a.fadeOut, duck: a.duck });
+        audioEvent(a.audio, a.at, a.volume ?? 1, path, { kind: "sound", ...(a.from ? { trimStart: a.from } : {}), maxDuration, loop: a.loop, fadeIn: a.fadeIn, fadeOut: a.fadeOut, duck: a.duck });
         return;
       }
       case "fx": {

@@ -2799,6 +2799,11 @@
               "volume": {
                 "type": "number"
               },
+              "from": {
+                "description": "Start this many seconds into the file (one music track carried across the scenes of an episode)",
+                "type": "number",
+                "minimum": 0
+              },
               "duration": {
                 "description": "Stop after this many seconds (default: play the whole file, or until the scene ends with loop)",
                 "type": "number",
