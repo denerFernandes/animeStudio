@@ -190,7 +190,7 @@ function PartInspector({ doc, id, dispatch }: { doc: ToonDoc; id: string; dispat
         </Field>
       ) : (
         <Field label="Bones (comma separated)">
-          <TextInput value={part.bones.join(", ")} onCommit={(v) => edit({ bones: v.split(",").map((s) => s.trim()).filter(Boolean) })} />
+          <TextInput value={("bones" in part ? part.bones : []).join(", ")} onCommit={(v) => edit({ bones: v.split(",").map((s) => s.trim()).filter(Boolean) })} />
         </Field>
       )}
       <div className="grid2">

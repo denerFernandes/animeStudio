@@ -186,7 +186,8 @@ export function renameBone(doc: ToonDoc, from: string, to: string): ToonDoc {
   out.skeleton = out.skeleton.map((b) => ({ ...b, id: rn(b.id), ...(b.parent ? { parent: rn(b.parent) } : {}) }));
   out.parts = out.parts.map((p) => {
     if ("bone" in p) return { ...p, bone: rn(p.bone) };
-    return { ...p, bones: p.bones.map(rn) } as PartDef;
+    if ("bones" in p) return { ...p, bones: p.bones.map(rn) } as PartDef;
+    return p;
   });
   out.ik = out.ik?.map((k) => ({ ...k, bones: k.bones.map(rn) }));
   out.physics = out.physics?.map((ph) => (ph.type === "spring" ? { ...ph, bones: ph.bones.map(rn) } : { ...ph, bone: rn(ph.bone) }));
