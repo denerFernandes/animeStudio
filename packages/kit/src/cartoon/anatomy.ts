@@ -1,7 +1,7 @@
 /**
  * Anatomy and proportions: the builds, `CartoonAnatomy` derived from a look and checked by rules, and the anatomy as a style draws it (`styledAnatomy`).
  */
-import { type CartoonBuild, type CartoonJaw, type CartoonLook, type CartoonNose, type CartoonOptions, type CartoonStyle } from "./look";
+import { type AnimeRegister, type CartoonBuild, type CartoonJaw, type CartoonLook, type CartoonNose, type CartoonOptions, type CartoonStyle } from "./look";
 import { r } from "./draw";
 
 export interface Build {
@@ -136,17 +136,36 @@ export const natural = (st: { proportions?: CartoonStyle["proportions"] }) => st
 /** Eye half height (as drawn). */
 export const m_ry = (u: number) => u * 0.235;
 
-/** The style's settings from `CartoonOptions.style`. */
-export function styleOf(style: CartoonOptions["style"]): Required<CartoonStyle> {
-  const painted: Required<CartoonStyle> = { ink: "", shade: true, line: undefined as unknown as number, limbs: "tapered", hands: "fist", eyes: "oval", posture: "upright", proportions: "normal", blush: false, visemes: "preston" };
-  if (style === "flat") return { ink: "#1b1b1b", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "wide", posture: "slouch", proportions: "bigHead", blush: false, visemes: "preston" };
+/** The style's settings from `CartoonOptions.style` (anime faces in the register `anime`). */
+export function styleOf(style: CartoonOptions["style"], anime?: AnimeRegister): Required<CartoonStyle> {
+  const painted: Required<CartoonStyle> = { ink: "", shade: true, line: undefined as unknown as number, limbs: "tapered", hands: "fist", eyes: "oval", posture: "upright", proportions: "normal", blush: false, visemes: "preston", anime: anime ?? "tv" };
+  if (style === "flat") return { ink: "#1b1b1b", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "wide", posture: "slouch", proportions: "bigHead", blush: false, visemes: "preston", anime: anime ?? "tv" };
   if (style === "painted") return painted;
-  const modern: Required<CartoonStyle> = { ink: "#2b2238", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "round", posture: "upright", proportions: "tv", blush: false, visemes: "preston" };
+  const modern: Required<CartoonStyle> = { ink: "#2b2238", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "round", posture: "upright", proportions: "tv", blush: false, visemes: "preston", anime: anime ?? "tv" };
   if (!style || style === "modern") return modern;
-  // Anime: a natural figure six to seven heads tall, modern TV-anime eyes, one even dark line, cel shadows.
-  if (style === "anime") return { ink: "#2a2233", shade: true, line: 2.2, limbs: "tapered", hands: "open", eyes: "anime", posture: "upright", proportions: "anime", blush: false, visemes: "japanese" };
+  // Anime: a natural figure six to seven heads tall, anime eyes, one even line, cel shadows — the
+  // register's ink, line and blush (`animeStyle`).
+  if (style === "anime") return animeStyle(anime ?? "tv");
   // A partial style refines the painted look (as before the modern default).
-  return { ...painted, ...style };
+  return { ...painted, ...style, anime: anime ?? style.anime ?? "tv" };
+}
+
+/**
+ * The `anime` style in a register (`CartoonStyle.anime`): `tv` (one even dark line 2.2 wide, cel
+ * shadows), `adventure` (a near-black line about 1.3 × as thick) or `film` (a thin line in a dark
+ * tone of each colour — no single ink — and rosy cheeks). Pass it as `style`, or refine it
+ * (`{ ...animeStyle("film"), line: 2 }`).
+ */
+export function animeStyle(anime: AnimeRegister = "tv"): Required<CartoonStyle> {
+  const tv: Required<CartoonStyle> = { ink: "#2a2233", shade: true, line: 2.2, limbs: "tapered", hands: "open", eyes: "anime", posture: "upright", proportions: "anime", blush: false, visemes: "japanese", anime: "tv" };
+  if (anime === "adventure") return { ...tv, ink: "#16121a", line: 2.9, anime };
+  if (anime === "film") return { ...tv, ink: "", line: 1.8, blush: true, anime };
+  return tv;
+}
+
+/** The style a build draws in: `opts.style` in the register `opts.anime`, with `opts.visemes`. */
+export function resolveStyle(opts: CartoonOptions): Required<CartoonStyle> {
+  return { ...styleOf(opts.style, opts.anime), ...(opts.visemes ? { visemes: opts.visemes } : {}) };
 }
 
 /**
@@ -236,8 +255,13 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     // (fewer for the young), a little taller than the TV figure of the same build; long legs, a slim
     // neck you can see, narrow shoulders and waist on a woman, slim tapering limbs (a round shoulder,
     // a thin wrist, a calf), small hands and feet.
+    // (The film register: natural proportions, a little fewer heads — children about four; the
+    // adventure register: the TV heights, wiry long limbs.)
     const build = look?.build ?? "man";
-    const HEADS: Record<CartoonBuild, number> = { baby: 2.7, child: 4, kid: 4.8, teen: 6, woman: 6.4, man: 6.7, big: 6.5, elder: 6.2 };
+    const film = st.anime === "film", adventure = st.anime === "adventure";
+    const HEADS: Record<CartoonBuild, number> = film
+      ? { baby: 2.6, child: 3.7, kid: 4.4, teen: 5.6, woman: 6, man: 6.3, big: 6.1, elder: 5.9 }
+      : { baby: 2.7, child: 4, kid: 4.8, teen: 6, woman: 6.4, man: 6.7, big: 6.5, elder: 6.2 };
     const TALL: Record<CartoonBuild, number> = { baby: 1, child: 1, kid: 1.02, teen: 1.1, woman: 1.08, man: 1.08, big: 1.06, elder: 1.02 };
     const f = !!look?.female, young = build === "baby" || build === "child" || build === "kid";
     const total0 = a.body.hip + a.body.torso + a.body.neck + a.body.head * 2.06;
@@ -263,6 +287,18 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     out.limbs.leg = [leg, r(Math.min(a.limbs.leg[1], leg * 0.56))];
     out.limbs.calf = f ? 1.22 : 1.14;
     out.limbs.shoe = r(a.limbs.shoe * 0.92);
+    if (adventure) {
+      // Wiry: thinner arms and legs, the arms a little longer (the hands lower on the thigh).
+      out.limbs.arm = [r(out.limbs.arm[0] * 0.88), r(out.limbs.arm[1] * 0.9)];
+      out.limbs.leg = [r(out.limbs.leg[0] * 0.9), r(out.limbs.leg[1] * 0.92)];
+      out.body.arm = r(out.body.arm * 1.05);
+      out.body.shoulders = r(out.body.shoulders * (f ? 1 : 1.04));
+    }
+    if (film) {
+      // Natural: limbs a little fuller, a softer waist.
+      out.limbs.arm = [r(out.limbs.arm[0] * 1.06), r(out.limbs.arm[1] * 1.1)];
+      out.body.waist = r(out.body.waist * 1.05);
+    }
   }
   if (st.eyes === "anime") {
     // Anime eyes, in the modern TV-anime register: the head is about 2.28 head radii tall (crown
@@ -285,6 +321,34 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     out.face.mouthY = r(Math.min(young ? 0.75 : 0.72, a.face.chinY - 0.36));
     out.face.mouthW = 0.15;
     out.face.mouthMargin = 0.4;
+    if (st.anime === "adventure") {
+      // Shōnen adventure: big round eyes — upright ovals a little taller than wide, 15–17 % of the
+      // head (a man's 15.8 %, a woman's 16.7 %, a child's 19 %), about an eye apart; thick brows
+      // close over them; a wider mouth (the grin reaches under the eyes).
+      const [rx, ry] = young ? [0.2, 0.22] : male ? [0.16, 0.18] : [0.17, 0.19];
+      out.face.eye = [rx, ry];
+      out.face.eyeX = r(rx * 2.05);
+      out.face.eyeY = young ? 0.14 : male ? 0.05 : 0.03;
+      out.face.pupil = r(rx * 0.36);
+      out.face.brow = male ? 0.07 : 0.1;
+      out.face.nose = [0.05, 0.035, 0.06];
+      out.face.mouthW = 0.17;
+    }
+    if (st.anime === "film") {
+      // Hand-drawn film: small dark oval eyes, 9–12 % of the head (a man's 9.2 %, a woman's 10 %, a
+      // child's 11.4 %), set wide apart (about two eye widths) and a little lower on a child; thin
+      // brows set high; a small rounded nose standing out a little (a bump from the side); a calm
+      // mouth at the rule's narrowest that opens into a big laugh (registers.ts).
+      const [rx, ry] = young ? [0.095, 0.13] : male ? [0.08, 0.105] : [0.085, 0.115];
+      out.face.eye = [rx, ry];
+      out.face.eyeX = r(rx * 3.9);
+      out.face.eyeY = young ? 0.2 : male ? 0.12 : 0.1;
+      out.face.pupil = r(rx * 0.5);
+      out.face.brow = young ? 0.2 : 0.24;
+      out.face.nose = [0.055, 0.035, 0.07];
+      out.face.noseOut = 0.04;
+      out.face.noseY = young ? 0.53 : 0.5;
+    }
   }
   if (st.eyes === "wide") {
     out.face.eye = [r(a.face.eye[0] * 1.25), r(a.face.eye[1] * 1.2)];

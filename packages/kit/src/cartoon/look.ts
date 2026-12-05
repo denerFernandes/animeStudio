@@ -143,7 +143,20 @@ export interface CartoonStyle {
    * small anime mouths; see `@anime-studio/lipsync` `JAPANESE_VISEMES`).
    */
   visemes?: "preston" | "japanese";
+  /**
+   * The register anime faces are drawn in (with `eyes: "anime"`; default `tv`): `tv` (modern TV
+   * anime — sharp eyes with a lash line and a coloured iris), `adventure` (shōnen adventure TV —
+   * big round outlined eyes with a small black pupil, thick angular brows, a huge toothy grin,
+   * chunky angular hair, a thick black line, saturated colours) or `film` (hand-drawn feature film
+   * — small dark oval eyes with one glint, thin high brows, a small mouth that opens big, rosy
+   * cheeks, hair in large soft masses, a thin line in a dark tone of each colour, muted colours).
+   * See `ANIME_REGISTERS`.
+   */
+  anime?: AnimeRegister;
 }
+
+/** The registers anime faces can be drawn in (`CartoonStyle.anime`, `CartoonOptions.anime`). */
+export type AnimeRegister = "tv" | "adventure" | "film";
 
 /**
  * Options of `cartoonCharacter`: `pitch` (degrees) — how far above the camera sees the character
@@ -160,6 +173,11 @@ export interface CartoonOptions {
   style?: "modern" | "painted" | "flat" | "anime" | CartoonStyle;
   /** The mouth shapes of the visemes (overrides the style's `visemes`). */
   visemes?: "preston" | "japanese";
+  /**
+   * The anime register (`"tv"` default, `"adventure"`, `"film"`; overrides the style's `anime`).
+   * With `style: "anime"` it also picks the register's ink, line weight and blush.
+   */
+  anime?: AnimeRegister;
   /** The character's anatomy (default `cartoonAnatomy(look)`): an edited one changes its body, face and physics. */
   anatomy?: CartoonAnatomy;
 }

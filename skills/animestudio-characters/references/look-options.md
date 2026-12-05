@@ -100,6 +100,7 @@ cartoonCharacter(look, { style?, pitch?, anatomy?, visemes? })
 | `pitch` | degrees the camera looks down (a room camera's pitch). Heads are drawn at 30% of it so the nose never drops over the mouth |
 | `anatomy` | an edited `CartoonAnatomy` (see SKILL.md, "Tune the anatomy") |
 | `visemes` | `"preston"` (Preston Blair mouths; default) or `"japanese"` (the letters drawn as a i u e o n; the anime default) |
+| `anime` | with `style: "anime"`: `"tv"` (default), `"adventure"` or `"film"` — the anime register (below) |
 
 Preset styles:
 
@@ -116,6 +117,17 @@ Preset styles:
   tones of `eyeColor`, two shines; a man's narrower, a child's bigger, chibi's a quarter of the head),
   thin brows, a one-tick nose, a small mouth with Japanese vowels (`visemes: "japanese"`), a plum ink `#2a2233` at
   2.2, cel shadows, open hands. Pair it with the anime hairs.
+  Registers (`anime` option; `animeStyle(register)` returns the style):
+  - `tv` — the default, as above.
+  - `adventure` — shōnen adventure: round upright eyes about 15 % of the head with a lower outline
+    and a small black pupil, thick angular brows, a toothy inked grin (`happy`, `joy`, `excited`,
+    `starry`) and a big shout (`angry`, `fuming`), a one-stroke nose, chunky shineless hair, ink
+    `#16121a` at 2.9, saturated clothes, thinner and longer limbs.
+  - `film` — hand-drawn feature film: a round face (`jaw: "round"`), about 5.6 heads for a teen,
+    small dark oval eyes about 10 % of the head with one glint (a lid line on girls and grown-ups
+    only), thin high brows, a tiny nose, rosy cheeks, a calm mouth that laughs as a big D with a
+    tongue (`joy`), hair in soft masses with one highlight, lines in a darker shade of each fill at
+    1.8, a soft shadow, muted clothes.
 
 `CartoonStyle` fields (each optional, unspecified fields come from `painted`):
 
@@ -131,6 +143,7 @@ Preset styles:
 | `proportions` | `normal` `bigHead` `cartoon` (about three heads tall) `tv` (about five) `anime` (six to seven) |
 | `blush` | boolean |
 | `visemes` | `preston` `japanese` |
+| `anime` | `tv` `adventure` `film` (with `eyes: "anime"`) |
 
 The old "modern" look (big head, big eyes with glints, blush) is
 `{ proportions: "cartoon", eyes: "big", blush: true }`.

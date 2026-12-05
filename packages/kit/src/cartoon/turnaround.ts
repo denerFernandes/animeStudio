@@ -26,6 +26,9 @@ export function jawParts(F: ReturnType<typeof faceView>, s: string): Record<stri
  */
 export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, { face: ReturnType<typeof faceView> }>, sx: number, hx: number, tail: boolean, headPoints: Record<ViewKey, Record<"ear" | "earB" | "mouth" | "eye" | "top", P2>>): ToonDoc {
   const { stroke: LIPS, strokeWidth: LIPS_W } = doc.parts.find((p: { id: string }) => p.id === "mouth");
+  // (Inked teeth — the adventure register's — are inked in every angle.)
+  const { stroke: TS, strokeWidth: TW, attrs: TA } = doc.parts.find((p: { id: string }) => p.id === "teeth") ?? {};
+  const teethInk = TS ? { stroke: TS, strokeWidth: TW, attrs: TA } : {};
   const cq = Math.cos(Q);
   const others = (Object.keys(VIEWS) as ViewKey[]).filter((v) => v !== "profile");
   const viewParts = (v: ViewKey) => {
@@ -66,7 +69,7 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
       list.push(
         before("arms", { id: `mouth${s}`, type: "morph", bone: "head", fill: "palette(mouth)", stroke: LIPS, strokeWidth: LIPS_W, attrs: { "stroke-linejoin": "round" }, base: F.mouth.base, shapes: F.mouth.shapes }),
         before("arms", { id: `tongue${s}`, type: "morph", bone: "head", fill: "palette(tongue)", base: F.tongue.base, shapes: F.tongue.shapes, clip: `mouth${s}` }),
-        before("arms", { id: `teeth${s}`, type: "morph", bone: "head", fill: "#ffffff", base: F.teeth.base, shapes: F.teeth.shapes, clip: `mouth${s}` }),
+        before("arms", { id: `teeth${s}`, type: "morph", bone: "head", fill: "#ffffff", ...teethInk, base: F.teeth.base, shapes: F.teeth.shapes, clip: `mouth${s}` }),
       );
     }
     list.push(

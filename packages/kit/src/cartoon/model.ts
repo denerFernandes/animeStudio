@@ -4,6 +4,7 @@
 import { type Sdf, type V3, above, blend, box, bumpy, capsule, ellipsoid, grow, intersect, normal, smoothstep, sphere, surfaceZ, taper, union } from "../volume";
 import { type CartoonLook, type CartoonStyle } from "./look";
 import { type Build, type CartoonAnatomy, cartoonAnatomy, m_ry, natural, styleOf } from "./anatomy";
+import { registerOf } from "./registers";
 
 // ------------------------------------------------------------------ the model
 
@@ -113,9 +114,13 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   const hell = (c: V3, rad: V3) => (headParts.push([c, rad]), ellipsoid(c, rad));
   const cranium = hell([0, hy - u * 0.12, -u * 0.08], [u, u * 1.02, u]);
   const jaw = look.jaw ?? "round";
+  const reg = registerOf(style);
   const face =
+    // Film anime: a round, soft face — full cheeks, a short rounded chin.
+    reg === "film" && jaw !== "square" && jaw !== "chubby"
+      ? blend(u * 0.16, hell([0, hy + u * 0.3, u * 0.1], [u * 0.84, u * 0.62, u * 0.8]), hell([0, hy + u * 0.66, u * 0.2], [u * 0.6, u * 0.36, u * 0.54]), hell([0, hy + u * 0.94, u * 0.3], [u * 0.24, u * 0.17, u * 0.26]))
     // Anime: cheeks full at the eyes, the jaw narrowing in straight lines to a small pointed chin.
-    style.eyes === "anime" && jaw !== "square" && jaw !== "chubby"
+    : style.eyes === "anime" && jaw !== "square" && jaw !== "chubby"
       ? blend(u * 0.12, hell([0, hy + u * 0.28, u * 0.1], [u * 0.8, u * 0.6, u * 0.78]), hell([0, hy + u * 0.66, u * 0.22], [u * 0.5, u * 0.34, u * 0.5]), hell([0, hy + u * 0.99, u * 0.32], [u * 0.13, u * 0.15, u * 0.22]))
       : jaw === "square" ? blend(u * 0.18, hell([0, hy + u * 0.42, u * 0.1], [u * 0.86, u * 0.7, u * 0.8]), hell([-u * 0.46, hy + u * 0.74, u * 0.02], [u * 0.36, u * 0.32, u * 0.5]), hell([u * 0.46, hy + u * 0.74, u * 0.02], [u * 0.36, u * 0.32, u * 0.5]), hell([0, hy + u * 0.92, u * 0.32], [u * 0.36, u * 0.24, u * 0.36]))
       : jaw === "pointy" ? blend(u * 0.2, hell([0, hy + u * 0.42, u * 0.1], [u * 0.74, u * 0.7, u * 0.76]), hell([0, hy + u * 0.9, u * 0.3], [u * 0.24, u * 0.24, u * 0.3]))
@@ -280,19 +285,23 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
       const kind = look.hair;
       const front = (x: number, yy: number) => surfaceZ(skull, x, yy) ?? u * 0.6;
       const locks: Sdf[] = [];
+      // (The register: adventure's locks chunkier, with sharp tips; film's broader, blunt clumps
+      // that melt into large masses.)
+      const adv = reg === "adventure", film = reg === "film";
+      const tipR = adv ? u * 0.008 : film ? u * 0.06 : u * 0.015, chunk = adv ? 1.22 : film ? 1.3 : 1;
       const lock = (a: V3, c: V3, r0: number, bend: V3 = [0, 0, 0]) => {
         const mid: V3 = [(a[0] + c[0]) / 2 + bend[0], (a[1] + c[1]) / 2 + bend[1], (a[2] + c[2]) / 2 + bend[2]];
-        locks.push(capsule(a, mid, r0, r0 * 0.62), capsule(mid, c, r0 * 0.62, u * 0.015));
+        locks.push(capsule(a, mid, r0 * chunk, r0 * chunk * 0.62), capsule(mid, c, r0 * chunk * 0.62, tipR));
       };
       // The bangs: from the front of the crown down over the forehead, the tips just above the eyes
       // (in front of the face: its surface where they end, a little out).
       // (Separate clumps: the skin shows in a deep V between their tips; the middle one, between the
       // eyes, the longest.)
-      const n = kind === "animeSpiky" ? 5 : 7;
+      const n = kind === "animeSpiky" || adv || film ? 5 : 7;
       for (let i = 0; i < n; i++) {
         const t = (i / (n - 1)) * 2 - 1;
         const mid = Math.abs(t) < 0.2;
-        const tx = t * u * 0.66, ty = y.brow + (mid ? u * 0.26 : u * (0.1 - Math.abs(t) * 0.02 - (i % 2 ? 0.08 : 0)));
+        const tx = t * u * 0.66, ty = y.brow + (film ? -u * 0.04 : 0) + (mid ? u * (film ? 0.12 : 0.26) : u * (0.1 - Math.abs(t) * 0.02 - (i % 2 ? (adv ? 0.14 : 0.08) : 0)));
         const tz = front(tx, ty) + u * 0.06;
         lock([t * u * 0.42, hy - u * 0.78, u * 0.5], [tx + t * u * 0.08, ty, tz], u * (kind === "animeSpiky" ? 0.2 : 0.16), [t * u * 0.05, 0, u * 0.2]);
       }
@@ -330,7 +339,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
       }
       const cap = blend(u * 0.16, shell(u * 0.11), ellipsoid([0, hy - u * 0.6, -u * 0.1], [u * 1.1, u * 0.66, u * 1.12]));
       const capped = above(cap, line(hy - u * 0.55, u * 0.45, hy + u * 1.02));
-      hair = blend(u * 0.03, capped, ...locks);
+      hair = blend(adv ? u * 0.02 : film ? u * 0.07 : u * 0.03, capped, ...locks);
       // (Shaded as the cap's smooth volume: the locks' bumps would scatter little shadows.)
       hairNormals = grow(cap, u * 0.1);
       if (kind === "animePonytail" || kind === "animeTwintails") {
@@ -355,7 +364,19 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
         }
       }
       // The anime shine: a broken band of light across the crown, on the side facing the camera.
+      // (Adventure: none — solid colour and its shadow tone; film: one soft, smooth highlight.)
       const prevColor = hairColor;
+      if (adv) break;
+      if (film) {
+        hairColor = (p) => {
+          const k = prevColor(p);
+          if (k !== "hair") return k;
+          const a = Math.atan2(p[0], p[2]);
+          const band = hy - u * 0.58 - Math.cos(a) * u * 0.06;
+          return p[2] > -u * 0.1 && Math.abs(p[1] - band) < u * 0.05 * Math.cos(a * 1.2) && Math.abs(a) < 0.95 ? "hairLight" : "hair";
+        };
+        break;
+      }
       hairColor = (p) => {
         const k = prevColor(p);
         if (k !== "hair") return k;

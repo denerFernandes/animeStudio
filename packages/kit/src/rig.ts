@@ -19,9 +19,10 @@ export const r = (n: number) => Math.round(n * 100) / 100;
 /**
  * Mouth as one closed path (morph-compatible): corners L/R, top and bottom lips. By default the far
  * corner (R) lifts more in a smile (a profile); `symmetric` lifts both alike (a face seen from the
- * front); `lift` scales how high the corners go.
+ * front); `lift` scales how high the corners go; `table` replaces shapes' open / smile / roundness
+ * (a negative roundness pulls the corners out: a grin wider than the mouth).
  */
-export interface MouthStyle { symmetric?: boolean; lift?: number; visemes?: "preston" | "japanese" }
+export interface MouthStyle { symmetric?: boolean; lift?: number; visemes?: "preston" | "japanese"; table?: Record<string, [number, number, number]> }
 export function mouthPath(L: P, R: P, open: number, smile: number, round: number, o: MouthStyle = {}): string {
   const w = R[0] - L[0];
   const k = o.lift ?? 1;
@@ -1462,7 +1463,7 @@ function mouthTable(style: MouthStyle = {}) {
   const jp = style.visemes === "japanese";
   return {
     base: (jp ? [1.2, 0.5, 0.1] : [1.5, 0.7, 0]) as [number, number, number],
-    shapes: { ...(jp ? JAPANESE_MOUTHS : preston), smile: [4, 2.2, 0], frown: [1.5, -1.4, 0.1], grin: [14, 2.4, 0] } as Record<string, [number, number, number]>,
+    shapes: { ...(jp ? JAPANESE_MOUTHS : preston), smile: [4, 2.2, 0], frown: [1.5, -1.4, 0.1], grin: [14, 2.4, 0], ...style.table } as Record<string, [number, number, number]>,
   };
 }
 

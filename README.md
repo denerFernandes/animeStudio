@@ -42,6 +42,8 @@ reference of every package, the agent skills and a gallery of runnable examples.
   proportions, a chibi switch, anime emotions and face fx, Japanese vowel lip sync), afterimages,
   silhouette / invert / posterize impact frames, keyed `timing` (twos, ones, threes), held keys,
   stretch and smears on demand, tiling and scrolling backgrounds.
+  Since then: two more anime registers, `anime: "adventure"` (round outlined eyes, toothy grins, a
+  thick black line) and `anime: "film"` (small dark eyes, rosy cheeks, soft coloured lines).
 - **Particles and an effects library**: a deterministic `particles` action with presets, and fire,
   smoke, splash, explosion, beam, magic circle, shockwave and lightning effects.
 - **Beyond humans**: ten animal species with real gaits, birds, a jelly monster and living props.

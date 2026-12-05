@@ -8,7 +8,8 @@ import { aimForward, mix, shade } from "../util";
 import { type P2, type V3, type View, onSurface, project } from "../volume";
 import { type CartoonLook, type CartoonOptions, type CartoonStyle } from "./look";
 import { type ViewKey, deg, HAND_MIRROR, HEAD_PITCH, headAngle, INK, lw, r, SUFFIX, SW, VIEWS, WEIGHT, withTones } from "./draw";
-import { armLength, cartoonAnatomy, checkAnatomy, natural, styledAnatomy, styleOf } from "./anatomy";
+import { armLength, cartoonAnatomy, checkAnatomy, natural, resolveStyle, styledAnatomy } from "./anatomy";
+import { registerEmotions, registerOf, registerPalette, registerTones, teethStroke } from "./registers";
 import { headKeepOut, model, torsoKeepOut } from "./model";
 import { type HeadView, bodyView, headView, SNUG } from "./piece";
 import { faceView } from "./face";
@@ -20,9 +21,9 @@ import { animeEyeBones, animeEyeParts, chibiEyes, withAnimeChibi } from "./anime
 
 export function cartoonCharacter(look: CartoonLook, opts: CartoonOptions = {}): ToonDoc {
   // Lipstick colours the lips (a thicker outline); the inside of the mouth stays dark.
-  const style = { ...styleOf(opts.style), ...(opts.visemes ? { visemes: opts.visemes } : {}) };
-  // (Anime faces: a pointed chin unless the look says otherwise.)
-  if (style.eyes === "anime" && !look.jaw) look = { ...look, jaw: "pointy" };
+  const style = resolveStyle(opts);
+  // (Anime faces: a pointed chin unless the look says otherwise — the film register's a round one.)
+  if (style.eyes === "anime" && !look.jaw) look = { ...look, jaw: registerOf(style) === "film" ? "round" : "pointy" };
   WEIGHT.w = style.line ?? SW;
   WEIGHT.uniform = style.line !== undefined;
   SNUG.on = natural(style);
@@ -289,7 +290,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     { id: "mouth", type: "morph", bone: "head", fill: "palette(mouth)", stroke: LIPS, strokeWidth: LIPS_W, attrs: { "stroke-linejoin": "round" }, base: F.mouth.base, shapes: F.mouth.shapes },
     // Inside the mouth: clipped by its shape (never past the lips).
     { id: "tongue", type: "morph", bone: "head", fill: "palette(tongue)", base: F.tongue.base, shapes: F.tongue.shapes, clip: "mouth" },
-    { id: "teeth", type: "morph", bone: "head", fill: "#ffffff", base: F.teeth.base, shapes: F.teeth.shapes, clip: "mouth" },
+    { id: "teeth", type: "morph", bone: "head", fill: "#ffffff", ...teethStroke(style, WEIGHT.w), base: F.teeth.base, shapes: F.teeth.shapes, clip: "mouth" },
     { id: "hairFront", type: "rigid", bone: "hair", art: "hairFront" },
     ...(tail ? [{ id: "tailFront", type: "rigid", bone: "tail", art: "tailFront" }] : []),
     { id: "earsFront", type: "rigid", bone: "head", art: "earsFront" },
@@ -481,6 +482,8 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         // The cartoon gape (swallow whole, scream, a big yawn): the jaw dropped, eyes wide, brows up.
         // Weighted past 1 (`{ gape: 2 }`) the jaw unhinges.
         gape: { "parts.eyes.variant": "wide", "parts.mouth.morph.gape": 1, "bones.jaw.rotation": JAW_TURN, "parts.brows.morph.up": 1, "bones.head.rotation": -4 },
+        // (A register's own: adventure's grin and shout, film's open laugh.)
+        ...registerEmotions(style),
       }),
       // The jaw on its own: `gape` (weighted: `{ gape: 2 }` unhinges it) or `shut`.
       jaw: { type: "pose", poses: { shut: {}, gape: { "parts.mouth.morph.gape": 1, "bones.jaw.rotation": JAW_TURN } } },
@@ -517,7 +520,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       ...humanClips(),
     }),
   };
-  (doc as { palette: Record<string, string> }).palette = withTones(doc.palette, style.ink ? { ink: style.ink } : {});
+  (doc as { palette: Record<string, string> }).palette = registerTones(withTones(registerPalette(doc.palette, style), style.ink ? { ink: style.ink } : {}), style);
   gestures3d(doc as never, { u, sh: j3.shoulderF[1], sx: -j3.shoulderF[0], T: b.T, W: b.W, hip: m.y.hip, D: b.D, arm: armLen, ...(style.eyes === "anime" ? { lookDown: m.eye.ry * 0.2 } : {}) });
   const turned = withTurnaround(doc, views, sx, hx, !!tail, headPoints);
   // (Anime eyes: the chibi switch grows each eye about its middle.)
