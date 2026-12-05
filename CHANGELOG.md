@@ -6,6 +6,12 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Changed
+
+- The example character `pip` (`examples/characters`, the hello scene and many tests) is redrawn as
+  an original little frog in a raincoat and rain boots; its skeleton, parts, controls and clips are
+  unchanged.
+
 ## [0.3.0] — 2026-12-05
 
 ▶ [What's new in 0.3 — the video](examples/whats-new-0.3/whats-new.mp4) (30 s, rendered with `toon video`).

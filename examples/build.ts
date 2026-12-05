@@ -146,7 +146,7 @@ const scene: SceneDoc = {
       scale: 1.42,
       flip: true,
       seed: "bia",
-      palette: { dress: "#3E7FE0", dressShade: "#2C5DAA", skin: "#F9BFD2", skinShade: "#F0A5BD" },
+      palette: { dress: "#FF6B5B", dressShade: "#C94A3C", skin: "#7FCFC4", skinShade: "#62B5AA", outline: "#2F7A72", leaf: "#F2A93B", leafShade: "#D58A22", button: "#FFE27A", shoe: "#FFE27A" },
     },
   ],
   props: [

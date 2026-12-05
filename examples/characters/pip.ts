@@ -1,8 +1,8 @@
 import type { ToonDoc } from "@anime-studio/core";
 
 /**
- * "Pip" — an original pig character in a flat, Peppa-like cut-out style, authored in code.
- * Facing right, ground at y = 0, about 340 px tall in setup space.
+ * "Pip" — an original little frog in a yellow raincoat and blue boots, drawn as flat cut-out parts
+ * and authored in code. Facing right, ground at y = 0, about 340 px tall in setup space.
  */
 
 type P = [number, number];
@@ -10,8 +10,9 @@ const f = (n: number) => Math.round(n * 100) / 100;
 const pt = (p: P) => `${f(p[0])} ${f(p[1])}`;
 
 /** Closed mouth outline with 4 cubic segments (morph-compatible). */
-function mouth(width: number, opening: number, lift = 4, cx = 44, cy = -238): string {
-  const w = width * 1.35;
+function mouth(width: number, opening: number, lift = 4, cx = 40, cy = -240): string {
+  // A frog's mouth: wide.
+  const w = width * 1.9;
   const open = opening * 1.35;
   const smile = lift * 1.2;
   const l: P = [cx - w / 2, cy - smile];
@@ -30,10 +31,11 @@ function mouth(width: number, opening: number, lift = 4, cx = 44, cy = -238): st
 const outlined = (shapes: string, fill: string, width = 6) =>
   `<g fill="palette(outline)" stroke="palette(outline)" stroke-width="${width}" stroke-linejoin="round">${shapes}</g><g fill="${fill}">${shapes}</g>`;
 
+// A wide, flat head with the eyes bulging on top.
 const headShapes =
-  `<ellipse cx="12" cy="-262" rx="64" ry="56"/>` +
-  `<path d="M40 -290 L92 -290 L92 -236 L40 -232 Z"/>` +
-  `<ellipse cx="94" cy="-263" rx="18" ry="27"/>`;
+  `<ellipse cx="16" cy="-256" rx="72" ry="46"/>` +
+  `<circle cx="22" cy="-296" r="21"/>` +
+  `<circle cx="58" cy="-290" r="19"/>`;
 
 const earShape = (base: P, tip: P, w: number) => {
   const dx = tip[0] - base[0];
@@ -44,48 +46,56 @@ const earShape = (base: P, tip: P, w: number) => {
   return `<path d="M${pt([base[0] + nx, base[1] + ny])} Q${pt([tip[0] + nx * 0.9, tip[1] + ny * 0.9])} ${pt(tip)} Q${pt([tip[0] - nx * 0.9, tip[1] - ny * 0.9])} ${pt([base[0] - nx, base[1] - ny])} Z"/>`;
 };
 
-const eyeWhites = `<circle cx="24" cy="-286" r="12"/><circle cx="54" cy="-280" r="12"/>`;
+const eyeWhites = `<circle cx="23" cy="-298" r="13"/><circle cx="59" cy="-292" r="12"/>`;
 
 export const pip: ToonDoc = {
   $schema: "../../schemas/toon.schema.json",
   format: "toon",
   version: 1,
   name: "pip",
-  meta: { description: "Original pig character, flat cut-out style, facing right." },
+  meta: { description: "Original frog character in a raincoat, flat cut-out style, facing right." },
   palette: {
-    skin: "#F7B2C8",
-    skinShade: "#EE9AB6",
-    outline: "#D2668C",
-    cheek: "#F27BA3",
-    dress: "#E4473B",
-    dressShade: "#B8332B",
-    shoe: "#2E2B36",
+    skin: "#8FD16A",
+    skinShade: "#76BC55",
+    outline: "#3F7D3B",
+    cheek: "#F59AA8",
+    leaf: "#4FA046",
+    leafShade: "#3E8A38",
+    dress: "#FFC93C",
+    dressShade: "#D99A1E",
+    button: "#2E7BC4",
+    shoe: "#2E7BC4",
     ink: "#2E2B36",
-    mouth: "#8C2346",
+    mouth: "#7A2E3A",
     white: "#FFFFFF",
   },
   art: {
     head:
       outlined(headShapes, "palette(skin)") +
-      `<ellipse cx="88" cy="-270" rx="3.2" ry="4.5" fill="palette(outline)"/>` +
-      `<ellipse cx="100" cy="-256" rx="3.2" ry="4.5" fill="palette(outline)"/>`,
-    cheek: `<circle cx="2" cy="-240" r="13" fill="palette(cheek)" opacity="0.75"/>`,
+      `<ellipse cx="76" cy="-266" rx="2.6" ry="3.6" fill="palette(outline)"/>` +
+      `<ellipse cx="84" cy="-262" rx="2.6" ry="3.6" fill="palette(outline)"/>`,
+    cheek: `<ellipse cx="-4" cy="-244" rx="13" ry="9" fill="palette(cheek)" opacity="0.8"/>`,
     eyesOpen: outlined(eyeWhites, "palette(white)", 4),
-    eyesClosed: `<g fill="none" stroke="palette(ink)" stroke-width="3.5" stroke-linecap="round"><path d="M13 -284 Q24 -278 35 -284"/><path d="M43 -278 Q54 -272 65 -278"/></g>`,
-    eyesHappy: `<g fill="none" stroke="palette(ink)" stroke-width="3.5" stroke-linecap="round"><path d="M13 -282 Q24 -294 35 -282"/><path d="M43 -276 Q54 -288 65 -276"/></g>`,
+    eyesClosed: `<g fill="none" stroke="palette(ink)" stroke-width="3.5" stroke-linecap="round"><path d="M12 -296 Q23 -290 34 -296"/><path d="M48 -290 Q59 -284 70 -290"/></g>`,
+    eyesHappy: `<g fill="none" stroke="palette(ink)" stroke-width="3.5" stroke-linecap="round"><path d="M12 -294 Q23 -306 34 -294"/><path d="M48 -288 Q59 -300 70 -288"/></g>`,
     eyesSad:
       outlined(eyeWhites, "palette(white)", 4) +
-      `<g fill="none" stroke="palette(ink)" stroke-width="3" stroke-linecap="round"><path d="M12 -303 L32 -308"/><path d="M47 -304 L66 -296"/></g>`,
-    pupils: `<g fill="palette(ink)"><circle cx="26" cy="-286" r="5"/><circle cx="56" cy="-280" r="5"/></g>`,
-    earFar: outlined(earShape([-14, -306], [-26, -342], 11), "palette(skinShade)", 5),
-    earNear: outlined(earShape([12, -310], [10, -350], 12), "palette(skin)", 5),
+      `<g fill="none" stroke="palette(ink)" stroke-width="3" stroke-linecap="round"><path d="M10 -318 L30 -322"/><path d="M50 -316 L70 -308"/></g>`,
+    pupils: `<g fill="palette(ink)"><circle cx="26" cy="-297" r="5.5"/><circle cx="61" cy="-291" r="5"/></g>`,
+    // Two leaves sprouting from the top of the head (they bounce on the "ear" springs).
+    earFar: outlined(earShape([-14, -306], [-26, -342], 11), "palette(leafShade)", 5),
+    earNear: outlined(earShape([12, -310], [10, -350], 12), "palette(leaf)", 5),
     dress:
+      // A raincoat: a wide collar, a front edge and two big buttons.
       `<path d="M-30 -194 Q0 -202 30 -194 L74 -88 Q78 -76 64 -74 L-64 -74 Q-78 -76 -74 -88 Z" fill="palette(dress)" stroke="palette(dressShade)" stroke-width="3" stroke-linejoin="round"/>` +
-      `<path d="M-66 -86 L66 -86" stroke="palette(dressShade)" stroke-width="3" opacity="0.5"/>`,
+      `<path d="M-34 -192 Q0 -170 34 -192 Q20 -200 0 -201 Q-20 -200 -34 -192 Z" fill="palette(dressShade)"/>` +
+      `<path d="M14 -178 L22 -76" stroke="palette(dressShade)" stroke-width="3" stroke-linecap="round"/>` +
+      `<circle cx="30" cy="-152" r="6" fill="palette(button)"/><circle cx="35" cy="-118" r="6" fill="palette(button)"/>`,
     handNear: outlined(`<circle cx="62" cy="-92" r="8"/>`, "palette(skin)", 5),
     handFar: outlined(`<circle cx="-76" cy="-112" r="8"/>`, "palette(skinShade)", 5),
-    shoeNear: `<path d="M8 -2 Q8 -16 26 -15 Q44 -14 44 -4 Q44 2 26 2 Q8 2 8 -2 Z" fill="palette(shoe)"/>`,
-    shoeFar: `<path d="M-32 -2 Q-32 -16 -14 -15 Q4 -14 4 -4 Q4 2 -14 2 Q-32 2 -32 -2 Z" fill="palette(shoe)" opacity="0.85"/>`,
+    // Rain boots.
+    shoeNear: `<path d="M10 -2 L10 -30 Q10 -34 14 -34 L30 -34 Q34 -34 34 -30 L34 -16 Q48 -14 48 -4 Q48 2 30 2 L14 2 Q10 2 10 -2 Z" fill="palette(shoe)"/>`,
+    shoeFar: `<path d="M-30 -2 L-30 -30 Q-30 -34 -26 -34 L-10 -34 Q-6 -34 -6 -30 L-6 -16 Q8 -14 8 -4 Q8 2 -10 2 L-26 2 Q-30 2 -30 -2 Z" fill="palette(shoe)" opacity="0.85"/>`,
   },
   skeleton: [
     { id: "root" },
@@ -118,7 +128,8 @@ export const pip: ToonDoc = {
     { id: "shoeFar", type: "rigid", bone: "toeFar", art: "shoeFar" },
     { id: "legNear", type: "hose", bones: ["legNear1", "legNear2"], width: [13, 11], fill: "palette(skin)", stroke: "palette(outline)", strokeWidth: 2.5 },
     { id: "shoeNear", type: "rigid", bone: "toeNear", art: "shoeNear" },
-    { id: "tail", type: "hose", bones: ["tail1", "tail2", "tail3"], width: [7, 4], fill: "palette(skin)", stroke: "palette(outline)", strokeWidth: 2 },
+    // The raincoat's belt tie, swinging behind.
+    { id: "tail", type: "hose", bones: ["tail1", "tail2", "tail3"], width: [7, 4], fill: "palette(dressShade)", stroke: "palette(dressShade)", strokeWidth: 2 },
     { id: "dress", type: "rigid", bone: "body", art: "dress" },
     { id: "earNear", type: "rigid", bone: "earNear", art: "earNear" },
     { id: "head", type: "rigid", bone: "head", art: "head" },
