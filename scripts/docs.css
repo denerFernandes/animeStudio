@@ -28,3 +28,12 @@
   padding: 0.75rem 1rem 1rem;
   line-height: 1.45;
 }
+.as-youtube {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 0.5rem;
+}

@@ -200,6 +200,7 @@ const EXAMPLES: { section: string; intro: string; items: Example[] }[] = [
         title: "Promo (0.4)",
         poster: "examples/promo-0.4/poster.jpg",
         video: "examples/promo-0.4/animestudio-promo-0.4.mp4",
+        watch: "https://youtu.be/EiVI1sDqwfs",
         text: "A 53-second trailer cut on the music's beats: an anime clash, faces and chibi, walks and falls, lip sync, physics, the effects library, a creature parade, deformers, compositing and the tools.",
       },
       {
@@ -370,7 +371,11 @@ const posters = new Set<string>();
 const readme = readFileSync(join(root, "README.md"), "utf8");
 // The page already carries the project name as its title: drop the README's own.
 // On the site the README's video posters (a poster linking to a release) become players.
-const playable = readme.replace(/<a href="[^"]*">\s*<img src="(examples\/[^"]+)\/poster\.jpg" alt="([^"]*)"[^>]*>\s*<\/a>/g, (m, dir: string, alt: string) => {
+// A poster that links to a YouTube video becomes YouTube's own player (privacy-enhanced embed).
+const youtube = readme.replace(/<a href="https:\/\/(?:youtu\.be\/|www\.youtube\.com\/watch\?v=)([\w-]{11})">\s*<img src="[^"]*" alt="([^"]*)"[^>]*>\s*<\/a>/g, (_m, id: string, alt: string) =>
+  `<iframe class="as-youtube" src="https://www.youtube-nocookie.com/embed/${id}" title="${alt}" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`,
+);
+const playable = youtube.replace(/<a href="[^"]*">\s*<img src="(examples\/[^"]+)\/poster\.jpg" alt="([^"]*)"[^>]*>\s*<\/a>/g, (m, dir: string, alt: string) => {
   const video = ["whats-new.mp4", "animestudio-promo-0.4.mp4", "animestudio-promo.mp4"].map((f) => `${dir}/${f}`).find((v) => existsSync(join(root, v)));
   if (!video) return m;
   videos.add(video);

@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <a href="https://denerfernandes.github.io/animeStudio/">
-    <img src="examples/promo-0.4/poster.jpg" alt="animeStudio promo — click to play (53 s)" width="720">
+  <a href="https://youtu.be/EiVI1sDqwfs">
+    <img src="examples/promo-0.4/poster-play.jpg" alt="animeStudio promo on YouTube — click to play (53 s)" width="720">
   </a>
   <br>
-  <sub>▶ <a href="https://denerfernandes.github.io/animeStudio/">Watch the 53-second promo</a> — made entirely with animeStudio, from an anime clash to a creature parade (<a href="examples/promo-0.4">source</a>, <a href="https://github.com/denerFernandes/animeStudio/releases/download/v0.4.0/animestudio-promo-0.4.mp4">mp4</a>). The first promo is <a href="https://www.youtube.com/watch?v=Drc0mmkj6pA">on YouTube</a>.</sub>
+  <sub>▶ <a href="https://youtu.be/EiVI1sDqwfs">Watch the 53-second promo on YouTube</a> — made entirely with animeStudio, from an anime clash to a creature parade (<a href="examples/promo-0.4">source</a>, <a href="https://github.com/denerFernandes/animeStudio/releases/download/v0.4.0/animestudio-promo-0.4.mp4">mp4</a>). The first promo is <a href="https://www.youtube.com/watch?v=Drc0mmkj6pA">on YouTube</a> too.</sub>
 </p>
 
 A deterministic **2D cartoon animation engine** for the web. Characters are SVG art bound to
