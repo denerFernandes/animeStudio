@@ -43,7 +43,7 @@ Useful commands:
 | `packages/kit` | Ready-made characters (`cartoonCharacter`, `humanCharacter`), their clips (walks, runs, gestures, knock-downs) and building blocks |
 | `packages/director` | Stages whole episodes from a staging + timed lines + a kit |
 | `packages/react`, `packages/remotion` | Renderers |
-| `packages/rigid`, `packages/lipsync`, `packages/import-svg`, `packages/cli` | Rigid bodies, lip sync, SVG import, the `toon` CLI |
+| `packages/rigid`, `packages/lipsync`, `packages/import-svg`, `packages/import-psd`, `packages/lottie`, `packages/cli` | Rigid bodies, lip sync, SVG and PSD/ORA import, Lottie export, the `toon` CLI |
 | `apps/` | Editor, playground, the Remotion video project |
 | `examples/` | Example character and scene, the feature promo |
 | `docs/` | Format spec, API reference, director and editor guides, AI authoring guide |

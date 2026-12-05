@@ -1,5 +1,6 @@
 import { type Rig, type Value, defaultChannelValue, resolveChannel } from "@anime-studio/core";
 import { type Dispatch, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
+import { CurveEditor } from "./CurveEditor";
 import { addClip, addTrack, allChannels, clipValue, deleteClip, moveKey, removeTrack, renameClip, setKey, trackKeys, updateClip } from "./doc";
 import type { Action, EditorState } from "./store";
 
@@ -24,13 +25,19 @@ export function Timeline({ state, dispatch, rig }: { state: EditorState; dispatc
   const clipDef = clip ? doc.clips?.[clip] : undefined;
   const lanesRef = useRef<HTMLDivElement>(null);
   const [laneWidth, setLaneWidth] = useState(600);
+  const [bodyHeight, setBodyHeight] = useState(220);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [view, setView] = useState<"keys" | "curves">("keys");
+  const [curveChannel, setCurveChannel] = useState<string | null>(null);
   const keyDrag = useRef<{ channel: string; index: number; gesture: string } | null>(null);
 
   useLayoutEffect(() => {
     const el = lanesRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setLaneWidth(Math.max(100, e.contentRect.width - LABEL - 16)));
+    const ro = new ResizeObserver(([e]) => {
+      setLaneWidth(Math.max(100, e.contentRect.width - LABEL - 16));
+      setBodyHeight(e.contentRect.height);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -167,6 +174,21 @@ export function Timeline({ state, dispatch, rig }: { state: EditorState; dispatc
             <label>
               <input type="checkbox" checked={state.onion} onChange={() => dispatch({ type: "toggle", key: "onion" })} /> Onion skin
             </label>
+            <div className="segmented">
+              <button className={view === "keys" ? "on" : ""} onClick={() => setView("keys")} title="Keys per track (dopesheet)">
+                Keys
+              </button>
+              <button
+                className={view === "curves" ? "on" : ""}
+                onClick={() => {
+                  if (state.selection.kind === "key") setCurveChannel(state.selection.channel);
+                  setView("curves");
+                }}
+                title="Curve editor for one track"
+              >
+                Curves
+              </button>
+            </div>
           </>
         ) : null}
       </div>
@@ -182,13 +204,24 @@ export function Timeline({ state, dispatch, rig }: { state: EditorState; dispatc
               ))}
             </div>
           </div>
+          {view === "curves" ? (
+            <CurveEditor state={state} dispatch={dispatch} channel={curveChannel} setChannel={setCurveChannel} width={laneWidth} height={Math.max(120, bodyHeight - 24)} label={LABEL} />
+          ) : (
           <div className="rows">
             {tracks.map((channel) => {
               const keys = trackKeys(doc, clip, channel);
               const current = clipValue(doc, clip, channel, state.time);
               return (
                 <div key={channel} className="row">
-                  <div className="row-label" style={{ width: LABEL }} title={channel}>
+                  <div
+                    className="row-label"
+                    style={{ width: LABEL }}
+                    title={`${channel} (double-click: edit its curve)`}
+                    onDoubleClick={() => {
+                      setCurveChannel(channel);
+                      setView("curves");
+                    }}
+                  >
                     <span className="channel">{channel}</span>
                     <span className="value">{fmtValue(current)}</span>
                     <button className="icon" title="Remove track" onClick={() => dispatch({ type: "edit", doc: removeTrack(doc, clip, channel) })}>
@@ -234,6 +267,7 @@ export function Timeline({ state, dispatch, rig }: { state: EditorState; dispatc
               </div>
             </div>
           </div>
+          )}
           <div className="playhead" style={{ left: LABEL + xOf(state.time) }} />
         </div>
       ) : (

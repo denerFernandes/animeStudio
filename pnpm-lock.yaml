@@ -20,6 +20,9 @@ importers:
       '@anime-studio/director':
         specifier: workspace:*
         version: link:packages/director
+      '@anime-studio/import-psd':
+        specifier: workspace:*
+        version: link:packages/import-psd
       '@anime-studio/import-svg':
         specifier: workspace:*
         version: link:packages/import-svg
@@ -29,6 +32,9 @@ importers:
       '@anime-studio/lipsync':
         specifier: workspace:*
         version: link:packages/lipsync
+      '@anime-studio/lottie':
+        specifier: workspace:*
+        version: link:packages/lottie
       '@anime-studio/rigid':
         specifier: workspace:*
         version: link:packages/rigid
@@ -152,12 +158,18 @@ importers:
       '@anime-studio/core':
         specifier: workspace:*
         version: link:../core
+      '@anime-studio/import-psd':
+        specifier: workspace:*
+        version: link:../import-psd
       '@anime-studio/import-svg':
         specifier: workspace:*
         version: link:../import-svg
       '@anime-studio/lipsync':
         specifier: workspace:*
         version: link:../lipsync
+      '@anime-studio/lottie':
+        specifier: workspace:*
+        version: link:../lottie
       '@anime-studio/rigid':
         specifier: workspace:*
         version: link:../rigid
@@ -187,6 +199,15 @@ importers:
         specifier: workspace:*
         version: link:../kit
 
+  packages/import-psd:
+    dependencies:
+      '@anime-studio/core':
+        specifier: workspace:*
+        version: link:../core
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
+
   packages/import-svg:
     dependencies:
       '@anime-studio/core':
@@ -210,6 +231,18 @@ importers:
       '@anime-studio/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/lottie:
+    dependencies:
+      '@anime-studio/core':
+        specifier: workspace:*
+        version: link:../core
+      fast-xml-parser:
+        specifier: ^5.12.1
+        version: 5.12.1
+      svg-pathdata:
+        specifier: ^9.0.0
+        version: 9.0.0
 
   packages/react:
     dependencies:
@@ -1655,6 +1688,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
   fs-monkey@1.0.3:
     resolution: {integrity: sha512-cybjIfiiE+pTWicSCLFHSrXZ6EilF30oh91FDP9S2B051prEa7QWfrVTQm10/dDpswBDXZugPa1Ogu8Yh+HV0Q==}
@@ -3667,6 +3703,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  fflate@0.8.3: {}
 
   fs-monkey@1.0.3: {}
 

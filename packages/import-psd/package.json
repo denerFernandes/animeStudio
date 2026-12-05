@@ -1,0 +1,55 @@
+{
+  "name": "@anime-studio/import-psd",
+  "version": "0.3.0",
+  "description": "Turns a layered PSD (Photoshop, Krita, GIMP, Photopea) or OpenRaster (.ora) drawing into an animeStudio character document.",
+  "keywords": [
+    "animation",
+    "cartoon",
+    "2d-animation",
+    "psd",
+    "openraster",
+    "krita",
+    "character-animation",
+    "animestudio"
+  ],
+  "license": "MIT",
+  "author": "Dener Fernandes (https://github.com/denerFernandes)",
+  "homepage": "https://github.com/denerFernandes/animeStudio/tree/master/packages/import-psd#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/denerFernandes/animeStudio.git",
+    "directory": "packages/import-psd"
+  },
+  "bugs": {
+    "url": "https://github.com/denerFernandes/animeStudio/issues"
+  },
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@anime-studio/core": "workspace:*",
+    "fflate": "^0.8.3"
+  }
+}

@@ -11,7 +11,9 @@ https://github.com/denerFernandes/animeStudio/blob/master/docs/API.md
 | `@anime-studio/rigid` | Any render. Props with a `body` (balls, crates) need the Rapier bake | `prepareScene(doc, assets)` = `compileScene` + rigid-body bake (async), `bakeRigidBodies`, `sceneHasBodies` |
 | `@anime-studio/director` | Staging a whole episode from a staging + timed lines + a kit, instead of hand-writing scene scripts | `direct`, `check`, `describeKit` (see the `animestudio-script` skill) |
 | `@anime-studio/lipsync` | Mouth cues from TTS timestamps, text or audio | pure helpers; `@anime-studio/lipsync/node` adds `lipsyncFile(path, { text?, language?, engine? })` (Rhubarb if installed, else alignment / amplitude) |
-| `@anime-studio/import-svg` | Turning a layered SVG drawing into a character document | `importSvg(svg, { name })` (CLI: `toon import-svg`) |
+| `@anime-studio/import-svg` | Turning a layered SVG drawing into a character document | `importSvg(svg, { name })` (CLI: `toon import-svg` or `toon import`) |
+| `@anime-studio/import-psd` | The drawing is raster: Photoshop `.psd` / `.psb` or OpenRaster `.ora` (Krita, GIMP) with named layers | `importLayered(bytes, { name })` (CLI: `toon import drawing.psd`); parts embed PNGs |
+| `@anime-studio/lottie` | Delivering an animation as Lottie JSON (web / mobile players, After Effects) | `lottieFromCharacter(doc, { clip })`, `lottieFromScene(compiled, { from, to, fps })`, `validateLottie` (CLI: `toon lottie`) |
 | `@anime-studio/react` | Showing a scene in a React app (players, editors) | `<ToonScene scene time>`, `<ToonFrame frame>`, `useCompiledScene` |
 | `@anime-studio/remotion` | Rendering with Remotion | `<ToonComposition>`, `toonMetadata`, `<ToonSequenceComposition>`, `toonSequenceMetadata` |
 | `@anime-studio/cli` | Validating, describing, previewing and debugging from the shell | bin `toon`; as a library: `loadSceneAssets`, `describeCharacter`, `debugDocument`, `doctor` |

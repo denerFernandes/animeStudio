@@ -28,7 +28,7 @@ motion; if the engine cannot do something, say so (the engine owns behaviour).
 
 | Task | Skill |
 |---|---|
-| Building or editing characters (`cartoonCharacter`, looks, hand-made rigs, SVG import) | `animestudio-characters` |
+| Building or editing characters (`cartoonCharacter`, looks, hand-made rigs, SVG / PSD / ORA import) | `animestudio-characters` |
 | Sets / backgrounds, props, lighting, camera work | `animestudio-sets` |
 | Turning a story or script into scenes: dialogue, lip sync, shots, the director (`@anime-studio/director`) | `animestudio-script` |
 | Motion: clips, walks, runs, gestures, holding objects, falls, timing | `animestudio-animation` |
@@ -129,6 +129,9 @@ meet, and what validation does **not** catch:
   [references/rendering.md](references/rendering.md).
 - **Remotion:** `<Composition component={ToonComposition} {...toonMetadata(scene)}
   defaultProps={{ scene, assets }} />`; sequences use `ToonSequenceComposition`.
+- **Lottie JSON:** `toon lottie my.toon.json --clip walk -o walk.json` (or a scene) for web and
+  mobile players; no lighting, shading, filters or text — read the warnings
+  ([references/rendering.md](references/rendering.md), section 7).
 
 Pipelines, quality settings, sequences, Remotion setup and their pitfalls:
 [references/rendering.md](references/rendering.md).

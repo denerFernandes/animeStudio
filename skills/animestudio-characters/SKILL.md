@@ -1,6 +1,6 @@
 ---
 name: animestudio-characters
-description: Design and build characters (personagens) for the animeStudio animation engine — a cast from cartoonCharacter(look) or humanCharacter in @anime-studio/kit, a hand-written *.toon.json rig (skeleton, parts, controls, clips), or an SVG drawing imported with import-svg — and check them with a turnaround line-up sheet across views and emotions. Use it whenever you create, restyle, review or debug a character, cast, look, rig, emotions or turnaround for animeStudio.
+description: Design and build characters (personagens) for the animeStudio animation engine — a cast from cartoonCharacter(look) or humanCharacter in @anime-studio/kit, a hand-written *.toon.json rig (skeleton, parts, controls, clips), or an SVG / PSD / ORA drawing imported with import-svg or import-psd — and check them with a turnaround line-up sheet across views and emotions. Use it whenever you create, restyle, review or debug a character, cast, look, rig, emotions or turnaround for animeStudio.
 ---
 
 # animeStudio characters
@@ -17,7 +17,7 @@ Pick the path:
 | A human for a TV-cartoon series (sitcom, family, school, office) | `cartoonCharacter(look)` | minutes |
 | An anime-style hero/villain (spiky hair, capes, glowing eyes), profile + front only | `humanCharacter(look)` | minutes |
 | An animal, creature, object, or a style the kit cannot make | hand-written `*.toon.json` | hours |
-| A character someone already drew | SVG → `importSvg` / `toon import-svg`, then add controls | an hour |
+| A character someone already drew | SVG → `importSvg` / `toon import-svg`, or a PSD / ORA (Krita, GIMP) → `importLayered` / `toon import`, then add controls | an hour |
 
 Never invent field values, hair names, clip or emotion names: they are closed sets (see
 `references/look-options.md`, `references/rig-surface.md`) and `toon describe` lists what a built
@@ -173,13 +173,19 @@ Start from `examples/sprout.toon.json` (a complete small creature) and check it 
   (lattice, bend, bulge, squash, curve); fixes that follow a bone (a bicep as the elbow bends):
   `drivers`. See the reference and `examples/characters/pom.toon.json`.
 
-## 6. Importing an SVG drawing
+## 6. Importing a drawing (SVG, PSD, ORA)
 
 Name the layers (`bone:neck1@root`, `part:head@shade`, `switch:eyes/open@shade`,
 `skin:neck@neck1,neck2`, `anchor:head@shade`, `origin`) and run
 `toon import-svg drawing.svg --name lumo -o lumo.toon.json` or `importSvg(svg, { name })`. You get a
 skeleton, parts and anchors, no controls or clips: add those as in section 5. Details and drawing
 rules: [references/import-svg.md](references/import-svg.md); example: `examples/import-svg.ts`.
+
+Raster drawings use the same layer names: `toon import drawing.psd --name lumo -o lumo.toon.json`
+(also `.psb`, `.ora`; Krita users save as `.ora` or `.psd`) or `importLayered(bytes, { name })` from
+`@anime-studio/import-psd`. Bones are painted strokes from joint to tip, parts embed their layer's
+pixels as PNG images, and `skin:` becomes rigid (pixels cannot bend). Details:
+[references/import-psd.md](references/import-psd.md).
 
 ## 7. Know what a character can do: `toon describe`
 

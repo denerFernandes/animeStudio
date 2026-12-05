@@ -17,7 +17,7 @@ import { dirname, join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 /** Dependency order: each package after the ones it imports. */
-export const PACKAGES = ["core", "rigid", "kit", "lipsync", "import-svg", "react", "director", "remotion", "cli"];
+export const PACKAGES = ["core", "rigid", "kit", "lipsync", "import-svg", "import-psd", "lottie", "react", "director", "remotion", "cli"];
 
 const tsc = join(root, "node_modules", ".bin", "tsc");
 

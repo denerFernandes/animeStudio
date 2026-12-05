@@ -1,6 +1,7 @@
 import { type Rig, apply } from "@anime-studio/core";
 import type { Dispatch, ReactElement } from "react";
 import { addBone, deleteBone, deletePart, movePart } from "./doc";
+import { PoseLibrary } from "./PoseLibrary";
 import type { Action, EditorState } from "./store";
 
 export function Outliner({ state, dispatch, rig }: { state: EditorState; dispatch: Dispatch<Action>; rig: Rig | null }) {
@@ -88,6 +89,7 @@ export function Outliner({ state, dispatch, rig }: { state: EditorState; dispatc
           ))}
         </div>
       </section>
+      <PoseLibrary state={state} dispatch={dispatch} rig={rig} />
     </div>
   );
 }

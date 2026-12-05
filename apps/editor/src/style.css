@@ -160,6 +160,7 @@ aside {
 .center {
   display: grid;
   grid-template-rows: 1fr minmax(180px, 34%);
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
 }
@@ -556,4 +557,301 @@ aside {
 .empty {
   padding: 16px;
   color: var(--muted);
+}
+
+/* Curve editor */
+.curves {
+  display: flex;
+  align-items: flex-start;
+}
+
+.curves-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border-right: 1px solid var(--line);
+  align-self: stretch;
+}
+
+.curves-side select {
+  width: 100%;
+}
+
+.segmented.small button {
+  padding: 1px 10px;
+}
+
+.curve-plot {
+  flex: none;
+  display: block;
+  background: var(--panel-2);
+  user-select: none;
+  touch-action: none;
+}
+
+.curve-plot .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.curve-plot .grid.major {
+  stroke: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+
+.curve-plot .grid.zero {
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
+}
+
+.curve-plot .axis {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
+.curve-plot .curve {
+  fill: none;
+  stroke: var(--key);
+  stroke-width: 2;
+}
+
+.curve-plot .curve-key {
+  fill: var(--key);
+  stroke: #fff;
+  stroke-width: 1;
+  cursor: move;
+}
+
+.curve-plot .curve-key.selected {
+  fill: var(--select);
+}
+
+.curve-plot .handles line {
+  stroke: var(--select);
+  stroke-width: 1;
+}
+
+.curve-plot .handles circle {
+  fill: #fff;
+  stroke: var(--select);
+  stroke-width: 2;
+  cursor: grab;
+}
+
+/* Pose library */
+.poses .pose {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+}
+
+.poses .pose .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.poses .pose .name:hover {
+  text-decoration: underline;
+}
+
+.poses .note {
+  padding: 2px 10px 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Scene workspace */
+.scene-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 24px;
+}
+
+.scene-frame {
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.18);
+  background: #fff;
+}
+
+.scene-timeline .timeline-body {
+  overflow: auto;
+}
+
+.scene-content {
+  position: relative;
+  min-height: 100%;
+}
+
+.scene-timeline .ruler {
+  box-sizing: content-box;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--panel);
+}
+
+.scene-row {
+  height: 30px;
+}
+
+.scene-row .row-label {
+  align-items: flex-start;
+  padding-top: 5px;
+}
+
+.scene-row .row-label .channel {
+  flex: 1;
+  min-width: 0;
+}
+
+.scene-row.current .row-label {
+  background: color-mix(in srgb, var(--select) 12%, transparent);
+}
+
+.scene-row .row-label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.scene-row .add-action {
+  width: 34px;
+  flex: none;
+  padding: 0 2px;
+}
+
+.row-kind {
+  margin-top: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+  background: var(--muted);
+}
+
+.row-kind.camera {
+  background: #2e9e6a;
+}
+
+.row-kind.actor {
+  background: var(--key);
+}
+
+.row-kind.prop {
+  background: #b07a2a;
+}
+
+.row-kind.audio {
+  background: #1f8fbf;
+}
+
+.block {
+  position: absolute;
+  top: 4px;
+  height: 22px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--key) 22%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--key) 60%, transparent);
+  overflow: visible;
+  cursor: grab;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.block.instant {
+  border-left-width: 3px;
+}
+
+.block .block-label {
+  position: relative;
+  padding: 0 5px;
+  pointer-events: none;
+}
+
+.block .wave {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.block .block-label {
+  text-shadow: 0 0 2px var(--panel), 0 0 2px var(--panel);
+}
+
+.block .wave path {
+  fill: color-mix(in srgb, #1f8fbf 45%, transparent);
+}
+
+.scene-row.camera .block {
+  background: color-mix(in srgb, #2e9e6a 20%, var(--panel));
+  border-color: color-mix(in srgb, #2e9e6a 60%, transparent);
+}
+
+.scene-row.audio .block,
+.block.say {
+  background: color-mix(in srgb, #1f8fbf 14%, var(--panel));
+  border-color: color-mix(in srgb, #1f8fbf 55%, transparent);
+}
+
+.scene-row.prop .block {
+  background: color-mix(in srgb, #b07a2a 20%, var(--panel));
+  border-color: color-mix(in srgb, #b07a2a 60%, transparent);
+}
+
+.block.selected {
+  border-color: var(--select);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--select) 45%, transparent);
+  z-index: 1;
+}
+
+.block.invalid {
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px var(--error);
+}
+
+.inspector details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.inspector details textarea {
+  width: 100%;
+}
+
+.inspector .field > span .icon {
+  float: right;
+}
+
+.add-field,
+.buttons-row {
+  display: flex;
+  gap: 6px;
+}
+
+.add-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.validation .clickable {
+  cursor: pointer;
+}
+
+.validation .clickable:hover {
+  text-decoration: underline;
+}
+
+.item.error {
+  color: var(--error);
+  white-space: normal;
 }

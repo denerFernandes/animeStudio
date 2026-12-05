@@ -14,6 +14,8 @@ const packages: Record<string, () => Promise<Record<string, unknown>>> = {
   "@anime-studio/lipsync": () => import("../../lipsync/src"),
   "@anime-studio/lipsync/node": () => import("../../lipsync/src/node"),
   "@anime-studio/import-svg": () => import("../../import-svg/src"),
+  "@anime-studio/import-psd": () => import("../../import-psd/src"),
+  "@anime-studio/lottie": () => import("../../lottie/src"),
   "@anime-studio/react": () => import("../../react/src"),
   "@anime-studio/cli": () => import("../../cli/src"),
 };

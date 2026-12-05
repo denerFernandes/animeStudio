@@ -17,6 +17,8 @@ import {
 } from "@anime-studio/core";
 import { prepareScene } from "@anime-studio/rigid";
 import { importSvg } from "@anime-studio/import-svg";
+import { importLayered } from "@anime-studio/import-psd";
+import { lottieFromCharacter, lottieFromScene } from "@anime-studio/lottie";
 import { type LipsyncEngine, lipsyncFile } from "@anime-studio/lipsync/node";
 import { describeCharacter } from "./describe";
 import { debugDocument, doctor } from "./doctor";
@@ -34,7 +36,10 @@ Usage:
   toon describe <file.toon.json>                      List controls, clips and channels (great for AI prompts)
   toon schema [--out dir]                             Write JSON Schemas (toon, scene, sequence)
   toon lipsync <audio.wav> [--text "..."] [--lang pt] [--engine ${ENGINES.join("|")}] [-o cues.json]
+  toon import <drawing.svg|.psd|.psb|.ora> [--name id] [-o out.toon.json]   A layered drawing → character (by layer names)
   toon import-svg <drawing.svg> [--name id] [-o out.toon.json]
+  toon lottie <scene|character> -o out.json [--clip c] [--from s] [--to s] [--fps n] [--width px] [--height px]
+                                                      Export a Lottie (bodymovin) animation
   toon render <file> [--time 1.5] [--clip walk] [-o frame.svg|frame.png] [--width px]   Render one frame (SVG, or PNG by extension)
   toon video <scene|sequence> -o out.mp4|.webm|.mov|.gif|frames/ [--from s] [--to s] [--fps n]
              [--width px] [--height px] [--workers n] [--crf n] [--transparent] [--mute] [--fonts dir]
@@ -45,6 +50,13 @@ Usage:
   toon skills install [name...] [--project] [--dir d] Install them for Claude Code (~/.claude/skills; --project: ./.claude/skills)
   toon --help | -h                                    This text
 `;
+
+/** A character document, validated (throws listing every issue). */
+function parseToonOrThrow(doc: unknown): ToonDoc {
+  const r = validateToon(doc);
+  if (!r.ok) throw new Error(r.issues.map((i) => `${i.path}: ${i.message}`).join("\n"));
+  return r.value;
+}
 
 /** A time argument as a number (a typo is an error, not a NaN frame). */
 function num(v: string, flag: string): number {
@@ -163,6 +175,32 @@ async function main() {
       if (!(ENGINES as readonly string[]).includes(engine)) throw new Error(`--engine must be one of ${ENGINES.join(", ")} (got "${engine}")`);
       const cues = await lipsyncFile(positionals[0], { text: values.text, language: values.lang, engine: engine as LipsyncEngine });
       out(values.out, JSON.stringify(cues, null, 2));
+      return;
+    }
+    case "import": {
+      const file = positionals[0];
+      if (!file) throw new Error("usage: toon import <drawing.svg|.psd|.psb|.ora> [--name id] [-o out.toon.json]");
+      const bytes = readFileSync(file);
+      const isSvg = /\.svg$/i.test(file) || /^\s*(<\?xml|<svg)/.test(bytes.subarray(0, 256).toString("utf8"));
+      const { doc, warnings } = isSvg ? importSvg(bytes.toString("utf8"), { name: values.name }) : importLayered(bytes, { name: values.name });
+      for (const w of warnings) console.error(`warn ${w}`);
+      out(values.out, JSON.stringify(doc, null, 2));
+      return;
+    }
+    case "lottie": {
+      const file = positionals[0];
+      if (!file || !values.out) throw new Error("usage: toon lottie <scene|character> -o out.json (see toon --help)");
+      const doc = readJson(file) as { format?: string };
+      const opt = (v: string | undefined, flag: string) => (v === undefined ? undefined : num(v, flag));
+      const common = { from: opt(values.from, "--from"), to: opt(values.to, "--to"), fps: opt(values.fps, "--fps") };
+      const result =
+        doc.format === "toon-scene"
+          ? lottieFromScene(await prepareScene(doc as SceneDoc, loadSceneAssets(file, doc as SceneDoc)), common)
+          : lottieFromCharacter(parseToonOrThrow(doc), { ...common, clip: values.clip, width: opt(values.width, "--width"), height: opt(values.height, "--height") });
+      for (const w of result.warnings) console.error(`warn ${w}`);
+      writeFileSync(values.out, JSON.stringify(result.lottie));
+      const a = result.lottie;
+      console.error(`wrote ${values.out} — ${a.layers.length} layers, ${a.op - a.ip} frames @ ${a.fr} fps, ${a.w}×${a.h}`);
       return;
     }
     case "import-svg": {

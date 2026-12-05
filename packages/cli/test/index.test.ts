@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -82,5 +82,40 @@ describe("toon command line (M26, B40)", () => {
     const issues = JSON.parse(r.stdout) as { severity: string }[];
     expect(Array.isArray(issues)).toBe(true);
     expect(r.status).toBe(issues.some((i) => i.severity === "error") ? 1 : 0);
+  });
+});
+
+describe("toon import and toon lottie", () => {
+  it("imports a layered PSD as a valid character", async () => {
+    const { validateToon } = await import("@anime-studio/core");
+    const dir = mkdtempSync(join(tmpdir(), "toon-import-"));
+    const out = join(dir, "psd.toon.json");
+    const r = toon("import", join(__dirname, "../../import-psd/test/fixtures/ag-psd.psd"), "--name", "layered", "-o", out);
+    expect(r.status, r.stderr).toBe(0);
+    const doc = JSON.parse(readFileSync(out, "utf8"));
+    expect(doc.name).toBe("layered");
+    expect(validateToon(doc).ok).toBe(true);
+    expect(JSON.stringify(doc)).toContain("data:image/png;base64,");
+  });
+
+  it("exports a character clip and a scene as Lottie JSON", async () => {
+    const { validateLottie } = await import("@anime-studio/lottie");
+    const dir = mkdtempSync(join(tmpdir(), "toon-lottie-"));
+    const out = join(dir, "pip.json");
+    const r = toon("lottie", join(examples, "characters/pip.toon.json"), "--clip", "wave", "--fps", "12", "-o", out);
+    expect(r.status, r.stderr).toBe(0);
+    const lottie = JSON.parse(readFileSync(out, "utf8"));
+    expect(validateLottie(lottie)).toEqual([]);
+    expect(lottie.fr).toBe(12);
+    expect(lottie.op - lottie.ip).toBe(Math.round(1.2 * 12));
+
+    const scene = join(dir, "hello.json");
+    const s = toon("lottie", hello, "--from", "2", "--to", "2.5", "--fps", "10", "-o", scene);
+    expect(s.status, s.stderr).toBe(0);
+    expect(validateLottie(JSON.parse(readFileSync(scene, "utf8")))).toEqual([]);
+
+    const bad = toon("lottie", join(examples, "characters/pip.toon.json"), "--clip", "nope", "-o", out);
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain('unknown clip "nope"');
   });
 });

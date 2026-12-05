@@ -11,6 +11,7 @@ Read this before producing any picture or video. Every path below was run on the
 4. Remotion
 5. Quality and performance
 6. Pitfalls
+7. Lottie JSON
 
 ## 1. Still frames
 
@@ -146,3 +147,27 @@ browserless pipeline for scripted, reproducible renders (no Chrome, no paint gli
 | Silent video | `scene.audio` is empty (text-only `say` has no sound) or audio `src` not resolved against the scene folder |
 | A frame differs between runs | Never: frames are pure. Look for your own non-determinism (random, Date) in the build script |
 | Remotion: elements missing in a few frames | Browser capture glitch: `raster: true`, more `paintSettle`, or render those frames again; `toon doctor` pinpoints them |
+
+## 7. Lottie JSON
+
+For web and mobile players (lottie-web, Lottie iOS / Android) or After Effects, export Lottie
+instead of a video:
+
+```bash
+toon lottie my.toon.json --clip walk -o walk.json              # one seamless cycle, 512×512, 30 fps
+toon lottie my.scene.json --from 2 --to 6 --fps 24 -o shot.json  # a scene (rigid bodies simulated)
+```
+
+```ts
+import { lottieFromCharacter, lottieFromScene, validateLottie } from "@anime-studio/lottie";
+const { lottie, warnings } = lottieFromCharacter(doc, { clip: "walk", width: 512, height: 512 });
+// or: lottieFromScene(await prepareScene(sceneDoc, assets), { from: 2, to: 6, fps: 24 })
+validateLottie(lottie); // [] when the structure is sound
+```
+
+The frames are sampled from the engine, so motion is exact; bones become null layers the parts
+hang on, switch variants (eyes, mouths) are layers shown in turn, per-frame paths (morph, hose,
+2.5D) are animated paths, embedded PNGs are image assets. **Not exported** (warned once each):
+lighting and cel shading, line boil, blur and other filters, masks and clip paths, text, audio.
+Read the warnings; for a lit or shaded shot render a video instead. Files grow with length and
+complexity (a 3 s 2.5D walk ≈ 2.5 MB): export short ranges, lower `--fps`, check it in lottie-web.

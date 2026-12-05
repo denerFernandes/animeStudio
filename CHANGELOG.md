@@ -69,6 +69,27 @@ change defaults and drawings; documents written for an earlier version keep vali
   `stretchMatrix`, `scrollOffset`, `tiledMarkup`, `itemFilterDef`, `clipDef`, `maskDef` and the
   rest (API.md).
 - `examples/anime-0.4/build.ts`: demos of the above with the kit cast (stills and clips).
+- `@anime-studio/import-psd`: characters from layered raster drawings — Photoshop `.psd` / `.psb`
+  (RGB or greyscale, 8 or 16 bits) and OpenRaster `.ora` (Krita, GIMP, MyPaint) — with the
+  `import-svg` naming convention. `bone:` layers are painted strokes (joint to tip) or dots, parts
+  embed their pixels as cropped `data:image/png` images, `switch:` variants, `anchor:` and `origin`
+  dots. `importLayered`, `importPsd`, `importOra`, `readLayered`, `readPsd`, `readOra`,
+  `layersToToon`, `layeredFormat`, PNG helpers. A Krita `.kra` is recognised and rejected with how
+  to save it as `.ora`. One dependency, `fflate` (MIT).
+- `@anime-studio/lottie`: characters and scenes → Lottie (bodymovin) JSON. `lottieFromScene` samples
+  the engine's frames into nested layers (null layers for groups and bones, parts hanging on their
+  bone), switch variants as stepped-opacity layers, per-frame paths (morph, hose, skinned, 2.5D) as
+  animated paths, gradients, dashes and embedded PNGs as image assets; `lottieFromCharacter`
+  exports one seamless cycle of a clip; `validateLottie` checks the structure. Lighting, cel shading,
+  filters, masks, clip paths and text are not exported (warned).
+- `toon import <drawing>` (`.svg`, `.psd`, `.psb`, `.ora`) and `toon lottie <scene|character> -o
+  out.json` (`--clip`, `--from`, `--to`, `--fps`, `--width`, `--height`).
+- Editor: a scene workspace — open a `.scene.json` with its characters, cues and audio, play it with
+  the engine and the audio, and edit its script on a dopesheet (rows for the camera, actors, props,
+  scene and audio; blocks as long as the engine plays them, stacked when they overlap; waveforms;
+  drag to retime, add from templates, edit in a form or as JSON, delete, duplicate; invalid blocks
+  outlined; save validated). A curve editor for clip tracks (every ease, `step` holds, bezier
+  handles) and a pose library (save, apply, copy / paste, export / import).
 
 ### Changed
 

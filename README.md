@@ -121,7 +121,12 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
 - **Lip sync**: Preston Blair visemes from Rhubarb (any language via its phonetic recognizer),
   TTS timestamps, text + audio alignment, text only, or audio amplitude.
 - **Visual editor**: rig bones over your art, animate by dragging bones and IK handles,
-  keyframe timeline with smooth/eased keys, onion skin, undo/redo, live validation.
+  keyframe timeline with smooth/eased keys, a curve editor (every ease, stepped keys, bezier
+  handles), a pose library with copy / paste, onion skin, undo/redo, live validation — and a scene
+  dopesheet: a scene's script as blocks to retime, add and edit, with audio waveforms and the
+  engine's preview.
+- **Import and export**: characters from layered SVG, Photoshop (`.psd` / `.psb`) and OpenRaster
+  (`.ora`, Krita / GIMP) drawings by layer names; characters and scenes out as Lottie JSON.
 - **Remotion** adapter, React renderer, SVG string renderer, CLI and a live playground.
 
 ## Repository
@@ -134,8 +139,10 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
 | [`packages/rigid`](packages/rigid) | Deterministic Rapier rigid bodies (`prepareScene`, `bakeRigidBodies`) |
 | [`packages/lipsync`](packages/lipsync) | Lip sync helpers; `/node` adds WAV decoding and Rhubarb |
 | [`packages/import-svg`](packages/import-svg) | Layered SVG drawing → character, by naming convention |
+| [`packages/import-psd`](packages/import-psd) | Layered PSD / PSB / ORA drawing → character with embedded PNG art, same convention |
+| [`packages/lottie`](packages/lottie) | Characters and scenes → Lottie (bodymovin) JSON |
 | [`packages/cli`](packages/cli) | `toon` command line |
-| [`apps/editor`](apps/editor) | Visual editor: rig bones, edit parts, animate clips on a keyframe timeline ([guide](docs/EDITOR.md)) |
+| [`apps/editor`](apps/editor) | Visual editor: rig bones, edit parts, animate clips on a keyframe timeline and curves, pose library, scene dopesheet ([guide](docs/EDITOR.md)) |
 | [`apps/playground`](apps/playground) | Live preview: clips, emotions, say, look-at, skeleton overlay |
 | [`apps/video`](apps/video) | Remotion project rendering the examples |
 | [`examples`](examples) | "Pip" character (authored in code), the "hello" scene and the [feature promo](examples/promo) |
@@ -162,6 +169,8 @@ npm install -g @anime-studio/cli                    # the `toon` command line
 | [`@anime-studio/rigid`](https://www.npmjs.com/package/@anime-studio/rigid) | Deterministic rigid bodies (Rapier) |
 | [`@anime-studio/lipsync`](https://www.npmjs.com/package/@anime-studio/lipsync) | Lip sync from Rhubarb, TTS timestamps, text and audio |
 | [`@anime-studio/import-svg`](https://www.npmjs.com/package/@anime-studio/import-svg) | An SVG drawing → a character document |
+| [`@anime-studio/import-psd`](https://www.npmjs.com/package/@anime-studio/import-psd) | A Photoshop or OpenRaster (Krita, GIMP) drawing → a character document |
+| [`@anime-studio/lottie`](https://www.npmjs.com/package/@anime-studio/lottie) | Characters and scenes → Lottie JSON |
 | [`@anime-studio/react`](https://www.npmjs.com/package/@anime-studio/react) | React components (`ToonScene`, `ToonFrame`) |
 | [`@anime-studio/remotion`](https://www.npmjs.com/package/@anime-studio/remotion) | Remotion compositions for scenes and sequences |
 | [`@anime-studio/cli`](https://www.npmjs.com/package/@anime-studio/cli) | The `toon` CLI (`npx @anime-studio/cli --help`) |
@@ -305,6 +314,9 @@ toon describe examples/characters/pip.toon.json      # what can be animated — 
 toon lipsync line.wav --text "Hello there!" -o line.cues.json
 toon lipsync fala.wav --lang pt -o fala.cues.json   # Rhubarb phonetic recognizer
 toon import-svg drawing.svg --name hero -o hero.toon.json
+toon import hero.psd --name hero -o hero.toon.json   # also .psb, .ora (Krita: save as .ora or .psd) and .svg
+toon lottie examples/characters/pip.toon.json --clip walk -o pip-walk.json   # one clip as Lottie JSON
+toon lottie examples/scenes/hello.scene.json --to 4 --fps 30 -o hello.json   # a scene (rigid bodies simulated)
 toon render examples/scenes/hello.scene.json --time 3 -o frame.svg   # rigid bodies simulated, like a video render
 toon render examples/scenes/hello.scene.json --time 3 -o frame.png   # the same frame as a PNG (resvg)
 toon video examples/scenes/hello.scene.json -o hello.mp4             # the whole video with its audio mix, no browser (needs ffmpeg)

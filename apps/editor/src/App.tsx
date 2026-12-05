@@ -1,11 +1,13 @@
 import { type ToonDoc, validateToon } from "@anime-studio/core";
-import { type DragEvent, useEffect, useReducer, useRef } from "react";
+import { type DragEvent, type ReactNode, useEffect, useReducer, useRef, useState } from "react";
 import pipJson from "../../../examples/characters/pip.toon.json";
 import { blankToon, clipValue, removeKey, setKeySeamless as setKey } from "./doc";
 import { Inspector } from "./Inspector";
 import { Outliner } from "./Outliner";
+import { copyPose, pastePose } from "./PoseLibrary";
 import { usePreview } from "./preview";
 import { initialState, loadAutosave, reducer, saveAutosave } from "./store";
+import { SceneWorkspace } from "./SceneWorkspace";
 import { Timeline } from "./Timeline";
 import { Viewport } from "./Viewport";
 
@@ -20,12 +22,34 @@ function boot() {
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
 
+type Workspace = "character" | "scene";
+const WORKSPACE_KEY = "animestudio.editor.workspace";
+
+/** The editor: a character workspace (rig and clips) and a scene workspace (dopesheet of a scene's script). */
 export function App() {
+  const [workspace, setWorkspace] = useState<Workspace>(() => (localStorage.getItem(WORKSPACE_KEY) === "scene" ? "scene" : "character"));
+  useEffect(() => localStorage.setItem(WORKSPACE_KEY, workspace), [workspace]);
+  const switcher = (
+    <div className="segmented">
+      <button className={workspace === "character" ? "on" : ""} onClick={() => setWorkspace("character")} title="Edit a character: rig and clips">
+        Character
+      </button>
+      <button className={workspace === "scene" ? "on" : ""} onClick={() => setWorkspace("scene")} title="Edit a scene: script actions on a dopesheet">
+        Scene
+      </button>
+    </div>
+  );
+  return workspace === "scene" ? <SceneWorkspace switcher={switcher} /> : <CharacterWorkspace switcher={switcher} />;
+}
+
+function CharacterWorkspace({ switcher }: { switcher: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, boot);
   const preview = usePreview(state.doc, state.mode, state.clip, state.time, state.onion);
   const fileInput = useRef<HTMLInputElement>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const rigRef = useRef(preview.rig);
+  rigRef.current = preview.rig;
 
   // Autosave (debounced).
   useEffect(() => {
@@ -80,6 +104,16 @@ export function App() {
         return;
       }
       if (isTyping(e.target)) return;
+      if (mod && e.key.toLowerCase() === "c" && s.clip && s.mode === "animate") {
+        e.preventDefault();
+        copyPose(s);
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "v" && s.clip && s.mode === "animate") {
+        e.preventDefault();
+        pastePose(s, rigRef.current, dispatch);
+        return;
+      }
       if (e.key === " ") {
         e.preventDefault();
         dispatch({ type: "playing", playing: !s.playing });
@@ -128,6 +162,8 @@ export function App() {
     <div className="editor" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
       <header className="toolbar">
         <strong className="brand">animeStudio</strong>
+        {switcher}
+        <span className="sep" />
         <button onClick={() => confirm("Start a new character? Unsaved changes stay in undo history.") && dispatch({ type: "load", doc: blankToon(), fileName: "character.toon.json" })}>
           New
         </button>

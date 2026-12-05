@@ -511,6 +511,44 @@ Re-exports the pure helpers from core, plus:
 | `importSvg(svg, { name? }): { doc, warnings }` | Layered drawing → character by naming convention (`bone:`, `part:`, `switch:`, `skin:`, `anchor:`, `origin`; a drawn `bone:root` places the root bone itself). Skins take `fill` / `stroke` / `stroke-width` the way a browser resolves them: inherited from enclosing groups, the `style` attribute (Inkscape, Illustrator) winning over presentation attributes, black when nothing sets a fill, as in SVG; stylesheet classes on a skin are warned about, not applied. `width` / `height` accept absolute units (`px`, `mm`, `cm`, `in`, `pt`, `pc`); numbers are tokenised like SVG (`translate(10-5)`, `matrix(.5 0 0 .5-10 20)`). Nothing unreadable (relative units, malformed transforms, viewBox or coordinates) ever reaches the document as `NaN` / `null`: it is skipped with a warning naming the element. The drawing is untrusted input: `<script>` and `<foreignObject>` elements are not imported (a warning each), and every piece of markup copied into the character (parts, switch variants, `defs`, `<style>`) goes through `sanitizeSvg`, with a warning naming the element that lost something |
 | `parseTransform(attr, warn?)` | SVG `transform` attribute → matrix. Functions it cannot read (unknown name, wrong argument count, non-numeric arguments) are reported through `warn` and skipped, so the matrix never holds `NaN` |
 
+## `@anime-studio/import-psd`
+
+Layered raster drawings → characters, with the `import-svg` naming convention (`bone:`, `part:`,
+`switch:`, `skin:`, `anchor:`, `origin` layer and group names). Pure TypeScript (`fflate` for zip
+and deflate); runs in Node and browsers.
+
+| Export | Description |
+|---|---|
+| `importLayered(bytes, { name?, threshold? }): { doc, warnings }` | A PSD, PSB or OpenRaster file → character, the format detected from the bytes. Parts embed their layers' pixels as `<image href="data:image/png;base64,…">` cropped to what is painted, placed where they were drawn relative to the origin, with the layer's opacity. A `bone:<id>@<parent>` layer is a painted stroke from joint to tip (measured along its principal axis, the ends taken half the stroke width in from the tips; the end nearer the parent is the joint; a dot is a zero-length bone); `anchor:` and `origin` are dots (their centre). `switch:<part>/<variant>@<bone>` layers become a switch part (the topmost variant is the default). Raster art cannot be skinned: a `skin:` layer is imported as a rigid part on its first bone (warned). Unnamed visible pixel layers become rigid parts on the root. Hidden layers are skipped (warned), except switch variants and markers. `threshold` (0–255, default 8) is the alpha above which a marker pixel counts as painted |
+| `importPsd(bytes, opts?)`, `importOra(bytes, opts?)` | The same for a known format |
+| `readLayered(bytes): LayeredImage` | Reads a PSD/PSB or ORA into a format-independent layer tree. A Krita `.kra` is recognised and rejected with an error saying to save as `.ora` or `.psd` |
+| `readPsd(bytes)`, `readOra(bytes)` | The two readers. PSD/PSB: RGB or greyscale, 8 or 16 bits per channel, raw / RLE / ZIP / ZIP-with-prediction channels, groups from section dividers, Unicode layer names; layer masks, adjustment layers and effects are not applied; other colour modes and depths throw a message. ORA: `stack.xml` (nested stacks, `visibility`, `opacity`, `composite-op`, `x` / `y`) with PNG layers |
+| `layeredFormat(bytes)` | `"psd"`, `"ora"` or `undefined`, from the file signature |
+| `layersToToon(image, opts?)` | The conversion step on its own (a `LayeredImage` from any source) |
+| `decodePng(bytes)`, `encodePng(rgba)`, `pngSize(bytes)` | PNG helpers (decode: every colour type and bit depth, interlaced, `tRNS`; encode: RGBA 8-bit with per-row filters) |
+
+Types: `LayeredImage { width, height, layers }` (top first), `Layer { name, hidden, opacity, blend,
+children?, image? }`, `Rgba`, `LayeredImportOptions`, `LayeredImportResult`.
+
+## `@anime-studio/lottie`
+
+Characters and scenes → Lottie (bodymovin) JSON.
+
+| Export | Description |
+|---|---|
+| `lottieFromScene(scene, { from?, to?, fps?, name?, bones?, maxVariants? }): { lottie, warnings }` | A compiled scene (`compileScene`, or `prepareScene` from `@anime-studio/rigid` for rigid bodies) as a Lottie animation. Every frame is evaluated with `evaluateScene` and sampled: render-tree groups become null layers their children are parented to; with `bones` (default true) each actor's parts hang on one null per bone, so bones carry the motion and parts sit still on them; transforms (position, rotation, scale, skew) and opacity are keyframed per frame, keys a straight line already gives dropped, held values as hold keyframes. Art becomes Lottie shapes once per distinct drawing; a switch part's variants are separate layers shown in turn with stepped opacity (more than `maxVariants`, default 32, distinct drawings in one node: left out, warned); paths recomputed every frame (skinned, hose, morph, 2.5D solids) become animated paths, subdivided when their vertex counts differ; embedded PNGs become image assets; z-order changes duplicate a layer slot. Not exported (each warned once): lighting overlays, cel shading, line boil, filters, masks, clip paths, text, CSS classes, audio |
+| `lottieFromCharacter(doc, { clip?, width?, height?, scale?, background?, fps?, … }): { lottie, warnings }` | One clip of a character (default the first) on a `width` × `height` canvas (default 512 × 512, fitted like `previewScene`; transparent unless `background`), one cycle at `fps` (default 30) so a looping clip loops seamlessly; with physics the cycle after two cycles of settling. Throws on an unknown clip |
+| `validateLottie(json): LottieIssue[]` | A structural check (top-level fields, layer types and timing, unique indices, existing parents without cycles, transforms, shape items, keyframe order and value sizes, image assets). Catches what makes players fail or draw nothing; it does not render |
+| `svgToPieces(markup, { defs, warn })` | SVG markup → Lottie shape groups and image pieces, bottom first: `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `use`, embedded `image`; solid and gradient fills (`objectBoundingBox` / `userSpaceOnUse`), strokes with caps, joins and dashes, inherited presentation attributes and `style` |
+| `collectDefs(markup, into?)` | Every element with an `id` in some markup (for `url(#id)` and `<use>`) |
+| `pathToBeziers(d)` | An SVG path → Lottie beziers (arcs converted to cubics) |
+| `parseColor(value)` | A CSS colour → `[r, g, b, a]` in 0–1 |
+| `decompose(m, prevRotation?)`, `compose(t)` | A 2D matrix ↔ Lottie transform (position, rotation, scale, skew with axis 0); rotation unwrapped against the previous frame |
+
+Types: `LottieAnimation`, `LottieLayer`, `LottieShape`, `LottieProperty`, `LottieBezier`, …
+(`types.ts`), `LottieOptions`, `CharacterLottieOptions`, `LottieResult`, `LottieIssue`, `Piece`,
+`ConvertContext`, `Decomposed`.
+
 ## `@anime-studio/kit`
 
 Building blocks for storybook cartoon characters that share one bone layout (hips, body, head,
@@ -570,7 +608,7 @@ See [DIRECTOR.md](DIRECTOR.md).
 
 ## `@anime-studio/cli` (`toon`)
 
-Commands: `validate`, `describe`, `schema`, `lipsync`, `import-svg`, `render` (one frame: SVG, or a
+Commands: `validate`, `describe`, `schema`, `lipsync`, `import` (a layered drawing → character: `.svg` through `import-svg`, `.psd` / `.psb` / `.ora` through `import-psd`; `--name`, `-o`), `import-svg`, `lottie` (`toon lottie <scene|character> -o out.json`: a scene, rigid bodies simulated, or one clip of a character as Lottie JSON; `--clip`, `--from` / `--to`, `--fps`, `--width` / `--height` for characters; warnings on stderr), `render` (one frame: SVG, or a
 PNG when `-o` ends in `.png`, rasterised with resvg at `--width`), `video` (below), `skills`
 (`skills list` / `skills install [name…] [--project] [--dir d]`: the agent skills shipped with the
 package, copied to `~/.claude/skills`, `./.claude/skills` or `d`), `debug`

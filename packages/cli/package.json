@@ -56,8 +56,10 @@
   },
   "dependencies": {
     "@anime-studio/core": "workspace:*",
+    "@anime-studio/import-psd": "workspace:*",
     "@anime-studio/import-svg": "workspace:*",
     "@anime-studio/lipsync": "workspace:*",
+    "@anime-studio/lottie": "workspace:*",
     "@anime-studio/rigid": "workspace:*",
     "@resvg/resvg-js": "^2.6.2"
   },

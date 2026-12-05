@@ -1,0 +1,56 @@
+{
+  "name": "@anime-studio/lottie",
+  "version": "0.3.0",
+  "description": "Exports animeStudio characters and scenes as Lottie (bodymovin) JSON animations.",
+  "keywords": [
+    "animation",
+    "cartoon",
+    "2d-animation",
+    "lottie",
+    "bodymovin",
+    "svg",
+    "character-animation",
+    "animestudio"
+  ],
+  "license": "MIT",
+  "author": "Dener Fernandes (https://github.com/denerFernandes)",
+  "homepage": "https://github.com/denerFernandes/animeStudio/tree/master/packages/lottie#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/denerFernandes/animeStudio.git",
+    "directory": "packages/lottie"
+  },
+  "bugs": {
+    "url": "https://github.com/denerFernandes/animeStudio/issues"
+  },
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@anime-studio/core": "workspace:*",
+    "fast-xml-parser": "^5.12.1",
+    "svg-pathdata": "^9.0.0"
+  }
+}

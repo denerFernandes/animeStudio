@@ -28,7 +28,9 @@
     "vitest": "^5.1.2",
     "@anime-studio/director": "workspace:*",
     "@anime-studio/import-svg": "workspace:*",
-    "@anime-studio/cli": "workspace:*"
+    "@anime-studio/cli": "workspace:*",
+    "@anime-studio/import-psd": "workspace:*",
+    "@anime-studio/lottie": "workspace:*"
   },
   "engines": {
     "node": ">=22"
