@@ -20,7 +20,7 @@ import { BESIDE_VIEWS, deg, r, VIEWS, WAVE_IN, WAVE_SWING } from "./draw";
  * would still cross the head (a hand out of reach above a big head, a forearm across the face) the
  * nearest place where the hand, the elbow and the middle of the forearm are all clear of it is used.
  */
-export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number; sx: number; T: number; W: number; hip: number; D: number; arm: number }) {
+export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number; sx: number; T: number; W: number; hip: number; D: number; arm: number; lookDown?: number }) {
   const { u, sh, sx, T, W, hip, D, arm } = o;
   const P = (n: string): V3 => rig3dPoint(doc as never, {}, n) ?? [0, 0, 0];
   const add = (p: V3, d: V3): V3 => [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
@@ -268,7 +268,7 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
     if (g.hips) clip.tracks["bones.hips.y"] = g.hips.map(([f, v]) => [r(f * clip.duration), v, "sineInOut"]);
     if (g.nod) clip.tracks["bones.head.rotation"] = [[0, g.nod], [r(clip.duration), g.nod]];
     if (g.down) {
-      clip.tracks["bones.pupils.y"] = [[0, r(u * 0.07)], [r(clip.duration), r(u * 0.07)]];
+      clip.tracks["bones.pupils.y"] = [[0, r(o.lookDown ?? u * 0.07)], [r(clip.duration), r(o.lookDown ?? u * 0.07)]];
       // (The chin tucked: the head lower on the neck reads as looking down from the front too.)
       clip.tracks["bones.head.y"] = [[0, r(u * 0.14)], [r(clip.duration), r(u * 0.14)]];
       clip.tracks["parts.eyes.variant"] = [[0, "half"]];

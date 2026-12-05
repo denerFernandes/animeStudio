@@ -14,7 +14,7 @@ version with `toon describe <file>.toon.json` — that output is the authority.
 | `jaw` | pose | `shut`, `gape`; weighted `{ "gape": 1 }` (big) to `{ "gape": 2 }` (unhinged, `GAPE_FULL`) |
 | `mouth` | viseme | `A` `B` `C` `D` `E` `F` `G` `H` `X`, plus `gape` / `{ "gape": w }` (morphs only) — driven by `say` |
 | `faceFx` | pose | `none` `blush` `sweat` `vein` `teary` (tears welling) `tears` (streaming) `crying` (both): a face detail over any emotion |
-| `proportions` | pose | `normal`, `chibi` (about 2.6 heads tall: half the body, a bigger head, feet on the ground); swap with a pose `duration` of 0.2–0.3 s |
+| `proportions` | pose | `normal`, `chibi` (about 2.6 heads tall: half the body, a bigger head, feet on the ground; anime faces also get chibi eyes, about a quarter of the head); swap with a pose `duration` of 0.2–0.3 s |
 | `look` | aim | `[x, y]`, an actor or prop id, or `null` — driven by `lookAt` |
 | `side` | pose | `right` / `left`, set by the scene from the actor's facing (only on rigs with asymmetric details) |
 

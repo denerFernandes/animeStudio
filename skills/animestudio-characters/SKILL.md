@@ -15,7 +15,7 @@ Pick the path:
 | You need | Path | Effort |
 |---|---|---|
 | A human for a TV-cartoon series (sitcom, family, school, office) | `cartoonCharacter(look)` | minutes |
-| An anime character (big eyes, locks of hair, 6–7 heads tall, chibi swaps, Japanese mouths), all twelve angles | `cartoonCharacter(look, { style: "anime" })`, or `humanCharacter(look)` from a short look | minutes |
+| An anime character (modern TV-anime eyes, locks of hair, 6–7 heads tall, chibi swaps, Japanese mouths), all twelve angles | `cartoonCharacter(look, { style: "anime" })`, or `humanCharacter(look)` from a short look | minutes |
 | The old flat anime hero (profile + front only, glowing eyes, headband, scarf) | `humanClassic(look)` | minutes |
 | A four-legged animal (dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse, dragon) | `animalCharacter(look)` | minutes |
 | A bird, a jelly monster, or a talking object (teapot, mug, lamp, box, can) | `birdCharacter` / `blobCharacter` / `livingPropCharacter` | minutes |
@@ -131,7 +131,9 @@ const hiro = humanCharacter({ name: "Hiro", skin: "#f1c7a3", hair: "spiky", hair
 
 `style: "anime"` is the same 2.5D figure as the modern style (twelve angles, every clip, prop and
 control), drawn as anime: 6 heads tall for a teen (6.4 woman, 6.7 man, fewer for the young), slim
-tapering limbs, a pointed jaw, big eyes with a lash line and an iris gradient (`eyeColor`), a tiny
+tapering limbs, a pointed jaw, modern TV-anime eyes (about an eighth of the head's height, wider
+than tall, an eye apart: a tapered lash line with a wing, no outline round the eye, an iris under the
+lid in tones of `eyeColor`, two shines; bigger in `chibi`), thin brows, a one-tick
 nose, a small mouth that speaks Japanese vowels (`visemes: "japanese"`). Use the anime hairs:
 `animeSpiky` `animeShort` `animeLong` `animePonytail` `animeTwintails` (the older hairs work but read
 as western cartoon hair). Every cartoon style (modern included) also gets the anime emotions

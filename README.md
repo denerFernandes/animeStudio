@@ -38,7 +38,7 @@ reference of every package, the agent skills and a gallery of runnable examples.
   <sub>▶ <a href="https://github.com/denerFernandes/animeStudio/releases/tag/v0.4.0">Watch what's new in 0.4</a> — rendered with <code>toon video</code> (<a href="examples/whats-new-0.4">source</a>, <a href="examples/whats-new-0.4/whats-new.mp4">mp4</a>).</sub>
 </p>
 
-- **An anime toolkit**: an anime style for characters (big eyes, locks of hair, 6–7 head
+- **An anime toolkit**: an anime style for characters (modern TV-anime eyes, locks of hair, 6–7 head
   proportions, a chibi switch, anime emotions and face fx, Japanese vowel lip sync), afterimages,
   silhouette / invert / posterize impact frames, keyed `timing` (twos, ones, threes), held keys,
   stretch and smears on demand, tiling and scrolling backgrounds.
@@ -153,8 +153,8 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
   planted under `walkTo`; `birdCharacter` (walk, hop, flap, fly, peck), `blobCharacter` (a jelly
   monster that hops) and `livingPropCharacter` (a talking teapot, mug, lamp, box or can). All take
   the same emotions, lip sync, `walkTo` and director as the human cast.
-- **Anime characters**: `style: "anime"` — six to seven heads tall, big eyes with an iris
-  gradient and shines, locks of hair, anime emotions (spiral, `><`, sparkle and dot eyes, tears,
+- **Anime characters**: `style: "anime"` — six to seven heads tall, modern TV-anime eyes (a
+  tapered lash line, an iris under the lid, two shines, no outline round the eye), locks of hair, anime emotions (spiral, `><`, sparkle and dot eyes, tears,
   blush, a sweat drop, an anger vein) and a chibi switch at runtime, on every angle.
 - **Lip sync**: Preston Blair visemes from Rhubarb (any language via its phonetic recognizer),
   TTS timestamps, text + audio alignment, text only, or audio amplitude; Japanese vowel mouths

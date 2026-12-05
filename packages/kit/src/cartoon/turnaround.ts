@@ -8,6 +8,7 @@ import { type P2 } from "../volume";
 import { type ViewKey, lw, Q, r, SUFFIX, SW, VIEWS } from "./draw";
 import { faceView } from "./face";
 import { fxGate, fxId, fxParts, IRIS } from "./expressions";
+import { animeEyeParts } from "./animeEyes";
 
 /** The jaw's parts of a view (`gapeView`): the skin of the dropped lower head, then its outline. */
 export function jawParts(F: ReturnType<typeof faceView>, s: string): Record<string, unknown>[] {
@@ -42,7 +43,9 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
       before("arms", { id: `nose${s}`, type: "rigid", bone: "head", art: `nose${s}` }),
     ];
     const F = views[v].face;
-    if (F.visible) {
+    // (Anime eyes: eye by eye, each on its own bone.)
+    if (F.visible && F.eyeSides) list.push(...animeEyeParts(F, s, doc.art).map((p) => before("arms", p)));
+    else if (F.visible) {
       for (const [k, art] of Object.entries(F.eyeVariants)) {
         doc.art[`eye${s}_${k}`] = art;
         // (Each angle's eyes follow the main eyes' variant: blinks, emotions.)
@@ -57,6 +60,10 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
           return before("arms", { id: `lash${s}_${k}`, type: "rigid", bone: "head", art: `lash${s}_${k}`, visibleWhen: { part: "eyes", variant: k } });
         }),
         before("arms", { id: `lids${s}`, type: "rigid", bone: "head", art: `lids${s}`, visibleWhen: { part: "eyes", variant: "half" } }),
+      );
+    }
+    if (F.visible) {
+      list.push(
         before("arms", { id: `mouth${s}`, type: "morph", bone: "head", fill: "palette(mouth)", stroke: LIPS, strokeWidth: LIPS_W, attrs: { "stroke-linejoin": "round" }, base: F.mouth.base, shapes: F.mouth.shapes }),
         before("arms", { id: `tongue${s}`, type: "morph", bone: "head", fill: "palette(tongue)", base: F.tongue.base, shapes: F.tongue.shapes, clip: `mouth${s}` }),
         before("arms", { id: `teeth${s}`, type: "morph", bone: "head", fill: "#ffffff", base: F.teeth.base, shapes: F.teeth.shapes, clip: `mouth${s}` }),
@@ -135,7 +142,7 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
 }
 
 /** Head parts (per view): the head's own drawings, chosen by `headView`. */
-const HEAD_PART = /^(lash|fxBlush|fxTears|fxSweat|fxVein|hairBack|tailBack|earsBack|head|jawLine|jawShade|jaw|nose|eyes|eye|pupils|lids|mouth|teeth|tongue|over|hairFront|tailFront|earsFront|brows)([A-Z]?)(?:_(.+))?$/;
+const HEAD_PART = /^(lash|fxBlush|fxTears|fxSweat|fxVein|hairBack|tailBack|earsBack|head|jawLine|jawShade|jaw|nose|eyes|eye|pupils|lids|mouth|teeth|tongue|over|hairFront|tailFront|earsFront|brows)([A-Z]?)(?:_(.+?))?(?:-[01])?$/;
 
 /**
  * The head turns on its own (a listener looking at whoever speaks while sitting facing the TV): a
@@ -170,13 +177,23 @@ function withHeadTurn(out: Record<string, any>, others: ViewKey[]) {
     if (!mirrorable(v)) continue;
     const id = `${p.id}~`;
     let dup: Record<string, any> | undefined;
-    if (p.type === "rigid") dup = { ...p, id, art: flipArt(p.art) };
+    if (p.type === "rigid") {
+      dup = { ...p, id, art: flipArt(p.art) };
+      // (An anime eye on its own bone: the mirrored eye on a mirrored bone — the chibi switch grows
+      // it about its own middle.)
+      const bone = out.skeleton.find((b: { id: string }) => b.id === p.bone);
+      if (/^(eyeB|irisB)/.test(p.bone) && bone) {
+        if (!out.skeleton.some((b: { id: string }) => b.id === `${p.bone}~`)) out.skeleton.splice(out.skeleton.indexOf(bone) + 1, 0, { ...bone, id: `${p.bone}~`, from: [r(-bone.from[0]), bone.from[1]] });
+        dup!.bone = `${p.bone}~`;
+      }
+    }
     else if (p.type === "morph") {
       dup = { ...p, id, base: flipPath(p.base), shapes: Object.fromEntries(Object.entries(p.shapes as Record<string, string>).map(([k, d]) => [k, flipPath(d)])), ...(p.clip ? { clip: `${p.clip}~` } : {}) };
       morphMirrors[p.id] = id;
     } else if (p.type === "switch" && kind === "eyes") {
       // The main eyes switch holds the variant: its mirror is one drawing per variant.
-      for (const [k, key] of Object.entries(p.variants as Record<string, string>)) added.push({ after: p.id, part: { id: `eyes~_${k}`, type: "rigid", bone: p.bone, art: flipArt(key), visibleWhen: { part: "eyes", variant: k, and: gate(`~${v}`) } } });
+      // (Anime eyes leave the switch's drawings empty: each eye is its own part.)
+      for (const [k, key] of Object.entries(p.variants as Record<string, string>)) if (key) added.push({ after: p.id, part: { id: `eyes~_${k}`, type: "rigid", bone: p.bone, art: flipArt(key), visibleWhen: { part: "eyes", variant: k, and: gate(`~${v}`) } } });
     } else if (p.type === "switch") dup = { ...p, id, variants: Object.fromEntries(Object.entries(p.variants as Record<string, string>).map(([k, key]) => [k, flipArt(key)])) };
     if (!dup) continue;
     dup.visibleWhen = face ? { ...face, and: gate(`~${v}`) } : gate(`~${v}`);

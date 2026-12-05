@@ -71,7 +71,7 @@ describe("kit", () => {
     expect(Object.keys(d.controls.emotion.poses ?? {})).toEqual(expect.arrayContaining(["excited", "dead"]));
     expect(Object.keys(d.clips)).toEqual(expect.arrayContaining(["walk", "wave", "punch", "turn"]));
     expect(d.anchors.face).toBeDefined();
-    expect(d.parts.some((p) => p.id === "eyeF_open")).toBe(true);
+    expect(d.parts.some((p) => p.id === "eyeF_open-0")).toBe(true);
     const rig = compileRig(doc);
     expect(() => evaluatePose(rig, { time: 0.5 })).not.toThrow();
   });

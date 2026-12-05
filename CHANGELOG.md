@@ -121,8 +121,12 @@ from the same `HumanLook`. Its drawing and its parts change; the previous flat d
     `critterInfo`, `critterEmotions`, `clipSpeed`, `jawMouth`, `frontMouth`, `eyePair`, `browPair`.
 - An anime style for `cartoonCharacter`: `style: "anime"` (and the `CartoonStyle` fields
   `eyes: "anime"`, `proportions: "anime"`, `visemes`). Figures six to seven heads tall (fewer for the
-  young) with slim tapering limbs and a pointed jaw; big anime eyes with a thick lash line, an iris
-  gradient (`eyeColor` on the look) and a large and a small shine; the hairs `animeSpiky`,
+  young) with slim tapering limbs and a pointed jaw; modern TV-anime eyes — wider than tall, about
+  an eighth of the head's height (a man's narrower, a child's a little bigger), about one eye width
+  apart on the middle of the head — drawn with no outline round them: a tapered upper lash line with
+  a small wing (and lash flicks and a lid crease on a woman), a short thin lower line, an iris as tall
+  as the eye with its top under the lid, tones from `eyeColor` on the look, and a large and a small
+  shine on the same side in both eyes; thin brows, a one-tick nose, a short mouth; the hairs `animeSpiky`,
   `animeShort`, `animeLong`, `animePonytail` and `animeTwintails` (tapering locks and bangs as
   volumes, any style).
 - New eye variants for every cartoon style: `dot`, `squeeze` (`><`), `spiral`, `sparkle` and
@@ -132,7 +136,9 @@ from the same `HumanLook`. Its drawing and its parts change; the previous flat d
   emotions `dizzy`, `teary`, `crying`, `flustered`, `embarrassed`, `starry`, `blank`, `wince`,
   `fuming` and `nervous` on every cartoon character. `validateScene` lists them.
 - A `proportions` control on every cartoon character. `chibi` halves the body and grows the head
-  so the figure is `CHIBI_HEADS` (2.6) heads tall; `normal` goes back. A pose action with a
+  so the figure is `CHIBI_HEADS` (2.6) heads tall; `normal` goes back. On anime faces it also grows
+  each eye about its own middle to about a quarter of the head (each eye of each angle is drawn on its
+  own bone, `eyeB…` / `irisB…`) and lifts the brows. A pose action with a
   `duration` swaps between them over a few frames. In core, a scaled root now scales a 2.5D body:
   the 3D pose and the solids scale with it (`Rig3dFrame.k`), and the feet stay planted.
 - Japanese vowel mouths: `visemes: "japanese"` (the anime default; an option of any style) draws

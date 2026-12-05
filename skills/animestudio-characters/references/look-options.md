@@ -111,8 +111,10 @@ Preset styles:
 - `flat` — one near-black ink `#1b1b1b`, one line weight 2.4, no cel shadow, tube arms, open hands,
   wide eyes, a slouch, a bigger head on a thinner neck.
 - `anime` — six to seven heads tall (`proportions: "anime"`), slim tapering limbs, a pointed jaw,
-  big anime eyes (`eyes: "anime"`: a lash line, an iris gradient from `eyeColor`, two shines), a
-  tiny nose, a small mouth with Japanese vowels (`visemes: "japanese"`), a plum ink `#2a2233` at
+  modern TV-anime eyes (`eyes: "anime"`: about an eighth of the head's height, wider than tall, an
+  eye apart; a tapered lash line with a wing, no outline round the eye, an iris under the lid in
+  tones of `eyeColor`, two shines; a man's narrower, a child's bigger, chibi's a quarter of the head),
+  thin brows, a one-tick nose, a small mouth with Japanese vowels (`visemes: "japanese"`), a plum ink `#2a2233` at
   2.2, cel shadows, open hands. Pair it with the anime hairs.
 
 `CartoonStyle` fields (each optional, unspecified fields come from `painted`):

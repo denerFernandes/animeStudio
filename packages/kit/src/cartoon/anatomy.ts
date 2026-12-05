@@ -143,7 +143,7 @@ export function styleOf(style: CartoonOptions["style"]): Required<CartoonStyle> 
   if (style === "painted") return painted;
   const modern: Required<CartoonStyle> = { ink: "#2b2238", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "round", posture: "upright", proportions: "tv", blush: false, visemes: "preston" };
   if (!style || style === "modern") return modern;
-  // Anime: a natural figure six to seven heads tall, big anime eyes, one even dark line, cel shadows.
+  // Anime: a natural figure six to seven heads tall, modern TV-anime eyes, one even dark line, cel shadows.
   if (style === "anime") return { ink: "#2a2233", shade: true, line: 2.2, limbs: "tapered", hands: "open", eyes: "anime", posture: "upright", proportions: "anime", blush: false, visemes: "japanese" };
   // A partial style refines the painted look (as before the modern default).
   return { ...painted, ...style };
@@ -265,18 +265,25 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     out.limbs.shoe = r(a.limbs.shoe * 0.92);
   }
   if (st.eyes === "anime") {
-    // Anime eyes: big and tall, set low on the face (their middle a little below the head's), an
-    // eye's width apart; a tiny nose just under them, a small mouth, a pointed chin.
-    out.face.eye = [0.25, 0.31];
-    out.face.eyeX = 0.42;
-    out.face.eyeY = 0.24;
-    out.face.pupil = 0.1;
-    out.face.brow = 0.1;
-    out.face.nose = [0.08, 0.05, 0.1];
-    out.face.noseOut = 0.03;
-    out.face.noseY = 0.52;
-    out.face.mouthY = r(Math.min(0.76, a.face.chinY - 0.36));
-    out.face.mouthW = 0.21;
+    // Anime eyes, in the modern TV-anime register: the head is about 2.28 head radii tall (crown
+    // −1.14, chin +1.14), so the fractions below are of that height. Each eye is wider than tall and
+    // 12–15 % of the head's height (a teen or a woman: 0.155 × 2 / 2.28 = 13.6 %); a man's is
+    // narrower and more horizontal (11.4 %, 1.6 : 1); a child's a little bigger and rounder, set
+    // lower (16.7 %, the shoujo / young band). The eye line about half the head (0.52–0.57 down),
+    // the eyes about one eye width apart, the brows just above the lash line (closer on a man), a
+    // single small nose at about 0.73 of the head, a short mouth a third of the way to the chin.
+    const young = ["baby", "child", "kid"].includes(look?.build ?? ""), male = !look?.female && !young;
+    const [erx, ery] = young ? [0.235, 0.19] : male ? [0.205, 0.13] : [0.215, 0.155];
+    out.face.eye = [erx, ery];
+    out.face.eyeX = r(erx * 1.95);
+    out.face.eyeY = young ? 0.16 : male ? 0.09 : 0.06;
+    out.face.pupil = r(erx * 0.22);
+    out.face.brow = male ? 0.12 : 0.16;
+    out.face.nose = [0.045, 0.03, 0.06];
+    out.face.noseOut = 0.025;
+    out.face.noseY = young ? 0.55 : 0.52;
+    out.face.mouthY = r(Math.min(young ? 0.75 : 0.72, a.face.chinY - 0.36));
+    out.face.mouthW = 0.15;
     out.face.mouthMargin = 0.4;
   }
   if (st.eyes === "wide") {

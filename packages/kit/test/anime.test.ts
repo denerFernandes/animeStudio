@@ -38,11 +38,40 @@ describe("the anime style", () => {
       expect(validateToon(d as ToonDoc).ok).toBe(true);
     }
   }, 180_000);
-  it("draws the iris under a lash line, per angle, shown with the iris variants", () => {
-    const lash = doc.parts.find((p: Doc) => p.id === "lashF_open");
-    expect(lash.visibleWhen).toEqual({ part: "eyes", variant: "open", and: { part: "headView", variant: "front" } });
-    expect(doc.art.pupilsF).toContain("palette(irisDeep)");
-    expect(doc.parts.find((p: Doc) => p.id === "pupilsF").visibleWhen.variant).toEqual(["open", "wide", "half", "teary"]);
+  it("draws the iris under a lash line, per angle and eye, shown with the iris variants", () => {
+    for (const i of [0, 1]) {
+      const lash = doc.parts.find((p: Doc) => p.id === `lashF_open-${i}`);
+      expect(lash.visibleWhen).toEqual({ part: "eyes", variant: "open", and: { part: "headView", variant: "front" } });
+      expect(lash.bone).toBe(`eyeBF${i}`);
+      expect(doc.art[`pupilsF-${i}`]).toContain("palette(irisDeep)");
+      const iris = doc.parts.find((p: Doc) => p.id === `pupilsF-${i}`);
+      expect(iris.visibleWhen.variant).toEqual(["open", "wide", "half", "teary"]);
+      // (The iris under the pupils: the gaze moves it.)
+      expect(doc.skeleton.find((b: Doc) => b.id === iris.bone).parent).toBe("pupils");
+    }
+    // Side-on, one eye.
+    expect(doc.parts.some((p: Doc) => p.id === "eyeS_open-0") !== doc.parts.some((p: Doc) => p.id === "eyeS_open-1")).toBe(true);
+    // The eyes switch keeps the variants (emotions, blinks) and draws nothing itself.
+    expect(Object.values(doc.parts.find((p: Doc) => p.id === "eyes").variants).every((a) => a === "")).toBe(true);
+  });
+  it("draws modern TV-anime eyes: wider than tall, 12–15 % of the head (a man's smaller, a child's bigger), about an eye apart", () => {
+    for (const [look, lo, hi] of [[aoi, 0.12, 0.15], [ren, 0.1, 0.13], [{ ...aoi, build: "kid" as const }, 0.15, 0.19]] as const) {
+      const f = styledAnatomy(cartoonAnatomy(look), "anime", look).face;
+      const share = (f.eye[1] * 2) / (1.14 + f.chinY);
+      expect(share, look.name).toBeGreaterThanOrEqual(lo);
+      expect(share, look.name).toBeLessThanOrEqual(hi);
+      expect(f.eye[0] / f.eye[1], look.name).toBeGreaterThan(1.2);
+      // The gap between the eyes about one eye width; the eye line about half the head.
+      expect((f.eyeX - f.eye[0]) / f.eye[0]).toBeCloseTo(0.95, 1);
+      expect((1.14 + f.eyeY) / (1.14 + f.chinY)).toBeGreaterThan(0.5);
+      expect((1.14 + f.eyeY) / (1.14 + f.chinY)).toBeLessThan(0.58);
+    }
+  });
+  it("draws no outline round the eye: a filled white, the lash line a filled shape, the shines without a stroke", () => {
+    expect(doc.art["eyeF_open-0"]).toContain(`fill="#fff"`);
+    expect(doc.art["eyeF_open-0"]).not.toMatch(/fill="#fff" stroke/);
+    expect(doc.art["lashF_open-0"]).not.toContain("stroke=");
+    expect(doc.art["pupilsF-0"]).not.toMatch(/fill="#fff"[^/]*stroke/);
   });
 });
 
@@ -52,7 +81,7 @@ describe("anime emotions and face details (every cartoon style)", () => {
       expect(Object.keys(d.controls.emotion.poses)).toEqual(expect.arrayContaining(ANIME));
       expect(Object.keys(d.controls.faceFx.poses)).toEqual(["none", "blush", "sweat", "vein", "teary", "tears", "crying"]);
       expect(Object.keys(d.controls.proportions.poses)).toEqual(["normal", "chibi"]);
-      for (const v of ["dot", "squeeze", "spiral", "sparkle", "teary"]) expect(d.art[`eye_${v}`], v).toMatch(/<path/);
+      for (const v of ["dot", "squeeze", "spiral", "sparkle", "teary"]) expect(d.art[d === doc ? `eye_${v}-0` : `eye_${v}`], v).toMatch(/<path/);
       for (const id of Object.keys(FACE_FX)) expect(d.parts.find((p: Doc) => p.id === id).type).toBe("switch");
     }
   });
@@ -61,7 +90,8 @@ describe("anime emotions and face details (every cartoon style)", () => {
     const ids = keys(renderCharacter(rig, evaluatePose(rig, { time: 0, controls: { view: "front", emotion: "crying" } })));
     expect(ids).toContain("fxTearsF_stream");
     expect(ids).toContain("fxTearsF_well");
-    expect(ids).toContain("eyeF_teary");
+    expect(ids).toContain("eyeF_teary-0");
+    expect(ids).toContain("eyeF_teary-1");
     expect(ids).not.toContain("fxTears_stream");
     const fum = keys(renderCharacter(rig, evaluatePose(rig, { time: 0, controls: { view: "half", faceFx: "blush", emotion: "fuming" } })));
     expect(fum).toContain("fxVeinH_on");
@@ -114,6 +144,22 @@ describe("the chibi switch", () => {
     const B = doc.meta.anatomy.body, headH = (1.14 + doc.meta.anatomy.face.chinY) * B.head, H = B.hip + B.torso + B.neck + B.head * 2.06;
     expect(((H - headH) * 0.5) / (headH * 0.5 * p["bones.head.scaleX"]) + 1).toBeCloseTo(CHIBI_HEADS, 1);
   });
+  it("grows anime eyes to the chibi band (about a quarter of the head), each about its own middle, mirrors too", () => {
+    const p = doc.controls.proportions.poses.chibi;
+    const f = doc.meta.anatomy.face;
+    const eyeBones = doc.skeleton.filter((b: Doc) => /^(eyeB|irisB)/.test(b.id)).map((b: Doc) => b.id);
+    expect(eyeBones).toEqual(expect.arrayContaining(["eyeB0", "eyeBF0", "eyeBF1", "irisBF1", "eyeBU0~"]));
+    for (const id of eyeBones) expect(p[`bones.${id}.scaleX`], id).toBe(p["bones.eyeBF0.scaleX"]);
+    const share = (f.eye[1] * 2 * p["bones.eyeBF0.scaleX"]) / (1.14 + f.chinY);
+    expect(share).toBeGreaterThanOrEqual(0.22);
+    expect(share).toBeLessThanOrEqual(0.28);
+    // Each eye stays where it was, grown: its pivot is its middle (front view, x mirrored between the eyes).
+    const b0 = doc.skeleton.find((b: Doc) => b.id === "eyeBF0"), b1 = doc.skeleton.find((b: Doc) => b.id === "eyeBF1");
+    expect(b0.from[0]).toBeCloseTo(-b1.from[0], 0);
+    expect(p["bones.browsB.x"] ?? 0).not.toBe(0);
+    // Other styles have no eye bones.
+    expect((cartoonCharacter(ren) as unknown as Doc).skeleton.some((b: Doc) => /^(eyeB|irisB|browsB)/.test(b.id))).toBe(false);
+  });
 });
 
 describe("humanCharacter on the 2.5D pipeline", () => {
@@ -128,7 +174,7 @@ describe("humanCharacter on the 2.5D pipeline", () => {
     const d = humanCharacter(hiro) as unknown as Doc;
     expect(validateToon(d as ToonDoc).ok).toBe(true);
     expect(Object.keys(d.controls.view.poses)).toHaveLength(12);
-    expect(d.parts.some((p: Doc) => p.id === "eyeF_open")).toBe(true);
+    expect(d.parts.some((p: Doc) => p.id === "eyeF_open-0")).toBe(true);
     const c = humanClassic(hiro) as unknown as Doc;
     expect(Object.keys(c.controls.view.poses).sort()).toEqual(["front", "profile"]);
     expect(validateToon(humanClassic({ ...hiro, hair: "long" })).ok).toBe(true);

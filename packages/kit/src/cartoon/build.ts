@@ -16,6 +16,7 @@ import { ANIME_EMOTIONS, chibiControl, FACE_FX, FACE_FX_CONTROL, fxId, fxParts, 
 import { legsSolid, torsoOccluder } from "./solids";
 import { gestures3d } from "./gestures";
 import { jawParts, withTurnaround } from "./turnaround";
+import { animeEyeBones, animeEyeParts, chibiEyes, withAnimeChibi } from "./animeEyes";
 
 export function cartoonCharacter(look: CartoonLook, opts: CartoonOptions = {}): ToonDoc {
   // Lipstick colours the lips (a thicker outline); the inside of the mouth stays dark.
@@ -177,10 +178,14 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     art[`over${s}`] = V.head.noseOver + V.face.nose + V.face.over;
   }
   const F = views.profile.face;
-  for (const [k, v] of Object.entries(F.eyeVariants)) art[`eye_${k}`] = v;
-  art.pupils = F.pupils;
-  art.lids = F.lids;
-  for (const [k, v] of Object.entries(F.lashVariants)) art[`lash_${k}`] = v;
+  // (Anime eyes: eye by eye, each on its own bone — `animeEyeParts`; the eyes switch draws nothing.)
+  const eyeSides = !!F.eyeSides;
+  if (!eyeSides) {
+    for (const [k, v] of Object.entries(F.eyeVariants)) art[`eye_${k}`] = v;
+    art.pupils = F.pupils;
+    art.lids = F.lids;
+    for (const [k, v] of Object.entries(F.lashVariants)) art[`lash_${k}`] = v;
+  }
   for (const [k, v] of Object.entries(F.fxs)) art[fxId(k)] = v;
 
   // The arms as solids on the 3D skeleton: the upper arm, the forearm (a round elbow between them),
@@ -273,11 +278,14 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     // The jaw that drops with a gape (`gapeView`): skin over the rest chin, its new lower outline.
     ...jawParts(F, ""),
     { id: "nose", type: "rigid", bone: "head", art: "nose" },
-    { id: "eyes", type: "switch", bone: "head", variants: Object.fromEntries(Object.keys(F.eyeVariants).map((k) => [k, `eye_${k}`])), default: "open" },
-    { id: "pupils", type: "rigid", bone: "pupils", art: "pupils", visibleWhen: { part: "eyes", variant: [...IRIS] } },
-    // (Anime eyes: the lash line over the iris.)
-    ...Object.keys(F.lashVariants).map((k) => ({ id: `lash_${k}`, type: "rigid", bone: "head", art: `lash_${k}`, visibleWhen: { part: "eyes", variant: k } })),
-    { id: "lids", type: "rigid", bone: "head", art: "lids", visibleWhen: { part: "eyes", variant: "half" } },
+    { id: "eyes", type: "switch", bone: "head", variants: Object.fromEntries(Object.keys(F.eyeVariants).map((k) => [k, eyeSides ? "" : `eye_${k}`])), default: "open" },
+    ...(eyeSides
+      ? animeEyeParts(F, "", art)
+      : [
+          { id: "pupils", type: "rigid", bone: "pupils", art: "pupils", visibleWhen: { part: "eyes", variant: [...IRIS] } },
+          ...Object.keys(F.lashVariants).map((k) => ({ id: `lash_${k}`, type: "rigid", bone: "head", art: `lash_${k}`, visibleWhen: { part: "eyes", variant: k } })),
+          { id: "lids", type: "rigid", bone: "head", art: "lids", visibleWhen: { part: "eyes", variant: "half" } },
+        ]),
     { id: "mouth", type: "morph", bone: "head", fill: "palette(mouth)", stroke: LIPS, strokeWidth: LIPS_W, attrs: { "stroke-linejoin": "round" }, base: F.mouth.base, shapes: F.mouth.shapes },
     // Inside the mouth: clipped by its shape (never past the lips).
     { id: "tongue", type: "morph", bone: "head", fill: "palette(tongue)", base: F.tongue.base, shapes: F.tongue.shapes, clip: "mouth" },
@@ -324,6 +332,8 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     ...(tail ? [{ id: "tail", parent: "head", from: [r(tail[0][0]), r(tail[0][1])], to: [r(tail[1][0]), r(tail[1][1])], mass: 0.4 }] : []),
     // (The pupils' pivot on the drawn eye.)
     { id: "pupils", parent: "head", from: [r(eyeMid[0]), r(eyeMid[1])] },
+    // (Anime eyes: a bone per eye and angle, and one per iris under the pupils.)
+    ...(eyeSides ? animeEyeBones(views) : []),
     ...(["ear", "earB", "mouth", "eye", "top"] as const).map((k) => ({ id: `${k}Pt`, parent: "head", from: [r(headPoints.profile[k][0]), r(headPoints.profile[k][1])] })),
     ...limbBones({ ...j, toeF: 30 * b.shoe, toeB: 30 * b.shoe }),
   ] as { id: string; from?: P; to?: P; parent?: string }[];
@@ -508,6 +518,9 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     }),
   };
   (doc as { palette: Record<string, string> }).palette = withTones(doc.palette, style.ink ? { ink: style.ink } : {});
-  gestures3d(doc as never, { u, sh: j3.shoulderF[1], sx: -j3.shoulderF[0], T: b.T, W: b.W, hip: m.y.hip, D: b.D, arm: armLen });
-  return withTurnaround(doc, views, sx, hx, !!tail, headPoints);
+  gestures3d(doc as never, { u, sh: j3.shoulderF[1], sx: -j3.shoulderF[0], T: b.T, W: b.W, hip: m.y.hip, D: b.D, arm: armLen, ...(style.eyes === "anime" ? { lookDown: m.eye.ry * 0.2 } : {}) });
+  const turned = withTurnaround(doc, views, sx, hx, !!tail, headPoints);
+  // (Anime eyes: the chibi switch grows each eye about its middle.)
+  if (eyeSides) withAnimeChibi(turned as never, chibiEyes(anatomy.face.eye, u), m.y.brow);
+  return turned;
 }
