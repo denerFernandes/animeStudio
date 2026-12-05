@@ -183,4 +183,51 @@ describe("animalCharacter", () => {
     const sc = compileScene(scene as never, { characters: { rex: dog } });
     for (const t of [0.5, 1.5, 3, 4.5]) expect(frameToSVG(evaluateScene(sc, t)).length).toBeGreaterThan(1000);
   });
+
+  it("draws each side's legs as one silhouette: an ink pass under the fill pass, no seams between the pieces", () => {
+    for (const species of ANIMAL_SPECIES) {
+      const doc = animalCharacter({ name: "a", species, color: "#b08050" });
+      const ids = doc.parts.map((p) => p.id);
+      const pieces = ["thigh", "cannon", "paw", "upperArm", "forearm", "hand"];
+      for (const side of ["F", "B"]) {
+        const lastInk = Math.max(...pieces.map((id) => ids.indexOf(`${id}${side}Ink`)));
+        const firstFill = Math.min(...pieces.map((id) => ids.indexOf(`${id}${side}`)));
+        expect(Math.min(...pieces.map((id) => ids.indexOf(`${id}${side}Ink`))), `${species} ${side}`).toBeGreaterThanOrEqual(0);
+        expect(lastInk, `${species} ${side}: every ink under every fill`).toBeLessThan(firstFill);
+        // The fill pass carries no outline of its own.
+        expect(String(doc.art![`thigh${side}`]), `${species} thigh${side}`).not.toMatch(/stroke="palette\(ink\)"/);
+      }
+      // The near legs join the torso's silhouette: their inks lie under the torso's fill.
+      expect(ids.indexOf("thighFInk"), species).toBeLessThan(ids.indexOf("torso"));
+    }
+  });
+
+  it("gives every species a head of its own, with a jaw under the head in profile", () => {
+    const heads = new Set<string>(), fronts = new Set<string>();
+    for (const species of ANIMAL_SPECIES) {
+      const doc = animalCharacter({ name: "a", species, color: "#b08050" });
+      const ids = doc.parts.map((p) => p.id);
+      for (const id of ["jawInk", "jaw", "head", "nose", "smile", "eyes", "brows"]) expect(ids, `${species} ${id}`).toContain(id);
+      expect(ids.indexOf("jaw"), species).toBeLessThan(ids.indexOf("head"));
+      // Shapes only, not positions: the outlines' command letters and point counts differ per species.
+      const shape = (art: unknown) => String(art).replace(/-?\d+(\.\d+)?/g, "#");
+      heads.add(shape(doc.art!.head) + shape(doc.art!.nose) + shape(doc.art!.eye_open) + shape(doc.art!.pupils));
+      fronts.add(shape(doc.art!.headFront) + shape(doc.art!.noseFront));
+    }
+    expect(heads.size).toBeGreaterThanOrEqual(8);
+    expect(fronts.size).toBeGreaterThanOrEqual(6);
+  });
+
+  it("keeps a flat foot's sole forward of its heel (a bear, a rabbit, a mouse)", () => {
+    for (const species of ["bear", "rabbit", "mouse"] as const) {
+      const j = anatomy(species).joints;
+      expect(j.ankle[1], `${species}: the ankle under the hock`).toBeGreaterThan(j.hock[1]);
+      expect(j.toeH[0] - j.ankle[0], `${species}: the sole ahead of the heel`).toBeGreaterThan(4 * Math.abs(j.ankle[0] - j.hock[0]));
+    }
+  });
+
+  it("draws the smallest animals with a finer line", () => {
+    const width = (species: "mouse" | "bear") => Number(/stroke-width="([\d.]+)"/.exec(String(animalCharacter({ name: "a", species, color: "#b08050" }).art!.head))![1]);
+    expect(width("mouse")).toBeLessThan(width("bear"));
+  });
 });

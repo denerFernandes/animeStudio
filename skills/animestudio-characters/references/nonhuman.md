@@ -1,7 +1,7 @@
 # Non-human cast: animals, birds, creatures, living props
 
 Four builders in `@anime-studio/kit`, all in the flat TV style (one ink `#2a201e`, one line weight,
-flat fills, white oval eyes with dot pupils), all with the human cast's control names, so scripts,
+flat fills, simple eyes), all with the human cast's control names, so scripts,
 `say` (lip sync), emotions, `walkTo` and the director work the same way. Designs are generic and
 original: give each one its own colours and markings, never copy a character from a show.
 
@@ -30,6 +30,16 @@ legs; front elbows back, hind stifles forward and hocks back; paws, hooves, trot
 plantigrade feet (rabbit, bear); the far legs darker and set apart. Species keep relative sizes:
 a horse is the tallest, a bear and a hog about dog-to-pony size, a mouse tiny. `meta.kit.anatomy`
 records the masses and joints (handy for checking a sheet or placing props).
+
+Drawing: smooth outlines, slender tapered legs (stocky for hog and bear) that merge into the body
+as one silhouette with no seam lines inside (each limb piece is an ink part under a fill part:
+`thighF` + `thighFInk`, `cannonF`, `pawF`, `upperArmF`, `forearmF`, `handF`, and the `B` side), a
+line that gets finer on the smallest animals. Each species has its own head: muzzle, nose, ears
+and eye style — a white eye with a pupil (dog, sheep), a coloured iris with a slit (cat, fox, dragon) or
+a glossy bead (horse, hog, rabbit, bear, mouse); one eye in profile, two from the front
+and in three quarters. In profile the lower jaw is its own piece under the head (`jaw`, `jawInk`;
+`smile` is the crease at the mouth's corner), so visemes open a real jaw. Restyle a species with
+`color` / `color2` / `markings` / `ears` / `tail` rather than by editing parts.
 
 Views: `profile` (facing right, the main one), `half` (three quarters: the body foreshortened, the
 far legs between the near ones, a three-quarter face), `front`, `back` (the `view` control). Front

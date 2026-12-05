@@ -1,8 +1,8 @@
 /**
  * Four-legged cartoon animals from a short description (`AnimalLook`), the way `cartoonCharacter`
  * builds people: a dog, a cat, a fox, a horse, a hog (an original pig-like farm animal), a rabbit, a
- * bear, a sheep, a mouse or a dragon, drawn in the flat TV style (one dark ink line, flat colours,
- * big oval eyes with dot pupils) on a quadruped skeleton with real gaits.
+ * bear, a sheep, a mouse or a dragon, drawn in the flat TV style (one even dark ink line, flat colours,
+ * a face of its own per species) on a quadruped skeleton with real gaits.
  *
  * Construction (side view): three masses — the ribcage (the biggest, deep rather than long), the
  * pelvis (smaller, set higher) and the head — on a flexible spine (the `hips` and `body` bones meet
@@ -18,7 +18,17 @@
  * hind leg as a lightning bolt — the hip joint inside the pelvis, the stifle forward (drawn fixed in
  * the upper bone's frame), the hock pointing back, the cannon down to the ankle and the foot. Feet
  * follow the posture class: paws (digitigrade), hooves (unguligrade), flat soles (plantigrade: a
- * bear; a rabbit's folded hind feet). Far legs are a shade darker.
+ * bear; a rabbit's folded hind feet — the heel on the ground under a low ankle, the whole sole
+ * forward of it). Far legs are a shade darker.
+ *
+ * Drawing (`animalArt.ts`, `animalHeads.ts`): outlines are smooth curves authored as a few anchors
+ * with tangents; a limb is tapered capsules joined at its joints. Every limb piece is drawn twice —
+ * an ink pass (`thighFInk`, …: the shape stroked) under a fill pass (`thighF`, …) — so overlapping
+ * pieces read as one silhouette with no seam lines inside it. Each species has its own profile head
+ * (`PROFILE`: outline, muzzle patch, nose, ear placement, eye style — a white eye with a pupil, a
+ * coloured iris with a slit or a round pupil, or a glossy bead) and front face (`FRONT`). In profile
+ * the lower jaw is its own piece under the head (`jaw`, `jawInk`), the head's lower edge is the
+ * mouth line and `smile` is the crease at its corner. The line is finer on the smallest animals.
  *
  * Profile facing right is the main view (`profile`); `half` (a three-quarter view turned toward the
  * camera: the body foreshortened, the far legs between the near ones, a three-quarter face), `front`
@@ -36,10 +46,9 @@
  * balls, the head lags the shoulders and the tail follows the hips.
  */
 import type { ToonDoc } from "@anime-studio/core";
-import {
-  type JawMouth, CRITTER_INK, CRITTER_LINE, add, browPair, circle, clipSpeed, critterEmotions, critterInfo, ellipse, eyePair,
-  frontMouth, ink, jawMouth, len, lerp, mul, outlined, pathEl, rr, sub, turn,
-} from "./critter";
+import { type JawMouth, CRITTER_INK, CRITTER_LINE, add, clipSpeed, critterEmotions, critterInfo, ellipse, frontMouth, ink, len, lerp, mul, pathEl, rr, sub, turn } from "./critter";
+import { type Node, bez, browSet, capsule, crossY, dirOf, earShape, eyeSet, flatten, mapNodes, mirrored, nd, oval, sideMouth, skin, union, unit } from "./animalArt";
+import { type HeadSpace, type MuzzleKind, EAR_PLACE, FRONT, FRONT_EARS, PROFILE } from "./animalHeads";
 import type { RigInfo } from "./info";
 import type { P, Tracks } from "./rig";
 import { withViews } from "./views";
@@ -51,7 +60,7 @@ export { type QuadrupedGait, quadrupedGait } from "./quadrupedGait";
 export type AnimalSpecies = "dog" | "cat" | "fox" | "horse" | "hog" | "rabbit" | "bear" | "sheep" | "mouse" | "dragon";
 export type AnimalEars = "pointy" | "floppy" | "long" | "round" | "horse" | "flop" | "fin" | "tall";
 export type AnimalTail = "thin" | "bushy" | "stub" | "pompom" | "curl" | "hair" | "spade" | "long";
-export type AnimalMuzzle = "dog" | "fox" | "cat" | "horse" | "bear" | "snout" | "rabbit" | "dragon" | "sheep" | "mouse";
+export type AnimalMuzzle = MuzzleKind;
 export type AnimalMarking = "belly" | "muzzle" | "socks" | "spots" | "patch" | "blaze" | "tailTip" | "earTips" | "stripes" | "chest";
 
 export interface AnimalLook {
@@ -124,12 +133,16 @@ interface Species {
   arch?: number;
   /** How far forward of the buttock the hock stands (of the pelvis's half length; default 0.05), and how far the cannon slants forward (default 0.2: a hoof 0.06). */
   hockAt?: number; cannon?: number;
+  /** How steeply the neck's top line leaves the withers, as a fraction of the neck's angle (default 0.5: a dished line; over 1: an arched crest). */
+  crest?: number;
   /** Neck: length, angle above the horizontal (degrees), width at the base and at the head. */
   neck: [number, number, number, number];
-  /** Head: cranium radius, aspect (rx / ry), muzzle kind, length, height (R), eye size (of the cranium). */
-  head: { r: number; aspect: number; muzzle: AnimalMuzzle; mlen: number; mh: number; eye: number };
+  /** Head: the skull's radius (R) and the head design (`PROFILE` / `FRONT` in animalHeads.ts). */
+  head: { r: number; muzzle: AnimalMuzzle };
   /** Leg widths: front (upper arm at the elbow, forearm, wrist), hind (thigh, gaskin at the hock, cannon). */
   fw: [number, number, number]; hw: [number, number, number];
+  /** How far forward of the hip→hock line the stifle stands, as a fraction of that line (default 0.22; a rabbit's folded leg more). */
+  stifle?: number;
   /** The wrist's height over the front leg's, the hock's over the hind leg's. */
   wrist: number; hock: number;
   foot: Foot;
@@ -151,56 +164,56 @@ interface Species {
 
 const SPECIES: Record<AnimalSpecies, Species> = {
   dog: {
-    R: 78, leg: 1.0, len: 2.15, rib: 1.2, pelvis: 0.7, tuck: 0.34, withers: 0.06, croup: 0.04,
-    neck: [0.62, 42, 0.6, 0.42], head: { r: 0.37, aspect: 1.05, muzzle: "dog", mlen: 0.36, mh: 0.36, eye: 0.34 },
-    fw: [0.3, 0.19, 0.15], hw: [0.56, 0.2, 0.15], wrist: 0.2, hock: 0.32, foot: "paw", footLen: 0.4, footH: 0.15,
+    R: 78, leg: 1.0, len: 2.0, rib: 1.2, pelvis: 0.7, tuck: 0.34, withers: 0.06, croup: 0.04,
+    neck: [0.5, 44, 0.62, 0.44], head: { r: 0.44, muzzle: "dog" },
+    fw: [0.25, 0.17, 0.13], hw: [0.5, 0.17, 0.13], wrist: 0.2, hock: 0.34, foot: "paw", footLen: 0.36, footH: 0.14,
     ears: "floppy", earSize: 1, tail: "thin", tailLen: 0.95, tailW: 0.13, run: "rotary",
     gaits: { walk: { dur: 0.86, a: 0.27, duty: 0.66 }, trot: { dur: 0.52, a: 0.36, duty: 0.42 }, run: { dur: 0.44, a: 0.42, duty: 0.3 } },
     markings: ["muzzle", "chest"], nose: "#2a201e",
   },
   cat: {
-    R: 48, leg: 0.88, len: 2.0, rib: 1.15, pelvis: 0.68, tuck: 0.3, withers: 0.04, croup: -0.03, arch: 0.04,
-    neck: [0.42, 34, 0.62, 0.48], head: { r: 0.46, aspect: 1.12, muzzle: "cat", mlen: 0.12, mh: 0.22, eye: 0.38 },
-    fw: [0.28, 0.17, 0.13], hw: [0.6, 0.19, 0.13], wrist: 0.2, hock: 0.33, foot: "paw", footLen: 0.36, footH: 0.15,
+    R: 48, leg: 0.8, len: 2.0, rib: 1.15, pelvis: 0.68, tuck: 0.3, withers: 0.04, croup: -0.03, arch: 0.04,
+    neck: [0.34, 36, 0.62, 0.5], head: { r: 0.54, muzzle: "cat" },
+    fw: [0.24, 0.15, 0.12], hw: [0.52, 0.16, 0.12], wrist: 0.2, hock: 0.33, foot: "paw", footLen: 0.36, footH: 0.15,
     ears: "pointy", earSize: 1, tail: "long", tailLen: 2.0, tailW: 0.13, run: "rotary",
     gaits: { walk: { dur: 0.9, a: 0.3, duty: 0.66 }, trot: { dur: 0.5, a: 0.34, duty: 0.42 }, run: { dur: 0.36, a: 0.42, duty: 0.28 } },
     markings: ["muzzle", "chest"], nose: "#e58a9a", whiskers: true,
   },
   fox: {
     R: 56, leg: 0.9, len: 2.1, rib: 1.15, pelvis: 0.66, tuck: 0.32, withers: 0.05, croup: 0.03,
-    neck: [0.6, 38, 0.6, 0.42], head: { r: 0.38, aspect: 1.08, muzzle: "fox", mlen: 0.5, mh: 0.26, eye: 0.36 },
-    fw: [0.26, 0.15, 0.11], hw: [0.56, 0.17, 0.11], wrist: 0.22, hock: 0.32, foot: "paw", footLen: 0.34, footH: 0.13,
+    neck: [0.5, 40, 0.6, 0.44], head: { r: 0.46, muzzle: "fox" },
+    fw: [0.22, 0.14, 0.1], hw: [0.48, 0.14, 0.1], wrist: 0.22, hock: 0.32, foot: "paw", footLen: 0.34, footH: 0.13,
     ears: "tall", earSize: 1.1, tail: "bushy", tailLen: 1.65, tailW: 0.55, run: "rotary",
     gaits: { walk: { dur: 0.8, a: 0.3, duty: 0.66 }, trot: { dur: 0.46, a: 0.38, duty: 0.4 }, run: { dur: 0.38, a: 0.44, duty: 0.28 } },
     markings: ["belly", "chest", "muzzle", "tailTip", "socks", "earTips"], nose: "#2a201e", whiskers: true,
   },
   horse: {
-    R: 128, leg: 1.38, len: 2.2, rib: 1.25, pelvis: 0.74, tuck: 0.22, withers: 0.16, croup: 0.06, hockAt: 0.12,
-    neck: [0.9, 54, 0.8, 0.46], head: { r: 0.31, aspect: 1, muzzle: "horse", mlen: 0.52, mh: 0.46, eye: 0.34 },
-    fw: [0.3, 0.17, 0.11], hw: [0.62, 0.2, 0.12], wrist: 0.36, hock: 0.42, foot: "hoof", footLen: 0.2, footH: 0.12,
+    R: 128, leg: 1.3, len: 2.2, rib: 1.25, pelvis: 0.86, tuck: 0.17, withers: 0.16, croup: 0.06, hockAt: 0.12, crest: 1.25,
+    neck: [0.9, 54, 0.8, 0.46], head: { r: 0.34, muzzle: "horse" },
+    fw: [0.36, 0.22, 0.16], hw: [0.74, 0.26, 0.17], wrist: 0.36, hock: 0.42, foot: "hoof", footLen: 0.2, footH: 0.12,
     ears: "horse", earSize: 1, tail: "hair", tailLen: 1.2, tailW: 0.26, run: "transverse",
     gaits: { walk: { dur: 1.15, a: 0.28, duty: 0.64 }, trot: { dur: 0.72, a: 0.32, duty: 0.44 }, run: { dur: 0.56, a: 0.4, duty: 0.32 } },
     markings: ["blaze", "socks"], nose: "#2a201e",
   },
   hog: {
     R: 84, leg: 0.55, len: 2.0, rib: 1.15, pelvis: 0.86, tuck: -0.06, hang: 0.1, withers: 0.03, croup: 0.04, hockAt: 0.45,
-    neck: [0.1, 20, 0.7, 0.6], head: { r: 0.44, aspect: 1.06, muzzle: "snout", mlen: 0.3, mh: 0.36, eye: 0.24 },
+    neck: [0.1, 20, 0.7, 0.6], head: { r: 0.46, muzzle: "snout" },
     fw: [0.34, 0.21, 0.16], hw: [0.6, 0.24, 0.16], wrist: 0.32, hock: 0.38, foot: "trotter", footLen: 0.18, footH: 0.13,
-    ears: "flop", earSize: 1, tail: "curl", tailLen: 0.42, tailW: 0.07, run: "transverse",
+    ears: "flop", earSize: 1, tail: "curl", tailLen: 0.75, tailW: 0.075, run: "transverse",
     gaits: { walk: { dur: 0.72, a: 0.28, duty: 0.66 }, trot: { dur: 0.44, a: 0.3, duty: 0.44 }, run: { dur: 0.36, a: 0.36, duty: 0.32 } },
     markings: [], nose: "#c86a7e",
   },
   rabbit: {
-    R: 50, leg: 0.42, len: 1.4, rib: 1.0, pelvis: 1.0, tuck: 0.06, withers: 0, croup: -0.3, arch: 0.1,
-    neck: [0.08, 35, 0.6, 0.56], head: { r: 0.5, aspect: 1.08, muzzle: "rabbit", mlen: 0.14, mh: 0.24, eye: 0.36 },
+    R: 50, leg: 0.42, len: 1.4, rib: 1.0, pelvis: 1.0, tuck: 0.06, withers: 0.14, croup: -0.3, arch: 0.1, stifle: 0.42,
+    neck: [0.08, 35, 0.6, 0.56], head: { r: 0.5, muzzle: "rabbit" },
     fw: [0.24, 0.14, 0.11], hw: [0.78, 0.22, 0.18], wrist: 0.2, hock: 0.06, foot: "plantigrade", footLen: 0.46, footH: 0.12,
     ears: "long", earSize: 1.3, tail: "pompom", tailLen: 0.3, tailW: 0.24, run: "bound",
     gaits: { walk: { dur: 0.7, a: 0.3, duty: 0.5 }, trot: { dur: 0.5, a: 0.36, duty: 0.4 }, run: { dur: 0.4, a: 0.44, duty: 0.3 } },
     markings: ["muzzle", "chest", "tailTip"], nose: "#e58a9a", teeth: "buck",
   },
   bear: {
-    R: 108, leg: 0.8, len: 2.0, rib: 1.25, pelvis: 0.76, tuck: 0.06, hang: 0.03, withers: 0.06, hump: 0.14, croup: 0.1, hockAt: 0.2,
-    neck: [0.3, 28, 0.82, 0.66], head: { r: 0.3, aspect: 1.05, muzzle: "bear", mlen: 0.26, mh: 0.28, eye: 0.24 },
+    R: 108, leg: 0.8, len: 2.0, rib: 1.25, pelvis: 0.76, tuck: 0.06, hang: 0.03, withers: 0.06, hump: 0.14, croup: 0.1, hockAt: 0.2, stifle: 0.16,
+    neck: [0.24, 26, 0.86, 0.74], head: { r: 0.42, muzzle: "bear" },
     fw: [0.38, 0.26, 0.22], hw: [0.48, 0.26, 0.22], wrist: 0.1, hock: 0.08, foot: "plantigrade", footLen: 0.42, footH: 0.13,
     ears: "round", earSize: 1, tail: "stub", tailLen: 0.16, tailW: 0.12, run: "rotary",
     gaits: { walk: { dur: 1.1, a: 0.28, duty: 0.66 }, trot: { dur: 0.66, a: 0.32, duty: 0.44 }, run: { dur: 0.5, a: 0.38, duty: 0.32 } },
@@ -208,7 +221,7 @@ const SPECIES: Record<AnimalSpecies, Species> = {
   },
   sheep: {
     R: 88, leg: 0.66, len: 1.7, rib: 1.2, pelvis: 0.82, tuck: 0.04, withers: 0.02, croup: 0.04, hockAt: 0.35,
-    neck: [0.32, 40, 0.5, 0.4], head: { r: 0.3, aspect: 0.9, muzzle: "sheep", mlen: 0.36, mh: 0.3, eye: 0.32 },
+    neck: [0.32, 40, 0.5, 0.4], head: { r: 0.3, muzzle: "sheep" },
     fw: [0.14, 0.1, 0.08], hw: [0.16, 0.11, 0.08], wrist: 0.32, hock: 0.38, foot: "hoof", footLen: 0.12, footH: 0.09,
     ears: "flop", earSize: 0.8, tail: "stub", tailLen: 0.16, tailW: 0.2, run: "transverse",
     gaits: { walk: { dur: 0.85, a: 0.28, duty: 0.66 }, trot: { dur: 0.5, a: 0.32, duty: 0.44 }, run: { dur: 0.42, a: 0.38, duty: 0.32 } },
@@ -216,15 +229,15 @@ const SPECIES: Record<AnimalSpecies, Species> = {
   },
   mouse: {
     R: 24, leg: 0.38, len: 1.8, rib: 1.1, pelvis: 0.82, tuck: 0.1, withers: 0, croup: -0.12, arch: 0.08,
-    neck: [0.1, 40, 0.7, 0.66], head: { r: 0.46, aspect: 1.1, muzzle: "mouse", mlen: 0.42, mh: 0.26, eye: 0.38 },
-    fw: [0.26, 0.15, 0.11], hw: [0.56, 0.19, 0.12], wrist: 0.2, hock: 0.3, foot: "paw", footLen: 0.34, footH: 0.14, hindFoot: 1.6,
+    neck: [0.1, 40, 0.7, 0.66], head: { r: 0.46, muzzle: "mouse" },
+    fw: [0.22, 0.13, 0.1], hw: [0.5, 0.16, 0.1], wrist: 0.2, hock: 0.3, foot: "paw", footLen: 0.34, footH: 0.14, hindFoot: 1.6,
     ears: "round", earSize: 1.5, tail: "long", tailLen: 3.0, tailW: 0.08, run: "bound",
     gaits: { walk: { dur: 0.5, a: 0.3, duty: 0.62 }, trot: { dur: 0.34, a: 0.34, duty: 0.42 }, run: { dur: 0.26, a: 0.42, duty: 0.3 } },
     markings: ["belly"], nose: "#e58a9a", whiskers: true, teeth: "buck",
   },
   dragon: {
     R: 96, leg: 0.8, len: 2.2, rib: 1.2, pelvis: 0.76, tuck: 0.24, withers: 0.05, croup: 0.02,
-    neck: [0.9, 48, 0.5, 0.34], head: { r: 0.35, aspect: 1.1, muzzle: "dragon", mlen: 0.42, mh: 0.32, eye: 0.34 },
+    neck: [0.8, 50, 0.52, 0.4], head: { r: 0.42, muzzle: "dragon" },
     fw: [0.32, 0.18, 0.14], hw: [0.68, 0.24, 0.16], wrist: 0.22, hock: 0.34, foot: "claw", footLen: 0.38, footH: 0.14,
     ears: "fin", earSize: 1, tail: "spade", tailLen: 1.9, tailW: 0.28, run: "rotary",
     gaits: { walk: { dur: 1, a: 0.3, duty: 0.66 }, trot: { dur: 0.6, a: 0.34, duty: 0.42 }, run: { dur: 0.48, a: 0.4, duty: 0.3 } },
@@ -247,57 +260,9 @@ function middleJoint(a: P, c: P, l1: number, l2: number, side: 1 | -1): P {
   return add(add(a, mul(u, x)), mul(n, h));
 }
 
-const unit = (v: P): P => mul(v, 1 / (len(v) || 1));
 const fmt = (p: P) => `${rr(p[0])} ${rr(p[1])}`;
-/** A point skinned to bones: its rest position and its weights per bone. */
-type SP = { p: P; w: Record<string, number> };
 const W1 = (bone: string) => ({ [bone]: 1 });
 const W2 = (a: string, b: string, t: number) => ({ [a]: 1 - t, [b]: t });
-
-/**
- * A closed (or open) smooth outline through skinned points (Catmull-Rom as cubics), as a `skinned`
- * part: each point keeps its own weights, the control points take the weights of the point they
- * leave from or arrive at.
- */
-function skinPath(pts: SP[], closed = true, tension = 1): { path: string; bones: string[]; weights: number[][] } {
-  const n = pts.length;
-  const bones = [...new Set(pts.flatMap((q) => Object.keys(q.w)))];
-  const row = (w: Record<string, number>) => bones.map((b) => rr(w[b] ?? 0));
-  const P0 = (i: number) => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))].p;
-  let d = `M${fmt(pts[0].p)}`;
-  const weights: number[][] = [row(pts[0].w)];
-  const segs = closed ? n : n - 1;
-  for (let i = 0; i < segs; i++) {
-    const p0 = P0(i - 1), p1 = P0(i), p2 = P0(i + 1), p3 = P0(i + 2);
-    const c1 = add(p1, mul(sub(p2, p0), tension / 6)), c2 = sub(p2, mul(sub(p3, p1), tension / 6));
-    d += ` C${fmt(c1)} ${fmt(c2)} ${fmt(p2)}`;
-    const wa = pts[i].w, wb = pts[closed ? (i + 1) % n : i + 1].w;
-    weights.push(row(wa), row(wb), row(wb));
-  }
-  return { path: closed ? d + " Z" : d, bones, weights };
-}
-
-/** Where a closed Catmull-Rom outline through `pts` crosses the vertical at `x` (the top or bottom crossing). */
-function lineY(pts: P[], x: number, top: boolean): number {
-  let best: number | undefined;
-  const n = pts.length;
-  for (let i = 0; i < n; i++) {
-    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
-    for (let k = 0; k < 24; k++) {
-      const t = k / 24, t2 = (k + 1) / 24;
-      const cr = (u: number): P => {
-        const u2 = u * u, u3 = u2 * u;
-        return [0, 1].map((j) => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u3)) as P;
-      };
-      const a = cr(t), b = cr(t2);
-      if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) {
-        const y = a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
-        if (best === undefined || (top ? y < best : y > best)) best = y;
-      }
-    }
-  }
-  return best ?? 0;
-}
 
 // ------------------------------------------------------------------ builder
 
@@ -315,7 +280,8 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
   const lk = look.legs ?? 1;
   const R0 = sp.R * k, R = R0 * bk;
   const wk = Math.sqrt(bk) * R0;
-  const W = CRITTER_LINE;
+  // The style's line, a little finer on the smallest animals (a mouse's legs are a few px wide).
+  const W = rr(CRITTER_LINE * Math.min(1, 0.4 + (0.6 * R0) / 48));
   const plantHind = sp.foot === "plantigrade";
   const hoofed = sp.foot === "hoof" || sp.foot === "trotter";
 
@@ -342,72 +308,77 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
   const plantFore = sp.foot === "plantigrade";
   const wristH = Math.max(sp.wrist * Lfront, footH * 1.1);
   const Wr: P = [xFore + 0.02 * R, -wristH];
-  const E: P = [xFore - 0.13 * R, yc + 0.04 * R];
+  const E: P = [xFore - 0.06 * R, yc + 0.04 * R];
   // The IK root: the shoulder blade near the withers, forward of the elbow so the leg has room to reach.
   const Q: P = [xFore + 0.12 * R, yt + 0.26 * R];
-  const S: P = [xf - 0.18 * R, yt + 0.56 * R]; // the point of the shoulder (drawn, fixed in the upper bone)
+  const S: P = [xf - 0.18 * R, yt + 0.56 * R]; // the point of the shoulder (fixed in the upper bone)
   // Front toe: where the foot rolls.
   const toeF: P = plantFore ? [Wr[0] + footLen, 0] : hoofed ? [Wr[0] + footLen * 0.75, 0] : [Wr[0] + footLen * 0.7, 0];
   // Hind: hip joint in the pelvis, hock back, ankle under it (plumb from the buttock), stifle forward.
   const J: P = [Cp[0] + prx * 0.12, Cp[1] + Pm * 0.1];
   const hindH = -J[1];
   const ankleH = plantHind ? footH * 0.6 : hoofed ? Math.max(footH * 1.6, hindH * 0.1) : footH * 0.75;
-  const hockH = Math.max(sp.hock * hindH, ankleH + 1);
+  // (A flat foot: the heel on the ground under a low ankle joint, the whole sole forward of it — so
+  // the sole stays flat while the leg works above it.)
+  const hockH = Math.max((plantHind ? Math.max(sp.hock, 0.2) : sp.hock) * hindH, ankleH + 1);
   const H: P = plantHind ? [xb + prx * 0.25, -hockH] : [xb + prx * (sp.hockAt ?? 0.05), -hockH];
   const hindFoot = footLen * (sp.hindFoot ?? 1) * (plantHind ? 1.5 : 1);
-  const A: P = plantHind ? [H[0] + hindFoot * 0.62, -ankleH] : [H[0] + (hockH - ankleH) * (sp.cannon ?? (hoofed ? 0.06 : 0.2)), -ankleH];
-  const toeH: P = plantHind ? [A[0] + hindFoot * 0.45, 0] : hoofed ? [A[0] + footLen * 0.55, 0] : [A[0] + hindFoot * 0.92, 0];
+  const A: P = plantHind ? [H[0] + 0.04 * R, -ankleH] : [H[0] + (hockH - ankleH) * (sp.cannon ?? (hoofed ? 0.06 : 0.2)), -ankleH];
+  const toeH: P = plantHind ? [A[0] + hindFoot * 0.95, 0] : hoofed ? [A[0] + footLen * 0.55, 0] : [A[0] + hindFoot * 0.92, 0];
   const Lf1 = len(sub(E, Q)), Lf2 = len(sub(Wr, E));
   const Lh1 = len(sub(H, J)), Lh2 = len(sub(A, H));
   // The stifle: forward of the hip→hock line, at about the belly line.
   const uJH = unit(sub(H, J)), fwdJH: P = [-uJH[1], uJH[0]]; // perpendicular, pointing forward
-  const fwdSign = fwdJH[0] < 0 ? -1 : 1;
-  const nJH: P = mul(fwdJH, fwdSign);
-  const K: P = add(lerp(J, H, plantHind ? 0.5 : 0.48), mul(nJH, Lh1 * (plantHind ? 0.42 : 0.3)));
+  const nJH: P = mul(fwdJH, fwdJH[0] < 0 ? -1 : 1);
+  const K: P = add(lerp(J, H, 0.48), mul(nJH, Lh1 * (sp.stifle ?? 0.22)));
 
-  // ---------------------------------------------------------------- spine, back and belly lines
+  // ---------------------------------------------------------------- the torso: one outline over the two masses
   const pivot: P = [lerp(Cp, Cr, 0.5)[0], yt + R * 0.42];
-  const withersP: P = [Cr[0] + 0.14 * R, yt - sp.withers * R];
-  const humpP: P | undefined = sp.hump ? [Cr[0] + 0.05 * R, yt - (sp.withers + sp.hump) * R] : undefined;
+  const withersP: P = [Cr[0] + 0.14 * R, yt - (sp.withers + (sp.hump ?? 0)) * R];
   const flankY = yc - sp.tuck * R;
-  const loinY = Math.min(pelvisTop, yt) + 0.02 * R + (sp.hump ? 0.04 * R : 0) - (sp.arch ?? 0) * R;
   // Keep the back line running forwards even on a compact body whose pelvis overlaps the ribcage.
   const croupX = Cp[0] + prx * 0.25, loinX = Math.max(lerp(Cp, Cr, 0.5)[0], croupX + 0.2 * R);
-  const back: SP[] = [
-    { p: [xb + prx * 0.42, pelvisTop + Pm * 0.1], w: W1("hips") }, // tail root
-    { p: [croupX, pelvisTop - 0.01 * R], w: W1("hips") }, // croup
-    { p: [loinX, Math.min(pelvisTop, yt) + 0.02 * R + (sp.hump ? 0.04 * R : 0) - (sp.arch ?? 0) * R], w: W2("hips", "body", 0.5) }, // loin
-    // An arched back (rabbit, mouse, cat) runs on from the loin in one curve; the others dip behind the withers.
-    ...(sp.arch
-      ? [{ p: [Math.max(Cr[0] - 0.2 * R, loinX + 0.2 * R), Math.max(lerp([0, loinY], [0, yt + 0.12 * R], 0.45)[1], loinY + 0.08 * R)] as P, w: W1("body") }]
-      : [{ p: [Math.max(Cr[0] - 0.32 * R, loinX + 0.15 * R), yt + 0.04 * R] as P, w: W1("body") }, { p: humpP ?? withersP, w: W1("body") }]),
-    { p: [xf - 0.2 * R, yt + (humpP ? 0.04 : 0.16) * R], w: W1("body") }, // neck base
+  const loinY = lerp([0, pelvisTop], [0, withersP[1]], 0.5)[1] + 0.03 * R - (sp.arch ?? 0) * R;
+  const tailRoot: P = [xb + prx * 0.36, pelvisTop + Pm * 0.1];
+  const wB = W1("body"), wH = W1("hips"), wM = W2("hips", "body", 0.5);
+  const prow: Node = { p: [xf, yc - 0.5 * R], a: 92, w: wB }; // the chest's prow, in front of the front legs
+  const chestLow: Node = { p: [xf - 0.2 * R, yc - 0.07 * R], a: 152, w: wB };
+  const chestBottom: Node = { p: [Cr[0] + 0.02 * R, yc + hang * 0.4], a: 180, w: wB }; // the deep chest behind the elbow
+  const bellyMid: Node[] = hang ? [{ p: [lerp(Cr, Cp, 0.5)[0], yc + hang], a: 180, w: wM }] : [];
+  const flank: Node = { p: [Cp[0] + prx * 0.85, flankY], a: sp.tuck > 0.15 ? 197 : 184, w: wH }; // the tuck-up in front of the stifle
+  const back: Node[] = [
+    { p: tailRoot, a: -52, w: wH },
+    { p: [croupX, pelvisTop], a: -6, w: wH },
+    // (A compact body — a rabbit — has no room for a loin between the croup and the withers.)
+    ...(withersP[0] - croupX > 0.6 * R ? [{ p: [loinX, loinY] as P, w: wM }] : []),
+    { p: withersP, ...(sp.arch ? {} : { a: sp.hump ? 6 : -2 }), w: wB },
   ];
-  const torsoPts: SP[] = [
-    { p: [xf, yc - 0.44 * R], w: W1("body") }, // the chest's prow
-    { p: [xf - 0.12 * R, yc - 0.1 * R], w: W1("body") },
-    { p: [Cr[0] + 0.08 * R, yc + hang * 0.4], w: W1("body") }, // the deep chest behind the elbow
-    { p: [lerp(Cr, Cp, 0.45)[0], lerp([0, yc + hang], [0, flankY], 0.45)[1] + hang * 0.5], w: W2("body", "hips", 0.45) }, // belly
-    { p: [Cp[0] + prx * 0.85, flankY], w: W1("hips") }, // the flank: the tuck-up in front of the stifle
-    { p: [Cp[0] + prx * 0.1, Cp[1] + Pm * 0.46], w: W1("hips") },
-    { p: [xb, Cp[1] + Pm * 0.08], w: W1("hips") }, // the buttock
+  const torsoN: Node[] = [
+    prow, chestLow, chestBottom, ...bellyMid, flank,
+    { p: [Cp[0] - prx * 0.1, Cp[1] + Pm * 0.44], a: 180, w: wH },
+    { p: [xb, Cp[1] + Pm * 0.06], a: -90, w: wH }, // the buttock
     ...back,
+    { p: [xf - 0.3 * R, yt + 0.22 * R], a: 58, w: wB },
   ];
-  const torsoOutline = torsoPts.map((q) => q.p);
-  const backY = (x: number) => lineY(torsoOutline, x, true);
-  const bellyY = (x: number) => lineY(torsoOutline, x, false);
+  const torsoPoly = flatten(torsoN);
+  const backY = (x: number) => crossY(torsoPoly, x, true);
 
   // ---------------------------------------------------------------- neck and head
   const [nl, na, nwb, nwt] = [sp.neck[0] * R0, sp.neck[1], sp.neck[2] * wk, sp.neck[3] * wk];
   const N0: P = [xf - 0.3 * R, yt + 0.34 * R];
   const nu: P = [Math.cos((na * Math.PI) / 180), -Math.sin((na * Math.PI) / 180)];
   const N1: P = add(N0, mul(nu, nl + 0.3 * R));
-  const hr = sp.head.r * R0, hry = hr / sp.head.aspect;
-  const hc: P = add(N1, [hr * 0.42, -hry * 0.18]);
-  const mlen = sp.head.mlen * R0 * (look.muzzle ?? 1), mh = sp.head.mh * R0;
-  const mx0 = hc[0] + hr * 0.3, mx1 = mx0 + mlen + hr * 0.45;
-  const myb = hc[1] + hry * 0.62, myt = myb - mh;
-  const snout: P = [mx1, myt + mh * 0.4];
+  const kind = sp.head.muzzle;
+  const hd = PROFILE[kind], fd = FRONT[kind];
+  const hr = sp.head.r * R0, hry = hr * 0.95;
+  const mz = look.muzzle ?? 1;
+  // Head space (the skull's radius 1, x toward the nose) → setup space; the muzzle stretches with `look.muzzle`.
+  const stretch = (x: number) => (x > 0.9 ? 0.9 + (x - 0.9) * mz : x);
+  const hrot = (p: P): P => turn(p, [0, 0], hd.tilt);
+  const hc: P = sub(N1, hrot([hd.atlas[0] * hr, hd.atlas[1] * hr]));
+  const T = (x: number, y: number): P => add(hc, hrot([stretch(x) * hr, y * hr]));
+  const hs: HeadSpace = { T, N: (nodes) => mapNodes(nodes, (p) => T(p[0], p[1]), hd.tilt), s: hr, tilt: hd.tilt, W };
+  const snout = T(hd.snout[0], hd.snout[1]);
 
   // ---------------------------------------------------------------- colours
   const coat = look.color;
@@ -421,12 +392,13 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
   const hornColor = look.horns === true || (look.horns === undefined && sp.horns) ? (look.hoof ?? "#f2e6c8") : (look.horns || undefined);
   const palette: Record<string, string> = {
     ink: CRITTER_INK,
-    coat, coatFar: shade(coat, 0.84), coat2: c2, coat2Far: shade(c2, 0.86), coat3: c3, coat3Far: shade(c3, 0.86),
+    coat, coatFar: shade(coat, 0.8), coat2: c2, coat2Far: shade(c2, 0.84), coat3: c3, coat3Far: shade(c3, 0.84),
+    ear: shade(coat, 0.74), earFar: shade(coat, 0.62),
     nose, earInner: look.earInner ?? mix(coat, "#f2a0ac", 0.6), mouth: "#5a2028", tongue: "#e86a7a", teeth: "#ffffff",
     hoof, hoofFar: shade(hoof, 0.82), mane, maneFar: shade(mane, 0.85), white: "#ffffff",
     ...(look.collar ? { collar: look.collar, tag: "#f2c94c" } : {}),
     ...(wingColor ? { wing: wingColor, wingFar: shade(wingColor, 0.82), wingBone: shade(coat, 0.8) } : {}),
-    ...(hornColor ? { horn: hornColor } : {}),
+    ...(hornColor ? { horn: hornColor, hornFar: shade(hornColor, 0.84) } : {}),
   };
   const muzzleFill = marks.has("muzzle") ? "palette(coat2)" : "palette(coat)";
 
@@ -435,7 +407,7 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
   // The far legs stand a little behind and above the near ones in the picture (a hint of depth).
   const farDx = -0.05 * R, farDy = -0.015 * R;
   // Standing, the far feet are staggered (the hind one forward, the front one back) so a pair reads as two.
-  const farHind = 0.24 * R, farFore = -0.2 * R;
+  const farHind = (plantHind ? 0.14 : 0.26) * R, farFore = -0.22 * R;
   const reframe = (p: P, a: P, b: P, a2: P, b2: P): P => {
     const th = (Math.atan2(b2[1] - a2[1], b2[0] - a2[0]) - Math.atan2(b[1] - a[1], b[0] - a[0])) * 180 / Math.PI;
     return add(turn(p, a, th), sub(a2, a));
@@ -451,20 +423,23 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
   const nTail = sp.tail === "stub" || sp.tail === "pompom" ? 1 : sp.tail === "curl" ? 4 : 3;
   const tailKind = look.tail ?? sp.tail;
   const earKind = look.ears ?? sp.ears;
-  const tail0: P = back[0].p;
-  const tailDir = tailKind === "hair" ? 118 : tailKind === "long" ? -158 : tailKind === "spade" ? 158 : tailKind === "thin" ? -150 : tailKind === "bushy" ? 145 : tailKind === "curl" ? -160 : -165;
+  const tail0: P = tailRoot;
+  const tailDir = tailKind === "hair" ? 118 : tailKind === "long" ? -158 : tailKind === "spade" ? 158 : tailKind === "thin" ? -146 : tailKind === "bushy" ? 150 : tailKind === "curl" ? -160 : -165;
   const tl = (sp.tailLen * R0) / nTail;
-  const tailPts: P[] = [add(tail0, [prx * 0.12, prx * 0.06])];
+  const tailPts: P[] = [add(tail0, [prx * 0.14, prx * 0.1])];
   for (let i = 0; i < nTail; i++) {
-    const curl = tailKind === "curl" ? i * 85 : tailKind === "long" ? i * 30 : tailKind === "thin" ? i * 26 : tailKind === "spade" ? -i * 16 : tailKind === "hair" ? -i * 4 : tailKind === "bushy" ? -i * 16 : 0;
+    const curl = tailKind === "curl" ? i * 85 : tailKind === "long" ? i * 32 : tailKind === "thin" ? i * 30 : tailKind === "spade" ? -i * 16 : tailKind === "hair" ? -i * 6 : tailKind === "bushy" ? -i * 20 : 0;
     const a = ((tailDir + curl) * Math.PI) / 180;
     tailPts.push(add(tailPts[i], [Math.cos(a) * tl, Math.sin(a) * tl]));
   }
-  const earNearBase: P = earKind === "floppy" ? add(hc, [-hr * 0.3, -hry * 0.66]) : earKind === "flop" ? add(hc, [hr * 0.02, -hry * 0.84]) : add(hc, [-hr * 0.22, -hry * 0.8]);
-  const earFarBase: P = add(earNearBase, [hr * 0.42, -hry * 0.06]);
-  const earLen = hr * sp.earSize * (earKind === "long" ? 1.7 : earKind === "tall" ? 1.05 : earKind === "floppy" ? 1.15 : earKind === "round" ? 0.42 : earKind === "horse" ? 0.8 : earKind === "flop" ? 0.85 : earKind === "fin" ? 0.7 : 0.82);
-  const earDir = earKind === "floppy" ? 104 : earKind === "flop" ? -20 : earKind === "long" ? -100 : -95;
-  const earTip = (b: P, lean: number): P => add(b, [Math.cos(((earDir + lean) * Math.PI) / 180) * earLen, Math.sin(((earDir + lean) * Math.PI) / 180) * earLen]);
+  // Ears: the species' own sit where its head is drawn for them; another kind takes its usual place.
+  const ownEars = earKind === sp.ears;
+  const ep = EAR_PLACE[earKind];
+  const earAt: P = ownEars ? hd.ear : ep.near, earGap: P = (ownEars && hd.earGap) || ep.gap;
+  const earLen = hr * ep.len * sp.earSize;
+  const earNearBase = T(earAt[0], earAt[1]), earFarBase = T(earAt[0] + earGap[0], earAt[1] + earGap[1]);
+  const earNearTip = add(earNearBase, mul(dirOf(ep.dir + hd.tilt), earLen)), earFarTip = add(earFarBase, mul(dirOf(ep.farDir + hd.tilt), earLen * 0.96));
+  const eyeC = T(hd.eye[0], hd.eye[1]);
   const wingRoot: P = [Cr[0] + 0.05 * R, yt + 0.1 * R];
   const skeleton: Record<string, unknown>[] = [
     { id: "root" },
@@ -473,9 +448,9 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
     { id: "body", parent: "hips", from: pivot, to: Q, mass: 3 },
     { id: "neck", parent: "body", from: N0, to: N1, mass: 1.5 },
     { id: "head", parent: "neck", from: N1, to: snout, mass: 1.2, limits: { rotation: [-40, 40] } },
-    { id: "pupils", parent: "head", from: add(hc, [hr * 0.5, -hry * 0.1]) },
-    { id: "earF", parent: "head", from: earNearBase, to: earTip(earNearBase, earKind === "floppy" ? 10 : -12), mass: 0.3 },
-    { id: "earB", parent: "head", from: earFarBase, to: earTip(earFarBase, earKind === "floppy" ? -25 : 12), mass: 0.3 },
+    { id: "pupils", parent: "head", from: eyeC },
+    { id: "earF", parent: "head", from: earNearBase, to: earNearTip, mass: 0.3 },
+    { id: "earB", parent: "head", from: earFarBase, to: earFarTip, mass: 0.3 },
     ...tailPts.slice(0, -1).map((p, i) => ({ id: `tail${i + 1}`, parent: i ? `tail${i}` : "hips", from: p, to: tailPts[i + 1], mass: 0.3 })),
     // Legs: far first.
     { id: "legB1", parent: "hips", from: farJ.J, to: farJ.H, mass: 0.8 },
@@ -499,199 +474,128 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
   // ---------------------------------------------------------------- art
   const art: Record<string, string> = {};
   const parts: Record<string, unknown>[] = [];
-  const st = (fill: string, w = W) => ({ fill, stroke: "palette(ink)", strokeWidth: rr(w) });
+  const st = (fill: string, w = W) => ({ fill, stroke: "palette(ink)", strokeWidth: rr(w), attrs: { "stroke-linejoin": "round" } });
   const inkStyle = { fill: "palette(ink)", stroke: "palette(ink)", strokeWidth: rr(W * 2), attrs: { "stroke-linejoin": "round" } };
-  const skinned = (id: string, pts: SP[], style: Record<string, unknown>, closed = true) => {
-    const s = skinPath(pts, closed);
-    return { id, type: "skinned", path: s.path, bones: s.bones, weights: s.weights, ...style };
-  };
-  art.shadow = ellipse([lerp([xb, 0], [xf, 0], 0.5)[0] + R * 0.1, 0], L * 0.5 + R * 0.35, Math.max(3, R * 0.09), `fill="#000000" opacity="0.16"`);
+  const skinned = (id: string, nodes: Node[], style: Record<string, unknown>, closed = true) => ({ id, type: "skinned", ...skin(nodes, closed), ...style });
+  const uni = (shapes: string[], fill: string) => union(shapes, fill, W);
+  const rigid = (id: string, bone: string, markup: string) => { art[id] = markup; return { id, type: "rigid", bone, art: id }; };
+  const fillOf = (d: string, fill: string, extra = "") => pathEl(d, `fill="${fill}" ${extra}`);
+  const lineOf = (d: string, w = 1, color = "palette(ink)") => pathEl(d, `fill="none" ${ink(W * w, color)}`);
+  art.shadow = ellipse([lerp([xb, 0], [xf, 0], 0.5)[0] + R * 0.1, 0], L * 0.5 + R * 0.35, Math.max(3, R * 0.09), `fill="#000000" opacity="0.14"`);
   parts.push({ id: "shadow", type: "rigid", bone: "ground", art: "shadow" });
 
-  // Legs: outlines skinned to their bones (the foot rolls with its own bone).
-  const legOutline = (side: "F" | "B", jt: typeof nearJ) => {
-    const { Q, S, E, Wr, toeF, J, K, H, A, toeH } = jt;
-    const o = (p: P): P => p;
-    const a1 = `arm${side}1`, a2 = `arm${side}2`, h = `hand${side}`;
-    const l1 = `leg${side}1`, l2 = `leg${side}2`, f = `foot${side}`;
-    // Front leg, down the front edge and up the back.
-    const upper = fwk[0], fore = fwk[1], wr = fwk[2];
-    const footF: SP[] = plantFore
-      ? [
-        { p: [Wr[0] + wr * 0.5, Wr[1] + wr * 0.1], w: W2(a2, h, 0.7) },
-        { p: [toeF[0] - footLen * 0.2, -footH * 0.95], w: W1(h) },
-        { p: [toeF[0], -footH * 0.4], w: W1(h) },
-        { p: [toeF[0] - footLen * 0.1, 0], w: W1(h) },
-        { p: [Wr[0] - wr * 0.6, 0], w: W1(h) },
-        { p: [Wr[0] - wr * 0.62, Wr[1] * 0.6], w: W2(a2, h, 0.7) },
-      ]
-      : hoofed
-        ? [
-          { p: [Wr[0] + wr * 0.5, Wr[1]], w: W2(a2, h, 0.6) },
-          { p: [Wr[0] + wr * 0.5, -footH * 1.9], w: W1(h) }, // fetlock front
-          { p: [toeF[0] - footLen * 0.28, -footH * 0.98], w: W1(h) }, // coronet front
-          { p: [Wr[0] - wr * 0.25, -footH * 0.98], w: W1(h) }, // coronet back
-          { p: [Wr[0] - wr * 0.62, -footH * 1.7], w: W1(h) }, // fetlock (the bump behind)
-          { p: [Wr[0] - wr * 0.5, Wr[1]], w: W2(a2, h, 0.6) },
-        ]
-        : [
-          { p: [Wr[0] + wr * 0.5, Wr[1]], w: W2(a2, h, 0.6) },
-          { p: [toeF[0] - footLen * 0.45, -footH * 1.05], w: W1(h) },
-          { p: [toeF[0] + footLen * 0.02, -footH * 0.42], w: W1(h) },
-          { p: [toeF[0] - footLen * 0.12, 0], w: W1(h) },
-          { p: [Wr[0] - wr * 0.5, -footH * 0.05], w: W1(h) },
-          { p: [Wr[0] - wr * 0.58, Wr[1] * 0.75], w: W2(a2, h, 0.7) },
-        ];
-    const fore_: SP[] = [
-      { p: add(Q, [0.24 * R, -0.06 * R]), w: W1(a1) },
-      { p: add(S, [0.03 * R, 0]), w: W1(a1) }, // the point of the shoulder
-      { p: add(E, [upper * 0.85, -0.12 * R]), w: W2(a1, a2, 0.3) },
-      { p: add(lerp(E, Wr, 0.35), [fore * 0.5, 0]), w: W1(a2) },
-      ...footF,
-      { p: add(lerp(E, Wr, 0.45), [-fore * 0.5, 0]), w: W1(a2) },
-      { p: add(E, [-upper * 0.62, 0.02 * R]), w: W2(a1, a2, 0.25) }, // the elbow, pointing back
-      { p: add(E, [-upper * 0.55, -0.3 * R]), w: W1(a1) },
-      { p: add(Q, [-0.18 * R, 0.08 * R]), w: W1(a1) },
-    ].map((q) => ({ ...q, p: o(q.p) }));
-    // Hind leg: the lightning bolt.
-    const thigh = hwk[0], gaskin = hwk[1], can = hwk[2];
-    const uHA = unit(sub(A, H)), nHA: P = [-uHA[1], uHA[0]]; // perpendicular (pointing back for a cannon going down)
-    const backHA: P = nHA[0] < 0 ? nHA : mul(nHA, -1);
-    const fwdHA: P = mul(backHA, -1);
-    const footH_: SP[] = plantHind
-      ? [
-        { p: add(A, [0, -can * 0.55]), w: W2(l2, f, 0.5) },
-        { p: [toeH[0] - hindFoot * 0.1, -footH * 1.0], w: W1(f) },
-        { p: [toeH[0] + hindFoot * 0.05, -footH * 0.4], w: W1(f) },
-        { p: [toeH[0] - hindFoot * 0.05, 0], w: W1(f) },
-        { p: [A[0], 0], w: W2(l2, f, 0.4) },
-        { p: [H[0] - can * 0.15, 0], w: W1(l2) }, // the heel on the ground
-      ]
-      : hoofed
-        ? [
-          { p: add(A, mul(fwdHA, can * 0.5)), w: W2(l2, f, 0.5) },
-          { p: [toeH[0] - footLen * 0.3, -footH * 0.98], w: W1(f) },
-          { p: [A[0] - can * 0.25, -footH * 0.98], w: W1(f) },
-          { p: add(A, mul(backHA, can * 0.62)), w: W2(l2, f, 0.5) },
-        ]
-        : [
-          { p: add(A, mul(fwdHA, can * 0.5)), w: W2(l2, f, 0.5) },
-          { p: [toeH[0] - hindFoot * 0.4, -footH * 1.05], w: W1(f) },
-          { p: [toeH[0] + hindFoot * 0.02, -footH * 0.42], w: W1(f) },
-          { p: [toeH[0] - hindFoot * 0.1, 0], w: W1(f) },
-          { p: [A[0] - can * 0.4, -footH * 0.08], w: W2(l2, f, 0.6) },
-        ];
-    const hind_: SP[] = plantHind
-      ? [
-        { p: add(J, [thigh * 0.5, -thigh * 0.55]), w: W1(l1) },
-        { p: add(K, mul(nJH, thigh * 0.18)), w: W1(l1) }, // the stifle, forward
-        { p: add(lerp(K, A, 0.55), [0, -can * 0.2]), w: W2(l1, l2, 0.6) },
-        ...footH_,
-        { p: add(H, [-gaskin * 0.6, -gaskin * 0.4]), w: W2(l1, l2, 0.3) },
-        { p: add(lerp(H, J, 0.5), mul(nJH, -thigh * 0.36)), w: W1(l1) },
-        { p: add(J, [-thigh * 0.55, -thigh * 0.35]), w: W1(l1) },
-      ]
-      : [
-        { p: add(J, [thigh * 0.62, -thigh * 0.5]), w: W1(l1) },
-        { p: add(K, mul(nJH, thigh * 0.16)), w: W1(l1) }, // the stifle, forward
-        { p: add(lerp(K, H, 0.55), mul(nJH, gaskin * 0.75)), w: W1(l1) },
-        { p: add(H, mul(fwdHA, gaskin * 0.48)), w: W2(l1, l2, 0.55) }, // the hock's front
-        { p: add(lerp(H, A, 0.5), mul(fwdHA, can * 0.5)), w: W1(l2) }, // the cannon, straight in front
-        ...footH_,
-        { p: add(lerp(H, A, 0.45), mul(backHA, can * 0.5)), w: W1(l2) },
-        { p: add(H, mul(backHA, gaskin * 0.72)), w: W2(l1, l2, 0.5) }, // the hock's point: a heel
-        { p: add(lerp(H, J, 0.28), mul(nJH, -gaskin * 0.62)), w: W1(l1) }, // the gaskin, curving in under the buttock
-        { p: add(lerp(H, J, 0.62), mul(nJH, -thigh * 0.3)), w: W1(l1) }, // the back of the thigh
-        { p: add(J, [-thigh * 0.5, -thigh * 0.45]), w: W1(l1) },
-      ];
-    return { fore: fore_, hind: hind_.map((q) => ({ ...q, p: o(q.p) })) };
-  };
+  // Legs: tapered capsules that join in a round at each joint — the upper arm from the shoulder
+  // blade to the elbow, the forearm, the foot; the thigh as a drumstick (hip, stifle forward, hock),
+  // the cannon, the foot. A side's pieces are inked together, then filled: one silhouette.
   const socks = marks.has("socks");
-  // The lower leg (wrist or hock down) as a patch for socks.
-  const sockOf = (pts: SP[], top: number) => pts.filter((q) => q.p[1] > top);
-  const farL = legOutline("B", farJ), nearL = legOutline("F", nearJ);
-  const toeLines = (side: "F" | "B", fore: boolean) => {
-    const far = side === "B";
-    const bone = fore ? `hand${side}` : `foot${side}`;
-    const jt = far ? farJ : nearJ;
-    const toe = fore ? jt.toeF : jt.toeH;
-    const fl = fore ? footLen : hindFoot;
-    const t = (p: P): P => p;
-    const { Wr, A, toeF, toeH } = jt;
-    let a = "";
-    if (sp.foot === "hoof" || sp.foot === "trotter") {
-      const top = -footH, x0 = fore ? toeF[0] - footLen * 0.28 : toeH[0] - footLen * 0.3;
-      const x1 = fore ? Wr[0] - fwk[2] * 0.25 : A[0] - hwk[2] * 0.25;
-      const d = `M${fmt(t([x0, top]))} L${fmt(t([x1, top]))} L${fmt(t([x1 - footH * 0.1, 0]))} L${fmt(t([toe[0] + footH * 0.12, 0]))} Z`;
-      a += pathEl(d, `fill="palette(${far ? "hoofFar" : "hoof"})" ${ink()}`);
-      if (sp.foot === "trotter") a += pathEl(`M${fmt(t([lerp([x0, 0], [toe[0], 0], 0.45)[0], top * 0.6]))} L${fmt(t([lerp([x0, 0], [toe[0], 0], 0.5)[0], 0]))}`, `fill="none" ${ink(W * 0.8)}`);
-    } else if (sp.foot === "claw") {
-      a += [0, 1, 2].map((i) => pathEl(`M${fmt(t([toe[0] - fl * (0.05 + i * 0.16), -footH * 0.25]))} l${rr(fl * 0.14)} ${rr(footH * 0.3)}`, `fill="none" stroke="palette(hoof)" stroke-width="${rr(W * 1.1)}" stroke-linecap="round"`)).join("");
-    } else if (sp.foot === "plantigrade") {
-      a += [0, 1, 2].map((i) => pathEl(`M${fmt(t([toe[0] - fl * (0.02 + i * 0.12), -footH * 0.3]))} l${rr(fl * 0.09)} ${rr(footH * 0.28)}`, `fill="none" stroke="palette(hoof)" stroke-width="${rr(W * 1.1)}" stroke-linecap="round"`)).join("");
-    } else {
-      a += [0.16, 0.36].map((f) => pathEl(`M${fmt(t([toe[0] - fl * f, -footH * 0.62]))} l${rr(fl * 0.03)} ${rr(footH * 0.42)}`, `fill="none" ${ink(W * 0.7)}`)).join("");
+  /** A foot under its joint `j` (radius `rj`) reaching `toe` on the ground: the silhouette's shapes and what is drawn over the fill. */
+  const footArt = (j: P, rj: number, toe: P, fl: number, far: boolean, fore: boolean): { shapes: string[]; over: string } => {
+    const g = j[1] + (fore ? wristH : ankleH); // the ground under this foot (far feet stand a little higher)
+    const h = footH, x1 = toe[0];
+    const hoofFill = `palette(hoof${far ? "Far" : ""})`;
+    if (hoofed) {
+      // The cannon (front: from the knee), the fetlock, a sloping pastern and the hoof.
+      const fet: P = [j[0] - rj * 0.2, g - h * 2.1], pas: P = [x1 - fl * 0.5, g - h * 0.95];
+      const top: [P, P] = [[pas[0] - rj * 1.05, g - h], [pas[0] + rj * 1.0, g - h]];
+      const hoofD = `M${fmt(top[0])} L${fmt(top[1])} L${fmt([x1 + h * 0.1, g - h * 0.12])} Q${fmt([x1 + h * 0.14, g])} ${fmt([x1 - h * 0.05, g])} L${fmt([top[0][0] - h * 0.12, g])} Q${fmt([top[0][0] - h * 0.3, g])} ${fmt([top[0][0] - h * 0.22, g - h * 0.25])} Z`;
+      const shapes = fore && j[1] < g - h * 2.6 ? [capsule(j, rj, fet, rj * 0.92), capsule(fet, rj * 1.02, pas, rj * 0.85), hoofD] : [capsule(j, rj, pas, rj * 0.85), hoofD];
+      const cleft = sp.foot === "trotter" ? lineOf(`M${fmt([lerp(top[0], top[1], 0.55)[0], g - h * 0.7])} L${fmt([lerp(top[0], top[1], 0.62)[0], g])}`, 0.7) : "";
+      return { shapes, over: fillOf(hoofD, hoofFill) + lineOf(`M${fmt(top[0])} L${fmt(top[1])}`, 0.8) + cleft };
     }
-    art[`toes${fore ? "F" : "H"}${side}`] = a;
-    return { id: `toes${fore ? "F" : "H"}${side}`, type: "rigid", bone, art: `toes${fore ? "F" : "H"}${side}` };
+    const x0 = j[0] - rj * 1.2;
+    const flat = sp.foot === "plantigrade";
+    const pawD = `M${fmt([x0 + h * 0.3, g])} L${fmt([x1 - h * 0.3, g])} Q${fmt([x1, g])} ${fmt([x1, g - h * 0.42])} Q${fmt([x1, g - h])} ${fmt([x1 - h * (flat ? 0.9 : 0.72), g - h])} L${fmt([x0 + h * 0.55, g - h])} Q${fmt([x0, g - h])} ${fmt([x0, g - h * 0.45])} Q${fmt([x0, g])} ${fmt([x0 + h * 0.3, g])} Z`;
+    const shapes = [capsule(j, rj, [j[0] + fl * 0.1, g - h * 0.55], Math.min(rj, h * 0.5)), pawD];
+    const claws = sp.foot === "claw"
+      ? [0, 1, 2].map((i) => { const cx = x1 - h * (0.1 + i * 0.42), cy = g - h * 0.34; return pathEl(`M${fmt([cx - h * 0.16, cy - h * 0.1])} Q${fmt([cx + h * 0.2, cy])} ${fmt([cx + h * 0.3, cy + h * 0.3])} Q${fmt([cx, cy + h * 0.22])} ${fmt([cx - h * 0.2, cy + h * 0.16])} Z`, `fill="${hoofFill}" ${ink(W * 0.6)}`); }).join("")
+      : [0.46, 0.96].map((f) => lineOf(`M${fmt([x1 - h * f, g - h * 0.5])} q${rr(h * 0.1)} ${rr(h * 0.2)} ${rr(h * 0.04)} ${rr(h * 0.4)}`, 0.6)).join("");
+    return { shapes, over: claws };
   };
-  const coatOf = (far: boolean) => `palette(coat${far ? "Far" : ""})`;
-  const legParts = (side: "F" | "B") => {
+  /** The thigh and the gaskin as one drumstick: a full round at the hip, the stifle forward, a lean line down the back to the hock. */
+  const thighPath = (J: P, K: P, H: P, rt: number, rg: number) => {
+    const back = J[0] - Cp[0] + prx * 0.95; // from the hip joint back to the buttock
+    const ub = unit(sub(H, J)), nf0: P = [-ub[1], ub[0]], nf = mul(nf0, nf0[0] < 0 ? -1 : 1);
+    const ug = unit(sub(H, K)), ng0: P = [-ug[1], ug[0]], ng = mul(ng0, ng0[0] < 0 ? -1 : 1);
+    const at = (t: number, s: number): P => add(lerp(J, H, t), mul(nf, s));
+    const ang = (v: P) => (Math.atan2(v[1], v[0]) * 180) / Math.PI;
+    return bez([
+      { p: at(-0.16, rt * 0.7) },
+      { p: add(K, mul(nf, rt * 0.3)), a: ang(lerp(ub, ug, 0.5)), k: 0.4 },
+      { p: add(lerp(K, H, 0.62), mul(ng, rg * 1.15)), a: ang(ug) },
+      { p: add(H, mul(ng, rg)), a: ang(ug), k: 0.3 },
+      { p: add(H, mul(ug, rg)), a: ang(ng) + 180, k: 0.5 },
+      { p: add(H, mul(ng, -rg)), a: ang(ug) + 180, k: 0.3 },
+      { p: add(lerp(H, J, 0.42), mul(nf, -rg * 1.25)), a: ang(ub) + 180 },
+      { p: at(0.14, -Math.max(rt, back * 0.86)), a: ang(ub) + 180 },
+      { p: at(-0.2, -rt * 0.6) },
+    ]).d;
+  };
+  const legPieces = (side: "F" | "B", jt: typeof nearJ) => {
     const far = side === "B";
-    const L_ = far ? farL : nearL;
-    const fill = coatOf(far), sockFill = `palette(coat3${far ? "Far" : ""})`;
-    const sockF = socks ? [skinned(`sockF${side}`, [...sockOf(L_.fore, Wr[1] - 0.06 * R)], { fill: sockFill })] : [];
-    const sockH = socks ? [skinned(`sockH${side}`, [...sockOf(L_.hind, -hockH * 0.75)], { fill: sockFill })] : [];
-    return {
-      ink: [skinned(`legLow${side}Ink`, L_.hind, inkStyle), skinned(`legFront${side}Ink`, L_.fore, inkStyle)],
-      fill: [skinned(`legLow${side}`, L_.hind, { fill }), skinned(`legFront${side}`, L_.fore, { fill }), ...sockH, ...sockF],
-      feet: [toeLines(side, false), toeLines(side, true)],
-    };
+    const fill = `palette(coat${far ? "Far" : ""})`, sockFill = `palette(coat3${far ? "Far" : ""})`;
+    const { Q, E, Wr, toeF, J, K, H, A, toeH } = jt;
+    const re = fwk[0] / 2, rf = fwk[1] / 2, rw = fwk[2] / 2;
+    // (A flat sole lies on the ground: its heel and ball are no thicker than they stand high.)
+    const rt = hwk[0] / 2, rg = hwk[1] / 2, rc = plantHind ? Math.min(hwk[2] / 2, ankleH * 0.96) : hwk[2] / 2;
+    const mid = lerp(E, Wr, 0.5);
+    const hand = footArt(Wr, rw, toeF, footLen, far, true), foot = footArt(A, rc, toeH, hindFoot, far, false);
+    // Socks: the foot and the lower half of the leg above it (a hoofed leg: the foot's own cannon).
+    const sockOn = (shapes: string[]) => (socks ? shapes.map((d) => fillOf(d, sockFill)).join("") : "");
+    const pieces: { id: string; bone: string; shapes: string[]; over: string }[] = [
+      { id: `thigh${side}`, bone: `leg${side}1`, shapes: [thighPath(J, K, H, rt, rg)], over: "" },
+      { id: `cannon${side}`, bone: `leg${side}2`, shapes: [capsule(H, rg, A, rc)], over: hoofed || plantHind ? "" : sockOn([capsule(lerp(H, A, 0.3), lerp([rg, 0], [rc, 0], 0.3)[0], A, rc)]) },
+      { id: `paw${side}`, bone: `foot${side}`, shapes: foot.shapes, over: sockOn(hoofed ? foot.shapes.slice(0, -1) : foot.shapes) + foot.over },
+      { id: `upperArm${side}`, bone: `arm${side}1`, shapes: [capsule(lerp(Q, E, 0.3), Math.max(re, 0.24 * R), E, re)], over: "" },
+      { id: `forearm${side}`, bone: `arm${side}2`, shapes: [capsule(E, re, mid, rf), capsule(mid, rf, Wr, rw)], over: hoofed ? "" : sockOn([capsule(mid, rf, Wr, rw)]) },
+      { id: `hand${side}`, bone: `hand${side}`, shapes: hand.shapes, over: sockOn(hoofed ? hand.shapes.slice(hand.shapes.length === 3 ? 1 : 0, -1) : hand.shapes) + hand.over },
+    ];
+    const inks: Record<string, unknown>[] = [], fills: Record<string, unknown>[] = [];
+    for (const p of pieces) {
+      const u = uni(p.shapes, fill);
+      inks.push(rigid(`${p.id}Ink`, p.bone, u.ink));
+      fills.push(rigid(p.id, p.bone, u.fill + p.over));
+    }
+    return { inks, fills };
   };
-  const farLegs = legParts("B"), nearLegs = legParts("F");
-  // Far legs: whole, behind the body.
-  parts.push(...farLegs.ink, ...farLegs.fill, ...farLegs.feet);
+  const farLegs = legPieces("B", farJ), nearLegs = legPieces("F", nearJ);
+  // Far legs: whole, behind the body, a shade darker.
+  parts.push(...farLegs.inks, ...farLegs.fills);
 
   // The far wing.
   const wingArt = (root: P, fill: string, far: boolean) => {
-    const w = 1.6 * R, h = 1.1 * R;
-    const tip = add(root, [-w * 0.28, -h]);
-    const pts: P[] = [root, add(root, [w * 0.12, -h * 0.55]), tip, add(root, [-w * 0.55, -h * 0.72]), add(root, [-w * 0.5, -h * 0.32]), add(root, [-w * 0.72, -h * 0.28]), add(root, [-w * 0.42, -h * 0.02])];
-    let d = `M${fmt(pts[0])}`;
-    d += ` Q${rr(pts[1][0])} ${rr(pts[1][1] - h * 0.2)} ${fmt(tip)}`;
-    d += ` Q${rr(tip[0] - w * 0.12)} ${rr(tip[1] + h * 0.2)} ${fmt(pts[3])}`;
-    d += ` Q${rr(pts[3][0] + w * 0.02)} ${rr(pts[3][1] + h * 0.22)} ${fmt(pts[4])}`;
-    d += ` Q${rr(pts[4][0] - w * 0.12)} ${rr(pts[4][1] + h * 0.02)} ${fmt(pts[5])}`;
-    d += ` Q${rr(pts[5][0] + w * 0.12)} ${rr(pts[5][1] + h * 0.24)} ${fmt(pts[6])} Z`;
-    const bones = [tip, pts[3], pts[5]].map((q) => pathEl(`M${fmt(root)} L${fmt(q)}`, `fill="none" stroke="palette(wingBone)" stroke-width="${rr(W * 1.2)}" stroke-linecap="round"`)).join("");
-    return pathEl(d, `fill="${fill}" ${ink()}`) + (far ? "" : bones);
+    const w = 1.7 * R, h = 1.15 * R;
+    const tip = add(root, [-w * 0.2, -h]);
+    const f1 = add(root, [-w * 0.62, -h * 0.62]), f2 = add(root, [-w * 0.78, -h * 0.12]), f3 = add(root, [-w * 0.42, h * 0.02]);
+    const d = `M${fmt(root)} Q${fmt(add(root, [w * 0.1, -h * 0.7]))} ${fmt(tip)} Q${fmt(add(tip, [-w * 0.2, h * 0.34]))} ${fmt(f1)} Q${fmt(add(f1, [w * 0.02, h * 0.3]))} ${fmt(f2)} Q${fmt(add(f2, [w * 0.2, h * 0.02]))} ${fmt(f3)} Q${fmt(add(root, [-w * 0.2, h * 0.08]))} ${fmt(root)} Z`;
+    const ribs = [f1, f2].map((q) => lineOf(`M${fmt(root)} Q${fmt(add(lerp(root, q, 0.5), [0, -h * 0.08]))} ${fmt(q)}`, 0.7, "palette(wingBone)")).join("");
+    return pathEl(d, `fill="${fill}" ${ink(W)}`) + (far ? "" : ribs);
   };
-  if (wingColor) {
-    art.wingB = wingArt(off(wingRoot, 0.1 * R), "palette(wingFar)", true);
-    parts.push({ id: "wingB", type: "rigid", bone: "wingB", art: "wingB" });
-  }
+  if (wingColor) parts.push(rigid("wingB", "wingB", wingArt(off(wingRoot, 0.1 * R), "palette(wingFar)", true)));
 
   // Tail (behind the body).
   const tailBones = tailPts.slice(0, -1).map((_, i) => `tail${i + 1}`);
   const tw = sp.tailW * R0;
+  const hose = (id: string, widths: number[], fill: string, stroke = true, bones = tailBones) => ({ id, type: "hose", bones, width: widths.map((v) => rr(v)), ...(stroke ? st(fill) : { fill }) });
   if (tailKind === "stub" || tailKind === "pompom") {
-    art.tail = outlined([circle(lerp(tailPts[0], tailPts[1], 0.5), tw * (tailKind === "pompom" ? 1 : 0.8))], tailKind === "pompom" ? (marks.has("tailTip") ? "palette(coat2)" : "palette(white)") : "palette(coat)");
-    parts.push({ id: "tail", type: "rigid", bone: "tail1", art: "tail" });
+    const c = lerp(tailPts[0], tailPts[1], 0.4), r0 = tw * (tailKind === "pompom" ? 1 : 0.8);
+    parts.push(rigid("tail", "tail1", pathEl(oval(c, r0, r0 * 0.94), `fill="${tailKind === "pompom" ? (marks.has("tailTip") ? "palette(coat2)" : "palette(white)") : sp.wool ? "palette(mane)" : "palette(coat)"}" ${ink(W)}`)));
   } else if (tailKind === "bushy") {
-    parts.push({ id: "tail", type: "hose", bones: tailBones, width: [tw * 0.3, tw * 0.85, tw, tw * 0.55], ...st("palette(coat)") });
-    if (marks.has("tailTip")) parts.push({ id: "tailTip", type: "hose", bones: [tailBones[tailBones.length - 1]], width: [tw * 0.72, tw * 0.5], ...st("palette(coat2)") });
+    const prof = [0.3, 0.62, 0.9, 1, 0.96, 0.8, 0.5, 0.1].map((v) => v * tw);
+    parts.push(hose("tail", prof, "palette(coat)"));
+    if (marks.has("tailTip")) parts.push(hose("tailTip", prof.map((v, i) => (i < 5 ? 0 : Math.max(0, v - W))), "palette(coat2)", false));
   } else if (tailKind === "hair") {
-    parts.push({ id: "tail", type: "hose", bones: tailBones, width: [tw * 0.45, tw * 0.9, tw * 0.85, tw * 0.4], ...st("palette(mane)") });
+    parts.push(hose("tail", [0.4, 0.75, 0.95, 1, 0.9, 0.6, 0.12].map((v) => v * tw), "palette(mane)"));
   } else {
-    parts.push({ id: "tail", type: "hose", bones: tailBones, width: tailKind === "spade" ? [tw, tw * 0.55, tw * 0.3, tw * 0.18] : tailKind === "curl" ? [tw, tw, tw, tw, tw * 0.8] : [tw, tw * 0.85, tw * 0.68, tw * 0.45], ...st("palette(coat)") });
+    const prof = tailKind === "spade" ? [1, 0.8, 0.6, 0.42, 0.3, 0.22] : tailKind === "curl" ? [1, 1, 1, 0.95, 0.8] : tailKind === "long" ? [1, 0.96, 0.9, 0.8, 0.66, 0.5] : [1, 0.9, 0.76, 0.6, 0.42];
+    parts.push(hose("tail", prof.map((v) => v * tw), "palette(coat)"));
     if (tailKind === "spade") {
       const tip = tailPts[tailPts.length - 1], prev = tailPts[tailPts.length - 2];
       const u = unit(sub(tip, prev)), nrm: P = [-u[1], u[0]];
-      const q = 0.17 * R0;
-      art.spade = outlined([pathEl(`M${fmt(sub(tip, mul(u, q * 0.3)))} L${fmt(add(tip, mul(nrm, q)))} L${fmt(add(tip, mul(u, q * 1.4)))} L${fmt(sub(tip, mul(nrm, q)))} Z`)], "palette(coat2)");
-      parts.push({ id: "tailSpade", type: "rigid", bone: tailBones[tailBones.length - 1], art: "spade" });
+      const q = 0.19 * R0;
+      const d = `M${fmt(sub(tip, mul(u, q * 0.4)))} Q${fmt(add(tip, mul(nrm, q * 0.5)))} ${fmt(add(sub(tip, mul(u, q * 0.1)), mul(nrm, q)))} Q${fmt(add(add(tip, mul(u, q * 0.7)), mul(nrm, q * 0.5)))} ${fmt(add(tip, mul(u, q * 1.5)))} Q${fmt(add(add(tip, mul(u, q * 0.7)), mul(nrm, -q * 0.5)))} ${fmt(add(sub(tip, mul(u, q * 0.1)), mul(nrm, -q)))} Q${fmt(add(tip, mul(nrm, -q * 0.5)))} ${fmt(sub(tip, mul(u, q * 0.4)))} Z`;
+      parts.push(rigid("tailSpade", tailBones[tailBones.length - 1], pathEl(d, `fill="palette(coat2)" ${ink(W)}`)));
     }
-    if (marks.has("tailTip") && tailKind !== "spade") parts.push({ id: "tailTip", type: "hose", bones: [tailBones[tailBones.length - 1]], width: [tw * 0.6, tw * 0.45], ...st("palette(coat2)") });
+    if (marks.has("tailTip") && tailKind !== "spade") parts.push(hose("tailTip", prof.map((v, i) => (i < prof.length - 2 ? 0 : Math.max(0, v * tw - W))), "palette(coat2)", false));
   }
 
   // Spikes along the back (behind the body: their bases hide under it).
@@ -700,364 +604,319 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
       let d = "";
       for (let i = 0; i < n; i++) {
         const x = from + ((to - from) * (i + 0.5)) / n;
-        const y = backY(x) + 0.06 * R, h = 0.2 * R * (1 - Math.abs(i - (n - 1) / 2) * 0.1);
-        d += `M${rr(x - 0.1 * R)} ${rr(y)} L${rr(x - 0.03 * R)} ${rr(y - h)} L${rr(x + 0.09 * R)} ${rr(y)} Z`;
+        const y = backY(x) + 0.06 * R, h = 0.2 * R;
+        d += `M${rr(x - 0.11 * R)} ${rr(y)} Q${rr(x - 0.1 * R)} ${rr(y - h * 0.7)} ${rr(x - 0.12 * R)} ${rr(y - h)} Q${rr(x + 0.04 * R)} ${rr(y - h * 0.6)} ${rr(x + 0.1 * R)} ${rr(y)} Z`;
       }
-      return pathEl(d, `fill="palette(coat2)" ${ink()}`);
+      return pathEl(d, `fill="palette(coat2)" ${ink(W)}`);
     };
-    art.spikesHips = spikes(xb + prx * 0.5, pivot[0], 3);
-    art.spikesBody = spikes(pivot[0], xf - 0.25 * R, 3);
-    parts.push({ id: "spikesHips", type: "rigid", bone: "hips", art: "spikesHips" }, { id: "spikesBody", type: "rigid", bone: "body", art: "spikesBody" });
+    parts.push(rigid("spikesHips", "hips", spikes(xb + prx * 0.5, pivot[0] - 0.1 * R, 3)), rigid("spikesBody", "body", spikes(pivot[0] + 0.1 * R, xf - 0.3 * R, 3)));
   }
 
-  // The neck: a tapered tube from the top-front of the ribcage to behind the head.
+  // The neck: a tapered column from the withers and the chest's prow to behind the head.
   const nn: P = [nu[1], -nu[0]]; // the neck's top side (up-back)
   const nnD: P = mul(nn, -1);
-  // Behind the neck base the neck's top never rises above the back line (short necks: rabbit, hog, mouse).
-  const underBack = (q: P): P => (q[0] < xf - 0.25 * R ? [q[0], Math.max(q[1], backY(q[0]) + 0.03 * R)] : q);
-  const neckPts: SP[] = [
-    { p: [withersP[0] - 0.05 * R, backY(withersP[0] - 0.05 * R) + 0.14 * R], w: W1("body") },
-    { p: underBack(add(add(N0, mul(nu, 0.22 * R)), mul(nn, nwb * 0.56))), w: W2("body", "neck", 0.4) },
-    { p: underBack(add(lerp(add(N0, mul(nu, 0.3 * R)), N1, 0.55), mul(nn, lerp([nwb, 0], [nwt, 0], 0.55)[0] * 0.5 * (look.species === "horse" ? 1.08 : 1)))), w: W1("neck") },
-    { p: add(N1, add(mul(nn, nwt * 0.55), mul(nu, -nwt * 0.1))), w: W2("neck", "head", 0.3) }, // the nape
-    { p: add(N1, add(mul(nnD, nwt * 0.5), mul(nu, nwt * 0.15))), w: W2("neck", "head", 0.3) }, // the throat
-    { p: add(lerp(add(N0, mul(nu, 0.3 * R)), N1, 0.4), mul(nnD, lerp([nwb, 0], [nwt, 0], 0.4)[0] * 0.5)), w: W1("neck") },
-    { p: [xf + 0.02 * R, yc - 0.56 * R], w: W2("body", "neck", 0.2) }, // into the chest's prow
-    { p: [xf - 0.4 * R, yc - 0.5 * R], w: W1("body") },
+  const wNH = W2("neck", "head", 0.4);
+  const crest = sp.crest ?? 0.5;
+  const nape: Node = { p: add(N1, mul(nn, nwt * 0.5)), a: -na, w: wNH };
+  const throat: Node = { p: add(N1, mul(nnD, nwt * 0.5)), a: 180 - na, w: wNH };
+  const neckN: Node[] = [
+    { p: [withersP[0] - 0.3 * R, yt + 0.32 * R], w: wB },
+    { p: [withersP[0] - 0.02 * R, withersP[1] + 0.05 * R], a: -na * crest, w: wB },
+    nape,
+    { p: add(N1, mul(nu, nwt * 0.4)), a: 90 - na, w: wNH },
+    throat, prow,
+    { p: [xf - 0.5 * R, yc - 0.35 * R], w: wB },
   ];
-  // The body: one silhouette of the torso, the neck and the near legs (strokes under the fills).
-  parts.push(skinned("neckInk", neckPts, inkStyle), skinned("torsoInk", torsoPts, inkStyle));
-  parts.push(...nearLegs.ink, ...nearLegs.fill, ...nearLegs.feet);
-  parts.push(skinned("torso", torsoPts, { fill: "palette(coat)" }), skinned("neckShape", neckPts, { fill: "palette(coat)" }));
-  // Form lines: the thigh's front (the stifle up into the flank) and the elbow up the upper arm.
-  const haunchPts: SP[] = plantHind
-    ? [75, 35, 0, -40, -80, -115].map((deg) => ({ p: add(lerp(J, K, 0.35), mul([Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)], hwk[0] * 0.6)), w: W1("legF1") }))
-    : [{ p: add(K, mul(nJH, hwk[0] * 0.1)), w: W1("legF1") }, { p: add(lerp(K, J, 0.5), mul(nJH, hwk[0] * 0.42)), w: W1("legF1") }, { p: add(J, [hwk[0] * 0.12, -hwk[0] * 0.48]), w: W1("legF1") }, { p: add(J, [-hwk[0] * 0.18, -hwk[0] * 0.6]), w: W1("legF1") }];
-  const elbowPts: SP[] = [{ p: add(E, [-fwk[0] * 0.55, -0.02 * R]), w: W2("armF1", "armF2", 0.2) }, { p: add(E, [-fwk[0] * 0.45, -0.22 * R]), w: W1("armF1") }, { p: add(E, [-fwk[0] * 0.15, -0.36 * R]), w: W1("armF1") }];
-  if (!sp.wool) {
-    parts.push(skinned("haunch", haunchPts, { fill: "none", stroke: "palette(ink)", strokeWidth: rr(W), attrs: { "stroke-linecap": "round" } }, false));
-    parts.push(skinned("elbow", elbowPts, { fill: "none", stroke: "palette(ink)", strokeWidth: rr(W * 0.9), attrs: { "stroke-linecap": "round" } }, false));
-  }
-  // Markings.
-  if (marks.has("belly")) {
-    const by = (x: number) => bellyY(x);
-    const x0 = E[0] - fwk[0] * 0.8, x1 = Math.max(K[0] + hwk[0] * 0.35, Cp[0] + prx * 0.6);
-    const bellyPts: SP[] = [
-      { p: [x0, by(x0) - 0.02 * R], w: W1("body") },
-      { p: [lerp([x0, 0], [x1, 0], 0.5)[0], by(lerp([x0, 0], [x1, 0], 0.5)[0]) - 0.02 * R], w: W2("body", "hips", 0.5) },
-      { p: [x1, by(x1) - 0.02 * R], w: W1("hips") },
-      { p: [x1 - 0.1 * R, by(x1) - 0.2 * R], w: W1("hips") },
-      { p: [lerp([x0, 0], [x1, 0], 0.5)[0], by(lerp([x0, 0], [x1, 0], 0.5)[0]) - 0.24 * R], w: W2("body", "hips", 0.5) },
-      { p: [x0 + 0.05 * R, by(x0) - 0.3 * R], w: W1("body") },
+  // The body: one silhouette of the torso, the neck and the near legs (ink under the fills).
+  parts.push(skinned("neckInk", neckN, inkStyle), skinned("torsoInk", torsoN, inkStyle), ...nearLegs.inks);
+  parts.push(skinned("torso", torsoN, { fill: "palette(coat)" }), skinned("neckShape", neckN, { fill: "palette(coat)" }));
+  // The underside: a light belly (the `belly` marking), or the one soft shade tone.
+  {
+    const x0 = chestLow.p[0], x1 = flank.p[0];
+    const under = (up: number): Node[] => [
+      chestLow, chestBottom, ...bellyMid, { p: flank.p, ai: flank.a, ao: -40, w: wH },
+      { p: [lerp([x1, 0], [x0, 0], 0.4)[0], lerp([0, flank.p[1]], [0, chestBottom.p[1]], 0.36)[1] - up * 0.8], a: 5, w: wM },
+      { p: [x0 - 0.14 * R, chestLow.p[1] - up * 1.2], a: -24, w: wB },
+      { p: [x0 + 0.1 * R, chestLow.p[1] - up * 1.5], a: 70, w: wB },
     ];
-    parts.push(skinned("bellyMark", bellyPts, { fill: "palette(coat2)" }));
-  }
-  if (marks.has("chest")) {
-    const chestPts: SP[] = [
-      { p: [xf + 0.01 * R, yc - 0.48 * R], w: W1("body") },
-      { p: [xf - 0.1 * R, yc - 0.12 * R], w: W1("body") },
-      { p: [xf - 0.3 * R, yc - 0.08 * R], w: W1("body") },
-      { p: [xf - 0.24 * R, yc - 0.45 * R], w: W1("body") },
-      { p: add(lerp(add(N0, mul(nu, 0.3 * R)), N1, 0.35), mul(nnD, nwb * 0.15)), w: W1("neck") },
-      { p: add(lerp(add(N0, mul(nu, 0.3 * R)), N1, 0.45), mul(nnD, nwb * 0.42)), w: W1("neck") },
+    const chestN: Node[] = [
+      { p: throat.p, ai: 30 - na, ao: 180 - na, w: wNH }, prow, { p: chestLow.p, ai: chestLow.a, ao: -110, w: wB },
+      { p: [xf - 0.3 * R, yc - 0.42 * R], a: -74, w: wB }, { p: add(lerp(N0, N1, 0.74), mul(nnD, nwb * 0.2)), a: -na, w: W1("neck") },
     ];
-    parts.push(skinned("chestMark", chestPts, { fill: "palette(coat2)" }));
+    if (marks.has("belly")) parts.push(skinned("bellyMark", under(0.24 * R), { fill: "palette(coat2)" }));
+    if (marks.has("chest")) parts.push(skinned("chestMark", chestN, { fill: "palette(coat2)" }));
   }
   if (marks.has("spots")) {
-    const spots: [string, P, number, number][] = [["hips", [Cp[0] - prx * 0.1, Cp[1] - Pm * 0.12], Pm * 0.3, Pm * 0.22], ["body", [pivot[0] + 0.05 * R, yt + 0.4 * R], 0.24 * R, 0.18 * R], ["body", [Cr[0] + 0.05 * R, yt + 0.28 * R], 0.2 * R, 0.16 * R]];
-    spots.forEach(([bone, c, a, b], i) => {
-      art[`spot${i}`] = ellipse(c, a, b, `fill="palette(coat3)"`);
-      parts.push({ id: `spot${i}`, type: "rigid", bone, art: `spot${i}` });
-    });
+    const spots: [string, P, number, number][] = [["hips", [Cp[0] - prx * 0.1, Cp[1] - Pm * 0.14], Pm * 0.3, Pm * 0.22], ["body", [pivot[0] + 0.25 * R, yt + 0.42 * R], 0.22 * R, 0.17 * R], ["body", [Cr[0] + 0.2 * R, yt + 0.3 * R], 0.16 * R, 0.13 * R]];
+    spots.forEach(([bone, c, a, b], i) => parts.push(rigid(`spot${i}`, bone, pathEl(oval(c, a, b, -12 + i * 14), `fill="palette(coat3)"`))));
   }
   if (marks.has("stripes")) {
-    const stripe = (x: number) => {
-      const top = backY(x) + 0.02 * R;
-      return pathEl(`M${rr(x - 0.04 * R)} ${rr(top)} Q${rr(x + 0.06 * R)} ${rr(top + 0.18 * R)} ${rr(x - 0.02 * R)} ${rr(top + 0.36 * R)}`, `fill="none" stroke="palette(coat3)" stroke-width="${rr(0.07 * R)}" stroke-linecap="round"`);
+    // Tabby stripes: tapered wedges falling from the back line.
+    const stripe = (x: number, h: number) => {
+      const top = backY(x) + W * 0.2, w = 0.07 * R;
+      return `M${rr(x - w)} ${rr(top)} Q${rr(x + w * 0.2)} ${rr(top + h * 0.5)} ${rr(x - w * 0.6)} ${rr(top + h)} Q${rr(x + w * 1.4)} ${rr(top + h * 0.5)} ${rr(x + w)} ${rr(top)} Z`;
     };
-    const xs = (a: number, b: number) => [0.2, 0.5, 0.8].map((f) => a + (b - a) * f);
-    art.stripesHips = xs(Cp[0] - prx * 0.3, pivot[0]).map(stripe).join("");
-    art.stripesBody = xs(pivot[0] + 0.05 * R, Cr[0] + 0.25 * R).map(stripe).join("");
-    parts.push({ id: "stripesHips", type: "rigid", bone: "hips", art: "stripesHips" }, { id: "stripesBody", type: "rigid", bone: "body", art: "stripesBody" });
+    const xs = (a: number, b: number, n: number) => Array.from({ length: n }, (_, i) => a + ((b - a) * (i + 0.5)) / n);
+    parts.push(rigid("stripesHips", "hips", pathEl(xs(Cp[0] - prx * 0.2, pivot[0] - 0.12 * R, 2).map((x, i) => stripe(x, (0.3 + 0.06 * i) * R)).join(" "), `fill="palette(coat3)"`)));
+    parts.push(rigid("stripesBody", "body", pathEl(xs(pivot[0] + 0.14 * R, Cr[0] + 0.2 * R, 3).map((x, i) => stripe(x, (0.36 - 0.05 * i) * R)).join(" "), `fill="palette(coat3)"`)));
   }
+  parts.push(...nearLegs.fills);
   if (sp.wool) {
-    // Wool: a bumpy cloud over the ribcage and the pelvis (the head and legs stay smooth).
-    const cloud = (c: P, rxw: number, ryw: number) => {
-      const shapes: string[] = [];
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2;
-        shapes.push(circle([c[0] + Math.cos(a) * rxw, c[1] + Math.sin(a) * ryw], Math.min(rxw, ryw) * 0.4));
+    // Wool: one scalloped cloud over the ribcage and the pelvis (the head and legs stay smooth).
+    const base = flatten([
+      { p: [xf + 0.04 * R, yc - 0.52 * R], a: 90 }, { p: [Cr[0], yc + 0.1 * R], a: 180 }, { p: [Cp[0], yc + 0.06 * R], a: 180 }, { p: [xb - 0.06 * R, Cp[1]], a: -90 },
+      { p: [Cp[0], pelvisTop - 0.1 * R], a: 0 }, { p: [Cr[0], yt - 0.12 * R], a: 0 },
+    ], true, 24);
+    const total = base.reduce((s, p, i) => s + len(sub(base[(i + 1) % base.length], p)), 0);
+    const n = Math.max(8, Math.round(total / (0.36 * R)));
+    const at = (dist: number): P => {
+      let d = ((dist % total) + total) % total;
+      for (let i = 0; i < base.length; i++) {
+        const a = base[i], b = base[(i + 1) % base.length], l = len(sub(b, a));
+        if (d <= l) return lerp(a, b, d / l);
+        d -= l;
       }
-      shapes.push(ellipse(c, rxw, ryw));
-      return outlined(shapes, "palette(mane)");
+      return base[0];
     };
-    art.woolHips = cloud([Cp[0] + prx * 0.1, Cp[1] + Pm * 0.1], prx * 1.08, Pm * 0.56);
-    art.woolBody = cloud([Cr[0] - 0.1 * R, Cr[1] + 0.08 * R], rx * 1.0, R * 0.54);
-    parts.push({ id: "woolHips", type: "rigid", bone: "hips", art: "woolHips" }, { id: "woolBody", type: "rigid", bone: "body", art: "woolBody" });
+    const cen = lerp(Cp, Cr, 0.5);
+    const pts = Array.from({ length: n }, (_, i) => at((total * i) / n));
+    const wOf = (p: P) => { const t = Math.max(0, Math.min(1, (p[0] - (pivot[0] - 0.3 * R)) / (0.6 * R))); return [rr(1 - t), rr(t)]; };
+    let d = `M${fmt(pts[0])}`;
+    const weights: number[][] = [wOf(pts[0])];
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n], h = len(sub(b, a)) * 0.62;
+      const c1 = add(a, mul(unit(sub(a, cen)), h)), c2 = add(b, mul(unit(sub(b, cen)), h));
+      d += ` C${fmt(c1)} ${fmt(c2)} ${fmt(b)}`;
+      weights.push(wOf(a), wOf(b), wOf(b));
+    }
+    parts.push({ id: "wool", type: "skinned", path: d + " Z", bones: ["hips", "body"], weights, ...st("palette(mane)") });
   }
   if (look.collar) {
-    const c = lerp(add(N0, mul(nu, 0.3 * R)), N1, 0.45), half = lerp([nwb, 0], [nwt, 0], 0.45)[0] * 0.56;
-    const a = add(c, mul(nnD, half)), b = add(c, mul(nn, half * 1.02));
-    art.collar = pathEl(`M${fmt(a)} L${fmt(b)}`, `fill="none" stroke="palette(ink)" stroke-width="${rr(0.11 * R0 + W * 2)}" stroke-linecap="round"`) +
-      pathEl(`M${fmt(a)} L${fmt(b)}`, `fill="none" stroke="palette(collar)" stroke-width="${rr(0.11 * R0)}" stroke-linecap="round"`) +
-      circle(add(a, mul(nnD, 0.08 * R0)), 0.075 * R0, `fill="palette(tag)" ${ink()}`);
-    parts.push({ id: "collar", type: "rigid", bone: "neck", art: "collar" });
+    const c = lerp(N0, N1, 0.72), half = lerp([nwb, 0], [nwt, 0], 0.6)[0] * 0.56, bw = 0.1 * R0;
+    const a = add(c, mul(nnD, half)), b = add(c, mul(nn, half));
+    const band = `M${fmt(add(a, mul(nu, -bw / 2)))} L${fmt(add(b, mul(nu, -bw / 2)))} L${fmt(add(b, mul(nu, bw / 2)))} L${fmt(add(a, mul(nu, bw / 2)))} Z`;
+    parts.push(rigid("collar", "neck", pathEl(band, `fill="palette(collar)" ${ink(W)}`) + pathEl(oval(add(a, mul(nnD, 0.07 * R0)), 0.07 * R0, 0.07 * R0), `fill="palette(tag)" ${ink(W * 0.8)}`)));
   }
   if (look.species === "horse" || look.mane) {
-    // A mane along the crest of the neck, falling on the near side.
-    const a0 = add(N0, mul(nu, 0.36 * R)), a1 = add(N1, mul(nu, nwt * 0.25));
-    const top = (t: number) => add(lerp(a0, a1, t), mul(nn, lerp([nwb, 0], [nwt, 0], t)[0] * 0.5 + 0.02 * R));
-    // The crest on top, then soft locks hanging over the near side (rounded, from the head back).
-    const steps = 6;
-    const crest = [0, 0.33, 0.66, 1].map((t) => add(top(t), mul(nn, 0.06 * R)));
-    let d = `M${fmt(crest[0])} C${fmt(crest[1])} ${fmt(crest[2])} ${fmt(crest[3])}`;
-    for (let i = steps; i > 0; i--) {
-      const a = top(i / steps), b = top((i - 1) / steps);
-      const tip = add(lerp(a, b, 0.65), add(mul(nnD, (0.2 + 0.04 * (i % 2)) * R), mul(nu, -0.04 * R)));
-      d += ` Q${fmt(add(a, mul(nnD, 0.12 * R)))} ${fmt(tip)} Q${fmt(add(lerp(a, b, 0.8), mul(nnD, 0.08 * R)))} ${fmt(b)}`;
-    }
-    art.mane = pathEl(d + " Z", `fill="palette(mane)" ${ink()}`);
-    parts.push({ id: "mane", type: "rigid", bone: "neck", art: "mane" });
+    // A mane along the crest of the neck: one clean band lying over the near side, pointed at the withers.
+    const along = (t: number, sd: number): P => add(lerp(add(N0, mul(nu, 0.1 * R)), add(N1, mul(nu, nwt * 0.2)), t), mul(nn, lerp([nwb, 0], [nwt, 0], t)[0] * sd));
+    const q = (c: P, p: P) => ` Q${fmt(c)} ${fmt(p)}`;
+    const d = `M${fmt(along(-0.02, 0.4))} C${fmt(along(0.3, 0.68))} ${fmt(along(0.75, 0.68))} ${fmt(along(1.05, 0.56))}` +
+      q(along(1.03, 0.1), along(0.86, -0.1)) + q(along(0.75, -0.02), along(0.7, 0.18)) + q(along(0.63, -0.02), along(0.5, -0.12)) +
+      q(along(0.39, -0.03), along(0.34, 0.16)) + q(along(0.3, -0.02), along(0.15, -0.06)) + q(along(0.03, 0.08), along(-0.02, 0.4)) + " Z";
+    parts.push(rigid("mane", "neck", pathEl(d, `fill="palette(mane)" ${ink(W)}`)));
   }
 
   // Head ---------------------------------------------------------------------------------------
-  const earArt = (b: P, tip: P, near: boolean) => {
-    const fill = near ? "palette(coat)" : "palette(coatFar)";
-    const tipFill = marks.has("earTips") ? (near ? "palette(coat3)" : "palette(coat3Far)") : fill;
-    const u = unit(sub(tip, b)), n: P = [-u[1], u[0]];
-    const Le = len(sub(tip, b));
-    const w = earKind === "long" ? Le * 0.24 : earKind === "floppy" ? Le * 0.27 : earKind === "round" ? Le : earKind === "horse" ? Le * 0.3 : earKind === "fin" ? Le * 0.35 : Le * 0.42;
-    if (earKind === "round") {
-      const c = add(b, mul(u, Le * 0.55));
-      return outlined([circle(c, Le * 0.62)], fill) + circle(c, Le * 0.34, `fill="palette(earInner)"`);
-    }
-    const p1 = add(b, mul(n, w)), p2 = add(b, mul(n, -w));
-    const bulge = earKind === "floppy" || earKind === "long" ? 0.75 : earKind === "fin" ? 0.2 : 0.35;
-    const q1 = add(add(b, mul(u, Le * 0.6)), mul(n, w * (1 + bulge * 0.4))), q2 = add(add(b, mul(u, Le * 0.6)), mul(n, -w * (1 + bulge * 0.4)));
-    const d = `M${fmt(p1)} Q${fmt(q1)} ${fmt(tip)} Q${fmt(q2)} ${fmt(p2)} Z`;
-    const m6 = lerp(b, tip, 0.6), m86 = lerp(b, tip, 0.86);
-    const inner = earKind === "floppy" || earKind === "flop" ? "" : pathEl(`M${fmt(add(add(b, mul(n, w * 0.45)), mul(u, Le * 0.12)))} Q${fmt(add(m6, mul(n, w * 0.5)))} ${fmt(m86)} Q${fmt(add(m6, mul(n, -w * 0.4)))} ${fmt(add(add(b, mul(n, -w * 0.4)), mul(u, Le * 0.12)))} Z`, `fill="palette(earInner)"`);
-    const m62 = lerp(b, tip, 0.62), m8 = lerp(b, tip, 0.8);
-    const tipMark = tipFill !== fill ? pathEl(`M${fmt(add(m62, mul(n, w * 0.62)))} Q${fmt(add(m8, mul(n, w * 0.5)))} ${fmt(tip)} Q${fmt(add(m8, mul(n, -w * 0.5)))} ${fmt(add(m62, mul(n, -w * 0.62)))} Z`, `fill="${tipFill}" ${ink()}`) : "";
-    return pathEl(d, `fill="${fill}" ${ink()}`) + (near || earKind !== "floppy" ? inner : "") + tipMark;
+  const earArt = (b: P, tip: P, near: boolean, side: 1 | -1 = 1, fromBehind = false) => {
+    const dark = earKind === "floppy";
+    const fill = dark ? (near ? "palette(ear)" : "palette(earFar)") : near ? "palette(coat)" : "palette(coatFar)";
+    const s = earShape(earKind, b, tip, side);
+    return pathEl(s.outer, `fill="${earKind === "fin" ? (near ? "palette(coat2)" : "palette(coat2Far)") : fill}" ${ink(W)}`) +
+      (s.inner && !fromBehind ? pathEl(s.inner, `fill="palette(earInner)"`) : "") +
+      (s.ribs ? lineOf(s.ribs, 0.7) : "") +
+      (s.tipMark && marks.has("earTips") ? pathEl(s.tipMark, `fill="${near ? "palette(coat3)" : "palette(coat3Far)"}" ${ink(W)}`) : "");
   };
-  const eNear = skeleton.find((b) => b.id === "earF") as { from: P; to: P }, eFar = skeleton.find((b) => b.id === "earB") as { from: P; to: P };
-  art.earFar = earArt(eFar.from, eFar.to, false);
-  art.earNear = earArt(eNear.from, eNear.to, true);
+  art.earFar = earArt(earFarBase, earFarTip, false);
+  art.earNear = earArt(earNearBase, earNearTip, true);
+  const hornPath = (b: P, tip: P, w: number) => {
+    const u = unit(sub(tip, b)), n: P = [-u[1], u[0]], m = add(lerp(b, tip, 0.55), mul(n, -len(sub(tip, b)) * 0.16));
+    return `M${fmt(add(b, mul(n, w)))} Q${fmt(add(m, mul(n, w * 0.8)))} ${fmt(tip)} Q${fmt(add(m, mul(n, -w * 0.7)))} ${fmt(add(b, mul(n, -w)))} Z`;
+  };
   if (hornColor) {
-    const horn = (b: P, lean: number) => {
-      const tip = add(b, [Math.cos(((-120 + lean) * Math.PI) / 180) * hr * 0.9, Math.sin(((-120 + lean) * Math.PI) / 180) * hr * 0.9]);
-      const w = hr * 0.16;
-      return pathEl(`M${rr(b[0] - w)} ${rr(b[1])} Q${rr(b[0] - w * 1.5)} ${rr((b[1] + tip[1]) / 2)} ${fmt(tip)} Q${rr(b[0] + w * 0.8)} ${rr((b[1] + tip[1]) / 2)} ${rr(b[0] + w)} ${rr(b[1])} Z`, `fill="palette(horn)" ${ink()}`);
-    };
-    art.hornFar = horn(add(hc, [hr * 0.15, -hry * 0.8]), 0);
-    art.hornNear = horn(add(hc, [-hr * 0.25, -hry * 0.75]), -8);
+    art.hornFar = pathEl(hornPath(T(0.05, -0.7), T(-0.5, -1.62), hr * 0.17), `fill="palette(hornFar)" ${ink(W)}`);
+    art.hornNear = pathEl(hornPath(T(-0.4, -0.62), T(-1.12, -1.42), hr * 0.19), `fill="palette(horn)" ${ink(W)}`);
   }
-  const kind = sp.head.muzzle;
-  const muzzlePath = (() => {
-    const back_: P = [mx0 - hr * 0.35, myt - mh * 0.15];
-    const C0: P = [mx0 + (kind === "cat" || kind === "rabbit" || kind === "mouse" ? mlen * 0.1 : mlen * 0.18), myb];
-    const tipH = kind === "fox" || kind === "mouse" ? 0.55 : kind === "horse" ? 1.05 : 1;
-    const topF: P = [mx1 - mh * 0.5 * tipH, myt + (kind === "fox" || kind === "mouse" ? mh * 0.38 : kind === "horse" ? -mh * 0.05 : mh * 0.05)];
-    const frontY = myt + mh * (kind === "fox" || kind === "mouse" ? 0.68 : 0.5);
-    const front: P = [mx1, frontY];
-    const lowF: P = [mx1 - mh * 0.35 * tipH, myb];
-    return `M${fmt(back_)} C${rr(back_[0] + mlen * 0.3)} ${rr(myt - mh * 0.08)} ${rr(topF[0] - mlen * 0.3)} ${rr(topF[1] - (kind === "fox" ? mh * 0.18 : 0))} ${fmt(topF)}` +
-      ` C${rr(front[0] - mh * 0.05)} ${rr(topF[1])} ${rr(front[0])} ${rr(front[1] - mh * 0.25 * tipH)} ${fmt(front)}` +
-      ` C${rr(front[0])} ${rr(front[1] + mh * 0.3 * tipH)} ${rr(lowF[0] + mh * 0.1)} ${rr(lowF[1])} ${fmt(lowF)}` +
-      ` L${fmt(C0)} Q${rr(back_[0] - hr * 0.05)} ${rr(myb)} ${fmt(back_)} Z`;
-  })();
-  const cranium = ellipse(hc, hr, hry);
-  const cheek = kind === "cat" || kind === "rabbit" || kind === "bear" || kind === "mouse" ? ellipse(add(hc, [hr * 0.45, hry * 0.38]), hr * 0.55, hry * 0.42) : "";
-  art.head = outlined([cranium, cheek, pathEl(muzzlePath)].filter(Boolean), "palette(coat)");
-  if (marks.has("muzzle")) art.head += pathEl(muzzlePath, `fill="${muzzleFill}"`) + (cheek ? cheek.replace("/>", ` fill="${muzzleFill}"/>`) : "");
-  if (marks.has("blaze")) art.head += pathEl(`M${rr(hc[0] + hr * 0.2)} ${rr(hc[1] - hry * 0.5)} Q${rr(mx0 + mlen * 0.5)} ${rr(myt - mh * 0.05)} ${rr(mx1 - mh * 0.55)} ${rr(myt + mh * 0.15)} L${rr(mx1 - mh * 0.7)} ${rr(myt + mh * 0.32)} Q${rr(mx0 + mlen * 0.4)} ${rr(myt + mh * 0.1)} ${rr(hc[0] + hr * 0.1)} ${rr(hc[1] - hry * 0.3)} Z`, `fill="palette(coat2)"`);
-  if (marks.has("patch")) art.head += ellipse(add(hc, [hr * 0.38, -hry * 0.12]), hr * 0.42, hry * 0.4, `fill="palette(coat3)"`);
-  art.nose = (() => {
-    if (kind === "snout") {
-      const c: P = [mx1 - mh * 0.08, myt + mh * 0.5];
-      return ellipse(c, mh * 0.2, mh * 0.5, `fill="palette(nose)" ${ink()}`) + ellipse(add(c, [mh * 0.02, -mh * 0.12]), mh * 0.06, mh * 0.13, `fill="palette(ink)"`);
-    }
-    if (kind === "cat" || kind === "rabbit" || kind === "mouse") {
-      const c: P = [mx1 - mh * 0.12, myt + mh * 0.22];
-      const w = mh * (kind === "mouse" ? 0.32 : 0.28);
-      return pathEl(`M${rr(c[0] - w)} ${rr(c[1] - w * 0.4)} Q${rr(c[0])} ${rr(c[1] - w * 0.8)} ${rr(c[0] + w * 0.8)} ${rr(c[1] - w * 0.3)} Q${rr(c[0] + w * 0.5)} ${rr(c[1] + w * 0.6)} ${rr(c[0] - w * 0.1)} ${rr(c[1] + w * 0.7)} Q${rr(c[0] - w * 0.8)} ${rr(c[1] + w * 0.2)} ${rr(c[0] - w)} ${rr(c[1] - w * 0.4)} Z`, `fill="palette(nose)" ${ink(W * 0.8)}`);
-    }
-    if (kind === "horse") return ellipse([mx1 - mh * 0.32, myt + mh * 0.48], mh * 0.12, mh * 0.18, `fill="palette(ink)"`) + pathEl(`M${rr(mx1 - mh * 0.55)} ${rr(myt + mh * 0.3)} Q${rr(mx1 - mh * 0.15)} ${rr(myt + mh * 0.15)} ${rr(mx1 - mh * 0.12)} ${rr(myt + mh * 0.6)}`, `fill="none" ${ink(W * 0.8)}`);
-    if (kind === "dragon" || kind === "sheep") return ellipse([mx1 - mh * 0.22, myt + mh * 0.3], mh * 0.1, mh * 0.13, `fill="palette(ink)"`);
-    const c: P = [mx1 - mh * 0.14, myt + mh * (kind === "fox" ? 0.5 : 0.24)];
-    const w = mh * (kind === "bear" ? 0.36 : kind === "fox" ? 0.24 : 0.34);
-    return ellipse(c, w, w * 0.72, `fill="palette(nose)" ${ink(W * 0.8)}`) + ellipse(add(c, [-w * 0.25, -w * 0.25]), w * 0.3, w * 0.18, `fill="#ffffff" opacity="0.5"`);
-  })();
-  const whiskers = look.whiskers ?? sp.whiskers;
-  if (whiskers) {
-    const c: P = [mx1 - mh * 0.5, myt + mh * 0.6];
-    art.whiskers = [-0.25, 0, 0.25].map((a) => pathEl(`M${fmt(c)} q${rr(hr * 0.35)} ${rr(-hr * 0.05 + a * hr * 0.4)} ${rr(hr * 0.7)} ${rr(a * hr * 0.9)}`, `fill="none" ${ink(W * 0.55)}`)).join("");
-  }
-  const eyeK = sp.head.eye * (look.eyes ?? 1);
-  const erx = hr * eyeK * 0.82, ery = erx * 1.28;
-  const nearEye: P = add(hc, [hr * 0.36, -hry * 0.12]);
-  const farEye: P = add(nearEye, [erx * 1.45, -hry * 0.04]);
-  const ep = eyePair({ near: nearEye, far: farEye, rx: erx, ry: ery, lid: "palette(coat)" });
-  Object.assign(art, Object.fromEntries(Object.entries(ep.variants).map(([v, a]) => [`eye_${v}`, a])));
-  art.pupils = ep.pupils;
-  art.lids = ep.lids;
-  const brows = browPair({ near: nearEye, far: farEye, rx: erx, ry: ery });
-  const corner: P = [mx0 + (kind === "cat" || kind === "rabbit" || kind === "mouse" ? mlen * 0.1 : mlen * 0.18), myb];
-  const frontLip: P = [mx1 - mh * 0.38, myb];
-  const jm = jawMouth({ corner, front: frontLip, chin: mh * (kind === "horse" ? 0.5 : 0.68), open: mh * (kind === "horse" ? 0.75 : 0.95), teeth: sp.teeth ?? true });
+  const headU = uni([bez(hs.N(hd.outline)).d], "palette(coat)");
+  art.head = headU.ink + headU.fill +
+    (marks.has("muzzle") && hd.muzzle ? fillOf(bez(hs.N(hd.muzzle)).d, "palette(coat2)") : "") +
+    (marks.has("blaze") && hd.blaze ? fillOf(bez(hs.N(hd.blaze)).d, "palette(coat2)") : "") +
+    (marks.has("patch") ? fillOf(oval(eyeC, hr * 0.44, hr * 0.5, hd.tilt - 10), "palette(coat3)") : "");
+  art.nose = hd.nose(hs);
+  const whiskers = look.whiskers ?? sp.whiskers ?? false;
+  const faceExtra = hd.extra?.(hs, { whiskers }) ?? "";
+  if (faceExtra) art.faceExtra = faceExtra;
+  const eyeK = look.eyes ?? 1;
+  const eyeD = { ...hd.eyeDesign, rx: hd.eyeDesign.rx * hr * eyeK, ry: hd.eyeDesign.ry * hr * eyeK };
+  const erx = eyeD.rx, ery = eyeD.ry;
+  // (A bead eye's brow is a short stroke floating well above it.)
+  const bead = eyeD.style === "bead";
+  const browOf = (c: P, inner: 1 | -1) => (bead ? { c: [c[0], c[1] - hr * 0.1] as P, rx: hr * 0.13, ry: hr * 0.15, inner } : { c, rx: Math.max(erx, hr * 0.17), ry: Math.max(ery, hr * 0.17), inner });
+  const ep1 = eyeSet([{ c: eyeC }], eyeD, "palette(coat)", [0.24, 0.04], W);
+  Object.assign(art, Object.fromEntries(Object.entries(ep1.variants).map(([v, a]) => [`eye_${v}`, a])));
+  art.pupils = ep1.pupils;
+  art.lids = ep1.lids;
+  const brows = browSet([browOf(eyeC, 1)]);
+  const corner = T(hd.C[0], hd.C[1]), frontLip = T(hd.U[0], hd.U[1]);
+  const jm = sideMouth({ corner, front: frontLip, depth: hd.depth * hr, drop: hd.drop * hr, w: W, teeth: sp.teeth ?? true });
+  const morph = (id: string, m: { base: string; shapes: Record<string, string> }, style: Record<string, unknown>) => ({ id, type: "morph", bone: "head", base: m.base, shapes: m.shapes, ...style });
   if (art.hornFar) parts.push({ id: "hornFar", type: "rigid", bone: "head", art: "hornFar" });
   parts.push({ id: "earFar", type: "rigid", bone: "earB", art: "earFar" });
-  parts.push({ id: "head", type: "rigid", bone: "head", art: "head" });
   if (art.hornNear) parts.push({ id: "hornNear", type: "rigid", bone: "head", art: "hornNear" });
   parts.push(
-    { id: "mouth", type: "morph", bone: "head", base: jm.mouth.base, shapes: jm.mouth.shapes, fill: "palette(mouth)", stroke: "palette(ink)", strokeWidth: rr(W * 0.8) },
-    { id: "teeth", type: "morph", bone: "head", base: jm.teeth.base, shapes: jm.teeth.shapes, fill: "palette(teeth)", clip: "mouth" },
-    { id: "tongue", type: "morph", bone: "head", base: jm.tongue.base, shapes: jm.tongue.shapes, fill: "palette(tongue)", clip: "mouth" },
-    { id: "jaw", type: "morph", bone: "head", base: jm.jaw.base, shapes: jm.jaw.shapes, fill: muzzleFill, stroke: "palette(ink)", strokeWidth: rr(W) },
+    // The mouth: the dark inside, the teeth and the tongue, then the lower jaw, all under the upper head.
+    morph("mouth", jm.mouth, { fill: "palette(mouth)" }),
+    morph("teeth", jm.teeth, { fill: "palette(teeth)" }),
+    morph("tongue", jm.tongue, { fill: "palette(tongue)" }),
+    morph("jawInk", jm.jaw, inkStyle),
+    morph("jaw", jm.jaw, { fill: muzzleFill }),
+    { id: "head", type: "rigid", bone: "head", art: "head" },
     { id: "nose", type: "rigid", bone: "head", art: "nose" },
-    ...(whiskers ? [{ id: "whiskers", type: "rigid", bone: "head", art: "whiskers" }] : []),
+    morph("smile", jm.smile, { fill: "none", stroke: "palette(ink)", strokeWidth: rr(W), attrs: { "stroke-linecap": "round" } }),
+    ...(faceExtra ? [{ id: "faceExtra", type: "rigid", bone: "head", art: "faceExtra" }] : []),
     { id: "eyes", type: "switch", bone: "head", variants: { open: "eye_open", wide: "eye_wide", closed: "eye_closed", happy: "eye_happy", half: "eye_half" }, default: "open" },
     { id: "pupils", type: "rigid", bone: "pupils", art: "pupils", visibleWhen: { part: "eyes", variant: ["open", "wide", "half"] } },
     { id: "lids", type: "rigid", bone: "head", art: "lids", visibleWhen: { part: "eyes", variant: "half" } },
-    { id: "brows", type: "morph", bone: "head", base: brows.base, shapes: brows.shapes, fill: "none", stroke: "palette(ink)", strokeWidth: rr(W * 1.3) },
+    morph("brows", brows, { fill: "none", stroke: "palette(ink)", strokeWidth: rr(W * 1.4), attrs: { "stroke-linecap": "round" } }),
     { id: "earNear", type: "rigid", bone: "earF", art: "earNear" },
   );
-  if (wingColor) {
-    art.wingF = wingArt(wingRoot, "palette(wing)", false);
-    parts.push({ id: "wingF", type: "rigid", bone: "wingF", art: "wingF" });
-  }
+  if (wingColor) parts.push(rigid("wingF", "wingF", wingArt(wingRoot, "palette(wing)", false)));
   // The profile's face parts (replaced by each view's own face); everything else is the body.
-  const faceIds = new Set(["hornFar", "earFar", "head", "hornNear", "mouth", "teeth", "tongue", "jaw", "nose", "whiskers", "eyes", "pupils", "lids", "brows", "earNear"]);
+  const faceIds = new Set(["hornFar", "earFar", "head", "hornNear", "mouth", "teeth", "tongue", "jawInk", "jaw", "nose", "smile", "faceExtra", "eyes", "pupils", "lids", "brows", "earNear"]);
 
   // ---------------------------------------------------------------- front, half and back views
+  const fe = FRONT_EARS[earKind];
+  const fEars: [number, number, number] = ownEars ? fd.ears : fe;
   // A face seen from the front or turned three quarters (`turnK`: 0 front, 1 three quarters to the right).
   const faceArt = (c: P, turnK: number, prefix: string) => {
-    const sx = 1 - turnK * 0.18; // the face narrows as it turns
-    const cx = c[0] + turnK * hr * 0.3; // its centre line moves toward the nose
-    const muz: P = [cx + turnK * hr * 0.32, c[1] + hry * 0.42];
-    const mw = hr * (kind === "horse" ? 0.55 : kind === "fox" || kind === "mouse" ? 0.38 : kind === "cat" || kind === "rabbit" ? 0.45 : 0.5) * (1 + turnK * 0.12);
-    const mhh = hry * (kind === "horse" ? 0.7 : kind === "snout" ? 0.32 : 0.36);
-    const muzC: P = kind === "horse" ? add(muz, [0, hry * 0.35]) : muz;
-    const muzzle = ellipse(muzC, mw, mhh);
-    const head = outlined([ellipse(c, hr * 1.02 * sx, hry), muzzle, ...(cheek && turnK > 0 ? [ellipse(add(muzC, [-mw * 0.4, -mhh * 0.1]), mw * 0.7, mhh * 0.9)] : [])], "palette(coat)");
-    const muzzleMark = marks.has("muzzle") ? ellipse(muzC, mw, mhh, `fill="palette(coat2)"`) : "";
-    const blaze = marks.has("blaze") ? pathEl(`M${rr(cx - hr * 0.12)} ${rr(c[1] - hry * 0.6)} L${rr(cx + hr * 0.12)} ${rr(c[1] - hry * 0.6)} L${rr(muz[0] + hr * 0.18)} ${rr(muz[1] + hry * 0.3)} L${rr(muz[0] - hr * 0.18)} ${rr(muz[1] + hry * 0.3)} Z`, `fill="palette(coat2)"`) : "";
-    const noseY = kind === "horse" ? muz[1] + hry * 0.55 : kind === "snout" ? muz[1] : muz[1] - mhh * 0.35;
-    const nx = muz[0] + turnK * mw * 0.35;
-    const noseF = kind === "snout"
-      ? ellipse([nx, noseY], mw * 0.75, mhh * 0.75, `fill="palette(nose)" ${ink()}`) + ellipse([nx - mw * 0.25, noseY], mw * 0.12, mhh * 0.25, `fill="palette(ink)"`) + ellipse([nx + mw * 0.25, noseY], mw * 0.12, mhh * 0.25, `fill="palette(ink)"`)
-      : kind === "horse"
-        ? ellipse([nx - mw * 0.45, noseY], mw * 0.14, mhh * 0.18, `fill="palette(ink)"`) + ellipse([nx + mw * 0.45, noseY], mw * 0.14, mhh * 0.18, `fill="palette(ink)"`)
-        : ellipse([nx, noseY], mw * (kind === "cat" || kind === "rabbit" || kind === "mouse" ? 0.25 : 0.42), mw * (kind === "cat" || kind === "rabbit" || kind === "mouse" ? 0.18 : 0.3), `fill="palette(nose)" ${ink(W * 0.8)}`);
-    art[`head${prefix}`] = head + muzzleMark + blaze;
-    art[`nose${prefix}`] = noseF;
-    const mouthY = kind === "horse" ? muz[1] + hry * 0.78 : muz[1] + mhh * 0.45;
-    const mouthW = Math.min(mw * 0.9, hr * 0.42);
-    const eyeY = c[1] - hry * 0.18, dx = erx * 1.15;
-    const nE: P = [cx - dx * (1 + turnK * 0.1), eyeY], fE: P = [cx + dx * (1 - turnK * 0.15), eyeY - turnK * hry * 0.02];
-    const eyes = eyePair({ near: nE, far: fE, rx: erx, ry: ery, farScale: turnK ? [0.82, 0.97] : [1, 1], look: [turnK * 0.28, 0.08], lid: "palette(coat)" });
+    const sx = 1 - turnK * 0.1; // the skull narrows as it turns
+    const sh = turnK * 0.24; // the features move toward the nose side
+    const F = (x: number, y: number): P => [c[0] + x * hr * sx, c[1] + y * hr];
+    const G = (x: number, y: number, far = 1): P => [c[0] + (x * (x > 0 ? 1 - turnK * 0.24 : 1) + sh * far) * hr, c[1] + y * hr];
+    const skull = bez(mapNodes(mirrored(fd.half), (p) => F(p[0], p[1]))).d;
+    const pad = fd.pad ? oval(G(0, fd.pad[0], 1.5), fd.pad[1] * hr * (1 + turnK * 0.06) * (0.8 + 0.2 * mz), fd.pad[2] * hr) : "";
+    const hu = uni([skull, ...(pad ? [pad] : [])], "palette(coat)");
+    let head = hu.ink + hu.fill;
+    if (marks.has("muzzle")) head += (pad ? fillOf(pad, "palette(coat2)") : "") + (fd.cheeks ? fillOf(bez(mapNodes(mirrored(fd.cheeks), (p) => F(p[0], p[1]))).d, "palette(coat2)") : "");
+    if (marks.has("blaze")) head += fillOf(`M${fmt(G(-0.13, -0.86))} L${fmt(G(0.13, -0.86))} Q${fmt(G(0.2, 0.3))} ${fmt(G(0.3, 1.1, 1.5))} L${fmt(G(-0.3, 1.1, 1.5))} Q${fmt(G(-0.2, 0.3))} ${fmt(G(-0.13, -0.86))} Z`, "palette(coat2)");
+    if (marks.has("patch")) head += fillOf(oval(G(-fd.eyes[0], fd.eyes[1]), hr * 0.42, hr * 0.46), "palette(coat3)");
+    const ny = fd.nose[0], nw = fd.nose[1] * hr, nc = G(0, ny, 1.5);
+    const nostril = (sg: number, w: number, h: number) => fillOf(oval([nc[0] + sg * nw, nc[1]], w * hr, h * hr, sg * 20), "palette(ink)");
+    const noseF = kind === "snout" ? pathEl(oval(nc, nw * 1.5, nw * 1.05), `fill="palette(nose)" ${ink(W)}`) + nostril(-0.6, 0.06, 0.1) + nostril(0.6, 0.06, 0.1)
+      : kind === "horse" ? nostril(-1, 0.07, 0.1) + nostril(1, 0.07, 0.1)
+      : kind === "dragon" ? nostril(-1, 0.05, 0.04) + nostril(1, 0.05, 0.04)
+      : kind === "sheep" ? lineOf(`M${fmt([nc[0] - nw, nc[1] - nw * 0.6])} L${fmt([nc[0], nc[1] + nw * 0.3])} L${fmt([nc[0] + nw, nc[1] - nw * 0.6])} M${fmt([nc[0], nc[1] + nw * 0.3])} L${fmt([nc[0], nc[1] + nw * 1.1])}`, 0.9, "palette(coatFar)")
+      : pathEl(`M${fmt([nc[0] - nw, nc[1] - nw * 0.5])} Q${fmt([nc[0], nc[1] - nw * 0.95])} ${fmt([nc[0] + nw, nc[1] - nw * 0.5])} Q${fmt([nc[0] + nw * 0.9, nc[1] + nw * 0.3])} ${fmt([nc[0], nc[1] + nw * 0.72])} Q${fmt([nc[0] - nw * 0.9, nc[1] + nw * 0.3])} ${fmt([nc[0] - nw, nc[1] - nw * 0.5])} Z`, `fill="palette(nose)" ${ink(W * 0.8)}`) +
+        lineOf(`M${fmt([nc[0], nc[1] + nw * 0.72])} L${fmt(G(0, fd.mouth[0], 1.5))}`, 0.8);
+    const whisk = whiskers ? [-1, 1].map((sg) => [-0.14, 0.02, 0.18].map((dy) => lineOf(`M${fmt([nc[0] + sg * hr * 0.3, nc[1] + hr * 0.14])} q${rr(sg * hr * 0.3)} ${rr(dy * hr * 0.4)} ${rr(sg * hr * 0.66)} ${rr(dy * hr)}`, 0.5)).join("")).join("") : "";
+    const capF = kind === "sheep" ? pathEl(bez(mapNodes(mirrored([nd(0, -1.14, 0), nd(0.5, -1.04, undefined, { ai: 30, ao: -20, k: 0.5 }), nd(0.9, -0.6, undefined, { ai: 70, ao: 100, k: 0.5 }), nd(0.6, -0.36, undefined, { ai: 170, ao: 200, k: 0.5 }), nd(0, -0.44, 180)]), (p) => F(p[0], p[1]))).d, `fill="palette(mane)" ${ink(W)}`) : "";
+    const forelock = kind === "horse" || (look.mane && kind !== "sheep") ? pathEl(bez([{ p: F(-0.3, -0.98) }, { p: F(0.1, -1.08), a: 10 }, { p: F(0.42, -0.9), a: 70 }, { p: F(0.3, -0.36), ai: 120, ao: -110, k: 0.3 }, { p: F(0.0, -0.6), ai: -130, ao: 110, k: 0.3 }, { p: F(-0.16, -0.3), ai: 100, ao: -100, k: 0.3 }]).d, `fill="palette(mane)" ${ink(W)}`) : "";
+    art[`head${prefix}`] = head;
+    art[`nose${prefix}`] = noseF + whisk + capF + forelock;
+    const ex = fd.eyes[0], ey = fd.eyes[1];
+    const nE = G(-ex, ey), fE = G(ex, ey);
+    const eyes = eyeSet([{ c: nE }, { c: fE, flip: true, k: 1 - turnK * 0.08 }], eyeD, "palette(coat)", [turnK * 0.22, 0.04], W);
     Object.assign(art, Object.fromEntries(Object.entries(eyes.variants).map(([v, a]) => [`eye${prefix}_${v}`, a])));
     art[`pupils${prefix}`] = eyes.pupils;
     art[`lids${prefix}`] = eyes.lids;
-    const browsF = browPair({ near: nE, far: fE, rx: erx, ry: ery });
-    const fm = frontMouth([muz[0] - mouthW, mouthY], [muz[0] + mouthW + turnK * mouthW * 0.2, mouthY], Math.max(0.5, hr / 50));
-    const earAt = (sideSign: number, near: boolean) => {
-      const spread = earKind === "floppy" || earKind === "flop" ? 0.82 : 0.55;
-      const b: P = [cx + sideSign * hr * spread * (sideSign < 0 ? 1 + turnK * 0.15 : 1 - turnK * 0.3), c[1] - hry * (earKind === "floppy" ? 0.55 : 0.78)];
-      const ang = earKind === "floppy" ? 90 + sideSign * -18 : earKind === "flop" ? 90 + sideSign * -80 : -90 + sideSign * (earKind === "long" ? 12 : 28);
-      return earArt(b, add(b, [Math.cos((ang * Math.PI) / 180) * earLen, Math.sin((ang * Math.PI) / 180) * earLen]), near);
+    const browsF = browSet([browOf(nE, 1), browOf(fE, -1)]);
+    const mw = fd.mouth[1] * hr, mc = G(0, fd.mouth[0], 1.5);
+    const fm = frontMouth([mc[0] - mw, mc[1]], [mc[0] + mw, mc[1]], Math.max(0.4, hr / 60));
+    const earAtF = (sg: 1 | -1) => {
+      const b = F(sg * fEars[0], fEars[1]);
+      const hang = earKind === "floppy";
+      const ang = hang ? 90 - sg * 10 : -90 + sg * fEars[2];
+      return earArt(b, add(b, mul(dirOf(ang), earLen)), sg < 0 || turnK === 0, hang ? (sg < 0 ? 1 : -1) : sg < 0 ? -1 : 1);
     };
-    art[`ears${prefix}`] = earAt(-1, true) + earAt(1, turnK === 0);
-    const viewParts = [
+    const hornsF = hornColor ? [-1, 1].map((sg) => pathEl(hornPath(F(sg * 0.42, -0.74), F(sg * 0.86, -1.6), hr * 0.17), `fill="palette(horn)" ${ink(W)}`)).join("") : "";
+    art[`ears${prefix}`] = hornsF + earAtF(1) + earAtF(-1);
+    return [
       { part: { id: `ears${prefix}`, type: "rigid", bone: "head", art: `ears${prefix}` } },
       { part: { id: `head${prefix}`, type: "rigid", bone: "head", art: `head${prefix}` } },
       { part: { id: `nose${prefix}`, type: "rigid", bone: "head", art: `nose${prefix}` } },
-      { part: { id: `mouth${prefix}`, type: "morph", bone: "head", base: fm.mouth.base, shapes: fm.mouth.shapes, fill: "palette(mouth)", stroke: "palette(ink)", strokeWidth: rr(W * 0.8) } },
+      { part: { id: `mouth${prefix}`, type: "morph", bone: "head", base: fm.mouth.base, shapes: fm.mouth.shapes, fill: "palette(mouth)", stroke: "palette(ink)", strokeWidth: rr(W * 0.9), attrs: { "stroke-linejoin": "round", "stroke-linecap": "round" } } },
       { part: { id: `tongue${prefix}`, type: "morph", bone: "head", base: fm.tongue.base, shapes: fm.tongue.shapes, fill: "palette(tongue)", clip: `mouth${prefix}` } },
       { part: { id: `eyes${prefix}`, type: "switch", bone: "head", variants: Object.fromEntries(["open", "wide", "closed", "happy", "half"].map((v) => [v, `eye${prefix}_${v}`])), default: "open" } },
       { part: { id: `pupils${prefix}`, type: "rigid", bone: "pupils", art: `pupils${prefix}`, visibleWhen: { part: `eyes${prefix}`, variant: ["open", "wide", "half"] } } },
       { part: { id: `lids${prefix}`, type: "rigid", bone: "head", art: `lids${prefix}`, visibleWhen: { part: `eyes${prefix}`, variant: "half" } } },
-      { part: { id: `brows${prefix}`, type: "morph", bone: "head", base: browsF.base, shapes: browsF.shapes, fill: "none", stroke: "palette(ink)", strokeWidth: rr(W * 1.3) } },
+      { part: { id: `brows${prefix}`, type: "morph", bone: "head", base: browsF.base, shapes: browsF.shapes, fill: "none", stroke: "palette(ink)", strokeWidth: rr(W * 1.4), attrs: { "stroke-linecap": "round" } } },
     ];
-    return viewParts;
   };
-  // A leg seen from the front or the back: a column from under the body, thick at the top, a bump
-  // at the elbow or the hock, thin above the foot, ending in a paw, a hoof or a flat sole.
-  const column = (x: number, top: number, wTop: number, yMid: number, wMid: number, wLow: number, fill: string, hoofFill: string, foot: "paw" | "hoof" | "sole") => {
-    const fy = foot === "hoof" ? -footH : foot === "sole" ? -footH * 0.9 : -footH * 0.8;
-    const d = `M${rr(x - wTop / 2)} ${rr(top)} C${rr(x - wTop / 2)} ${rr(lerp([0, top], [0, yMid], 0.6)[1])} ${rr(x - wMid / 2 - wMid * 0.08)} ${rr(yMid - (yMid - top) * 0.1)} ${rr(x - wMid / 2)} ${rr(yMid)}` +
-      ` C${rr(x - wMid / 2)} ${rr(lerp([0, yMid], [0, fy], 0.5)[1])} ${rr(x - wLow / 2)} ${rr(fy - (fy - yMid) * 0.3)} ${rr(x - wLow / 2)} ${rr(fy)}` +
-      ` L${rr(x + wLow / 2)} ${rr(fy)} C${rr(x + wLow / 2)} ${rr(fy - (fy - yMid) * 0.3)} ${rr(x + wMid / 2)} ${rr(lerp([0, yMid], [0, fy], 0.5)[1])} ${rr(x + wMid / 2)} ${rr(yMid)}` +
-      ` C${rr(x + wMid / 2 + wMid * 0.08)} ${rr(yMid - (yMid - top) * 0.1)} ${rr(x + wTop / 2)} ${rr(lerp([0, top], [0, yMid], 0.6)[1])} ${rr(x + wTop / 2)} ${rr(top)} Z`;
-    const leg = pathEl(d, `fill="${fill}" ${ink()}`);
-    const ft = foot === "hoof"
-      ? pathEl(`M${rr(x - wLow * 0.55)} ${rr(fy)} L${rr(x + wLow * 0.55)} ${rr(fy)} L${rr(x + wLow * 0.66)} 0 L${rr(x - wLow * 0.66)} 0 Z`, `fill="${hoofFill}" ${ink()}`) + (sp.foot === "trotter" ? pathEl(`M${rr(x)} ${rr(fy * 0.6)} L${rr(x)} 0`, `fill="none" ${ink(W * 0.8)}`) : "")
-      : ellipse([x, -footH * 0.5], wLow * (foot === "sole" ? 0.85 : 0.72), footH * 0.55, `fill="${fill}" ${ink()}`) + [-1, 1].map((sg) => pathEl(`M${rr(x + sg * wLow * 0.22)} ${rr(-footH * 0.3)} l0 ${rr(footH * 0.3)}`, `fill="none" ${ink(W * 0.6)}`)).join("");
-    return leg + ft;
+  // A leg seen from the front or the back: a tapered column from under the body ending in a paw, a
+  // hoof or a flat sole.
+  const column = (x: number, top: number, rTop: number, rLow: number, hoofFill: string, sockFill?: string): { shapes: string[]; over: string } => {
+    const h = footH, low: P = [x, -h * (hoofed ? 1.0 : 0.6)];
+    const leg = capsule([x, top], rTop, low, rLow);
+    const fw = hoofed ? rLow * 1.25 : Math.max(rLow * 1.5, h * 0.9);
+    const foot = hoofed
+      ? `M${rr(x - rLow * 1.05)} ${rr(-h)} L${rr(x + rLow * 1.05)} ${rr(-h)} L${rr(x + fw)} ${rr(-h * 0.1)} Q${rr(x + fw)} 0 ${rr(x + fw - h * 0.1)} 0 L${rr(x - fw + h * 0.1)} 0 Q${rr(x - fw)} 0 ${rr(x - fw)} ${rr(-h * 0.1)} Z`
+      : `M${rr(x - fw + h * 0.3)} 0 L${rr(x + fw - h * 0.3)} 0 Q${rr(x + fw)} 0 ${rr(x + fw)} ${rr(-h * 0.45)} Q${rr(x + fw)} ${rr(-h)} ${rr(x + fw * 0.4)} ${rr(-h)} L${rr(x - fw * 0.4)} ${rr(-h)} Q${rr(x - fw)} ${rr(-h)} ${rr(x - fw)} ${rr(-h * 0.45)} Q${rr(x - fw)} 0 ${rr(x - fw + h * 0.3)} 0 Z`;
+    const sk = hoofed ? 0.78 : 0.55;
+    const mid: P = [x, lerp([0, top], [0, low[1]], sk)[1]];
+    const sock = sockFill ? fillOf(capsule(mid, lerp([rTop, 0], [rLow, 0], sk)[0], low, rLow), sockFill) + (hoofed ? "" : fillOf(foot, sockFill)) : "";
+    const over = hoofed
+      ? fillOf(foot, hoofFill) + lineOf(`M${rr(x - rLow * 1.05)} ${rr(-h)} L${rr(x + rLow * 1.05)} ${rr(-h)}`, 0.8) + (sp.foot === "trotter" ? lineOf(`M${rr(x)} ${rr(-h * 0.7)} L${rr(x)} 0`, 0.7) : "")
+      : [-1, 1].map((sg) => lineOf(`M${rr(x + sg * fw * 0.3)} ${rr(-h * 0.5)} l0 ${rr(h * 0.4)}`, 0.6)).join("");
+    return { shapes: [leg, foot], over: sock + over };
   };
-  const footKind: "paw" | "hoof" | "sole" = hoofed ? "hoof" : sp.foot === "plantigrade" ? "sole" : "paw";
-  const woolCloud = (c: P, rxw: number, ryw: number, fill = "palette(mane)") => {
-    const shapes: string[] = [];
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      shapes.push(circle([c[0] + Math.cos(a) * rxw, c[1] + Math.sin(a) * ryw], Math.min(rxw, ryw) * 0.4));
-    }
-    shapes.push(ellipse(c, rxw, ryw));
-    return outlined(shapes, fill);
+  const draw = (cols: { shapes: string[]; over: string }[], extra: string[], fill: string) => {
+    const u = uni([...extra, ...cols.flatMap((c) => c.shapes)], fill);
+    return u.ink + u.fill + cols.map((c) => c.over).join("");
   };
   const fcx = Wr[0] - 0.1 * R; // the front view's centre line (at the front legs)
-  const chestW = R * (look.species === "horse" ? 0.42 : look.species === "hog" || look.species === "bear" ? 0.58 : look.species === "sheep" ? 0.55 : 0.48) * (0.6 + 0.4 * bk);
-  const rumpW = Math.max(chestW * 0.92, Pm * 0.62);
-  const frontHeadAt: P = [fcx, hc[1] + hry * 0.1];
-  const sockC = socks ? "palette(coat3)" : "palette(coat)", sockCFar = socks ? "palette(coat3Far)" : "palette(coatFar)";
-  const legFill = sp.wool ? "palette(coat)" : "palette(coat)";
+  const chestW = R * (look.species === "horse" ? 0.46 : look.species === "hog" || look.species === "bear" ? 0.62 : look.species === "sheep" ? 0.56 : 0.52) * (0.6 + 0.4 * bk);
+  const rumpW = Math.max(chestW * 0.94, Pm * 0.62);
+  const frontHeadAt: P = [fcx, hc[1] + hr * 0.1];
+  const sockC = socks ? "palette(coat3)" : undefined, sockCFar = socks ? "palette(coat3Far)" : undefined;
+  const shield = (cx: number, top: number, w: number, bottom: number) => bez(mapNodes(mirrored([nd(0, top, 0), nd(w, lerp([0, top], [0, bottom], 0.42)[1], 88), nd(w * 0.66, bottom - 0.04 * R, 150), nd(0, bottom, 180)]), (p) => [cx + p[0], p[1]])).d;
+  const woolFront = (cx: number, cy: number, w: number, h: number) => {
+    const n = 11;
+    const pts = Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 - Math.PI / 2; return [cx + Math.cos(a) * w, cy + Math.sin(a) * h] as P; });
+    let d = `M${fmt(pts[0])}`;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n], hh = len(sub(b, a)) * 0.6;
+      d += ` C${fmt(add(a, mul(unit(sub(a, [cx, cy])), hh)))} ${fmt(add(b, mul(unit(sub(b, [cx, cy])), hh)))} ${fmt(b)}`;
+    }
+    return pathEl(d + " Z", `fill="palette(mane)" ${ink(W)}`);
+  };
+  const reF = fwk[0] * 0.55, rwF = fwk[2] * 0.58, rtH = hwk[0] * 0.3, rcH = hwk[2] * 0.6;
   // Front: the hind legs peeking out behind, the chest with the front legs as columns, the neck.
   {
-    const hindLegs = [-1, 1].map((sg) => column(fcx + sg * rumpW * 0.72, Cp[1], hwk[0] * 0.55, -hockH, hwk[1] * 1.1, hwk[2] * 1.1, sockCFar, "palette(hoofFar)", footKind)).join("");
-    const rumpBack = ellipse([fcx, Cp[1] - Pm * 0.05], rumpW * 1.02, Pm * 0.5, `fill="palette(coatFar)" ${ink()}`);
-    const chestE = ellipse([fcx, Cr[1] + 0.05 * R], chestW, R * 0.52, `fill="palette(coat)" ${ink()}`);
-    const chestMark = marks.has("chest") || marks.has("belly") ? ellipse([fcx, Cr[1] + 0.2 * R], chestW * 0.52, R * 0.3, `fill="palette(coat2)"`) : "";
-    const foreLegs = [-1, 1].map((sg) => column(fcx + sg * chestW * 0.52, Cr[1] + 0.12 * R, fwk[0] * 1.15, E[1] + 0.06 * R, fwk[1] * 1.15, fwk[2] * 1.1, legFill === "palette(coat)" ? "palette(coat)" : legFill, "palette(hoof)", footKind) + (socks ? "" : "")).join("");
-    const socksF = socks ? [-1, 1].map((sg) => column(fcx + sg * chestW * 0.52, Wr[1] - 0.04 * R, fwk[2] * 1.15, Wr[1] * 0.5, fwk[2] * 1.12, fwk[2] * 1.1, sockC, "palette(hoof)", footKind)).join("") : "";
-    const neckF = nl > hr * 0.5 ? pathEl(`M${rr(fcx - nwb * 0.42)} ${rr(Cr[1] - 0.2 * R)} C${rr(fcx - nwb * 0.4)} ${rr(lerp([0, Cr[1]], [0, frontHeadAt[1]], 0.5)[1])} ${rr(fcx - nwt * 0.42)} ${rr(frontHeadAt[1] + hry * 0.6)} ${rr(fcx - nwt * 0.4)} ${rr(frontHeadAt[1])} L${rr(fcx + nwt * 0.4)} ${rr(frontHeadAt[1])} C${rr(fcx + nwt * 0.42)} ${rr(frontHeadAt[1] + hry * 0.6)} ${rr(fcx + nwb * 0.4)} ${rr(lerp([0, Cr[1]], [0, frontHeadAt[1]], 0.5)[1])} ${rr(fcx + nwb * 0.42)} ${rr(Cr[1] - 0.2 * R)} Z`, `fill="palette(coat)" ${ink()}`) : "";
-    const wool = sp.wool ? woolCloud([fcx, Cr[1] - 0.02 * R], chestW * 1.08, R * 0.52) : "";
-    art.bodyFrontBack = hindLegs + rumpBack;
-    art.bodyFront = neckF + foreLegs + socksF + chestE + chestMark + wool + (look.collar ? "" : "");
+    const hind = [-1, 1].map((sg) => column(fcx + sg * rumpW * 0.8, Cp[1], rtH, rcH, "palette(hoofFar)", sockCFar));
+    art.bodyFrontBack = draw(hind, [oval([fcx, Cp[1] - Pm * 0.02], rumpW * 1.02, Pm * 0.5)], "palette(coatFar)");
+    const fore = [-1, 1].map((sg) => column(fcx + sg * chestW * 0.56, yc - 0.3 * R, reF, rwF, "palette(hoof)", sockC));
+    const neckF = nl > hr * 0.5 ? [capsule([fcx, Cr[1] - 0.25 * R], nwb * 0.42, [fcx, frontHeadAt[1] + hr * 0.3], nwt * 0.42)] : [];
+    const chestD = shield(fcx, yt + 0.06 * R, chestW, yc + 0.06 * R + hang);
+    const bibD = shield(fcx, yt + 0.4 * R, chestW * 0.55, yc - 0.04 * R + hang);
+    art.bodyFront = draw(fore, [chestD, ...neckF], "palette(coat)") +
+      (marks.has("chest") || marks.has("belly") ? fillOf(bibD, "palette(coat2)") : "") +
+      (sp.wool ? woolFront(fcx, Cr[1] - 0.02 * R, chestW * 1.02, R * 0.5) : "");
   }
   // Back: the body and the front legs behind (darker), the rump with the tail on top, the hind legs, the head above.
   const bcx = Cp[0] + prx * 0.2;
   {
-    const foreLegs = [-1, 1].map((sg) => column(bcx + sg * chestW * 0.5, Cr[1], fwk[0], E[1], fwk[1] * 1.1, fwk[2] * 1.1, "palette(coatFar)", "palette(hoofFar)", footKind)).join("");
-    const chestB = ellipse([bcx, Cr[1] - 0.05 * R], chestW * 1.05, R * 0.5, `fill="palette(coatFar)" ${ink()}`);
-    const neckB = nl > hr * 0.5 ? pathEl(`M${rr(bcx - nwb * 0.4)} ${rr(Cr[1] - 0.3 * R)} L${rr(bcx - nwt * 0.4)} ${rr(hc[1] + hry * 0.1)} L${rr(bcx + nwt * 0.4)} ${rr(hc[1] + hry * 0.1)} L${rr(bcx + nwb * 0.4)} ${rr(Cr[1] - 0.3 * R)} Z`, `fill="palette(coatFar)" ${ink()}`) : "";
-    const maneB = look.species === "horse" || look.mane ? pathEl(`M${rr(bcx - nwt * 0.14)} ${rr(Cr[1] - 0.4 * R)} L${rr(bcx - nwt * 0.12)} ${rr(hc[1] + hry * 0.4)} L${rr(bcx + nwt * 0.12)} ${rr(hc[1] + hry * 0.4)} L${rr(bcx + nwt * 0.14)} ${rr(Cr[1] - 0.4 * R)} Z`, `fill="palette(mane)" ${ink()}`) : "";
-    const headB = outlined([ellipse([bcx, hc[1] + hry * 0.1], hr, hry)], "palette(coatFar)");
-    const earB = (sg: number) => {
-      const b: P = [bcx + sg * hr * (earKind === "floppy" || earKind === "flop" ? 0.82 : 0.55), hc[1] + hry * 0.1 - hry * (earKind === "floppy" ? 0.55 : 0.78)];
-      const ang = earKind === "floppy" ? 90 + sg * -18 : earKind === "flop" ? 90 + sg * -80 : -90 + sg * (earKind === "long" ? 12 : 28);
-      return earArt(b, add(b, [Math.cos((ang * Math.PI) / 180) * earLen, Math.sin((ang * Math.PI) / 180) * earLen]), false).replace(/palette\(earInner\)/g, "palette(coatFar)");
+    const fore = [-1, 1].map((sg) => column(bcx + sg * chestW * 0.62, yc - 0.2 * R, reF * 0.9, rwF, "palette(hoofFar)", sockCFar));
+    const neckB = nl > hr * 0.5 ? [capsule([bcx, Cr[1] - 0.3 * R], nwb * 0.42, [bcx, hc[1] + hr * 0.3], nwt * 0.42)] : [];
+    art.backFar = draw(fore, [oval([bcx, Cr[1] - 0.05 * R], chestW * 1.04, R * 0.5), ...neckB], "palette(coatFar)") +
+      (look.species === "horse" || look.mane ? pathEl(capsule([bcx, Cr[1] - 0.45 * R], nwt * 0.2, [bcx, hc[1] + hr * 0.2], nwt * 0.16), `fill="palette(mane)" ${ink(W)}`) : "");
+    const skullB = bez(mapNodes(mirrored(fd.half), (p) => [bcx + p[0] * hr, hc[1] + hr * 0.1 + p[1] * hr])).d;
+    const earB = (sg: 1 | -1) => {
+      const b: P = [bcx + sg * fEars[0] * hr, hc[1] + hr * 0.1 + fEars[1] * hr];
+      const hang = earKind === "floppy";
+      const ang = hang ? 90 - sg * 10 : -90 + sg * fEars[2];
+      return earArt(b, add(b, mul(dirOf(ang), earLen)), false, hang ? (sg < 0 ? 1 : -1) : sg < 0 ? -1 : 1, true);
     };
+    const hu = uni([skullB], "palette(coatFar)");
+    art.backHead = earB(1) + earB(-1) + hu.ink + hu.fill + (kind === "sheep" ? woolFront(bcx, hc[1] - hr * 0.5, hr * 0.74, hr * 0.5) : "");
     const rumpY = Cp[1] + Pm * 0.02;
-    const rumpE = sp.wool ? woolCloud([bcx, rumpY], rumpW * 1.15, Pm * 0.58) : ellipse([bcx, rumpY], rumpW * 1.05, Pm * 0.55, `fill="palette(coat)" ${ink()}`);
-    const hindLegs = [-1, 1].map((sg) => column(bcx + sg * rumpW * 0.55, rumpY, hwk[0] * 0.62, -hockH, hwk[1] * 1.15, hwk[2] * 1.1, sockC, "palette(hoof)", footKind)).join("");
-    // The buttocks' cleft and the thighs: a short line down the middle of the rump.
-    const cleft = sp.wool ? "" : pathEl(`M${rr(bcx)} ${rr(rumpY + Pm * 0.08)} L${rr(bcx)} ${rr(rumpY + Pm * 0.5)}`, `fill="none" ${ink(W * 0.9)}`);
-    art.backFar = foreLegs + chestB + neckB + maneB;
-    art.backHead = earB(-1) + earB(1) + headB;
-    art.backRump = hindLegs + rumpE + cleft;
-    const c: P = [bcx, pelvisTop + Pm * 0.12];
-    if (tailKind === "stub" || tailKind === "pompom") art.tailBack = outlined([circle(c, tw * 0.9)], tailKind === "pompom" ? "palette(white)" : "palette(coat)");
+    const hind = [-1, 1].map((sg) => column(bcx + sg * rumpW * 0.62, rumpY + Pm * 0.1, rtH * 1.15, rcH, "palette(hoof)", sockC));
+    art.backRump = sp.wool
+      ? draw(hind, [], "palette(coat)") + woolFront(bcx, rumpY - Pm * 0.04, rumpW * 1.12, Pm * 0.58)
+      : draw(hind, [shield(bcx, rumpY - Pm * 0.56, rumpW * 1.04, rumpY + Pm * 0.5)], "palette(coat)");
+    const c: P = [bcx, pelvisTop + Pm * 0.16];
+    if (tailKind === "stub" || tailKind === "pompom") art.tailBack = pathEl(oval(c, tw * 0.9, tw * 0.86), `fill="${tailKind === "pompom" ? "palette(white)" : sp.wool ? "palette(mane)" : "palette(coat)"}" ${ink(W)}`);
     else {
-      const up = tailKind === "hair" || tailKind === "spade" || tailKind === "curl" ? 1 : tailKind === "bushy" ? 0.9 : -1;
-      const Lt = sp.tailLen * R0 * 0.6;
-      const w = tailKind === "bushy" ? tw * 0.85 : tw * 0.9;
-      const end: P = add(c, [0.04 * R, up * Lt]);
-      art.tailBack = pathEl(`M${rr(c[0] - w / 2)} ${rr(c[1])} Q${rr(c[0] - w)} ${rr((c[1] + end[1]) / 2)} ${fmt(end)} Q${rr(c[0] + w)} ${rr((c[1] + end[1]) / 2)} ${rr(c[0] + w / 2)} ${rr(c[1])} Z`, `fill="${tailKind === "hair" ? "palette(mane)" : "palette(coat)"}" ${ink()}`);
+      const up = tailKind === "hair" || tailKind === "bushy" ? 1 : tailKind === "spade" ? 0.7 : -1;
+      const Lt = sp.tailLen * R0 * (tailKind === "long" || tailKind === "spade" ? 0.5 : 0.62);
+      const end: P = add(c, [0.06 * R, up * Lt]);
+      const w0 = (tailKind === "bushy" || tailKind === "hair" ? tw * 0.3 : tw * 0.5), w1 = tailKind === "bushy" || tailKind === "hair" ? tw * 0.5 : tw * 0.3;
+      const mid = add(lerp(c, end, 0.6), [0.05 * R, 0]);
+      art.tailBack = pathEl(capsule(c, w0, mid, w1) , `fill="${tailKind === "hair" ? "palette(mane)" : "palette(coat)"}" ${ink(W)}`) +
+        pathEl(capsule(mid, w1, end, tailKind === "bushy" ? tw * 0.16 : w1 * 0.5), `fill="${tailKind === "hair" ? "palette(mane)" : marks.has("tailTip") ? "palette(coat2)" : "palette(coat)"}" ${ink(W)}`);
     }
   }
   const frontFace = faceArt(frontHeadAt, 0, "Front");
-  const halfFace = faceArt(hc, 1, "Half");
+  const halfFace = faceArt(add(hc, [hr * 0.1, hr * 0.05]), 1, "Half");
   const frontParts = [
     { before: "neckInk", part: { id: "bodyFrontBack", type: "rigid", bone: "hips", art: "bodyFrontBack" } },
     { part: { id: "bodyFront", type: "rigid", bone: "body", art: "bodyFront" } },
@@ -1129,7 +988,7 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
     sneak: quadrupedGait(sneakGait),
   };
   clips.gallop = clips.run;
-  const bellyLow = Math.max(...torsoOutline.map((p) => p[1]));
+  const bellyLow = Math.max(...torsoPoly.map((p) => p[1]));
   Object.assign(clips, animalActions({
     pivot, bl: L, rumpC: Cp, rumpR: Pm / 2, chestC: Cr, chestR: R / 2, bellyY: bellyLow, hipH: -J[1],
     S: Q, J, Af: Wr, Ah: A, Lf: [Lf1, Lf2], Lh: [Lh1, Lh2], pawH: ankleH, pawF: wristH, species: look.species, wings: !!wingColor, tailBones,
@@ -1159,7 +1018,7 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
           ribcage: { c: rr2(Cr), rx: rr(rx), ry: rr(R / 2), tilt: 8 },
           pelvis: { c: rr2(Cp), rx: rr(prx), ry: rr(Pm / 2), tilt: -10 },
           head: { c: rr2(hc), rx: rr(hr), ry: rr(hry), tilt: 0 },
-          chestLine: rr(yc), flank: rr2([Cp[0] + prx * 0.85, flankY]), chestBottom: rr2([Cr[0] + 0.08 * R, yc + hang * 0.4]),
+          chestLine: rr(yc), flank: rr2(flank.p), chestBottom: rr2(chestBottom.p),
           spine: back.map((b) => rr2(b.p)),
           joints: { withers: rr2(Q), shoulder: rr2(S), elbow: rr2(E), wrist: rr2(Wr), toeF: rr2(toeF), hip: rr2(J), stifle: rr2(K), hock: rr2(H), ankle: rr2(A), toeH: rr2(toeH), neckBase: rr2(N0), atlas: rr2(N1) },
         },
@@ -1172,7 +1031,7 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
     anchors: {
       head: { bone: "head", at: rr2(hc) },
       face: { bone: "head", at: rr2(add(hc, [hr * 0.5, 0])) },
-      eye: { bone: "head", at: rr2(nearEye) },
+      eye: { bone: "head", at: rr2(eyeC) },
       mouth: { bone: "head", at: rr2(lerp(corner, frontLip, 0.7)) },
       nose: { bone: "head", at: rr2(snout) },
       top: { bone: "head", at: rr2(add(hc, [0, -hry])) },
@@ -1194,10 +1053,10 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
       { type: "jiggle", bone: "body", stiffness: 0.6, damping: 0.4, translate: 0.2, squash: 0.1 },
     ] as never,
     controls: {
-      emotion: critterEmotions({ head: "head", mouths: ["mouth", "teeth", "tongue", "jaw", "mouthFront", "tongueFront", "mouthHalf", "tongueHalf"], brows: true, ears: { bones: ["earF", "earB"], droop: earKind === "floppy" ? 18 : 30 }, tail: { bone: "tail1", up: tailKind === "hair" ? -12 : -18 },
+      emotion: critterEmotions({ head: "head", mouths: ["mouth", "teeth", "tongue", "jawInk", "jaw", "smile", "mouthFront", "tongueFront", "mouthHalf", "tongueHalf"], brows: true, ears: { bones: ["earF", "earB"], droop: earKind === "floppy" ? 18 : 30 }, tail: { bone: "tail1", up: tailKind === "hair" ? -12 : -18 },
         extra: { scared: { "bones.hips.y": rr(0.07 * R) }, sleep: { "parts.eyesFront.variant": "closed", "parts.eyesHalf.variant": "closed" } } }),
-      look: { type: "aim", targets: [{ bone: "head", weight: 0.6, mode: "rotate", forward: 0, maxAngle: 28 }, { bone: "pupils", mode: "translate", radius: rr(erx * 0.35) }] },
-      mouth: { type: "viseme", part: ["mouth", "teeth", "tongue", "jaw"] },
+      look: { type: "aim", targets: [{ bone: "head", weight: 0.6, mode: "rotate", forward: 0, maxAngle: 28 }, { bone: "pupils", mode: "translate", radius: rr(erx * (eyeD.style === "bead" ? 0.22 : 0.36)) }] },
+      mouth: { type: "viseme", part: ["mouth", "teeth", "tongue", "jawInk", "jaw", "smile"] },
     } as never,
     behaviors: [
       { type: "blink", id: "blink", part: "eyes", open: "open", closed: "closed", interval: [2, 4.6], duration: 0.14 },
@@ -1216,9 +1075,11 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
   }
   // Three quarters: the hips come forward (the body foreshortens), the rump a little higher (farther
   // away), the far legs out to the right and up between the near ones.
-  const fore3 = rr(0.24 * L), up3 = rr(0.05 * R), farX = rr(0.2 * R), farY = rr(0.09 * R);
+  // (A flat-footed, compact animal — a bear, a rabbit, a mouse — turns less: its long soles would cross.)
+  const k3 = plantHind ? 0.35 : 1;
+  const fore3 = rr(0.2 * L * k3), up3 = rr(0.05 * R * k3), farX = rr(0.2 * R * (plantHind ? 0.6 : 1)), farY = rr(0.09 * R * (plantHind ? 0.6 : 1));
   const fullDoc = withViews(doc, {
-    eyes: { center: nearEye, parts: [] },
+    eyes: { center: eyeC, parts: [] },
     mouth: { center: corner, parts: [] },
     profileOnly: profileParts,
     hide: {},
@@ -1227,7 +1088,7 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
     extra: {
       half: { "ik.footF.x": fore3, "ik.footB.x": rr(fore3 + farX), "ik.footB.y": -farY, "ik.handB.x": farX, "ik.handB.y": -farY },
     },
-    mouths: ["teeth", "tongue", "jaw", "mouthFront", "tongueFront", "mouthHalf", "tongueHalf"],
+    mouths: ["teeth", "tongue", "jawInk", "jaw", "smile", "mouthFront", "tongueFront", "mouthHalf", "tongueHalf"],
     still: { front: ["head", "neck", "tail1"], back: ["head", "neck"] },
     order: ["front", "half", "profile", "back"],
   });
@@ -1325,7 +1186,7 @@ function into(pose: Record<string, number>, t: number, hold = 0.4, extra: Tracks
   return { duration: rr(t + hold), tracks: { ...tracks, ...extra } };
 }
 
-const MOUTHS = ["mouth", "teeth", "tongue", "jaw"];
+const MOUTHS = ["mouth", "teeth", "tongue", "jawInk", "jaw", "smile", "mouthFront", "tongueFront", "mouthHalf", "tongueHalf"];
 const mouthKeys = (shape: string, keys: (number | string)[][]): Tracks => Object.fromEntries(MOUTHS.map((m) => [`parts.${m}.morph.${shape}`, keys]));
 
 /** Every non-locomotion clip of a quadruped. */

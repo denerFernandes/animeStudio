@@ -162,8 +162,8 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
   out of the head, and off it in the picture from every angle — raised arms go up beside the head
   for any proportions, big hair included.
 - **Animals, creatures and living props**: `animalCharacter` builds a four-legged animal from a
-  description (dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse, or an original dragon), built
-  from ribcage, pelvis and head masses with legs that bend the right way, in profile, three-quarter,
+  description (dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse, or an original dragon), drawn
+  as clean cartoon shapes with a head of its own per species, built from ribcage, pelvis and head masses with legs that bend the right way, in profile, three-quarter,
   front and back views, with real gaits — a lateral-sequence walk, a diagonal trot, a gallop with a suspension — and its feet
   planted under `walkTo`; `birdCharacter` (walk, hop, flap, fly, peck), `blobCharacter` (a jelly
   monster that hops) and `livingPropCharacter` (a talking teapot, mug, lamp, box or can). All take

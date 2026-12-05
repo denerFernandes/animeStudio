@@ -22,6 +22,18 @@ change defaults and drawings; documents written for an earlier version keep vali
   through, and planted feet never slide. `QuadrupedGait` takes optional `shoulderPhase`, `spine`,
   `stretch`, `toe` and `center`; existing gaits written for it work as before. Bone, part, control,
   clip and anchor names are unchanged.
+- Animal drawing, second pass: clean cartoon shapes instead of lumpy outlines. Outlines are smooth
+  curves from a few anchors, legs are slender tapered pieces (stocky for hog and bear) that merge
+  into the body as one silhouette with no seam lines inside it (each limb piece is an ink part
+  under a fill part: `thighF` / `thighFInk`, `cannonF`, `pawF`, `upperArmF`, `forearmF`, `handF`,
+  and the `B` side), one even line, finer on the smallest animals. Every species has its own head
+  in profile and from the front — muzzle, nose, ears and eye style (a white eye with a pupil for
+  the dog and the sheep, slit irises for cat, fox and dragon, glossy bead eyes for the others) — with one eye in
+  profile, brows that act, and a profile mouth whose lower jaw is its own piece under the head
+  (`jaw`, `jawInk`, `smile`). Flat-footed animals (bear, rabbit, mouse) stand on a heel with the
+  whole sole forward of it, so the sole stays flat through the walk. The `AnimalLook` fields,
+  species, bones, controls, clips and anchors are unchanged; part ids of the old drawing
+  (`legF`, `armF`, `muzzle`, …) changed with the art.
 
 ## [0.5.0] — 2026-12-05
 
