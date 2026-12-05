@@ -14,6 +14,7 @@
     "promo": "tsx examples/promo/render.ts video",
     "whats-new": "tsx examples/whats-new-0.3/build.ts video",
     "whats-new:0.4": "tsx examples/whats-new-0.4/build.ts video",
+    "promo:0.4": "tsx examples/promo-0.4/build.ts video",
     "test:visual:update": "UPDATE_GOLDEN=1 vitest run packages/cli/test/visual.test.ts",
     "docs": "tsx scripts/docs.ts"
   },

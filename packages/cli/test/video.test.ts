@@ -74,6 +74,18 @@ describe("video export helpers", () => {
     expect(px[3]).toBe(0);
   });
 
+  it("leaves unpadded a faded group holding a blurred shape (padding it panics resvg)", () => {
+    // An effect fading in (the aura): an opacity group with a blurred shape inside.
+    const blurred = `<defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter></defs><path d="M-30 -10 L0 -60 L30 -10 Z" fill="#f80" filter="url(#s)"/><path d="M-20 -10 L0 -40 L20 -10 Z" fill="#fc0" opacity="0.4"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><g transform="matrix(1.5 0 0 1.5 100 90)"><g opacity="0.5">${blurred}</g></g><g opacity="0.5"><circle cx="20" cy="20" r="5"/></g></svg>`;
+    const guarded = guardOpacity(svg);
+    expect(guarded).toContain(`<g opacity="0.5"><defs>`);
+    expect(guarded).toContain(`fill="#fc0" opacity="0.4"/>`); // nor anything inside it
+    expect(guarded).toContain(`<g opacity="0.5"><rect x="-1000000"`); // a group without a filter is still padded
+    const px = new Rasterizer({ width: 200, height: 100 }).rgba(svg);
+    expect(px[(60 * 200 + 100) * 4 + 3]).toBeGreaterThan(0);
+  });
+
   it("survives clipped or masked shapes entirely outside the frame, and keeps clip coordinates", () => {
     const clip = `<clipPath id="c"><rect x="0" y="0" width="10" height="10"/></clipPath>`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><defs>${clip}<mask id="m"><rect x="-500" y="-500" width="20" height="20" fill="#fff"/></mask></defs>
