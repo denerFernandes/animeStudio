@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <a href="https://youtu.be/EiVI1sDqwfs">
+  <a href="https://youtu.be/u-Oc9embCUc">
     <img src="examples/promo-0.4/poster-play.jpg" alt="animeStudio promo on YouTube — click to play (53 s)" width="720">
   </a>
   <br>
-  <sub>▶ <a href="https://youtu.be/EiVI1sDqwfs">Watch the 53-second promo on YouTube</a> — made entirely with animeStudio, from an anime clash to a creature parade (<a href="examples/promo-0.4">source</a>, <a href="https://github.com/denerFernandes/animeStudio/releases/download/v0.4.0/animestudio-promo-0.4.mp4">mp4</a>). The first promo is <a href="https://www.youtube.com/watch?v=Drc0mmkj6pA">on YouTube</a> too.</sub>
+  <sub>▶ <a href="https://youtu.be/u-Oc9embCUc">Watch the 53-second promo on YouTube</a> — made entirely with animeStudio, from an anime clash to a creature parade (<a href="examples/promo-0.4">source</a>, <a href="https://github.com/denerFernandes/animeStudio/releases/download/v0.4.0/animestudio-promo-0.4.mp4">mp4</a>). The first promo is <a href="https://www.youtube.com/watch?v=Drc0mmkj6pA">on YouTube</a> too.</sub>
 </p>
 
 A deterministic **2D cartoon animation engine** for the web. Characters are SVG art bound to
@@ -38,7 +38,7 @@ reference of every package, the agent skills and a gallery of runnable examples.
   soft face, small dark eyes, rosy cheeks, a big laughing mouth, a warm coloured line and a muted
   palette). Inspired by the line of shōnen adventure TV and hand-drawn feature films — styles,
   never characters. Also on `humanCharacter`.
-- **A new promo**, 53 s cut on the beat ([YouTube](https://youtu.be/EiVI1sDqwfs), [source](examples/promo-0.4)).
+- **A new promo**, 53 s cut on the beat ([YouTube](https://youtu.be/u-Oc9embCUc), [source](examples/promo-0.4)).
 
 ## What's new in 0.4
 

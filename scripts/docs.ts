@@ -200,7 +200,7 @@ const EXAMPLES: { section: string; intro: string; items: Example[] }[] = [
         title: "Promo (0.4)",
         poster: "examples/promo-0.4/poster.jpg",
         video: "examples/promo-0.4/animestudio-promo-0.4.mp4",
-        watch: "https://youtu.be/EiVI1sDqwfs",
+        watch: "https://youtu.be/u-Oc9embCUc",
         text: "A 53-second trailer cut on the music's beats: an anime clash, faces and chibi, walks and falls, lip sync, physics, the effects library, a creature parade, deformers, compositing and the tools.",
       },
       {
