@@ -6,6 +6,8 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.5.1] — 2026-12-05
+
 ### Changed
 
 - Animals redrawn: every `animalCharacter` species (dog, cat, fox, horse, hog, rabbit, bear,
@@ -394,7 +396,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/denerFernandes/animeStudio/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/denerFernandes/animeStudio/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/denerFernandes/animeStudio/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/denerFernandes/animeStudio/compare/v0.2.1...v0.3.0

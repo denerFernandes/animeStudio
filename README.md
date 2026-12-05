@@ -30,6 +30,13 @@ reference of every package, the agent skills and a gallery of runnable examples.
 
 ## What's new in 0.5
 
+<p align="center"><img src="docs/images/animals-0.5.1.jpg" alt="The ten animal species redrawn in 0.5.1: dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse and dragon" width="720"></p>
+
+- **Animals redrawn (0.5.1)**: every `animalCharacter` species is built like a real quadruped —
+  ribcage, pelvis and head masses, legs that bend the right way, a head of its own per species —
+  and walks, trots, gallops or bounds with planted feet that never slide. Part ids of the old
+  drawing changed; see the CHANGELOG.
+
 <p align="center"><img src="docs/images/anime-registers.jpg" alt="The same four characters in the three anime registers: tv, adventure and film" width="720"></p>
 
 - **Three ways to draw anime**: `cartoonCharacter(look, { style: "anime", anime: "adventure" })` —

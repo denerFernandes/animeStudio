@@ -48,7 +48,7 @@
 import type { ToonDoc } from "@anime-studio/core";
 import { type JawMouth, CRITTER_INK, CRITTER_LINE, add, clipSpeed, critterEmotions, critterInfo, ellipse, frontMouth, ink, len, lerp, mul, pathEl, rr, sub, turn } from "./critter";
 import { type Node, bez, browSet, capsule, crossY, dirOf, earShape, eyeSet, flatten, mapNodes, mirrored, nd, oval, sideMouth, skin, union, unit } from "./animalArt";
-import { type HeadSpace, type MuzzleKind, EAR_PLACE, FRONT, FRONT_EARS, PROFILE } from "./animalHeads";
+import { type HeadSpace, EAR_PLACE, FRONT, FRONT_EARS, PROFILE } from "./animalHeads";
 import type { RigInfo } from "./info";
 import type { P, Tracks } from "./rig";
 import { withViews } from "./views";
