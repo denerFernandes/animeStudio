@@ -20,16 +20,18 @@ export const r = (n: number) => Math.round(n * 100) / 100;
  * Mouth as one closed path (morph-compatible): corners L/R, top and bottom lips. By default the far
  * corner (R) lifts more in a smile (a profile); `symmetric` lifts both alike (a face seen from the
  * front); `lift` scales how high the corners go; `table` replaces shapes' open / smile / roundness
- * (a negative roundness pulls the corners out: a grin wider than the mouth).
+ * (a negative roundness pulls the corners out: a grin wider than the mouth; an optional fourth value
+ * sags the top lip's middle by that much, so the corners can rise high while the middle stays low — a
+ * crescent).
  */
-export interface MouthStyle { symmetric?: boolean; lift?: number; visemes?: "preston" | "japanese"; table?: Record<string, [number, number, number]> }
-export function mouthPath(L: P, R: P, open: number, smile: number, round: number, o: MouthStyle = {}): string {
+export interface MouthStyle { symmetric?: boolean; lift?: number; visemes?: "preston" | "japanese"; table?: Record<string, [number, number, number, number?]> }
+export function mouthPath(L: P, R: P, open: number, smile: number, round: number, o: MouthStyle = {}, sag = 0): string {
   const w = R[0] - L[0];
   const k = o.lift ?? 1;
   const l: P = [L[0] + w * round * 0.22, L[1] - smile * (o.symmetric ? 5 : 4) * k];
   const rr: P = [R[0] - w * round * 0.22, R[1] - smile * (o.symmetric ? 5 : 6) * k];
   const mx = (l[0] + rr[0]) / 2;
-  const topY = (l[1] + rr[1]) / 2 + smile * 3 * k - open * 0.15;
+  const topY = (l[1] + rr[1]) / 2 + smile * 3 * k - open * 0.15 + sag * k;
   const botY = (l[1] + rr[1]) / 2 + smile * 4 * k + open;
   return `M${r(l[0])} ${r(l[1])} Q${r(mx)} ${r(topY)} ${r(rr[0])} ${r(rr[1])} Q${r(mx)} ${r(botY + open * 0.4)} ${r(l[0])} ${r(l[1])} Z`;
 }
@@ -39,7 +41,7 @@ export function mouthPath(L: P, R: P, open: number, smile: number, round: number
  * the visemes as the Japanese vowels (`JAPANESE_MOUTHS`).
  */
 export function mouthShapes(L: P, R: P, scale = 1, style: MouthStyle = {}) {
-  const m = (o: number, s: number, rd: number) => mouthPath(L, R, o * scale, s, rd, style);
+  const m = (o: number, s: number, rd: number, sag = 0) => mouthPath(L, R, o * scale, s, rd, style, sag);
   const table = mouthTable(style);
   return {
     base: m(...table.base),
@@ -1373,7 +1375,7 @@ export function fluid<T extends Record<string, unknown>>(clips: T, o: { anticipa
  */
 export function mouthInside(L: P, R: P, scale = 1, style: MouthStyle = {}) {
   const table = mouthTable(style);
-  const shape = (kind: "teeth" | "tongue", open: number, smile: number, round: number) => {
+  const shape = (kind: "teeth" | "tongue", open: number, smile: number, round: number, sag = 0) => {
     const o = open * scale;
     const w = R[0] - L[0];
     const k = style.lift ?? 1;
@@ -1385,7 +1387,7 @@ export function mouthInside(L: P, R: P, scale = 1, style: MouthStyle = {}) {
     const l: P = [L[0] + w * round * 0.22, L[1] - smile * (style.symmetric ? 5 : 4) * k];
     const rr: P = [R[0] - w * round * 0.22, R[1] - smile * (style.symmetric ? 5 : 6) * k];
     const mx = (l[0] + rr[0]) / 2;
-    const topY = (l[1] + rr[1]) / 2 + smile * 3 * k - o * 0.15;
+    const topY = (l[1] + rr[1]) / 2 + smile * 3 * k - o * 0.15 + sag * k;
     const botY = (l[1] + rr[1]) / 2 + smile * 4 * k + o;
     if (kind === "teeth") {
       // Along the top lip, as deep as a third of the opening (at most a tooth's height).
@@ -1463,7 +1465,7 @@ function mouthTable(style: MouthStyle = {}) {
   const jp = style.visemes === "japanese";
   return {
     base: (jp ? [1.2, 0.5, 0.1] : [1.5, 0.7, 0]) as [number, number, number],
-    shapes: { ...(jp ? JAPANESE_MOUTHS : preston), smile: [4, 2.2, 0], frown: [1.5, -1.4, 0.1], grin: [14, 2.4, 0], ...style.table } as Record<string, [number, number, number]>,
+    shapes: { ...(jp ? JAPANESE_MOUTHS : preston), smile: [4, 2.2, 0], frown: [1.5, -1.4, 0.1], grin: [14, 2.4, 0], ...style.table } as Record<string, [number, number, number, number?]>,
   };
 }
 

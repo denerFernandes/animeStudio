@@ -10,16 +10,18 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 - Anime registers: `cartoonCharacter(look, { style: "anime", anime })` (also `humanCharacter` and
   `humanInfo`) picks how anime is drawn. `tv` (the default) is the modern TV-anime register, the
-  same as before. `adventure` is a shōnen adventure register: big round outlined eyes with a small
-  black pupil, thick angular brows, a toothy grin for happy and joy, a big shout for angry, a
-  one-stroke nose, chunkier hair with no shine, a thick near-black line (2.9) and saturated
-  clothes, a wiry long-limbed body. `film` is a hand-drawn feature-film register: a round soft
+  same as before. `adventure` is a shōnen adventure register: round eyes with a heavy upper lid
+  and a small black pupil, thick angular brows, a very wide crescent grin filled by one white tooth
+  band for happy and joy, a big red-brown shout for angry, a one-stroke nose, angular hair (straight
+  locks with sharp points) with no shine, a thick near-black line (2.9) and saturated clothes, a
+  wiry long-limbed body with big hands. `film` is a hand-drawn feature-film register: a round soft
   face, small dark oval eyes with one glint (a lid line on girls and adults only), thin high brows,
-  a tiny nose, rosy cheeks, a calm mouth that opens into a big laugh with a tongue, hair in large
+  a tiny nose, dark brows over the bangs, rosy cheeks, a calm mouth that opens into a big laugh with a tongue, hair in large
   masses with one soft highlight, a thin line in a darker shade of each fill, a soft shadow and a
   muted palette. New exports `animeStyle(register)` (the register as a `CartoonStyle`),
   `ANIME_REGISTERS`, type `AnimeRegister`; `CartoonStyle.anime`; `MouthStyle.table` (extra mouth
-  shapes added to a rig's mouth table).
+  shapes added to a rig's mouth table, with an optional `sag` of the top lip); `mouthPath` takes
+  that `sag` as an optional last argument.
 - A new promo, `examples/promo-0.4` (53 s, cut on the music's beats), now the README's main video.
 
 ### Fixed

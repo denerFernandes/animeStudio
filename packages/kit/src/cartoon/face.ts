@@ -111,12 +111,13 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   const male = !look.female;
   /** The line weights of the anime eye (px): the upper lash line's thickest, the lower line. */
   const LW = WEIGHT.w;
-  const lashT = (k: number) => (adv ? Math.min(LW * 1.55, ry * k * 0.42) : film ? Math.min(LW * 1.5, ry * k * 0.42) : Math.min(LW * 2.5, ry * k * 0.62));
+  const lashT = (k: number) => (adv ? Math.min(LW * 2.1, ry * k * 0.5) : film ? Math.min(LW * 1.5, ry * k * 0.42) : Math.min(LW * 2.5, ry * k * 0.62));
   // The eye's shape: `sN` from −1 (inner corner) to 1 (outer). The corners lie on a line rising a
   // little to the outer corner; the upper lid arches over it (its top a little inward of the
   // middle), the lower lid is a flatter curve under it. (Adventure and film: an upright oval.)
   const aCorner = (k: number, sN: number) => (adv || film ? ey - ry * k * 0.03 * (sN + 1) / 2 : ey + ry * k * (0.12 - 0.14 * (sN + 1) / 2));
-  const aTop = (k: number, sN: number) => (adv || film ? aCorner(k, sN) - ry * k * Math.sqrt(Math.max(0, 1 - sN * sN)) : aCorner(k, sN) - ry * k * Math.pow(Math.max(0, 1 - sN * sN), 0.5) * (1.02 - 0.1 * sN));
+  // (Adventure: the top flattened a little — a heavy lid over the eye, not a perfect circle.)
+  const aTop = (k: number, sN: number) => (adv ? aCorner(k, sN) - ry * k * 0.86 * Math.pow(Math.max(0, 1 - sN * sN), 0.3) : film ? aCorner(k, sN) - ry * k * Math.sqrt(Math.max(0, 1 - sN * sN)) : aCorner(k, sN) - ry * k * Math.pow(Math.max(0, 1 - sN * sN), 0.5) * (1.02 - 0.1 * sN));
   const aBot = (k: number, sN: number) => (adv || film ? aCorner(k, sN) + ry * k * (adv ? 0.97 : 1) * Math.sqrt(Math.max(0, 1 - sN * sN)) : aCorner(k, sN) + ry * k * 0.9 * Math.pow(Math.max(0, 1 - sN * sN), 0.6));
   const across = (x: number, k: number, sN: number) => x + Math.sign(x || 1) * sN * rx * k;
   /** A tapered ink stroke along points (face coordinates): `th(t)` its thickness at t (0..1), `up` the share of it above the line. */
@@ -137,9 +138,9 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
         const top = S.map((sN) => P(across(x, k, sN), aTop(k, sN))), bot = S.map((sN) => P(across(x, k, sN), aBot(k, sN)));
         // Film: the white only round the dark oval of a lidded eye (none on the others).
         if (film) return lidLine ? `<path d="${poly([...top, ...bot.reverse()])}" fill="#fff"/>` : "";
-        // Adventure: the eye outlined all round — the lower arc thinner than the upper (`aLash`),
-        // thinning at the corners.
-        const lower = taper(sweep(-1, 1, 14).map((sN) => [across(x, k, sN), aBot(k, sN)]), (t) => LW * 0.9 * (0.45 + 0.55 * Math.sin(Math.PI * t)), 0.4);
+        // Adventure: a thin lower line, broken off short of both corners (the heavy upper lid,
+        // `aLash`, carries the eye).
+        const lower = taper(sweep(-0.72, 0.8, 12).map((sN) => [across(x, k, sN), aBot(k, sN)]), (t) => LW * 0.42 * Math.sin(Math.PI * (0.08 + t * 0.84)), 0.4);
         return `<path d="${poly([...top, ...bot.reverse()])}" fill="#fff"/>` + lower;
       }
       const top = S.map((sN) => P(across(x, k, sN), aTop(k, sN))), bot = S.map((sN) => P(across(x, k, sN), aBot(k, sN)));
@@ -182,7 +183,7 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
         };
         // Film: a lid line on girls and adults only, a little past the outer corner.
         if (film) return lidLine ? arcLine(x, k, (sN) => aTop(k, sN), T, -0.85, 1.12) + (look.female ? flick() : "") : "";
-        return arcLine(x, k, (sN) => aTop(k, sN), T, -1.02, 1.04) + (look.female ? flick() : "");
+        return arcLine(x, k, (sN) => aTop(k, sN), T, -1.02, 1.14) + (look.female ? flick() : "");
       }
       // (A woman's two lash flicks off the outer end, pointing out and up.)
       const flick = (s0: number, tx: number, ty: number) => {
@@ -226,9 +227,10 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
       if (adv) {
         // A small solid black pupil, a third of the eye, a little below the middle; one tiny glint
         // (stars and a bigger pupil for the shine variants).
-        const pr = Math.min(rx, ry) * k * (stars ? 0.5 : 0.36), cx = x, cy = ey + ry * k * 0.06, L = u * 0.01, eye = { x, k };
+        // (Set a little up and towards the nose: a determined look, not a startled stare.)
+        const pr = Math.min(rx, ry) * k * (stars ? 0.5 : 0.32), cx = x - Math.sign(x || 1) * rx * k * 0.12, cy = ey - ry * k * 0.04, L = u * 0.01, eye = { x, k };
         return `<path d="${poly(oval(cx, cy, pr, pr * 1.08, L, 20, undefined, eye))}" fill="palette(ink)"/>` +
-          (stars ? star(cx - pr * 0.25, cy - pr * 0.3, pr * 0.75, L * 2) + star(cx + pr * 0.4, cy + pr * 0.42, pr * 0.38, L * 2) : shineAt(cx - pr * 0.36, cy - pr * 0.38, pr * 0.3, pr * 0.3, L * 2));
+          (stars ? star(cx - pr * 0.25, cy - pr * 0.3, pr * 0.75, L * 2) + star(cx + pr * 0.4, cy + pr * 0.42, pr * 0.38, L * 2) : shineAt(cx - pr * 0.38, cy - pr * 0.4, pr * 0.24, pr * 0.24, L * 2));
       }
       if (film) {
         // The dark oval: nearly the whole eye of a lidded eye (white only at its sides), the whole
@@ -398,7 +400,7 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   // (Anime: thin tapering strokes, a little thicker on a man, a lower arch.)
   // (Adventure: thick, short, angular wedges, blunt at the outer end, a little lower at the inner
   // end; film: thin short arcs.)
-  const thick = adv ? u * (look.female ? 0.075 : 0.1) : film ? u * (look.female ? 0.03 : 0.036) : anime ? u * (look.female ? 0.05 : 0.065) : roundEyes ? u * 0.05 : u * 0.085;
+  const thick = adv ? u * (look.female ? 0.075 : 0.1) : film ? u * (look.female ? 0.048 : 0.056) : anime ? u * (look.female ? 0.05 : 0.065) : roundEyes ? u * 0.05 : u * 0.085;
   const tip = adv ? 0.5 : film ? 0.55 : anime ? 0.3 : roundEyes ? 0.7 : 0.25;
   const arch = adv ? u * 0.012 : film ? u * 0.035 : anime ? u * (look.female ? 0.06 : 0.035) : u * 0.08;
   const [bIn, bOut] = adv ? [0.85, 1.05] : film ? [1.5, 1.6] : [0.95, 1.1];
@@ -418,7 +420,7 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
         return `M${r(q[0][0])} ${r(q[0][1])} Q${r(q[1][0])} ${r(q[1][1])} ${r(q[2][0])} ${r(q[2][1])} L${r(q[3][0])} ${r(q[3][1])} Q${r(q[4][0])} ${r(q[4][1])} ${r(q[5][0])} ${r(q[5][1])} Z`;
       })
       .join(" ");
-  const k = u * (adv ? 0.11 : film ? 0.07 : anime ? 0.08 : 0.1);
+  const k = u * (adv ? 0.11 : film ? 0.06 : anime ? 0.08 : 0.1);
   // (Adventure brows are very mobile: anger dives them into the nose.)
   const brows = { base: brow(0, 0, 0), shapes: { up: brow(-k * 1.2, 0, 0), sad: brow(-k * 0.4, -k * 0.9, k * 0.6), cross: adv ? brow(k * 0.3, k * 1.5, -k * 0.7) : brow(k * 0.4, k * 1.1, -k * 0.5), smug: brow(-k * 0.3, k * 0.5, -k * 0.4) } };
 
@@ -479,7 +481,7 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   const open0 = Math.min((u / 50) * 1.0, m.chinRoom / 27);
   let open = open0;
   // (A register's own mouth shapes: adventure's wide grin, film's open laugh.)
-  const table = registerMouths(m.style);
+  const table = registerMouths(m.style, theta);
   const build = () => {
     const style = { symmetric: theta < 0.35 || theta > 2.8, lift, visemes: m.style.visemes, ...(table ? { table } : {}) };
     mid = se.point(0, my)[0];
@@ -499,10 +501,11 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     else if (frontal && (v.noseL || v.noseR) && my - m.y.mouth < m.chinRoom * 0.4) {
       my += u * 0.015;
       open = Math.min(open, (m.chinRoom - (my - m.y.mouth)) / 27);
-    } else if ((v.noseR || v.sideR) && v.noseR + v.sideR >= v.noseL + v.sideL && kR > 0.5) kR *= 0.92;
-    else if ((v.noseL || v.sideL) && kL > 0.5) kL *= 0.92;
+    } else if ((v.noseR || v.sideR) && v.noseR + v.sideR >= v.noseL + v.sideL && kR > (table ? 0.4 : 0.5)) kR *= 0.92;
+    else if ((v.noseL || v.sideL) && kL > (table ? 0.4 : 0.5)) kL *= 0.92;
     else if ((v.noseL || v.noseR) && lift > 0.3) lift *= 0.85;
-    else if (v.below && open > open0 * 0.45) open *= 0.9;
+    // (A register — its big mouths held to the rule — may close the talking mouth a little more.)
+    else if (v.below && open > open0 * (table ? 0.32 : 0.45)) open *= 0.9;
     else if ((v.noseL || v.noseR) && my - m.y.mouth < m.chinRoom * 0.4) {
       my += u * 0.015;
       open = Math.min(open, (m.chinRoom - (my - m.y.mouth)) / 27);

@@ -119,13 +119,14 @@ Preset styles:
   2.2, cel shadows, open hands. Pair it with the anime hairs.
   Registers (`anime` option; `animeStyle(register)` returns the style):
   - `tv` — the default, as above.
-  - `adventure` — shōnen adventure: round upright eyes about 15 % of the head with a lower outline
-    and a small black pupil, thick angular brows, a toothy inked grin (`happy`, `joy`, `excited`,
-    `starry`) and a big shout (`angry`, `fuming`), a one-stroke nose, chunky shineless hair, ink
-    `#16121a` at 2.9, saturated clothes, thinner and longer limbs.
+  - `adventure` — shōnen adventure: round eyes about 14 % of the head with a heavy upper lid, a
+    thin broken lower line and a small black pupil, thick angular brows, a very wide crescent grin
+    filled by one white tooth band (`happy`, `joy`, `excited`, `starry`) and a big red-brown shout
+    (`angry`, `fuming`), a one-stroke nose, angular hair of straight pointed locks with no shine,
+    ink `#16121a` at 2.9 (lips 0.6 of it), saturated clothes, slim long limbs and big hands.
   - `film` — hand-drawn feature film: a round face (`jaw: "round"`), about 5.6 heads for a teen,
     small dark oval eyes about 10 % of the head with one glint (a lid line on girls and grown-ups
-    only), thin high brows, a tiny nose, rosy cheeks, a calm mouth that laughs as a big D with a
+    only), thin high brows darker than the hair, a tiny nose, rosy cheeks, a calm mouth that laughs as a big D with a
     tongue (`joy`), hair in soft masses with one highlight, lines in a darker shade of each fill at
     1.8, a soft shadow, muted clothes.
 

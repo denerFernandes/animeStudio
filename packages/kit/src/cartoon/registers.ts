@@ -57,15 +57,18 @@ export function registerPalette(palette: Record<string, string>, style: Required
     out[k] = reg === "adventure" ? tone(out[k], 1.25) : mix(tone(out[k], 0.8), "#cdb894", 0.1);
   }
   if (reg === "adventure") {
-    out.mouth = "#3b1118";
-    out.tongue = "#d4535e";
+    // (A red-brown inside, so a shout reads as a mouth, not a hole.)
+    out.mouth = "#6a2620";
+    out.tongue = "#d65a5a";
   } else {
     out.mouth = "#7a2e2a";
     out.tongue = "#e27c72";
     out.irisDeep = mix(out.irisDeep ?? "#2a1a12", "#1c120e", 0.6);
     // (One soft highlight: a light tone close to the hair's.)
-    if (hex(out.hair)) out.hairLight = mix(out.hair, "#ffffff", 0.2);
+    if (hex(out.hair)) out.hairLight = tone(out.hair, 1.06, 0.08);
     out.flush = mix(out.flush ?? "#f0a090", "#f08a7a", 0.3);
+    // (The brows a clearly darker shade of the hair, so they read over the bangs.)
+    if (hex(out.hair)) out.brow = mix(out.hair, "#1c120e", 0.62);
   }
   return out;
 }
@@ -104,22 +107,29 @@ export function registerEmotions(style: Required<CartoonStyle>): Record<string, 
 }
 
 /**
- * A register's mouth shapes (`MouthStyle.table`): `adventure`'s grin is a wide crescent past the
- * mouth's corners; `film`'s a big open D; `undefined` keeps the shared ones.
+ * A register's mouth shapes (`MouthStyle.table`): `adventure`'s grin is a very wide crescent past
+ * the mouth's corners, the corners high towards the cheeks and the top lip's middle kept low (sag); `film`'s a big open D; `undefined` keeps the shared ones.
  */
-export function registerMouths(style: Required<CartoonStyle>): MouthStyle["table"] {
+export function registerMouths(style: Required<CartoonStyle>, theta = 0): MouthStyle["table"] {
   const reg = registerOf(style);
-  if (reg === "adventure") return { grin: [26, 2.4, -2.6], shout: [26, -0.5, 0.05] };
+  if (reg === "adventure") {
+    // (Turned away from the camera the crescent narrows and opens less: its far half goes round the
+    // face, and the near half must stay clear of the nose and on the face; facing away, the front
+    // one again.)
+    const t = Math.min(1, Math.max(0, Math.min(theta, Math.PI - theta) / 0.9));
+    const at = (a: number, b: number) => Math.round((a + (b - a) * t) * 100) / 100;
+    return { grin: [at(34, 15), at(3.6, 2.4), at(-2.3, -0.6), at(3, 2)], shout: [at(36, 21), at(-0.4, -0.5), at(-0.5, 0.05)] };
+  }
   if (reg === "film") return { grin: [30, 1, -0.5], shout: [28, -0.5, 0.05], smile: [3.5, 2, 0] };
   return undefined;
 }
 
 /**
  * The teeth part's stroke in a register: `adventure` inks its teeth (the edge of the white band and
- * the tooth lines) with a thin ink line; the others draw a plain white band.
+ * the tooth lines) with a fine ink line, well under the outline's weight; the others draw a plain white band.
  */
 export function teethStroke(style: Required<CartoonStyle>, w: number): Record<string, unknown> {
-  return registerOf(style) === "adventure" ? { stroke: "palette(ink)", strokeWidth: r(w * 0.42), attrs: { "stroke-linejoin": "round" } } : {};
+  return registerOf(style) === "adventure" ? { stroke: "palette(ink)", strokeWidth: r(w * 0.26), attrs: { "stroke-linejoin": "round", "stroke-linecap": "round" } } : {};
 }
 
 /** Points along a quadratic curve whose control point is half way across (`t` = share of the way). */
@@ -127,17 +137,20 @@ const quad = (a: P, c: P, b: P, t: number): P => [
   (1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0],
   (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1],
 ];
-/** Where the shares of the mouth's width the tooth lines stand at (the middle one the gap between the front teeth). */
-const TOOTH_AT = [0.2, 0.34, 0.5, 0.66, 0.8];
-/** The share of the width the line between the upper and lower teeth runs across. */
-const ROW_AT = [0.06, 0.2, 0.35, 0.5, 0.65, 0.8, 0.94];
+/** The upper teeth's lines (shares of the width, from the top lip down to the gap between the rows). */
+const UPPER_AT = [0.3, 0.5, 0.7];
+/** The lower teeth's lines (from the gap down to the bottom lip). */
+const LOWER_AT = [0.4, 0.6];
+/** Where the thin gap between the rows runs (shares of the width: it stops short of the corners). */
+const ROW_AT = [0.12, 0.26, 0.38, 0.5, 0.62, 0.74, 0.88];
 
 /**
- * Teeth for a register (`mouthInside`'s, then changed): `adventure`'s grin is all teeth — the white
- * fills the mouth — with a line between the upper and lower rows and five tooth lines across them,
- * drawn as open subpaths after the band (zero long, at the mouth's middle, in every other shape, so
- * every shape keeps the same commands); `film` shows no teeth in its open grin. `gape`: the gape's
- * teeth, given the same tooth lines (at rest).
+ * Teeth for a register (`mouthInside`'s, then changed): `adventure`'s grin is one white tooth band
+ * filling the whole crescent (bigger than the mouth, clipped by it, its corners a little inside the
+ * mouth's: only tiny dark wedges at the corners), a thin gap line between the rows and five short
+ * tooth lines — three on the upper row, two on the lower — drawn as open subpaths after the band
+ * (zero long, at the mouth's middle, in every other shape, so every shape keeps the same commands);
+ * `film` shows no teeth in its open grin. `gape`: the gape's teeth, given the same lines (at rest).
  */
 export function registerTeeth(
   style: Required<CartoonStyle>, teeth: { base: string; shapes: Record<string, string> }, L: P, R: P, scale: number, mouth: MouthStyle, gape: string,
@@ -152,34 +165,31 @@ export function registerTeeth(
     return { teeth: { base: teeth.base, shapes }, gape };
   }
   // The grin's geometry as `mouthPath` draws it (the corners, the lips' control points).
-  const [open, smile, round] = mouth.table!.grin;
+  const [open, smile, round, sag = 0] = mouth.table!.grin;
   const o = open * scale, w = R[0] - L[0], k = mouth.lift ?? 1;
   const l: P = [L[0] + w * round * 0.22, L[1] - smile * (mouth.symmetric ? 5 : 4) * k];
   const rr: P = [R[0] - w * round * 0.22, R[1] - smile * (mouth.symmetric ? 5 : 6) * k];
-  const mx = (l[0] + rr[0]) / 2;
-  const top: P = [mx, (l[1] + rr[1]) / 2 + smile * 3 * k - o * 0.15];
+  const mx = (l[0] + rr[0]) / 2, span = rr[0] - l[0];
+  const top: P = [mx, (l[1] + rr[1]) / 2 + smile * 3 * k - o * 0.15 + sag * k];
   const bot: P = [mx, (l[1] + rr[1]) / 2 + smile * 4 * k + o + o * 0.4];
-  const at = (t: number, dy = 0): string => {
-    const a = quad(l, top, rr, t), b = quad(l, bot, rr, t);
-    return `${r(a[0])} ${r(a[1] + dy)}|${r(b[0])} ${r(b[1])}`;
-  };
-  // The white band: the whole mouth (the grin is all teeth).
-  shapes.grin = `M${r(l[0])} ${r(l[1])} Q${r(top[0])} ${r(top[1] - 2)} ${r(rr[0])} ${r(rr[1])} Q${r(bot[0])} ${r(bot[1])} ${r(l[0])} ${r(l[1])} Z`;
-  // The lines: between the rows (a bit above half way, the upper teeth longer), and across them.
-  const row = ROW_AT.map((t) => {
-    const [a, b] = at(t).split("|").map((q) => q.split(" ").map(Number));
-    return `${r(a[0])} ${r(a[1] + (b[1] - a[1]) * 0.48)}`;
-  });
-  // (The row line goes across and back along itself: an open subpath is closed for the fill, and a
+  const upAt = (t: number) => quad(l, top, rr, t), downAt = (t: number) => quad(l, bot, rr, t);
+  // The gap between the rows: a little above half way (the upper teeth a touch longer).
+  const gapAt = (t: number): P => { const a = upAt(t), b = downAt(t); return [a[0], a[1] + (b[1] - a[1]) * 0.47]; };
+  // The white band: the whole crescent and more (the mouth clips it), its corners pulled in a
+  // little so a tiny dark wedge shows at each corner.
+  const il: P = [l[0] + span * 0.03, l[1]], ir: P = [rr[0] - span * 0.03, rr[1]];
+  shapes.grin = `M${r(il[0])} ${r(il[1])} Q${r(top[0])} ${r(top[1] - o * 0.25)} ${r(ir[0])} ${r(ir[1])} Q${r(bot[0])} ${r(bot[1] + o * 0.25)} ${r(il[0])} ${r(il[1])} Z`;
+  const pt = (p: P) => `${r(p[0])} ${r(p[1])}`;
+  // (The gap line goes across and back along itself: an open subpath is closed for the fill, and a
   // one-way curve would cut a hole in the white band.)
+  const row = ROW_AT.map((t) => pt(gapAt(t)));
   const there = [...row, ...row.slice(0, -1).reverse()];
-  const lines = (real: boolean) =>
-    ` M${(real ? there : there.map(() => c)).join(" L")}` +
-    TOOTH_AT.map((t) => {
-      if (!real) return ` M${c} L${c}`;
-      const [a, b] = at(t).split("|");
-      return ` M${a} L${b}`;
-    }).join("");
+  // The tooth lines run a little past the lips (the mouth's clip ends them on its line).
+  const ticks = [
+    ...UPPER_AT.map((t) => { const a = upAt(t); return ` M${pt([a[0], a[1] - 2])} L${pt(gapAt(t))}`; }),
+    ...LOWER_AT.map((t) => { const b = downAt(t); return ` M${pt(gapAt(t))} L${pt([b[0], b[1] + 2])}`; }),
+  ];
+  const lines = (real: boolean) => ` M${(real ? there : there.map(() => c)).join(" L")}` + (real ? ticks.join("") : ticks.map(() => ` M${c} L${c}`).join(""));
   const add = (d: string, real: boolean) => d + lines(real);
   return {
     teeth: { base: add(teeth.base, false), shapes: Object.fromEntries(Object.entries(shapes).map(([key, d]) => [key, add(d, key === "grin")])) },

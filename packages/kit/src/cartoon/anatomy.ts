@@ -288,10 +288,16 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     out.limbs.calf = f ? 1.22 : 1.14;
     out.limbs.shoe = r(a.limbs.shoe * 0.92);
     if (adventure) {
-      // Wiry: thinner arms and legs, the arms a little longer (the hands lower on the thigh).
-      out.limbs.arm = [r(out.limbs.arm[0] * 0.88), r(out.limbs.arm[1] * 0.9)];
-      out.limbs.leg = [r(out.limbs.leg[0] * 0.9), r(out.limbs.leg[1] * 0.92)];
+      // Wiry and long-limbed: slim upper arms and thighs, longer legs (more of the trunk below the
+      // waist), the arms a little longer (the hands lower on the thigh), big hands for big fists.
+      out.limbs.arm = [r(out.limbs.arm[0] * 0.8), r(out.limbs.arm[1] * 0.88)];
+      out.limbs.leg = [r(out.limbs.leg[0] * 0.82), r(out.limbs.leg[1] * 0.9)];
+      if (!young) {
+        out.body.hip = r(trunk * (legShare + 0.035));
+        out.body.torso = r(trunk * (1 - legShare - 0.035));
+      }
       out.body.arm = r(out.body.arm * 1.05);
+      out.limbs.hand = r(out.limbs.hand * 1.15);
       out.body.shoulders = r(out.body.shoulders * (f ? 1 : 1.04));
     }
     if (film) {
@@ -322,10 +328,10 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     out.face.mouthW = 0.15;
     out.face.mouthMargin = 0.4;
     if (st.anime === "adventure") {
-      // Shōnen adventure: big round eyes — upright ovals a little taller than wide, 15–17 % of the
-      // head (a man's 15.8 %, a woman's 16.7 %, a child's 19 %), about an eye apart; thick brows
-      // close over them; a wider mouth (the grin reaches under the eyes).
-      const [rx, ry] = young ? [0.2, 0.22] : male ? [0.16, 0.18] : [0.17, 0.19];
+      // Shōnen adventure: big round eyes — upright ovals a little taller than wide, 13–15 % of the
+      // head (a man's 14 %, a woman's 14.5 %, a child's 17.5 %: determined, not startled), about an
+      // eye apart; thick brows close over them; a wider mouth (the grin reaches under the eyes).
+      const [rx, ry] = young ? [0.185, 0.2] : male ? [0.15, 0.16] : [0.155, 0.165];
       out.face.eye = [rx, ry];
       out.face.eyeX = r(rx * 2.05);
       out.face.eyeY = young ? 0.14 : male ? 0.05 : 0.03;
@@ -344,7 +350,7 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
       out.face.eyeX = r(rx * 3.9);
       out.face.eyeY = young ? 0.2 : male ? 0.12 : 0.1;
       out.face.pupil = r(rx * 0.5);
-      out.face.brow = young ? 0.2 : 0.24;
+      out.face.brow = young ? 0.17 : 0.2;
       out.face.nose = [0.055, 0.035, 0.07];
       out.face.noseOut = 0.04;
       out.face.noseY = young ? 0.53 : 0.5;

@@ -285,11 +285,21 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
       const kind = look.hair;
       const front = (x: number, yy: number) => surfaceZ(skull, x, yy) ?? u * 0.6;
       const locks: Sdf[] = [];
-      // (The register: adventure's locks chunkier, with sharp tips; film's broader, blunt clumps
-      // that melt into large masses.)
+      // (The register: adventure's locks are straight cones — wide at the root, a sharp point a little
+      // past the tip — so the silhouette is angular, jagged triangles (the side locks keep their bend
+      // round the cheek);
+      // film's broader, blunt clumps that melt into large masses.)
       const adv = reg === "adventure", film = reg === "film";
-      const tipR = adv ? u * 0.008 : film ? u * 0.06 : u * 0.015, chunk = adv ? 1.22 : film ? 1.3 : 1;
-      const lock = (a: V3, c: V3, r0: number, bend: V3 = [0, 0, 0]) => {
+      const tipR = adv ? u * 0.004 : film ? u * 0.06 : u * 0.015, chunk = adv ? 1.25 : film ? 1.3 : 1;
+      const lock = (a: V3, c: V3, r0: number, bend: V3 = [0, 0, 0], straight = adv) => {
+        if (straight) {
+          // (One straight cone: the root pushed a little along the bend, a point a little past the
+          // tip.)
+          const a2: V3 = [a[0] + bend[0] * 0.3, a[1] + bend[1] * 0.3, a[2] + bend[2] * 0.3];
+          const c2: V3 = [c[0] + (c[0] - a2[0]) * 0.08, c[1] + (c[1] - a2[1]) * 0.08, c[2] + (c[2] - a2[2]) * 0.08];
+          locks.push(capsule(a2, c2, r0 * chunk, tipR));
+          return;
+        }
         const mid: V3 = [(a[0] + c[0]) / 2 + bend[0], (a[1] + c[1]) / 2 + bend[1], (a[2] + c[2]) / 2 + bend[2]];
         locks.push(capsule(a, mid, r0 * chunk, r0 * chunk * 0.62), capsule(mid, c, r0 * chunk * 0.62, tipR));
       };
@@ -297,19 +307,20 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
       // (in front of the face: its surface where they end, a little out).
       // (Separate clumps: the skin shows in a deep V between their tips; the middle one, between the
       // eyes, the longest.)
-      const n = kind === "animeSpiky" || adv || film ? 5 : 7;
+      // (Adventure: seven jagged clumps, long and short in turn.)
+      const n = adv ? 7 : kind === "animeSpiky" || film ? 5 : 7;
       for (let i = 0; i < n; i++) {
         const t = (i / (n - 1)) * 2 - 1;
         const mid = Math.abs(t) < 0.2;
-        const tx = t * u * 0.66, ty = y.brow + (film ? -u * 0.04 : 0) + (mid ? u * (film ? 0.12 : 0.26) : u * (0.1 - Math.abs(t) * 0.02 - (i % 2 ? (adv ? 0.14 : 0.08) : 0)));
+        const tx = t * u * 0.66, ty = y.brow + (film ? -u * 0.04 : 0) + (mid ? u * (film ? 0.12 : 0.26) : u * (0.1 - Math.abs(t) * 0.02 - (i % 2 ? (adv ? 0.16 : 0.08) : 0)));
         const tz = front(tx, ty) + u * 0.06;
         lock([t * u * 0.42, hy - u * 0.78, u * 0.5], [tx + t * u * 0.08, ty, tz], u * (kind === "animeSpiky" ? 0.2 : 0.16), [t * u * 0.05, 0, u * 0.2]);
       }
       // The side locks in front of the ears, framing the face.
       const sideTo = kind === "animeLong" ? y.mouth + u * 0.9 : kind === "animeSpiky" ? y.mouth - u * 0.1 : y.mouth + u * 0.25;
       for (const sx of [-1, 1]) {
-        lock([sx * u * 0.78, hy - u * 0.62, u * 0.28], [sx * u * 0.84, sideTo, u * 0.3], u * 0.2, [sx * u * 0.14, 0, u * 0.08]);
-        lock([sx * u * 0.9, hy - u * 0.5, -u * 0.05], [sx * u * 0.98, sideTo - u * 0.3, -u * 0.06], u * 0.2, [sx * u * 0.12, 0, 0]);
+        lock([sx * u * 0.78, hy - u * 0.62, u * 0.28], [sx * u * 0.84, sideTo, u * 0.3], u * 0.2, [sx * u * 0.14, 0, u * 0.08], false);
+        lock([sx * u * 0.9, hy - u * 0.5, -u * 0.05], [sx * u * 0.98, sideTo - u * 0.3, -u * 0.06], u * 0.2, [sx * u * 0.12, 0, 0], false);
       }
       if (kind === "animeSpiky") {
         // Spikes up, out and back over the top and the back of the head.
@@ -339,7 +350,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
       }
       const cap = blend(u * 0.16, shell(u * 0.11), ellipsoid([0, hy - u * 0.6, -u * 0.1], [u * 1.1, u * 0.66, u * 1.12]));
       const capped = above(cap, line(hy - u * 0.55, u * 0.45, hy + u * 1.02));
-      hair = blend(adv ? u * 0.02 : film ? u * 0.07 : u * 0.03, capped, ...locks);
+      hair = blend(adv ? u * 0.01 : film ? u * 0.07 : u * 0.03, capped, ...locks);
       // (Shaded as the cap's smooth volume: the locks' bumps would scatter little shadows.)
       hairNormals = grow(cap, u * 0.1);
       if (kind === "animePonytail" || kind === "animeTwintails") {
@@ -373,7 +384,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
           if (k !== "hair") return k;
           const a = Math.atan2(p[0], p[2]);
           const band = hy - u * 0.58 - Math.cos(a) * u * 0.06;
-          return p[2] > -u * 0.1 && Math.abs(p[1] - band) < u * 0.05 * Math.cos(a * 1.2) && Math.abs(a) < 0.95 ? "hairLight" : "hair";
+          return p[2] > -u * 0.1 && Math.abs(p[1] - band) < u * 0.085 * Math.cos(a * 0.9) && Math.abs(a) < 1.05 ? "hairLight" : "hair";
         };
         break;
       }

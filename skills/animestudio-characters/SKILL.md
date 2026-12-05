@@ -143,9 +143,10 @@ the `faceFx` control (`blush` `sweat` `vein` `teary` `tears` `crying` over any e
 2.6 heads tall and back) — see `references/rig-surface.md`.
 
 Pick the anime tradition with `anime` (with `style: "anime"`, or as an option of `humanCharacter`):
-`"tv"` (the default, above), `"adventure"` (shōnen adventure: big round outlined eyes with a small
-black pupil, thick angular brows, a toothy grin when happy and a big shout when angry, a thick
-near-black line, saturated clothes, a wiry body) or `"film"` (hand-drawn feature film: a round soft
+`"tv"` (the default, above), `"adventure"` (shōnen adventure: round eyes with a heavy upper lid and a small
+black pupil, thick angular brows, a wide crescent grin of white teeth when happy and a big shout
+when angry, angular pointed hair, a thick near-black line, saturated clothes, a wiry long-limbed
+body) or `"film"` (hand-drawn feature film: a round soft
 face, small dark oval eyes, rosy cheeks, a calm mouth that laughs wide with a tongue, soft hair
 masses, thin lines in a darker shade of each fill, muted colours). `animeStyle("film")` is the
 register as a `CartoonStyle` to refine. Keep one register per cast, and design original characters
