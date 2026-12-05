@@ -2589,6 +2589,7 @@
                           "enum": [
                             "linear",
                             "step",
+                            "hold",
                             "easeIn",
                             "easeOut",
                             "easeInOut",
@@ -2623,7 +2624,7 @@
                           "maxItems": 4
                         }
                       ],
-                      "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                      "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
                     }
                   ],
                   "items": false,
@@ -2683,6 +2684,7 @@
                           "enum": [
                             "linear",
                             "step",
+                            "hold",
                             "easeIn",
                             "easeOut",
                             "easeInOut",
@@ -2717,7 +2719,7 @@
                           "maxItems": 4
                         }
                       ],
-                      "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key."
+                      "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
                     }
                   },
                   "required": [

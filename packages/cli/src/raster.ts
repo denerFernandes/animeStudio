@@ -124,18 +124,33 @@ const OPACITY_PAD = `<rect x="-1000000" y="-1000000" width="2000000" height="200
 const HAS_OPACITY = /\sopacity\s*=|\sstyle\s*=\s*["'][^"']*(?<![-\w])opacity\s*:/;
 const LEAVES = new Set(["path", "circle", "ellipse", "rect", "line", "polyline", "polygon", "use", "image"]);
 
+/** Elements whose content must not get the pad: definitions, and geometry a pad would change. */
+const NO_PAD = new Set(["defs", "clipPath", "mask", "pattern", "symbol", "marker", "filter", "linearGradient", "radialGradient", "text"]);
+const HAS_FILTER = /\sfilter\s*=|\sstyle\s*=\s*["'][^"']*(?<![-\w])filter\s*:/;
+
 /**
  * Works around a resvg panic (an abort that takes the whole process down, in resvg-js ≤ 2.7) on an
- * element or group with `opacity` whose drawing lies entirely outside the canvas: every opacity
- * group gets a transparent shape covering the canvas, and a self-closing shape with `opacity` is
- * wrapped in such a group. The pixels are unchanged.
+ * element or group with `opacity` whose drawing lies entirely outside the canvas: an opacity group
+ * gets a transparent shape covering the canvas, and a self-closing shape with `opacity` is wrapped in
+ * such a group. Not inside definitions, clips or masks, and not under a filter (the pad would grow
+ * the filter region). The pixels are unchanged.
  */
 export function guardOpacity(svg: string): string {
   if (!svg.includes("opacity")) return svg;
-  return svg.replace(/<([a-zA-Z][\w:-]*)(\s[^<>]*?)?(\/?)>/g, (tag, name: string, attrs: string | undefined, close: string) => {
-    if (!attrs || !HAS_OPACITY.test(attrs)) return tag;
-    if (name === "g" && !close) return `${tag}${OPACITY_PAD}`;
-    if (close && LEAVES.has(name)) {
+  // For each open element: may its content be padded?
+  const open: boolean[] = [];
+  return svg.replace(/<(\/?)([a-zA-Z][\w:-]*)(\s[^<>]*?)?(\/?)>/g, (tag, closing: string, name: string, attrs = "", self: string) => {
+    if (closing) {
+      open.pop();
+      return tag;
+    }
+    const allowed = open.length ? open[open.length - 1] : true;
+    const padHere = allowed && !NO_PAD.has(name) && !HAS_FILTER.test(attrs);
+    const opacity = HAS_OPACITY.test(attrs);
+    if (!self) open.push(padHere);
+    if (!opacity || !padHere) return tag;
+    if (name === "g" && !self) return `${tag}${OPACITY_PAD}`;
+    if (self && LEAVES.has(name)) {
       const m = attrs.match(/\sopacity\s*=\s*("[^"]*"|'[^']*')/);
       if (!m) return tag; // opacity in a style: rare on a leaf, left as it is
       return `<g opacity=${m[1]}>${OPACITY_PAD}<${name}${attrs.replace(m[0], "")}/></g>`;
