@@ -122,21 +122,28 @@ export class FontResolver {
 /** A transparent shape larger than any frame: gives an opacity group bounds that meet the canvas. */
 const OPACITY_PAD = `<rect x="-1000000" y="-1000000" width="2000000" height="2000000" fill="#000" fill-opacity="0"/>`;
 const HAS_OPACITY = /\sopacity\s*=|\sstyle\s*=\s*["'][^"']*(?<![-\w])opacity\s*:/;
+/** `clip-path` and `mask` attributes crash resvg the same way when the clipped drawing is off the canvas. */
+const HAS_CLIP = /\s(?:clip-path|mask)\s*=/;
 const LEAVES = new Set(["path", "circle", "ellipse", "rect", "line", "polyline", "polygon", "use", "image"]);
 
 /** Elements whose content must not get the pad: definitions, and geometry a pad would change. */
 const NO_PAD = new Set(["defs", "clipPath", "mask", "pattern", "symbol", "marker", "filter", "linearGradient", "radialGradient", "text"]);
 const HAS_FILTER = /\sfilter\s*=|\sstyle\s*=\s*["'][^"']*(?<![-\w])filter\s*:/;
+/** The attributes moved from a self-closing shape to the padded group wrapped around it. */
+const MOVED = /\s(?:opacity|clip-path|mask|transform)\s*=\s*(?:"[^"]*"|'[^']*')/g;
 
 /**
  * Works around a resvg panic (an abort that takes the whole process down, in resvg-js ≤ 2.7) on an
- * element or group with `opacity` whose drawing lies entirely outside the canvas: an opacity group
- * gets a transparent shape covering the canvas, and a self-closing shape with `opacity` is wrapped in
- * such a group. Not inside definitions, clips or masks, and not under a filter (the pad would grow
- * the filter region). The pixels are unchanged.
+ * element or group with `opacity`, `clip-path` or `mask` whose drawing lies entirely outside the
+ * canvas (or is clipped away): such a group gets a transparent shape covering the canvas, and such a
+ * self-closing shape is wrapped in a group that takes those attributes (and its `transform`, so a
+ * clip keeps its coordinates) with the shape inside. Not inside definitions, clips or masks, and not
+ * under a filter (the pad would grow the filter region). Clips and masks are left alone in a frame
+ * that has any in bounding-box units (the pad would change that box). The pixels are unchanged.
  */
 export function guardOpacity(svg: string): string {
-  if (!svg.includes("opacity")) return svg;
+  const clips = !/(?:clipPathUnits|maskContentUnits)\s*=\s*["']objectBoundingBox/.test(svg);
+  if (!svg.includes("opacity") && !(clips && (svg.includes("clip-path") || svg.includes("mask")))) return svg;
   // For each open element: may its content be padded?
   const open: boolean[] = [];
   return svg.replace(/<(\/?)([a-zA-Z][\w:-]*)(\s[^<>]*?)?(\/?)>/g, (tag, closing: string, name: string, attrs = "", self: string) => {
@@ -146,14 +153,14 @@ export function guardOpacity(svg: string): string {
     }
     const allowed = open.length ? open[open.length - 1] : true;
     const padHere = allowed && !NO_PAD.has(name) && !HAS_FILTER.test(attrs);
-    const opacity = HAS_OPACITY.test(attrs);
+    const guarded = HAS_OPACITY.test(attrs) || (clips && HAS_CLIP.test(attrs));
     if (!self) open.push(padHere);
-    if (!opacity || !padHere) return tag;
+    if (!guarded || !padHere) return tag;
     if (name === "g" && !self) return `${tag}${OPACITY_PAD}`;
     if (self && LEAVES.has(name)) {
-      const m = attrs.match(/\sopacity\s*=\s*("[^"]*"|'[^']*')/);
-      if (!m) return tag; // opacity in a style: rare on a leaf, left as it is
-      return `<g opacity=${m[1]}>${OPACITY_PAD}<${name}${attrs.replace(m[0], "")}/></g>`;
+      const moved: string[] = (attrs.match(MOVED) ?? []).filter((a: string) => clips || !/^\s*(?:clip-path|mask)/.test(a));
+      if (!moved.some((a: string) => !/^\s*transform/.test(a))) return tag; // opacity in a style: rare on a leaf, left as it is
+      return `<g${moved.join("")}>${OPACITY_PAD}<${name}${moved.reduce((rest: string, a: string) => rest.replace(a, ""), attrs)}/></g>`;
     }
     return tag;
   });

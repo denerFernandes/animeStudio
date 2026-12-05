@@ -6,7 +6,7 @@ import { Resvg } from "@resvg/resvg-js";
 import { frameToSVG } from "@anime-studio/core";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_RATE, ffmpegArgs, loadEvaluable, mixAudio, renderVideo, svgFontFamilies, videoFormat, writeWav } from "../src";
-import { Rasterizer } from "../src/raster";
+import { Rasterizer, guardOpacity } from "../src/raster";
 
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
 const sprout = join(__dirname, "../../../skills/animestudio-characters/examples/sprout.toon.json");
@@ -72,6 +72,22 @@ describe("video export helpers", () => {
     const px = new Rasterizer({ width: 100, height: 100 }).rgba(svg);
     expect(px[(50 * 100 + 50) * 4 + 3]).toBe(128);
     expect(px[3]).toBe(0);
+  });
+
+  it("survives clipped or masked shapes entirely outside the frame, and keeps clip coordinates", () => {
+    const clip = `<clipPath id="c"><rect x="0" y="0" width="10" height="10"/></clipPath>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><defs>${clip}<mask id="m"><rect x="-500" y="-500" width="20" height="20" fill="#fff"/></mask></defs>
+      <path d="M300 300 h20 v20 h-20 Z" clip-path="url(#c)"/><g clip-path="url(#c)" transform="translate(400 0)"><circle cx="5" cy="5" r="5"/></g>
+      <rect x="-500" y="-500" width="20" height="20" mask="url(#m)"/>
+      <rect x="0" y="0" width="40" height="40" fill="#f00" transform="translate(40 40)" clip-path="url(#c)"/></svg>`;
+    expect(guardOpacity(svg)).toContain(`<g transform="translate(40 40)" clip-path="url(#c)">`);
+    const px = new Rasterizer({ width: 100, height: 100 }).rgba(svg);
+    // The clip is in the shape's own coordinates (after its transform): 40..50 is red, 50..80 is not.
+    expect([px[(45 * 100 + 45) * 4], px[(45 * 100 + 45) * 4 + 3]]).toEqual([255, 255]);
+    expect(px[(60 * 100 + 60) * 4 + 3]).toBe(0);
+    // Bounding-box clips are left alone.
+    const bbox = svg.replace(`<clipPath id="c">`, `<clipPath id="c" clipPathUnits="objectBoundingBox">`);
+    expect(guardOpacity(bbox)).not.toContain(`<g transform="translate(40 40)" clip-path`);
   });
 
   it("rasterises a frame as a still would (resvg, the same size, straight alpha)", async () => {
