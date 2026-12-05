@@ -9,5 +9,5 @@ export { type DoctorReport, type Evaluable, debugDocument, doctor, loadEvaluable
 export { loadSceneAssets, readJson } from "./load";
 export { type InstallSkillsOptions, type SkillInfo, installSkills, listSkills, skillsSource } from "./skills";
 export { type RenderVideoOptions, type RenderVideoResult, type VideoFormat, VIDEO_FORMATS, ffmpegArgs, renderVideo, videoFormat } from "./video";
-export { type RasterOptions, FontResolver, Rasterizer, svgFontFamilies } from "./raster";
+export { type RasterOptions, FontResolver, Rasterizer, guardOpacity, svgFontFamilies } from "./raster";
 export { type MixClip, SAMPLE_RATE, decodeAudio, mixAudio, writeWav } from "./mix";

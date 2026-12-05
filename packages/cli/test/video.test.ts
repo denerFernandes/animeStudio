@@ -67,6 +67,13 @@ describe("video export helpers", () => {
     expect(svgFontFamilies(`<text font-family="'Arial Black', Impact, sans-serif">x</text><g style="font-family: Georgia; fill:red"/>`)).toEqual(["Arial Black", "Impact", "sans-serif", "Georgia"]);
   });
 
+  it("survives shapes with opacity entirely outside the frame (a resvg panic otherwise)", () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><g opacity="0.5"><circle cx="-500" cy="-500" r="5"/></g><circle cx="900" cy="50" r="4" opacity="0.3"/><circle cx="50" cy="50" r="20" opacity="0.5"/></svg>`;
+    const px = new Rasterizer({ width: 100, height: 100 }).rgba(svg);
+    expect(px[(50 * 100 + 50) * 4 + 3]).toBe(128);
+    expect(px[3]).toBe(0);
+  });
+
   it("rasterises a frame as a still would (resvg, the same size, straight alpha)", async () => {
     const dir = mkdtempSync(join(tmpdir(), "toon-video-"));
     const ev = await loadEvaluable(tinyScene(dir));

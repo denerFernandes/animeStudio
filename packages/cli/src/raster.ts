@@ -119,6 +119,31 @@ export class FontResolver {
   }
 }
 
+/** A transparent shape larger than any frame: gives an opacity group bounds that meet the canvas. */
+const OPACITY_PAD = `<rect x="-1000000" y="-1000000" width="2000000" height="2000000" fill="#000" fill-opacity="0"/>`;
+const HAS_OPACITY = /\sopacity\s*=|\sstyle\s*=\s*["'][^"']*(?<![-\w])opacity\s*:/;
+const LEAVES = new Set(["path", "circle", "ellipse", "rect", "line", "polyline", "polygon", "use", "image"]);
+
+/**
+ * Works around a resvg panic (an abort that takes the whole process down, in resvg-js ≤ 2.7) on an
+ * element or group with `opacity` whose drawing lies entirely outside the canvas: every opacity
+ * group gets a transparent shape covering the canvas, and a self-closing shape with `opacity` is
+ * wrapped in such a group. The pixels are unchanged.
+ */
+export function guardOpacity(svg: string): string {
+  if (!svg.includes("opacity")) return svg;
+  return svg.replace(/<([a-zA-Z][\w:-]*)(\s[^<>]*?)?(\/?)>/g, (tag, name: string, attrs: string | undefined, close: string) => {
+    if (!attrs || !HAS_OPACITY.test(attrs)) return tag;
+    if (name === "g" && !close) return `${tag}${OPACITY_PAD}`;
+    if (close && LEAVES.has(name)) {
+      const m = attrs.match(/\sopacity\s*=\s*("[^"]*"|'[^']*')/);
+      if (!m) return tag; // opacity in a style: rare on a leaf, left as it is
+      return `<g opacity=${m[1]}>${OPACITY_PAD}<${name}${attrs.replace(m[0], "")}/></g>`;
+    }
+    return tag;
+  });
+}
+
 /** Renders SVG frames to RGBA pixels or PNG files at one size. */
 export class Rasterizer {
   readonly fonts: FontResolver;
@@ -134,7 +159,7 @@ export class Rasterizer {
       this.warned = true;
       this.opts.onWarning?.("fontconfig (fc-match) was not found: loading every system font for frames with text, which is slow. Install fontconfig or pass --fonts <dir>.");
     }
-    return new Resvg(svg, { fitTo: { mode: "width", value: this.opts.width }, font, shapeRendering: 2, textRendering: 1, imageRendering: 0 }).render();
+    return new Resvg(guardOpacity(svg), { fitTo: { mode: "width", value: this.opts.width }, font, shapeRendering: 2, textRendering: 1, imageRendering: 0 }).render();
   }
 
   /** Straight (not premultiplied) RGBA, `width × height × 4` bytes. */

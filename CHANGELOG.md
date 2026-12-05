@@ -54,6 +54,11 @@ change defaults and drawings; documents written for an earlier version keep vali
   an original little frog in a raincoat and rain boots; its skeleton, parts, controls and clips are
   unchanged.
 
+### Fixed
+
+- `toon video` and the CLI rasteriser no longer crash (resvg aborts the whole process) on an element
+  or group with `opacity` drawn entirely outside the frame; `guardOpacity` in `@anime-studio/cli`.
+
 ## [0.3.0] — 2026-12-05
 
 ▶ [What's new in 0.3 — the video](examples/whats-new-0.3/whats-new.mp4) (30 s, rendered with `toon video`).

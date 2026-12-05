@@ -576,7 +576,9 @@ an earlier copy of the same skill is replaced, rendered example output is left o
 workers?, crf?, transparent?, mute?, fonts?, onProgress?, onWarning? })` → `{ out, format, frames,
 fps, width, height, duration, audio, elapsed }`, `videoFormat(out, format?)`, `ffmpegArgs(…)`,
 `VIDEO_FORMATS`; `new Rasterizer({ width, height, fonts?, onWarning? })` with `.rgba(svg)` (straight
-RGBA bytes, exactly `width × height`) and `.png(svg)`, `FontResolver`, `svgFontFamilies(svg)`;
+RGBA bytes, exactly `width × height`) and `.png(svg)`, `FontResolver`, `svgFontFamilies(svg)`,
+`guardOpacity(svg)` (applied by the rasteriser: works around a resvg crash on an `opacity` element or
+group drawn entirely outside the frame; the pixels are unchanged);
 the audio mix: `mixAudio(clips, duration, from?)` (interleaved stereo float32 at `SAMPLE_RATE`
 48 kHz, gains from `audioGain`, files decoded with ffmpeg, a soft knee above 0.9),
 `decodeAudio(src)`, `writeWav(path, samples)`; `loadEvaluable(path)` also returns
