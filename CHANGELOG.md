@@ -6,6 +6,22 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- Speech balloons: a `speech` fx draws a comic balloon with `text` over an actor (or at a scene
+  point: a voice from off screen) in three looks, `style` `say` (rounded, curved tail), `think` (a
+  cloud with trailing puffs) and `shout` (a spiky burst). The text wraps into balanced lines, the
+  balloon leans the way the speaker faces and never mirrors. `say` takes `bubble` (`true`, `think`
+  or `shout`) to show its line's `text` in one for the line's length: dialogue without voices.
+  New exports `SPEECH_STYLES`, `GLYPH_FX` and `wrapSpeech`.
+
+### Fixed
+
+- `getUp` no longer crouches the actor from the start of the scene: the sit-up's lowered hips held
+  from time 0 (before their first key), so a character who fell later stood in a crouch until then.
+- `toon video` / `Rasterizer`: a faded group holding a faded text (a doodle's `{ }` at 0.8 inside a
+  group at 0.8) no longer aborts the render with a resvg panic; such a group is not padded.
+
 ### Changed
 
 - Human characters, anime style (all three registers): the face is flat skin. The cel shadow that

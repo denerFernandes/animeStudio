@@ -6,7 +6,7 @@
 import { AFTERIMAGE_DEFAULTS, STRETCH_DEFAULTS } from "../anime";
 import type { CameraFollow, CameraFrame } from "../camera";
 import type { ActionDef } from "../format/schema";
-import { CAPTION_STYLES, FX_DEFAULT_LAYER, FX_DURATIONS, LAYERED_FX } from "../fx";
+import { CAPTION_STYLES, FX_DEFAULT_LAYER, FX_DURATIONS, LAYERED_FX, SPEECH_STYLES } from "../fx";
 import { EFFECT_LAYERS, isEffect } from "../fxlib";
 import { clamp, hashString, type Vec2 } from "../math";
 import { compileParticles } from "../particles";
@@ -127,9 +127,11 @@ export function compileStageAction(ctx: CompileContext, a: ActionDef, path: stri
       if (typeof a.to === "string" && !actorIds.has(a.to) && !propIds.has(a.to)) throw new SceneError(`unknown target "${a.to}" (not an actor or a prop id).`, path);
       if (a.style !== undefined) {
         const caption = (CAPTION_STYLES as readonly string[]).includes(a.style);
+        const speech = (SPEECH_STYLES as readonly string[]).includes(a.style);
         if (a.type === "caption" && !caption) throw new SceneError(`caption style "${a.style}" is not a caption look. Use one of: ${CAPTION_STYLES.join(", ")}.`, path);
-        if (a.type === "impactFrame" && caption) throw new SceneError(`impactFrame style "${a.style}" is a caption look. Use one of: flash, silhouette, invert, posterize.`, path);
-        if (a.type !== "caption" && a.type !== "impactFrame") throw new SceneError(`fx "${a.type}" has no style: only caption and impactFrame take one.`, path);
+        if (a.type === "speech" && !speech) throw new SceneError(`speech style "${a.style}" is not a balloon look. Use one of: ${SPEECH_STYLES.join(", ")}.`, path);
+        if (a.type === "impactFrame" && (caption || speech)) throw new SceneError(`impactFrame style "${a.style}" is a ${caption ? "caption" : "balloon"} look. Use one of: flash, silhouette, invert, posterize.`, path);
+        if (a.type !== "caption" && a.type !== "impactFrame" && a.type !== "speech") throw new SceneError(`fx "${a.type}" has no style: only caption, speech and impactFrame take one.`, path);
       }
       const dflt = fxDefaultPoint(a.type, a.style, doc.width, doc.height);
       fx.push({

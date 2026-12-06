@@ -132,8 +132,12 @@ const HAS_FILTER = /\sfilter\s*=|\sstyle\s*=\s*["'][^"']*(?<![-\w])filter\s*:/;
 /** The attributes moved from a self-closing shape to the padded group wrapped around it. */
 const MOVED = /\s(?:opacity|clip-path|mask|transform)\s*=\s*(?:"[^"]*"|'[^']*')/g;
 
-/** Does the element whose content starts at `from` (up to its closing tag) hold an element with a filter? */
-function filteredInside(svg: string, from: number): boolean {
+/**
+ * Does the element whose content starts at `from` (up to its closing tag) hold an element resvg draws
+ * on a layer of its own sized by the group: one with a filter, or a text with its own opacity, clip or
+ * mask (a faded doodle's "{ }")?
+ */
+function layeredInside(svg: string, from: number): boolean {
   const tags = /<(\/?)([a-zA-Z][\w:-]*)(\s[^<>]*?)?(\/?)>/g;
   tags.lastIndex = from;
   let depth = 0;
@@ -142,7 +146,9 @@ function filteredInside(svg: string, from: number): boolean {
       if (depth-- === 0) return false;
       continue;
     }
-    if (HAS_FILTER.test(m[3] ?? "")) return true;
+    const attrs = m[3] ?? "";
+    if (HAS_FILTER.test(attrs)) return true;
+    if (m[2] === "text" && (HAS_OPACITY.test(attrs) || HAS_CLIP.test(attrs))) return true;
     if (!m[4]) depth++;
   }
   return false;
@@ -155,7 +161,8 @@ function filteredInside(svg: string, from: number): boolean {
  * self-closing shape is wrapped in a group that takes those attributes (and its `transform`, so a
  * clip keeps its coordinates) with the shape inside. Not inside definitions, clips or masks, and not
  * under a filter (the pad would grow the filter region), nor in a group holding a filtered element
- * (resvg would size the group by the pad and panic). Clips and masks are left alone in a frame
+ * or a text with its own opacity, clip or mask (resvg would size the group by the pad and panic).
+ * Clips and masks are left alone in a frame
  * that has any in bounding-box units (the pad would change that box). The pixels are unchanged.
  */
 export function guardOpacity(svg: string): string {
@@ -171,9 +178,9 @@ export function guardOpacity(svg: string): string {
     const allowed = open.length ? open[open.length - 1] : true;
     const padHere = allowed && !NO_PAD.has(name) && !HAS_FILTER.test(attrs);
     const guarded = HAS_OPACITY.test(attrs) || (clips && HAS_CLIP.test(attrs));
-    // A guarded group holding a filtered element gets no pad, nor does anything inside it: resvg
-    // sizes the group's layer by the pads and panics (resvg-js 2.6).
-    const filtered = guarded && padHere && name === "g" && !self && filteredInside(svg, offset + tag.length);
+    // A guarded group holding a filtered element (or a faded text) gets no pad, nor does anything
+    // inside it: resvg sizes the group's layer by the pads and panics (resvg-js 2.6).
+    const filtered = guarded && padHere && name === "g" && !self && layeredInside(svg, offset + tag.length);
     if (!self) open.push(padHere && !filtered);
     if (!guarded || !padHere || filtered) return tag;
     if (name === "g" && !self) return `${tag}${OPACITY_PAD}`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FX_TYPES, type SceneDoc, cameraAt, compileScene, evaluateScene, frameToSVG, fxMarkup, validateScene } from "../src";
+import { FX_TYPES, type SceneDoc, cameraAt, compileScene, evaluateScene, frameToSVG, fxMarkup, validateScene, wrapSpeech } from "../src";
 import { stick } from "./fixtures";
 
 const base = (script: SceneDoc["script"], extra: Partial<SceneDoc> = {}): SceneDoc => ({
@@ -225,5 +225,52 @@ describe("camera follow", () => {
     const after = cameraAt(s, 2.51).x;
     expect(Math.abs(after - before)).toBeLessThan(15);
     expect(cameraAt(s, 3.6).x).toBeCloseTo(100);
+  });
+});
+
+describe("speech balloons", () => {
+  it("wraps text into balanced lines", () => {
+    expect(wrapSpeech("Have you seen my dog?")).toEqual(["Have you", "seen my dog?"]);
+    expect(wrapSpeech("Woof!")).toEqual(["Woof!"]);
+    expect(wrapSpeech("one\ntwo three")).toEqual(["one", "two three"]);
+    expect(wrapSpeech("A little white one, with a paper ball? He went that way!").every((l) => l.length <= 20)).toBe(true);
+  });
+
+  it("draws a balloon over the speaker that never mirrors and leans the way the speaker faces", () => {
+    const at = (flip: boolean) => {
+      const doc = base([{ at: 0, actor: "a", action: "fx", type: "speech", text: "Hello & <bye>", duration: 2 }]);
+      doc.actors![0].flip = flip;
+      return evaluateScene(compileScene(doc, { characters: { stick } }), 1).nodes.find((n) => n.key.startsWith("fx-")) as { transform: number[]; markup: string };
+    };
+    const right = at(false), left = at(true);
+    expect(right.transform[0]).toBeGreaterThan(0);
+    expect(left.transform[0]).toBeGreaterThan(0);
+    expect(right.markup).toContain("Hello &amp; &lt;bye&gt;");
+    // The text sits in front of the speaker: right of the anchor facing right, left facing left.
+    const textX = (m: string) => Number(/<text x="(-?[\d.]+)"/.exec(m)![1]);
+    expect(textX(right.markup)).toBeGreaterThan(0);
+    expect(textX(left.markup)).toBeLessThan(0);
+  });
+
+  it("takes the say, think and shout looks and rejects others", () => {
+    for (const style of ["say", "think", "shout"]) {
+      expect(validateScene(base([{ at: 0, actor: "a", action: "fx", type: "speech", text: "Hi", style }]), { characters: { stick } }).ok).toBe(true);
+    }
+    const bad = validateScene(base([{ at: 0, actor: "a", action: "fx", type: "speech", text: "Hi", style: "title" }]), { characters: { stick } });
+    expect(bad.ok).toBe(false);
+    expect(bad.issues[0].message).toContain("not a balloon look");
+    expect(validateScene(base([{ at: 0, action: "fx", type: "impactFrame", style: "shout" }]), { characters: { stick } }).ok).toBe(false);
+  });
+
+  it("shows a say's text in a balloon for the length of the line", () => {
+    const s = compileScene(base([{ at: 1, actor: "a", action: "say", text: "Comma, wait!", duration: 1.2, bubble: "shout" }]), { characters: { stick } });
+    const balloon = (t: number) => evaluateScene(s, t).nodes.find((n) => n.key.startsWith("fx-")) as { markup: string } | undefined;
+    expect(balloon(0.9)).toBeUndefined();
+    expect(balloon(1.5)!.markup).toContain("Comma, wait!");
+    expect(balloon(2.6)).toBeDefined();
+    expect(balloon(2.8)).toBeUndefined();
+    const r = validateScene(base([{ at: 0, actor: "a", action: "say", cues: [{ start: 0, end: 1, value: "B" }], bubble: true }]), { characters: { stick } });
+    expect(r.ok).toBe(false);
+    expect(r.issues[0].message).toContain("needs the line's `text`");
   });
 });

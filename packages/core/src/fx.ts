@@ -34,6 +34,8 @@ export const FX_TYPES = [
   "aura",
   "ghost",
   "caption",
+  // Comics.
+  "speech",
   // The effects-animation library (fxlib.ts).
   ...EFFECT_TYPES,
 ] as const;
@@ -62,6 +64,11 @@ export const FX_DEFAULT_ANCHOR: Partial<Record<FxType, string>> = { burst: "body
 export const BODY_ANCHOR_AT = 0.6;
 /** Caption looks: a title card, a shouted impact word, a big K.O., a place name. */
 export const CAPTION_STYLES = ["title", "impact", "ko", "place"] as const;
+/** Speech balloon looks (`speech` fx `style`): a spoken line, a thought cloud, a shout burst. */
+export const SPEECH_STYLES = ["say", "think", "shout"] as const;
+export type SpeechStyle = (typeof SPEECH_STYLES)[number];
+/** Effects whose markup reads like text: never mirrored with a flipped actor (moved to its other side instead). */
+export const GLYPH_FX: readonly FxType[] = ["question", "exclaim", "zzz", "notes", "speech"];
 
 export type FxType = (typeof FX_TYPES)[number];
 
@@ -89,6 +96,7 @@ export const FX_DURATIONS: Record<FxType, number> = {
   aura: 3,
   ghost: 4,
   caption: 2,
+  speech: 2,
   ...EFFECT_DURATIONS,
 };
 
@@ -117,6 +125,8 @@ export interface FxStyle {
   tilt?: number;
   /** The effect's duration (s), for effects that pace themselves by it. */
   duration?: number;
+  /** speech: the side the speaker faces (1 right, -1 left): the balloon leans that way. */
+  dir?: number;
 }
 
 const backOut = getEasing("backOut");
@@ -240,6 +250,118 @@ function auraMarkup(u: number, t: number, style: FxStyle): string {
       `<ellipse cx="0" cy="-260" rx="${f(150 * (0.9 + 0.1 * grow))}" ry="${f(260 * grow)}" fill="url(#${id}-glow)" opacity="${f(0.75 + 0.15 * flicker(t, 9, rnd() * 6))}"/>`,
     `opacity="${f(alpha)}"`,
   );
+}
+
+/** Width of a line of balloon text in em (bold sans: about 0.58 em a character). */
+const SPEECH_EM = 0.58;
+
+/** Greedy line breaking at spaces: no line longer than `max` characters (unless one word is). */
+function greedyLines(words: string[], max: number): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (const word of words) {
+    if (cur && cur.length + 1 + word.length > max) {
+      out.push(cur);
+      cur = word;
+    } else cur = cur ? `${cur} ${word}` : word;
+  }
+  out.push(cur);
+  return out;
+}
+
+/**
+ * Splits balloon text into lines: at every "\n", then at spaces into as few lines as fit `max`
+ * characters, balanced so the lines are about the same length (no lone word on the last line; a
+ * single word longer than `max` keeps a line of its own).
+ */
+export function wrapSpeech(text: string, max = 20): string[] {
+  return text.split("\n").flatMap((para) => {
+    const words = para.split(/\s+/).filter(Boolean);
+    const n = greedyLines(words, max).length;
+    for (let w = Math.ceil(para.trim().length / n); w < max; w++) {
+      const lines = greedyLines(words, w);
+      if (lines.length <= n) return lines;
+    }
+    return greedyLines(words, max);
+  });
+}
+
+/**
+ * A comic speech balloon above the anchor (a head): `say` — a rounded balloon with a tail pointing
+ * down at the speaker; `think` — a cloud with little puffs trailing down to the head; `shout` — a
+ * spiky burst with bold text that trembles. The tail's tip sits 70 units above and a little in
+ * front of the anchor (`dir`: the side the speaker faces), the balloon above it, leaning forward.
+ * It pops up out of the tail over 0.2 s and fades out over the last 0.25 s; the text is never
+ * mirrored. Fill `fill` (white), ink `color`.
+ */
+function speechMarkup(t: number, style: FxStyle): string {
+  const c = style.color;
+  const fill = style.fill ?? "#ffffff";
+  const v = (style.variant ?? "say") as SpeechStyle;
+  const dir = (style.dir ?? 1) < 0 ? -1 : 1;
+  const lines = wrapSpeech(style.text ?? "", v === "shout" ? 16 : 20);
+  const size = v === "shout" ? 40 : 34;
+  const lh = size * 1.18;
+  const longest = Math.max(1, ...lines.map((l) => l.length));
+  const padX = v === "say" ? 30 : 44;
+  const padY = v === "say" ? 20 : 32;
+  const w = longest * size * SPEECH_EM + padX * 2;
+  const h = lines.length * lh + padY * 2;
+  // The tail's tip, then the balloon above it, its near edge just behind the tip.
+  const tip: [number, number] = [dir * 26, -70];
+  const gap = v === "think" ? 70 : 46;
+  const cx = dir * (w / 2 - 54);
+  const cy = tip[1] - gap - h / 2;
+  const life = style.duration ?? 2;
+  const pop = backOut(clamp(t / 0.2, 0, 1));
+  const alpha = clamp((life - t) / 0.25, 0, 1) * clamp(t / 0.06, 0, 1);
+  const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const text =
+    `<text x="${f(cx)}" y="${f(cy - (lines.length * lh) / 2 + size * 0.86)}" text-anchor="middle" font-family="'Avenir Next', 'Helvetica Neue', Arial, sans-serif" font-weight="${v === "shout" ? 900 : 700}" font-size="${size}" fill="${c}">` +
+    lines.map((l, i) => `<tspan x="${f(cx)}"${i ? ` dy="${f(lh)}"` : ""}>${esc(l)}</tspan>`).join("") +
+    `</text>`;
+  const ink = `stroke="${c}" stroke-width="4" stroke-linejoin="round"`;
+  let body: string;
+  if (v === "think") {
+    // A cloud: an ellipse ringed with overlapping puffs (inked as one outline), puffs trailing down.
+    const rx = w / 2, ry = h / 2;
+    const n = Math.max(8, Math.round((rx + ry) / 26));
+    const bumps = Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2;
+      return `<circle cx="${f(cx + Math.cos(a) * rx * 0.92)}" cy="${f(cy + Math.sin(a) * ry * 0.88)}" r="${f(26 + (i % 2) * 8)}"/>`;
+    }).join("");
+    const cloud = `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}"/>${bumps}`;
+    const puffs = [0.15, 0.45, 0.78]
+      .map((k, i) => `<circle cx="${f(tip[0] + dir * 14 * k)}" cy="${f(tip[1] - (gap + 6) * k)}" r="${f(7 + i * 5)}" fill="${fill}" ${ink}/>`)
+      .join("");
+    // Ink: the shapes stroked wide under the fill, so the overlaps read as one outline.
+    body = puffs + `<g fill="${c}" stroke="${c}" stroke-width="8">${cloud}</g><g fill="${fill}">${cloud}</g>`;
+  } else if (v === "shout") {
+    // A burst: spikes round an ellipse, a zigzag tail.
+    const rx = w / 2 + 18, ry = h / 2 + 16;
+    const n = Math.max(14, Math.round((rx + ry) / 18));
+    const rr = seededRandom(style.seed);
+    const pts = Array.from({ length: n * 2 }, (_, i) => {
+      const a = (i / (n * 2)) * Math.PI * 2;
+      const k = i % 2 ? 0.86 : 1.06 + rr() * 0.12;
+      return `${f(cx + Math.cos(a) * rx * k)} ${f(cy + Math.sin(a) * ry * k)}`;
+    });
+    const by = cy + ry * 0.7;
+    const tail = `M${f(tip[0] - dir * 4)} ${f(by)} L${f(tip[0] + dir * 22)} ${f(tip[1] - gap * 0.5)} L${f(tip[0] - dir * 4)} ${f(tip[1] - gap * 0.4)} L${f(tip[0])} ${f(tip[1])} L${f(tip[0] + dir * 30)} ${f(tip[1] - gap * 0.62)} L${f(tip[0] + dir * 14)} ${f(tip[1] - gap * 0.72)} L${f(tip[0] + dir * 48)} ${f(by)} Z`;
+    body = `<path d="${tail}" fill="${fill}" ${ink}/><path d="M${pts.join(" L")} Z" fill="${fill}" ${ink}/>`;
+  } else {
+    // A rounded balloon with a curved tail; the tail's base is covered by the balloon's fill.
+    const r = Math.min(h / 2, 34);
+    const x0 = cx - w / 2, y0 = cy - h / 2;
+    const bx = tip[0] + dir * 30, by = y0 + h - 2;
+    const tail = `M${f(bx - dir * 18)} ${f(by)} Q${f(tip[0] + dir * 6)} ${f(tip[1] - gap * 0.45)} ${f(tip[0])} ${f(tip[1])} Q${f(tip[0] + dir * 22)} ${f(tip[1] - gap * 0.55)} ${f(bx + dir * 18)} ${f(by)} Z`;
+    body =
+      `<path d="${tail}" fill="${fill}" ${ink}/>` +
+      `<rect x="${f(x0)}" y="${f(y0)}" width="${f(w)}" height="${f(h)}" rx="${f(r)}" fill="${fill}" ${ink}/>` +
+      `<path d="M${f(bx - dir * 15)} ${f(by - 3)} L${f(bx + dir * 15)} ${f(by - 3)} L${f(bx + dir * 15)} ${f(by + 3.5)} L${f(bx - dir * 15)} ${f(by + 3.5)} Z" fill="${fill}"/>`;
+  }
+  const jit = v === "shout" ? Math.sin(t * 61) * 2.5 : 0;
+  return g(body + text, `transform="translate(${f(tip[0] + jit)} ${f(tip[1])}) scale(${f(pop)}) translate(${f(-tip[0])} ${f(-tip[1])})" opacity="${f(alpha)}"`);
 }
 
 /**
@@ -486,6 +608,8 @@ export function fxMarkup(type: FxType, u: number, t: number, style: FxStyle): st
     }
     case "aura":
       return auraMarkup(u, t, style);
+    case "speech":
+      return speechMarkup(t, style);
     case "ghost": {
       // The comic soul leaving the body: a little ghost with a halo, floating up and swaying.
       const rise = sineInOut(clamp(u, 0, 1)) * 480;

@@ -1,6 +1,6 @@
 # Cartoon effects, particles, shake and transitions
 
-From `FX_TYPES` / `CAPTION_STYLES` (`packages/core/src/fx.ts`) and the `fx`, `shake` and
+From `FX_TYPES` / `CAPTION_STYLES` / `SPEECH_STYLES` (`packages/core/src/fx.ts`) and the `fx`, `shake` and
 `transition` actions in `packages/core/src/format/schema.ts`. Spec:
 [FORMAT.md §3.4](https://github.com/denerFernandes/animeStudio/blob/master/docs/FORMAT.md#34-cartoon-effects-fx).
 These are the **only** valid `type` values.
@@ -16,7 +16,7 @@ These are the **only** valid `type` values.
 
 | Field | Notes |
 |---|---|
-| `type` | One of the 30 below (22 cartoon + 8 effects library) |
+| `type` | One of the 31 below (23 cartoon + 8 effects library) |
 | `actor` | Attach to an actor: follows, flips and scales with it |
 | `anchor` | Actor anchor (default `head` if the rig has it; `body` for `burst`, `origin` for `aura`); `"origin"` = between the feet, `"body"` = the chest |
 | `offset` | `[x, y]` from the anchor, character setup space |
@@ -26,7 +26,7 @@ These are the **only** valid `type` values.
 | `scale` | Size multiplier (1) |
 | `color` | Ink colour (default `#1D2833`) |
 | `fill` | Secondary colour (drops, hearts, sparkles, flames, speed lines) |
-| `text`, `style` | `caption` only: `style` is `title` \| `impact` \| `ko` \| `place` |
+| `text`, `style` | `caption`: `style` is `title` \| `impact` \| `ko` \| `place`; `speech`: `say` (default) \| `think` \| `shout` |
 | `angle` | `speedLines` only: direction of travel, degrees (0 = right) |
 | `layer` | `speedLines` / `focusLines` only: `behind` (default: over the set, under the actors), `replace` (a plain backdrop instead of the set — `color` for speedLines, `fill` for focusLines — the actors on top), `over` (on top of everything). With `actor`: behind that actor only. Effects library: `behind` or `over` (no `replace`) |
 | `to` | `beam` / `lightning` only: the target — an actor id (its chest), a prop id or `[x, y]`; followed every frame |
@@ -54,8 +54,9 @@ still of the moment the body lands.
 | `stars` | Stars circling the head | Dizziness | 1.6 |
 | `lightbulb` | Glowing bulb popping up | An idea | 1.2 |
 | `birds` | Little birds flying across, left → right | A sunny day, birdsong (set dressing!) | 3.2 |
+| `speech` | Comic balloon with `text` over the head (`style` `say` / `think` / `shout`), tail at the speaker, leaning the way they face; at `x`/`y` a voice off screen. Or `say` with `bubble: true \| "think" \| "shout"` | Dialogue without voices, thoughts, yells | 2 |
 
-Glyph fx (`question`, `exclaim`, `zzz`, `notes`) never mirror: on a flipped actor they move side
+Glyph fx (`question`, `exclaim`, `zzz`, `notes`, `speech`) never mirror: on a flipped actor they move side
 but stay readable.
 
 ### Anime effects

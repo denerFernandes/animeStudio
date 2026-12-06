@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { EASING_NAMES } from "../easing";
 import { BLEND_MODES, CLIP_SPACES, IMPACT_STYLES } from "../anime";
-import { CAPTION_STYLES, FX_LAYERS, FX_TYPES } from "../fx";
+import { CAPTION_STYLES, FX_LAYERS, FX_TYPES, SPEECH_STYLES } from "../fx";
 import { ParticlesActionSchema } from "./particlesSchema";
 
 export { ParticlesActionSchema };
@@ -855,6 +855,10 @@ export const ActionSchema = z.discriminatedUnion("action", [
     duration: z.number().positive().optional(),
     control: z.string().optional(),
     volume: z.number().optional(),
+    bubble: z
+      .union([z.boolean(), z.enum(SPEECH_STYLES)])
+      .optional()
+      .describe("Show `text` in a speech balloon over the speaker while the line lasts (`true` = say; or a look: say | think | shout): a `speech` fx from `at` to the line's end + 0.5 s"),
   }),
   z.strictObject({
     ...At,
@@ -966,11 +970,11 @@ export const ActionSchema = z.discriminatedUnion("action", [
     scale: z.number().positive().optional(),
     color: z.string().optional().describe("Ink color (default #1D2833)"),
     fill: z.string().optional().describe("Secondary color (drops, hearts, sparkles…)"),
-    text: z.string().optional().describe("caption: the text"),
+    text: z.string().optional().describe("caption / speech: the text (speech: wrapped at about 20 characters, \\n breaks a line)"),
     style: z
-      .enum([...CAPTION_STYLES, ...IMPACT_STYLES] as [string, ...string[]])
+      .enum([...CAPTION_STYLES, ...IMPACT_STYLES, ...SPEECH_STYLES] as [string, ...string[]])
       .optional()
-      .describe("caption: title | impact | ko | place. impactFrame: flash (default: the frame white, then black) | silhouette (actors and props as solid shapes on a plain backdrop, swapping tones halfway) | invert (the drawing's colours inverted) | posterize (the drawing in two tones, swapping halfway)"),
+      .describe("caption: title | impact | ko | place. speech: say (default: a rounded balloon) | think (a cloud) | shout (a spiky burst). impactFrame: flash (default: the frame white, then black) | silhouette (actors and props as solid shapes on a plain backdrop, swapping tones halfway) | invert (the drawing's colours inverted) | posterize (the drawing in two tones, swapping halfway)"),
     angle: z.number().optional().describe("speedLines: direction of travel in degrees (0 = to the right)"),
     layer: z
       .enum(FX_LAYERS)

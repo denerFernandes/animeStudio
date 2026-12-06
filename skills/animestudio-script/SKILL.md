@@ -63,7 +63,9 @@ Exact actions and fields: [references/actions.md](references/actions.md). The sc
 { "at": 6.75, "actor": "mia", "action": "lookAt", "target": "rex" },
 { "at": 7.05, "actor": "mia", "action": "pose", "control": "emotion", "value": "happy", "duration": 0.3 },
 { "at": 7.10, "actor": "mia", "action": "say", "text": "Oh! Hi, Rex!", "duration": 1.1 },
-{ "at": 7.40, "actor": "mia", "action": "play", "clip": "wave", "duration": 1.1, "fadeIn": 0.2, "fadeOut": 0.3 }
+{ "at": 7.40, "actor": "mia", "action": "play", "clip": "wave", "duration": 1.1, "fadeIn": 0.2, "fadeOut": 0.3 },
+// No voice track? `bubble` shows the line in a speech balloon (true = say, or "think" / "shout")
+{ "at": 8.60, "actor": "mia", "action": "say", "text": "Rex? Come back!", "bubble": "shout" }
 ```
 
 ### Rules that make a hand-written scene work

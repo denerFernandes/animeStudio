@@ -778,7 +778,7 @@ takes over from wherever the first has got to.
 | `lookAt` | `target` (actor id, prop id, `[x, y]` scene point, or `null`), `control` (first `aim` control) | Aims eyes/head until the next `lookAt`; target changes blend smoothly (0.35 s) and moving targets are tracked |
 | `mount` | `on` (actor id, or `null` to get off), `anchor` (`"seat"`), `point` (this actor's point, character space, placed on the anchor; default the origin — e.g. the hip joint), `duration` (blend, 0.3), `behind?` (part ids), `facing?` (`"ridden"` / `"own"`) | Rides another actor (a bicycle, a horse, a chair): this actor's `point` follows the ridden actor's **posed** anchor every frame, with its rotation added and its facing (`facing: "own"` keeps this actor's own: seated on furniture drawn turned, facing the way the seat is turned, not the way its unflipped drawing faces); its own `x`/`y` are kept for when it gets off (blended back over `duration`). Parts in `behind` are drawn just under the ridden actor (the far leg behind a bicycle's frame) |
 | `reach` | `chain` (IK chain id), `target` (`{ actor, anchor }`, `[x, y]` scene point, or `null`), `duration` (blend, 0.3) | Holds an IK chain's tip on another actor's anchor, followed every frame (feet on turning pedals, hands on a handlebar), or on a scene point (feet on the floor while sitting); `null` lets go. The chain's mix is raised to the blend weight. A reach taking over a blend under way continues from where the hand is, no jump (from the point and weight the blend had reached). With `animation.arcs` (3.8) the blend travels along an arc away from the chain's root instead of a straight line. On a 2.5D rig a chain of 3D bones (an arm) is reached in 3D (2.6b): the target on the plane through the shoulder parallel to the picture, the arm's channels blended with the pose's by the blend weight; a target inside the head is moved out of it (the face clearance) |
-| `say` | `audio?`, `lipsync?` (cues id), `cues?` (inline), `text?` + `duration?`, `control` (first `viseme` control) | Plays audio and lip syncs |
+| `say` | `audio?`, `lipsync?` (cues id), `cues?` (inline), `text?` + `duration?`, `control` (first `viseme` control), `bubble?` (`true` = `say`, or `think` / `shout`) | Plays audio and lip syncs; with `bubble`, also shows the line's `text` in a speech balloon over the speaker for the line's length (+0.5 s) — dialogue without voices |
 | `grab` | `prop`, `anchor`, `also?` (other anchors holding it too: their hands drawn over it — a two-handed hold), `fit?`, `hang?` | Attaches a prop to an actor anchor. With `fit`, the prop is fitted to the body (2.6). With `hang`, it hangs from the hand by its handle and swings (below) |
 | `release` | `prop`, `velocity?`, `keep?` | Releases a grabbed prop. With `keep`, a prop without a body stays where the hand let go of it (put down on a table) instead of going back to its tracks, until it is grabbed again |
 | `put` | `prop`, `on` (another prop id, or `null`) | The prop rests on another from now (eyes on a tray, a cup on a tray carried away, things in a drawer): carried with it, keeping where it sat on it at that moment (turning with it); `null` leaves it where its carrier brought it. A hand grabbing it later takes it off |
@@ -786,7 +786,7 @@ takes over from wherever the first has got to.
 | `camera` | `x?`, `y?`, `zoom?`, `rotation?`, `duration` (1), `ease` (`sineInOut`) | Camera move |
 | `camera` (rigs, paths, effects) | `follow`, `frame`, `path`, `punch`, `handheld`, `dolly`, `focus`, `blur`, `motionBlur`, … | See 3.5 |
 | `transition` | `type` (`fade` \| `iris` \| `wipe` \| `flash`), `duration`, `mode` (`outIn` default, `out`, `in`), `color`, `direction` (wipe), `target` (iris center: actor id — its posed head —, prop id or scene point) | Screen transition inside a scene (e.g. an iris closing on a character at the end) |
-| `fx` | `type`, `actor?`, `anchor?` (`head` default — `body` for `burst`, `origin` for `aura`; `origin` = feet, `body` = the chest), `offset?`, `prop?` (at a prop, following it; an unknown id is an error), `x?`/`y?` (scene point; one given alone, the other defaults — scene centre, or the caption's place), `duration?`, `scale` (1), `color?`, `fill?`, `text?`/`style?` (captions), `angle?` (speedLines), `layer?` (speedLines/focusLines: `behind` default, `replace`, `over`; library effects: `behind` or `over`), `to?` (beam / lightning target: actor id, prop id or scene point), `tilt?` (magicCircle, shockwave, splash: how round the ground ring looks, 0..1) | Cartoon effect, or an effect from the effects library (see 3.4) |
+| `fx` | `type`, `actor?`, `anchor?` (`head` default — `body` for `burst`, `origin` for `aura`; `origin` = feet, `body` = the chest), `offset?`, `prop?` (at a prop, following it; an unknown id is an error), `x?`/`y?` (scene point; one given alone, the other defaults — scene centre, or the caption's place), `duration?`, `scale` (1), `color?`, `fill?`, `text?`/`style?` (captions and speech balloons), `angle?` (speedLines), `layer?` (speedLines/focusLines: `behind` default, `replace`, `over`; library effects: `behind` or `over`), `to?` (beam / lightning target: actor id, prop id or scene point), `tilt?` (magicCircle, shockwave, splash: how round the ground ring looks, 0..1) | Cartoon effect, or an effect from the effects library (see 3.4) |
 | `particles` | `preset?`, `duration?`, `actor?`/`anchor?`/`prop?`/`offset?` or `x`/`y`, `space`, `layer`, and the emission, motion and look fields of 3.4b | A deterministic particle emitter: dust trails, sparks, debris, rain, snow, leaves, confetti, smoke, bubbles (see 3.4b) |
 | `shake` | `duration` (0.5), `amount` (px, 10), `frequency` (Hz, 12) | Seeded camera shake |
 | `sound` | `audio`, `volume` (1), `from`, `duration`, `loop`, `fadeIn`, `fadeOut`, `duck` | Plays a sound: an effect, an ambience or a music bed. `from` starts it that many seconds into the file (one music track carried across the scenes of an episode: each scene starts it where the last one left off); `duration` stops it (default: the whole file); `loop` repeats the file until `duration`, or the end of the scene / shot; `fadeIn` / `fadeOut` (s) rise from and fall to silence (a fade out needs a stop: `duration`, or a loop, which stops at the scene's end); `duck` (0–1) is the volume factor while anyone speaks (a `say` with `audio`): `0.3` keeps a music bed at 30 % under the lines, going down 0.15 s before each line and back over 0.4 s after it |
@@ -876,7 +876,7 @@ to its tracks.
 ### 3.4 Cartoon effects (`fx`)
 
 Procedural "emanata" drawn in front of an actor (following, flipping and scaling with it) or at a
-scene point. Glyph-like effects (`question`, `exclaim`, `zzz`, `notes`) never mirror: on a flipped
+scene point. Glyph-like effects (`question`, `exclaim`, `zzz`, `notes`, `speech`) never mirror: on a flipped
 actor they move to the other side but stay readable. Each pops in, animates and fades out on its own; all are deterministic.
 
 | `type` | Look | Typical use | Default duration |
@@ -896,6 +896,7 @@ actor they move to the other side but stay readable. Each pops in, animates and 
 | `stars` | Stars circling above the head | Dizziness, being starstruck | 1.6 s |
 | `lightbulb` | Glowing bulb popping up | An idea | 1.2 s |
 | `birds` | Little birds flying across (left → right), wings flapping | A sunny day, birdsong | 3.2 s |
+| `speech` | A comic balloon with `text` (wrapped into balanced lines, `\n` forces a break) above the head, its tail pointing down at the speaker and its body leaning the way the actor faces; `style`: `say` (default: a rounded balloon, a curved tail), `think` (a cloud trailing puffs), `shout` (a spiky burst, a zigzag tail, bigger bolder text). Pops in, fades out over its last 0.25 s. At a scene point (`x`/`y`) it is a voice from off screen. A `say` with `bubble` draws one for its line | Pantomime dialogue, a thought, a yell | 2 s |
 
 **Anchors.** On an actor, an effect sits at its `anchor`: by default the `head` anchor (or the feet
 without one), except `burst` (the `body`) and `aura` (the feet, `origin`). Besides the rig's own
@@ -953,8 +954,9 @@ is restyled with SVG filters that resvg (`toon video`) and browsers draw the sam
 | `invert` | Every node's colours inverted (`1 − c` per channel), and the background too |
 | `posterize` | The whole drawing in two tones by brightness (Rec. 601 luma under ½ → `color`, else `fill`), the background too; the tones swap halfway. Shading and the lighting overlay are left out |
 
-`style` is also how captions pick their look (`title`, `impact`, `ko`, `place`): a caption style on
-an `impactFrame`, an impact style on a `caption`, or a style on any other effect is an error. Keep
+`style` is also how captions pick their look (`title`, `impact`, `ko`, `place`) and speech balloons
+theirs (`say`, `think`, `shout`): a caption or balloon style on an `impactFrame`, an impact style on a
+`caption`, a non-balloon style on a `speech`, or a style on any other effect is an error. Keep
 impact frames short (`duration` 2–3 frames: 0.08–0.125 s at 24 fps); on a 4-frame impact two
 frames show each tone.
 

@@ -2,7 +2,7 @@
 
 import { scrollOffset, tiledMarkup } from "../anime";
 import { cssBlur, depthBlur } from "../camera";
-import { BEHIND_FX, BODY_ANCHOR_AT, FX_DEFAULT_ANCHOR, fxMarkup, SCREEN_FX } from "../fx";
+import { BEHIND_FX, BODY_ANCHOR_AT, FX_DEFAULT_ANCHOR, fxMarkup, GLYPH_FX, SCREEN_FX } from "../fx";
 import { isEffect } from "../fxlib";
 import { keyLight, lightingAt, overlayMarkup, projectLights, shadingMarkup } from "../lighting";
 import { apply, invert, type Mat, multiply, type Vec2 } from "../math";
@@ -293,6 +293,8 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
     if (e.type === "impactFrame" && e.variant && e.variant !== "flash") continue;
     let m: Mat;
     let z = 100;
+    // The side the actor faces (speech balloons lean that way).
+    let dir = 1;
     let backdrop: { color: string; box: [number, number, number, number] } | undefined;
     if (SCREEN_FX.includes(e.type)) {
       // Fixed to the frame: x/y are screen coordinates (defaults resolved when compiled).
@@ -337,9 +339,12 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
       // read like text (?, !, Z, notes) are never mirrored: they are moved to the other side instead.
       const sx = Math.hypot(am[0], am[1]) * e.scale;
       const det = am[0] * am[3] - am[1] * am[2];
-      const glyph = e.type === "question" || e.type === "exclaim" || e.type === "zzz" || e.type === "notes";
+      const glyph = GLYPH_FX.includes(e.type);
       m = [det < 0 && !glyph ? -sx : sx, 0, 0, sx, p[0], p[1]];
+      if (det < 0) dir = -1;
       z = actorPlacementState(actor, t).z + (BEHIND_FX.includes(e.type) || (isEffect(e.type) && e.layer === "behind") ? -0.01 : 0.5);
+      // A balloon is read over the whole picture (other actors, foreground layers), under screen effects.
+      if (e.type === "speech") z = 998;
     } else {
       const v = viewMatrix(scene, cam, 1);
       const pr = e.prop ? scene.props.find((q) => q.id === e.prop) : undefined;
@@ -347,6 +352,7 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
       const p = apply(v, at);
       const s = Math.hypot(v[0], v[1]) * e.scale;
       m = [s, 0, 0, s, p[0], p[1]];
+      if (e.type === "speech") z = 998;
       if (isEffect(e.type)) {
         // Effects-library types: on a prop just over it; at a point over the actors; `behind`: under
         // every actor on screen.
@@ -364,7 +370,7 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
       to = [(sp[0] - m[4]) / m[0], (sp[1] - m[5]) / m[3]];
     }
     // (Colours come from the document: the effect's markup is sanitized like art.)
-    const markup = sanitizeSvg(fxMarkup(e.type, u, t - e.start, { color: e.color, fill: e.fill, seed: e.seed, text: e.text, variant: e.variant, angle: e.angle, width: scene.width, height: scene.height, duration: e.duration, ...(backdrop ? { backdrop } : {}), ...(to ? { to } : {}), ...(e.tilt !== undefined ? { tilt: e.tilt } : {}) }));
+    const markup = sanitizeSvg(fxMarkup(e.type, u, t - e.start, { color: e.color, fill: e.fill, seed: e.seed, text: e.text, variant: e.variant, angle: e.angle, width: scene.width, height: scene.height, duration: e.duration, ...(e.type === "speech" ? { dir } : {}), ...(backdrop ? { backdrop } : {}), ...(to ? { to } : {}), ...(e.tilt !== undefined ? { tilt: e.tilt } : {}) }));
     items.push({ z, order: order++, node: { kind: "markup", key: `fx-${e.seed}-${e.start}`, transform: m, markup } });
   }
 

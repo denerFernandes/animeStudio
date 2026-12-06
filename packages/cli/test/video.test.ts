@@ -86,6 +86,16 @@ describe("video export helpers", () => {
     expect(px[(60 * 200 + 100) * 4 + 3]).toBeGreaterThan(0);
   });
 
+  it("leaves unpadded a faded group holding a faded text (padding it panics resvg)", () => {
+    // A doodle drawn at 80 %: a group with opacity, and a text inside with its own.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><g transform="translate(100 60)"><g opacity="0.8"><text x="0" y="16" text-anchor="middle" font-family="sans-serif" font-size="40" fill="#333" opacity="0.8">{ }</text></g></g><g opacity="0.5"><circle cx="20" cy="20" r="5"/></g></svg>`;
+    const guarded = guardOpacity(svg);
+    expect(guarded).toContain(`<g opacity="0.8"><text`);
+    expect(guarded).toContain(`<g opacity="0.5"><rect x="-1000000"`);
+    const px = new Rasterizer({ width: 200, height: 100 }).rgba(svg);
+    expect(px[(20 * 200 + 20) * 4 + 3]).toBeGreaterThan(0);
+  });
+
   it("survives clipped or masked shapes entirely outside the frame, and keeps clip coordinates", () => {
     const clip = `<clipPath id="c"><rect x="0" y="0" width="10" height="10"/></clipPath>`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><defs>${clip}<mask id="m"><rect x="-500" y="-500" width="20" height="20" fill="#fff"/></mask></defs>

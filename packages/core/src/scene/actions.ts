@@ -207,6 +207,13 @@ export function compileAction(ctx: CompileContext, a: ActionDef, path: string): 
       else throw new SceneError("say needs one of: cues, lipsync, text", path);
       channelBuffer(a.actor, `controls.${control}`).push(...cuesToVisemeKeys(cues, a.at));
       if (a.audio) audioEvent(a.audio, a.at, a.volume ?? 1, path, { kind: "speech", length: cues.length ? cues[cues.length - 1].end : a.duration });
+      if (a.bubble) {
+        // The line in a balloon over the speaker, held half a second after the mouth stops.
+        if (!a.text) throw new SceneError("say with `bubble` needs the line's `text`", path);
+        const length = a.duration ?? (cues.length ? cues[cues.length - 1].end : 1.5);
+        const style = a.bubble === true ? undefined : a.bubble;
+        compileStageAction(ctx, { at: a.at, action: "fx", type: "speech", actor: a.actor, text: a.text, duration: length + 0.5, ...(style ? { style } : {}) }, path);
+      }
       return;
     }
     case "grab": {
