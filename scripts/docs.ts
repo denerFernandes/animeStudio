@@ -196,6 +196,14 @@ const EXAMPLES: { section: string; intro: string; items: Example[] }[] = [
     intro: "Each video is rendered from a script in this repository: the scripts are the examples.",
     items: [
       {
+        path: "examples/story-0.5/build.ts",
+        title: "Out of Line (0.5), a short film",
+        poster: "examples/story-0.5/poster.jpg",
+        video: "examples/story-0.5/animestudio-story.mp4",
+        watch: "https://youtu.be/uuXYDwaCGdM",
+        text: "A 3-minute short film: a doodle girl chases her dog through the worlds of the engine, and every world redraws her in its own style. Every shot is a scene JSON written by the script; the voices, score and effects come from ElevenLabs.",
+      },
+      {
         path: "examples/promo-0.4/build.ts",
         title: "Promo (0.4)",
         poster: "examples/promo-0.4/poster.jpg",

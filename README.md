@@ -31,11 +31,11 @@ reference of every package, the agent skills and a gallery of runnable examples.
 ## Short film
 
 <p align="center">
-  <a href="examples/story-0.5/animestudio-story.mp4">
+  <a href="https://youtu.be/uuXYDwaCGdM">
     <img src="examples/story-0.5/poster-play.jpg" alt="Out of Line, an animeStudio short film — click to play (3 min)" width="720">
   </a>
   <br>
-  <sub>▶ <a href="examples/story-0.5/animestudio-story.mp4">Watch "Out of Line"</a> (3 min): a doodle girl chases her dog through the worlds of the engine, and every world redraws her in its own style. Animals, every build, runs, sneaks, falls, held props, physics, rain, fire and magic; dialogue in voices and speech balloons, lip synced from the voices' timings; voices, score and sound effects generated with ElevenLabs (<a href="examples/story-0.5/eleven.ts">eleven.ts</a>, cached; the synthesized score in <code>sound.ts</code> is the offline fallback). Everything else is made with animeStudio (<a href="examples/story-0.5">source</a>, <code>pnpm story:0.5</code>).</sub>
+  <sub>▶ <a href="https://youtu.be/uuXYDwaCGdM">Watch "Out of Line" on YouTube</a> (3 min): a doodle girl chases her dog through the worlds of the engine, and every world redraws her in its own style. Animals, every build, runs, sneaks, falls, held props, physics, rain, fire and magic; dialogue in voices and speech balloons, lip synced from the voices' timings; voices, score and sound effects generated with ElevenLabs (<a href="examples/story-0.5/eleven.ts">eleven.ts</a>, cached; the synthesized score in <code>sound.ts</code> is the offline fallback). Everything else is made with animeStudio (<a href="examples/story-0.5">source</a>, <a href="examples/story-0.5/animestudio-story.mp4">mp4</a>, <code>pnpm story:0.5</code>).</sub>
 </p>
 
 ## What's new in 0.5
