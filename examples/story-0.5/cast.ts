@@ -14,12 +14,15 @@ export const NIB: CartoonLook = {
 const ANIME_NIB: CartoonLook = { ...NIB, hair: "animePonytail" };
 
 const PAPER = "#fbf8ef";
-/** The doodle on the notebook page: every fill left as paper, one black marker line. */
+/**
+ * The doodle on the notebook page: every fill left as paper, one dark pen line, the hair shaded
+ * graphite; small oval eyes set apart and a button nose that clears them (a clean pen drawing).
+ */
 const DOODLE_LOOK: CartoonLook = {
-  ...NIB, skin: PAPER, hairColor: "#2a2833", accent: PAPER, topColor: PAPER, bottomColor: "#dfe2e8", shoeColor: PAPER, socks: PAPER,
+  ...NIB, nose: "button", skin: PAPER, hairColor: "#3b3946", accent: PAPER, topColor: PAPER, bottomColor: "#dfe2e8", shoeColor: PAPER, socks: PAPER,
 };
 const DOODLE_STYLE: CartoonStyle = {
-  ink: "#1d1b26", shade: false, line: 3, limbs: "tube", hands: "open", eyes: "wide", posture: "upright", proportions: "bigHead", blush: false,
+  ink: "#1d1b26", shade: false, line: 3, limbs: "tube", hands: "open", eyes: "oval", posture: "upright", proportions: "bigHead", blush: false,
 };
 
 export const nibs = (): Record<string, ToonDoc> => ({

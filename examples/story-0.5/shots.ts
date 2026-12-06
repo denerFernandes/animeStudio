@@ -1,6 +1,6 @@
 /** The film's shots, in order: each returns its scene (duration, set, actors, props, script) and its transition in. */
 import type { ActionDef } from "@anime-studio/core";
-import { C, DOCS, FONT, REPO, H, MONO, type Prop, type Shot, type Track, W, act, animalGait, balloon, cam, emo, esc, fade, fadeInOut, fx, gait, idle, look, play, pose, rect, say, sfx, shake, step, view, walk } from "./common";
+import { C, DOCS, FONT, REPO, H, MONO, type Prop, type Shot, type Track, W, act, anchorsAt, animalGait, balloon, cam, emo, esc, fade, fadeInOut, fx, gait, idle, look, play, pose, rect, say, sfx, shake, step, view, walk } from "./common";
 import { HOLD, boxFit, holdBoth, holdFit } from "@anime-studio/kit";
 import { wordmark } from "../promo/look";
 import { ALLEY_END, ALLEY_GROUND, DAWN_GROUND, dawnHill, dawnHills, dawnSky, dawnSkyDefs, dawnSun, MEADOW_GROUND, PARK_GATE, alleyFar, alleyWalls, crate, neon, rng, TOWN_GROUND, fence, meadowField, meadowFar, meadowHills, meadowSky, oak, oakBurnt, stone, stormClouds, busStop, codeLine, coffeeRing, deskLamp, deskRoom, doodles, laptop, notebook, paper, pencilLine, pencilMug, portal, streetLamp, townFar, townSky, townStreet, vortex } from "./sets";
@@ -60,7 +60,7 @@ function desk(): Shot {
   const tracks: Record<string, Track> = {};
   code.forEach(([s, c], i) => {
     props.push({ id: `code${i}`, art: codeLine(s, c ?? "#e8e6ff", SIZE), x: X0, y: Y0 + i * LH, z: 6 });
-    props.push({ id: `cover${i}`, art: rect(0, -SIZE, 520, LH, "#12131f"), x: X0, y: Y0 + i * LH + 4, z: 6.5, clip: rect(LX - 246, LY - 356, 492, 314, "#000") });
+    props.push({ id: `cover${i}`, art: rect(0, -SIZE - 4, 520, LH - 1, "#12131f"), x: X0, y: Y0 + i * LH, z: 6.5, clip: rect(LX - 246, LY - 356, 492, 314, "#000") });
     tracks[`props.cover${i}.x`] = [[0, X0], [times[i][0], X0], [times[i][1], X0 + s.length * CW, "linear"]];
   });
   const cx: Track = [[0, X0]];
@@ -196,6 +196,7 @@ function edge(): Shot {
   return {
     duration: L,
     music: 0.9,
+    beats: [JUMP - 0.5],
     doc: {
       background: "#2b2766",
       layers: [
@@ -283,7 +284,7 @@ function townShot(): Shot {
   const B_FROM = -320, B_AT = 380, B_GO = 2.6;
   const ARRIVE = B_GO + (B_AT - B_FROM) / bakerV;
   const TALK = Math.max(9.4, ARRIVE + 0.3);
-  const RUN = TALK + 6.4;
+  const RUN = TALK + 7.0; // (after the voiced lines: Bruno 1.8–4.1 and 4.3–6.1, her thanks)
   const NX = 620, STOP = 3300;
   const runV = gait("nibModern", "run", S, "q64", 1.2);
   const STOPPED = RUN + (STOP - NX) / runV;
@@ -302,6 +303,7 @@ function townShot(): Shot {
     duration: L,
     transition: { type: "flash", duration: 0.5 },
     music: 0.8,
+    beats: [SEE],
     doc: {
       background: "#8fd0f0",
       layers: [
@@ -366,7 +368,9 @@ function townShot(): Shot {
         look(SWAP + 2.0, "nib", [NX + 400, 300]),
         fx(5.6, "caption", { text: "Cartoon Town", style: "place", duration: 2.8 }),
         // Rosa leaves the flower shop; Nell plods along.
-        walk(6.0, "rosa", -500, { speed: rosaV }), view(6.0, "rosa", "side"),
+        // (she stops by the bus stop to chat with Theo, out of the way of the talk and the run)
+        walk(6.0, "rosa", 1330, { speed: rosaV }), view(6.0, "rosa", "side"),
+        act({ at: 6.0 + (2050 - 1330) / rosaV + 0.2, actor: "rosa", action: "face", direction: "right" }), view(6.0 + (2050 - 1330) / rosaV + 0.2, "rosa", "half", 0.3),
         walk(8.0, "nell", 2950, { clip: "tired", speed: nellV }), view(8.0, "nell", "side"),
         emo(7.0, "nib", "sad", 0.3), look(7.0, "nib", [NX - 500, 700]),
         say(7.3, "nib", "Comma?", { duration: 1.0 }), look(8.2, "nib", [NX + 600, 700]),
@@ -378,9 +382,9 @@ function townShot(): Shot {
         cam(TALK - 0.6, { x: 520, y: 690, zoom: 1.4, duration: 1.0 }),
         say(TALK, "nib", "Have you seen my dog?"),
         say(TALK + 1.8, "bruno", "Little white pup? Paper ball?", { duration: 2.0 }),
-        look(TALK + 4.0, "bruno", [3200, 640]),
-        say(TALK + 4.0, "bruno", "Went thataway. Past the park!", { duration: 1.9 }),
-        emo(TALK + 5.4, "nib", "joy", 0.25), say(TALK + 5.5, "nib", "Thanks!", { duration: 0.8 }),
+        look(TALK + 4.2, "bruno", [3200, 640]),
+        say(TALK + 4.3, "bruno", "Went thataway. Past the park!", { duration: 1.9 }),
+        emo(TALK + 6.0, "nib", "joy", 0.25), say(TALK + 6.2, "nib", "Thanks!", { duration: 0.8 }),
         // Kai, eyes on the phone, ambles towards the bakery.
         walk(TALK, "kai", 1100, { speed: kaiV }), view(TALK, "kai", "side"),
         // The run down the street.
@@ -432,6 +436,7 @@ function meadowShot(): Shot {
   const ATSCARE = GO2 + (SCARE - (STONE + 40)) / runV;
   const STRIKE = Math.max(ATSCARE + 0.4, STORM + 4.2);
   const OAK = 2650, P2 = 3080;
+  const CAT = 2010; // Miso naps here, in front of the path
   const OPEN = STRIKE + 3.4, GO3 = OPEN + 1.6;
   const IN = GO3 + (P2 - SCARE) / runV;
   const L = IN + 1.0;
@@ -440,6 +445,7 @@ function meadowShot(): Shot {
     duration: L,
     transition: { type: "flash", duration: 0.5, color: "#fff4d8" },
     music: 0.8,
+    beats: [STORM, STRIKE],
     doc: {
       background: "#f6c99a",
       layers: [
@@ -454,7 +460,7 @@ function meadowShot(): Shot {
         { id: "horse", character: "horse", x: 2600, y: G - 80, scale: HS * 0.72, z: 0.1, flip: true },
         { id: "sheep", character: "sheep", x: 1250, y: G - 60, scale: S * 0.9, z: 0.3 },
         { id: "rabbit", character: "rabbit", x: 960, y: G + 50, scale: S * 0.8, z: 2 },
-        { id: "pom", character: "pom", x: 2380, y: G + 30, scale: 0.28, z: 2 },
+        { id: "cat", character: "cat", x: CAT, y: G + 60, scale: S * 0.62, z: 2.6, flip: true },
         { id: "comma", character: "comma", x: 1480, y: G - 70, scale: DS * 0.8, z: 0.4, flip: true, opacity: 0 },
         { id: "nib", character: "nibPainted", x: P1, y: G + 20, scale: S, z: 3 },
         { id: "horseF", character: "horse", x: 3700, y: G + 150, scale: HS, z: 4, flip: true },
@@ -490,7 +496,7 @@ function meadowShot(): Shot {
         "actors.comma.opacity": [[0, 0], [CALL - 0.3, 0], [CALL, 1], [CALL + 1.6, 1], [CALL + 2.0, 0]],
       },
       script: [
-        play(0, "pom", "wag", { loop: true, layer: -1 }), ...idle("nib", "sheep", "rabbit", "comma", "horse", "mare", "horseF", "mareF"), emo(0, "horseF", "scared", 0), emo(0, "mareF", "scared", 0),
+        ...idle("nib", "sheep", "rabbit", "comma", "horse", "mare", "horseF", "mareF", "cat"), emo(0, "horseF", "scared", 0), emo(0, "mareF", "scared", 0),
         play(0, "sheep", "sniff", { loop: true, layer: 1 }), emo(0, "nib", "surprised", 0),
         sfx(0, "birds", 0.3, { loop: true, fadeIn: 1, duration: STORM + 1, fadeOut: 1.5 }), sfx(0.2, "magic", 0.45),
         // Out of the rift, redrawn in paint.
@@ -511,25 +517,33 @@ function meadowShot(): Shot {
         say(CALL + 0.4, "nib", "Comma!", { bubble: "shout", duration: 0.9 }), emo(RUN - 0.2, "nib", "determined", 0.2),
         walk(RUN, "nib", STONE - 40, { clip: "run", speed: runV }),
         cam(RUN, { follow: "nib", offset: [280, -40], lag: 0.5 }),
-        pose(RUN + 1.5, "pom", "look", "left", 0.4),
+        // Miso the cat dozes in the sun by the path; the girl tumbling past wakes him.
+        play(0, "cat", "sleep", { duration: TRIP + 1.2, fadeIn: 0 }), emo(0, "cat", "sleep", 0),
         // The stone.
         act({ at: TRIP, actor: "nib", action: "fall", side: "front", distance: 60 }), sfx(TRIP + 0.4, "thud", 0.6),
         fx(TRIP + 0.45, "dust", { x: STONE + 140, y: G + 30 }), emo(TRIP, "nib", "wince", 0.1),
         emo(TRIP + 0.9, "nib", "teary", 0.3),
+        emo(TRIP + 0.35, "cat", "surprised", 0.1), look(TRIP + 0.35, "cat", "nib"), fx(TRIP + 0.4, "surprise", { actor: "cat", scale: 0.6 }),
+        play(TRIP + 0.45, "cat", "sit", { duration: STORM + 1.6 - (TRIP + 0.45), fadeIn: 0.4 }), emo(TRIP + 1.2, "cat", "curious", 0.3),
+        play(UP - 0.6, "cat", "wag", { duration: 1.8, layer: 1 }), look(GO2 + 0.2, "cat", "nib"), emo(GO2, "cat", "neutral", 0.3),
         act({ at: UP, actor: "nib", action: "getUp" }), emo(UP + 0.6, "nib", "determined", 0.3),
         walk(GO2, "nib", SCARE, { clip: "run", speed: runV }),
         // The storm.
-        sfx(STORM, "wind", 0.4, { loop: true, fadeIn: 2, duration: L - STORM, fadeOut: 0.5 }), sfx(STORM + 1, "thunder", 0.35),
+        sfx(STORM, "wind", 0.4, { loop: true, fadeIn: 2, duration: L - STORM, fadeOut: 0.5 }), sfx(STORM + 1, "thunder", 0.26),
         sfx(STORM + 1.6, "rain", 0.45, { loop: true, fadeIn: 1.5, duration: L - STORM - 1.6 }),
         act({ at: STORM + 1.4, action: "particles", preset: "rain", duration: L - STORM - 1.4 }),
-        pose(STORM + 1, "pom", "look", "right", 0.4),
+        // The cat feels the storm first: ears back at the thunder, a shake of the fur, then he slinks off.
+        look(STORM + 0.9, "cat", [CAT + 200, 150]), emo(STORM + 1.0, "cat", "scared", 0.2),
+        play(STORM + 1.6, "cat", "shake", { duration: 1.0, fadeIn: 0.15 }),
+        walk(STORM + 2.7, "cat", CAT - 260, { clip: "sneak", speed: animalGait("cat", "sneak", S * 0.62) }), look(STORM + 2.7, "cat", null),
         // Lightning strikes the oak.
         fx(STRIKE, "lightning", { x: OAK, y: G - 520, duration: 0.6 }), act({ at: STRIKE, action: "transition", type: "flash", duration: 0.3 }),
-        sfx(STRIKE, "thunder", 0.9), sfx(STRIKE, "crash", 0.5), shake(STRIKE, 22, 0.6),
-        fx(STRIKE + 0.2, "fire", { x: OAK, y: G - 460, scale: 1.4, duration: 3.6 }),
+        sfx(STRIKE, "thunder", 0.68), sfx(STRIKE, "crash", 0.35), shake(STRIKE, 22, 0.6),
+        fx(STRIKE + 0.2, "fire", { x: OAK, y: G - 460, scale: 1.4, duration: 3.6 }), sfx(STRIKE + 0.2, "fire", 0.5, { loop: true, fadeIn: 0.3, duration: 3.8, fadeOut: 1.2 }),
         fx(STRIKE + 2.8, "smoke", { x: OAK, y: G - 540, scale: 1.3, duration: L - STRIKE - 2.8 }),
         emo(STRIKE, "nib", "scared", 0.08), fx(STRIKE + 0.1, "exclaim", { actor: "nib" }), look(STRIKE, "nib", [OAK, G - 500]),
-        play(STRIKE + 0.1, "pom", "surprise", {}),
+        play(STRIKE + 0.05, "cat", "jump", { fadeIn: 0.05 }), fx(STRIKE + 0.1, "exclaim", { actor: "cat", scale: 0.7 }),
+        walk(STRIKE + 0.7, "cat", -700, { clip: "run", speed: animalGait("cat", "run", S * 0.62) }),
         // The horses bolt past in the foreground.
         walk(STRIKE + 0.4, "horseF", -700, { clip: "gallop", speed: hFront }), walk(STRIKE + 0.9, "mareF", -700, { clip: "gallop", speed: hFront }), sfx(STRIKE + 0.4, "gallop", 0.7, { duration: 3, fadeOut: 1 }),
         shake(STRIKE + 1.0, 8, 1.6), fx(STRIKE + 1.4, "sweat", { actor: "nib" }),
@@ -561,11 +575,12 @@ function alleyShot(): Shot {
   const ENTER = 1.6, NSTOP = 1150;
   const STOPPED = ENTER + (NSTOP + 300) / runV;
   const THUNDER = STOPPED + 2.6;
-  const RUSH = THUNDER + 2.4, HEAP = 1420;
+  // HEAP: where she stops, her toes just short of the fallen pile (its first column starts at 1383).
+  const RUSH = THUNDER + 2.4, HEAP = 1330;
   const AT_HEAP = RUSH + (HEAP - NSTOP) / runV;
   const JUMP = AT_HEAP + 0.5, FALL = JUMP + 0.75, UP = FALL + 1.8, CRY = UP + 0.9;
   const TURN = CRY + 3.2;
-  const CARD = TURN + 2.6, ERASE = CARD + 1.0, TYPE = ERASE + 0.6, TYPED = TYPE + 0.9;
+  const CARD = TURN + 3.0, ERASE = CARD + 1.0, TYPE = ERASE + 0.6, TYPED = TYPE + 0.9;
   const SWAP = TYPED + 1.2;
   const BLAST = SWAP + 2.8, HIT = BLAST + 0.9;
   const REUNION = HIT + 1.6;
@@ -593,6 +608,7 @@ function alleyShot(): Shot {
     duration: L,
     transition: { type: "flash", duration: 0.5, color: "#c7f6ff" },
     music: 0.85,
+    beats: [CRY, TURN, SWAP, REUNION],
     doc: {
       background: "#0d0f2a",
       world: { ground: FLOOR },
@@ -653,7 +669,7 @@ function alleyShot(): Shot {
         sfx(0, "rain", 0.55, { loop: true, fadeIn: 0.5, duration: HIT + 1.2, fadeOut: 1.2 }),
         fx(1.0, "caption", { text: "Neon Alley", style: "place", duration: 2.6 }),
         // Comma trots to the dead end with the ball, turns and waits, tail going.
-        walk(0.2, "comma", E - 80, { clip: "trot", speed: animalGait("comma", "trot", DS) }),
+        walk(0.2, "comma", E - 48, { clip: "trot", speed: animalGait("comma", "trot", DS) }),
         act({ at: ENTER + 1.6, actor: "comma", action: "face", direction: "left" }), play(ENTER + 1.8, "comma", "wag", { duration: 2.4 }),
         // Nib runs in.
         walk(ENTER, "nib", NSTOP, { clip: "run", speed: runV }), sfx(ENTER, "steps", 0.4, { duration: STOPPED - ENTER }),
@@ -661,10 +677,10 @@ function alleyShot(): Shot {
         say(STOPPED + 0.3, "nib", "Comma! There you are!", { duration: 1.6 }),
         // Thunder: the stack of crates topples onto the dead end.
         act({ at: THUNDER, action: "transition", type: "flash", duration: 0.25 }), fx(THUNDER, "lightning", { x: 1300, y: -40, duration: 0.4 }),
-        sfx(THUNDER, "thunder", 0.9), shake(THUNDER, 18, 0.6),
+        sfx(THUNDER, "thunder", 0.68), shake(THUNDER, 18, 0.6),
         act({ at: THUNDER + 0.1, action: "impulse", prop: "crate5", vector: [620, -260] }),
         act({ at: THUNDER + 0.35, action: "impulse", prop: "crate2", vector: [880, -380] }),
-        sfx(THUNDER + 0.7, "crash", 0.8), emo(THUNDER + 0.1, "comma", "scared", 0.1),
+        sfx(THUNDER + 0.7, "crash", 0.56), emo(THUNDER + 0.1, "comma", "scared", 0.1),
         emo(THUNDER + 0.2, "nib", "gape", 0.1), fx(THUNDER + 0.3, "exclaim", { actor: "nib" }),
         balloon(THUNDER + 1.4, { x: E - 230, y: FLOOR - 340, text: "Whimper...", style: "think", duration: 1.6, scale: 0.8 }), sfx(THUNDER + 1.4, "whine", 0.5),
         // She rushes over, jumps for the top, and falls back.
@@ -678,7 +694,7 @@ function alleyShot(): Shot {
         emo(CRY, "nib", "crying", 0.4), play(CRY, "nib", "cry", { duration: TURN - CRY + 0.2, fadeIn: 0.3 }), view(CRY, "nib", "front", 0.4),
         cam(CRY, { x: HEAP, y: 660, zoom: 1.75, duration: 2.6, ease: "sineInOut" }),
         // Lightning again: for a beat she sees the code she is made of.
-        act({ at: TURN, action: "transition", type: "flash", duration: 0.25 }), sfx(TURN, "thunder", 0.7), sfx(TURN + 0.1, "glitch", 0.6),
+        act({ at: TURN, action: "transition", type: "flash", duration: 0.25 }), sfx(TURN, "thunder", 0.52), sfx(TURN + 0.1, "glitch", 0.42),
         fx(TURN + 0.05, "impactFrame", { style: "posterize", duration: 0.2, fill: "#c7f6ff", color: "#0d0f2a" }),
         emo(TURN + 0.2, "nib", "blank", 0.1), look(TURN + 0.6, "nib", [HEAP + 40, G - 120]),
         say(TURN + 1.0, "nib", "I'm made of... code?", { bubble: "think", duration: 1.8 }),
@@ -696,8 +712,8 @@ function alleyShot(): Shot {
         say(SWAP + 0.8, "hero", "HANG ON, COMMA!", { bubble: "shout", duration: 1.5 }),
         // The beam, the blast: the crates fly apart.
         play(BLAST, "hero", "punch", { duration: 0.8 }),
-        fx(BLAST, "beam", { actor: "hero", offset: [118, -28], to: [1720, FLOOR - 180], duration: 1.3 }), sfx(BLAST, "zap", 0.8),
-        fx(HIT, "explosion", { x: 1720, y: FLOOR, scale: 1.1 }), sfx(HIT, "crash", 0.9), shake(HIT, 26, 0.7),
+        fx(BLAST, "beam", { actor: "hero", offset: [118, -28], to: [1720, FLOOR - 180], duration: 1.3 }), sfx(BLAST, "zap", 0.52),
+        fx(HIT, "explosion", { x: 1720, y: FLOOR, scale: 1.1 }), sfx(HIT, "crash", 0.63), shake(HIT, 26, 0.7),
         fx(HIT, "impactFrame", { style: "silhouette", duration: 0.16 }),
         ...crates.map((c, i) => act({ at: HIT + 0.02, action: "impulse", prop: c.id, vector: blastV[i] })),
         act({ at: HIT + 0.3, action: "particles", preset: "debris", x: 1720, y: FLOOR - 150 }),
@@ -723,7 +739,9 @@ function dawnShot(): Shot {
   const walkV = gait("nibFilm", "walk", S, "side");
   const NX0 = 260, NX = 760, DX0 = 430;
   const STOP = 0.3 + (NX - NX0) / walkV;
-  const HOP = STOP + 1.0, CATCH = HOP + 0.5;
+  // The hand-off: Comma sits up and offers the ball; her hand reaches to his mouth (an arc), takes
+  // it there — the ball never leaves a mouth or a hand — and brings it back to her.
+  const BEG = STOP + 0.6, REACH = BEG + 0.75, CATCH = REACH + 0.5;
   const HOME = CATCH + 1.4, WRITE = HOME + 2.0;
   const CODE = `{ "action": "transition", "type": "iris" }`;
   const CW = 26.5, TX = 980, TY = 300, WRITTEN = WRITE + 2.6;
@@ -735,6 +753,7 @@ function dawnShot(): Shot {
     duration: L,
     transition: { type: "fade", duration: 1.0, color: "#fff0cf" },
     music: 0.8,
+    beats: [WRITE],
     doc: {
       background: "#e9b2c6",
       layers: [
@@ -766,13 +785,15 @@ function dawnShot(): Shot {
         act({ at: 0, actor: "comma", action: "grab", prop: "ball", anchor: "mouth" }),
         view(0, "nib", "side"), emo(0, "nib", "calm", 0), emo(0, "comma", "happy", 0),
         sfx(0, "birds", 0.3, { loop: true, fadeIn: 1.5, fadeOut: 1.5 }),
-        walk(0.3, "nib", NX, { speed: walkV }), walk(0.3, "comma", NX + 130, { clip: "trot", speed: animalGait("comma", "trot", DS) }),
+        walk(0.3, "nib", NX, { speed: walkV }), walk(0.3, "comma", NX + 90, { clip: "trot", speed: animalGait("comma", "trot", DS) }),
         // Comma turns and hands the ball back: a hop up to her hand.
         act({ at: STOP - 0.2, actor: "comma", action: "face", direction: "left" }), look(STOP, "nib", "comma"),
         emo(STOP, "nib", "happy", 0.3), view(STOP + 0.2, "nib", "profile", 0.3),
-        play(HOP, "comma", "jump", {}), sfx(HOP, "boing", 0.3),
+        play(BEG, "comma", "rear", { duration: CATCH - BEG + 0.5, fadeIn: 0.2 }), emo(BEG, "comma", "excited", 0.2), look(BEG, "comma", "nib"),
+        act({ at: REACH, actor: "nib", action: "reach", chain: "handF", target: { actor: "comma", anchor: "mouth" }, duration: 0.5 }),
         act({ at: CATCH, actor: "comma", action: "release", prop: "ball" }),
-        act({ at: CATCH, actor: "nib", action: "grab", prop: "ball", anchor: "hand" }), sfx(CATCH, "pop", 0.4),
+        act({ at: CATCH, actor: "nib", action: "grab", prop: "ball", anchor: "hand" }), sfx(CATCH, "pop", 0.25),
+        act({ at: CATCH + 0.12, actor: "nib", action: "reach", chain: "handF", target: null, duration: 0.6 }), emo(CATCH, "comma", "happy", 0.3),
         play(CATCH + 0.6, "comma", "wag", { duration: 2 }), fx(CATCH + 0.4, "hearts", { actor: "comma" }),
         say(CATCH + 0.4, "nib", "Good boy.", { duration: 1.0 }),
         view(HOME - 0.3, "nib", "q24", 0.4), look(HOME, "nib", null),
@@ -809,10 +830,11 @@ function homeShot(): Shot {
     tracks[`actors.m${i}.rotation`] = [[0, (i % 2 ? 14 : -14)], [M, (i % 2 ? -14 : 14)]];
     tracks[`layers.bg${i}.opacity`] = i === 0 ? [[0, 1], [b - 0.001, 1], [b, 0]] : [[0, 0], [a - 0.001, 0], [a, 1], [b - 0.001, 1], [b, 0]];
   });
-  return {
+  const shot: Shot = {
     duration: L,
     transition: { type: "iris", duration: 0.8, color: "#1d1b3a" },
     music: 0.85,
+    beats: [LAND],
     doc: {
       background: C.paper,
       layers: [
@@ -873,6 +895,13 @@ function homeShot(): Shot {
       ],
     },
   };
+  // The throw is aimed: released from her hand with the velocity whose ballistic arc (the rigid
+  // world's gravity) meets Comma's mouth at the top of his leap, so the catch lands where the ball is.
+  const [hand, mouth] = anchorsAt(shot, [["nib", "hand", LET], ["comma", "mouth", CATCH]]);
+  const T = CATCH - LET, g = 1800;
+  const release = shot.doc.script.find((a) => a.action === "release" && (a as { prop?: string }).prop === "ball") as { velocity?: number[] };
+  release.velocity = [(mouth[0] - hand[0]) / T, (mouth[1] - hand[1] - 0.5 * g * T * T) / T].map((v) => Math.round(v));
+  return shot;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -882,11 +911,12 @@ function deskEnd(): Shot {
   const L = 9.5;
   const LX = 1580, LY = 720, NB = [930, 690];
   const X0 = LX - 232, Y0 = LY - 300;
+  // Big enough to read once the camera has pulled back to the whole desk.
   const lines: [string, string][] = [
-    ["$ npx tsx examples/story-0.5/build.ts video", "#b9b4e8"],
+    ["$ pnpm story:0.5", "#b9b4e8"],
     ["", ""],
-    ["  rendering frames ............ done", "#e8e6ff"],
-    ["  mixing audio ................ done", "#e8e6ff"],
+    ["  frames ....... done", "#e8e6ff"],
+    ["  voices, music  done", "#e8e6ff"],
     ["✓ animestudio-story.mp4", C.sun],
   ];
   const OFF = 7.2;
@@ -906,7 +936,7 @@ function deskEnd(): Shot {
         { id: "mug", art: pencilMug(), x: 1290, y: 700, z: 1 },
         { id: "notebook", art: notebook(), x: NB[0], y: NB[1], z: 2 }, { id: "ball", art: ballArt, x: 0, y: 0, scale: 0.11, z: 3.1 },
         { id: "laptop", art: laptop(), x: LX, y: LY, z: 4 },
-        ...lines.map(([s, c], i) => ({ id: `l${i}`, art: codeLine(s, c || "#e8e6ff", 17), x: X0, y: Y0 + i * 28, z: 6, opacity: 0 })),
+        ...lines.map(([s, c], i) => ({ id: `l${i}`, art: codeLine(s, c || "#e8e6ff", 28), x: X0 + 4, y: Y0 + 30 + i * 46, z: 6, opacity: 0 })),
       ],
       camera: { x: NB[0] + 152, y: NB[1] - 190, zoom: 5.2 },
       lighting: {
@@ -953,6 +983,7 @@ function endCard(): Shot {
     duration: L,
     transition: { type: "flash", duration: 0.3, color: "#ffffff" },
     music: 1,
+    signature: false, // the card shows the repo itself
     doc: {
       background: "#1d1b3a",
       layers: [{ id: "bg", art: `<defs><radialGradient id="eg" cx="0.5" cy="0.4" r="0.7"><stop offset="0" stop-color="#3a3478"/><stop offset="1" stop-color="#141230"/></radialGradient></defs>${rect(-200, -200, W + 400, H + 400, "url(#eg)")}`, parallax: 0, z: -30 }],
@@ -975,7 +1006,7 @@ function endCard(): Shot {
         act({ at: 0, actor: "comma", action: "grab", prop: "ball", anchor: "mouth" }),
         view(0, "nib", "q24"), emo(0, "nib", "joy", 0), emo(0, "comma", "happy", 0),
         act({ at: 0.1, action: "particles", preset: "confetti", x: W / 2, y: 1080, scale: 1.3 }), shake(0.12, 10, 0.3),
-        sfx(0.1, "hit", 0.6), sfx(0.12, "sparkle", 0.5), sfx(1.0, "pop", 0.45), sfx(1.6, "pop", 0.45), sfx(2.1, "pop", 0.45),
+        sfx(0.1, "hit", 0.45), sfx(0.12, "sparkle", 0.5), sfx(1.0, "pop", 0.45), sfx(1.6, "pop", 0.45), sfx(2.1, "pop", 0.45),
         play(1.2, "nib", "wave", { duration: 2.4 }), play(1.2, "comma", "wag", { duration: 3 }),
         play(4.6, "nib", "wave", { duration: 2.0 }),
         act({ at: L - 1.2, action: "transition", type: "fade", mode: "out", duration: 1.2, color: "#0c0b1d" }),

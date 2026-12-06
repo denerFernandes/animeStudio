@@ -1,5 +1,5 @@
 /**
- * "Out of Line" — the animeStudio 0.5 short film (3:03, 1920×1080, 30 fps, pantomime and speech balloons).
+ * "Out of Line" — the animeStudio 0.5 short film (3:04, 1920×1080, 30 fps, voiced lines in speech balloons).
  *
  * Logline: a doodle girl on a notebook page chases her dog through the worlds of an animation
  * engine — every world redraws her in its own style — and, when the storm walls him in, she
@@ -22,17 +22,18 @@
  *    1 desk       0.00 → 12.60   night desk, laptop typing the cast, notebook on its stand
  *    2 page      12.60 → 14.60   doodles drawn in line by line, the toss, the ball rolls away
  *    3 edge      27.20 →  9.20   the page's edge over the vortex; Comma jumps; Nib teeters, jumps
- *    4 town      36.40 → 35.32   Cartoon Town: redrawn modern, the townsfolk, the run, the sneak
- *    5 meadow    71.72 → 26.25   painted meadow: gallop, trip/getUp, storm, lightning, fire
- *    6 alley     97.97 → 35.07   anime TV in the rain: physics crates, tears, the hero swap, blast
- *    7 dawn     133.04 → 14.16   anime film at dawn: the ball handed back, the written iris
- *    8 home     147.20 → 14.60   style montage, home as a coloured doodle, toss-and-catch
- *    9 deskEnd  161.80 →  9.50   pull back from the page; the render finishes; lamp off
- *   10 end      171.30 → 12.00   wordmark, npm i @anime-studio/kit, repo and docs links
- *                                total 183.30 s
+ *    4 town      36.40 → 35.92   Cartoon Town: redrawn modern, the townsfolk, the run, the sneak
+ *    5 meadow    72.32 → 26.25   painted meadow: gallop, the cat, trip/getUp, storm, lightning, fire
+ *    6 alley     98.57 → 35.26   anime TV in the rain: physics crates, tears, the hero swap, blast
+ *    7 dawn     133.83 → 14.51   anime film at dawn: the ball handed back, the written iris
+ *    8 home     148.34 → 14.60   style montage, home as a coloured doodle, toss-and-catch
+ *    9 deskEnd  162.94 →  9.50   pull back from the page; the render finishes; lamp off
+ *   10 end      172.44 → 12.00   wordmark, npm i @anime-studio/kit, repo and docs links
+ *                                total 184.44 s
  *
  * Render (from the repo root)
- *   npx tsx examples/story-0.5/sound.ts          synthesize the score and effects → audio/*.mp3
+ *   npx tsx examples/story-0.5/eleven.ts         voices, score and effects from ElevenLabs → audio/eleven/ (cached)
+ *   npx tsx examples/story-0.5/sound.ts          the offline fallback: a synthesized score and effects → audio/*.mp3
  *   pnpm story:0.5                               the film → animestudio-story.mp4 (CRF 19; CRF=…)
  *   npx tsx examples/story-0.5/build.ts list     shot starts and lengths
  *   … build.ts shot <id> 1,2.5,4                 stills of one shot (local times) → out/<id>.png
@@ -45,7 +46,8 @@ import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type SceneDoc, type SequenceDoc, frameToSVG } from "@anime-studio/core";
 import { Rasterizer, loadEvaluable, mixAudio, renderVideo, writeWav } from "../../packages/cli/src/index";
-import { dir, out, sceneDoc } from "./common";
+import { AUDIO, dir, out, sceneDoc } from "./common";
+import { ACT_OF } from "./eleven";
 import { SHOT_LIST } from "./shots";
 
 // --- Build every scene and the sequence ---
@@ -54,7 +56,12 @@ const shots = ids.map((id) => SHOT_LIST[id]());
 const LEN = shots.map((s) => s.duration);
 const START = LEN.map((_, i) => LEN.slice(0, i).reduce((a, x) => a + x, 0));
 const TOTAL = START.at(-1)! + LEN.at(-1)!;
-const docs: SceneDoc[] = shots.map((s, i) => sceneDoc(s, START[i]));
+// The music: each act's ElevenLabs cue from the shot's offset in the act (else the synthesized score).
+const actStart = (act: string) => START[ids.findIndex((id) => ACT_OF[id] === act)];
+const docs: SceneDoc[] = shots.map((s, i) => {
+  const act = ACT_OF[ids[i]];
+  return sceneDoc(s, START[i], act && AUDIO[act] ? { audio: act, from: START[i] - actStart(act) } : undefined);
+});
 ids.forEach((id, i) => writeFileSync(join(out, `${id}.scene.json`), JSON.stringify(docs[i], null, 1)));
 const seq: SequenceDoc = {
   format: "toon-sequence", version: 1, width: 1920, height: 1080, fps: 30,

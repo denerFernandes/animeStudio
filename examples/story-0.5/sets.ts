@@ -120,22 +120,38 @@ export function pencilMug() {
 
 /** The page's edge over the void: paper on the left, the sheet's cut edge, the colours of the worlds swirling below. */
 export function vortex(cx: number, cy: number, R: number) {
-  const cols = ["#ff6b5b", "#ffc93c", "#2ec4b6", "#5b4bc4", "#ff9ad5", "#7ee08a"];
-  const arms = Array.from({ length: 12 }, (_, i) => {
-    const a0 = (i / 12) * Math.PI * 2;
-    let d = `M${cx} ${cy}`;
-    for (let k = 1; k <= 12; k++) {
-      const r = (k / 12) * R, a = a0 + k * 0.32;
-      d += ` L${n(cx + Math.cos(a) * r)} ${n(cy + Math.sin(a) * r)}`;
-    }
-    for (let k = 12; k >= 1; k--) {
-      const r = (k / 12) * R, a = a0 + k * 0.32 + 0.3;
-      d += ` L${n(cx + Math.cos(a) * r)} ${n(cy + Math.sin(a) * r)}`;
-    }
-    return `<path d="${d} Z" fill="${cols[i % cols.length]}" opacity="0.85"/>`;
+  // A whirlpool of smooth spiral bands (a log spiral, tapering towards the eye) in two families —
+  // the indigo of the void and the teal/violet of the worlds — with thin warm streaks between them
+  // and a few scraps of paper being drawn in.
+  const band = (a0: number, turn: number, width: number, r0: number, r1: number, steps = 56) => {
+    const pt = (u: number, side: number) => {
+      const r = r0 + (r1 - r0) * u ** 1.15;
+      const a = a0 + turn * (1 - u) ** 1.6 + side * width * (0.25 + 0.75 * u);
+      return `${n(cx + Math.cos(a) * r)} ${n(cy + Math.sin(a) * r)}`;
+    };
+    const out = Array.from({ length: steps + 1 }, (_, k) => pt(k / steps, 1));
+    const back = Array.from({ length: steps + 1 }, (_, k) => pt(1 - k / steps, -1));
+    return `M${out.join(" L")} L${back.join(" L")} Z`;
+  };
+  const fam = [["#3b2f8f", "#6a5ad8"], ["#1f8f9a", "#46d0c4"], ["#8a4fc0", "#c08ae8"]];
+  const N = 9;
+  const arms = Array.from({ length: N }, (_, i) => {
+    const [deep, lit] = fam[i % 3];
+    const a0 = (i / N) * Math.PI * 2;
+    return `<path d="${band(a0, 2.6, 0.2, R * 0.08, R)}" fill="${deep}"/><path d="${band(a0 + 0.04, 2.6, 0.09, R * 0.08, R * 0.97)}" fill="${lit}" opacity="0.8"/>`;
   }).join("");
-  return `<defs><radialGradient id="vx" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff"/><stop offset="0.25" stop-color="#ffe9a8"/><stop offset="1" stop-color="#2b2766"/></radialGradient></defs>
-    <circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#vx)"/>${arms}<circle cx="${cx}" cy="${cy}" r="${R * 0.12}" fill="#ffffff"/>`;
+  const streaks = Array.from({ length: N }, (_, i) => {
+    const a0 = ((i + 0.5) / N) * Math.PI * 2;
+    return `<path d="${band(a0, 2.6, 0.012, R * 0.14, R * 0.9)}" fill="${i % 2 ? "#ffc93c" : "#ff9ad5"}" opacity="0.75"/>`;
+  }).join("");
+  const r = rng(77);
+  const scraps = Array.from({ length: 10 }, () => {
+    const a = r() * Math.PI * 2, d = R * (0.3 + r() * 0.6), s = 10 + r() * 16;
+    return `<rect x="${n(cx + Math.cos(a) * d - s / 2)}" y="${n(cy + Math.sin(a) * d - s * 0.65)}" width="${n(s)}" height="${n(s * 1.3)}" fill="#fbf8ef" stroke="#3a3846" stroke-width="2" transform="rotate(${n((a * 180) / Math.PI + 30)} ${n(cx + Math.cos(a) * d)} ${n(cy + Math.sin(a) * d)})" opacity="${n(0.55 + r() * 0.4)}"/>`;
+  }).join("");
+  return `<defs><radialGradient id="vx" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fffbe8"/><stop offset="0.12" stop-color="#ffe9a8"/><stop offset="0.35" stop-color="#7f6ee0"/><stop offset="1" stop-color="#2b2766"/></radialGradient>
+    <radialGradient id="vxCore" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#fff2c4" stop-opacity="0.9"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#vx)"/>${arms}${streaks}${scraps}<circle cx="${cx}" cy="${cy}" r="${n(R * 0.3)}" fill="url(#vxCore)"/>`;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -237,12 +253,40 @@ export const busStop = () => `<g ${inked}><rect x="-8" y="-480" width="16" heigh
   <text x="0" y="-488" text-anchor="middle" font-family="${FONT}" font-size="34" font-weight="900" fill="#fff" stroke="none">BUS</text></g>`;
 
 /** A glowing rift between worlds: a vertical oval of swirling light. Origin: its foot. */
+/**
+ * A rift between the worlds: a tall almond-shaped tear, its edge a bright rim, looking into a glowing
+ * tunnel (nested almonds closing in on a white-hot core, a slow swirl of light), sparkles around it.
+ * `hue`: the light near the core, the tunnel and the rim/glow. Standing on its bottom point at 0, 0.
+ */
 export function portal(h = 440, hue: [string, string, string] = ["#7ef0ff", "#c39bf0", "#ff9ad5"]) {
-  const w = h * 0.46;
-  return `<defs><radialGradient id="pg${h}" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff"/><stop offset="0.45" stop-color="${hue[0]}"/><stop offset="0.8" stop-color="${hue[1]}"/><stop offset="1" stop-color="${hue[2]}" stop-opacity="0"/></radialGradient></defs>
-    <ellipse cx="0" cy="${-h / 2}" rx="${w * 0.75}" ry="${h * 0.6}" fill="url(#pg${h})" opacity="0.6"/>
-    <ellipse cx="0" cy="${-h / 2}" rx="${w / 2}" ry="${h / 2}" fill="url(#pg${h})"/>
-    ${Array.from({ length: 5 }, (_, i) => `<ellipse cx="0" cy="${-h / 2}" rx="${n(w / 2 - i * 14)}" ry="${n(h / 2 - i * 26)}" fill="none" stroke="#ffffff" stroke-width="3" opacity="${n(0.7 - i * 0.12)}" stroke-dasharray="${40 + i * 10} ${30 + i * 8}"/>`).join("")}`;
+  const w = h * 0.5;
+  const id = `pg${h}${hue.join("").replace(/#/g, "")}`;
+  const cy = -h / 2;
+  /** An almond (pointed top and bottom) of height `hh` and width `ww` around the centre. */
+  const almond = (hh: number, ww: number) => {
+    const t = cy - hh / 2, b = cy + hh / 2, k = ww * 0.68;
+    return `M0 ${n(t)} C${n(k)} ${n(t + hh * 0.18)} ${n(k)} ${n(b - hh * 0.18)} 0 ${n(b)} C${n(-k)} ${n(b - hh * 0.18)} ${n(-k)} ${n(t + hh * 0.18)} 0 ${n(t)} Z`;
+  };
+  const rings = [0.8, 0.62, 0.45, 0.3].map((f, i) => `<path d="${almond(h * f, w * f)}" fill="none" stroke="#ffffff" stroke-width="${n(3.2 - i * 0.5)}" opacity="${n(0.55 - i * 0.1)}"/>`).join("");
+  // The swirl: arcs of light curling in towards the core, clipped to the opening.
+  const swirl = Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * Math.PI * 2;
+    const p = (rr: number, da: number) => `${n(Math.cos(a + da) * rr * w * 0.5)} ${n(cy + Math.sin(a + da) * rr * h * 0.5)}`;
+    return `<path d="M${p(0.95, 0)} Q${p(0.75, 0.9)} ${p(0.35, 1.6)}" fill="none" stroke="${i % 2 ? hue[0] : "#ffffff"}" stroke-width="5" stroke-linecap="round" opacity="0.55"/>`;
+  }).join("");
+  const star = (x: number, y: number, s: number) => `<path d="M${n(x)} ${n(y - s)} Q${n(x + s * 0.18)} ${n(y - s * 0.18)} ${n(x + s)} ${n(y)} Q${n(x + s * 0.18)} ${n(y + s * 0.18)} ${n(x)} ${n(y + s)} Q${n(x - s * 0.18)} ${n(y + s * 0.18)} ${n(x - s)} ${n(y)} Q${n(x - s * 0.18)} ${n(y - s * 0.18)} ${n(x)} ${n(y - s)} Z" fill="#ffffff"/>`;
+  return `<defs>
+    <radialGradient id="${id}g" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="${hue[2]}" stop-opacity="0.55"/><stop offset="0.6" stop-color="${hue[1]}" stop-opacity="0.22"/><stop offset="1" stop-color="${hue[1]}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${id}t" cx="0.5" cy="0.5" r="0.55"><stop offset="0" stop-color="#ffffff"/><stop offset="0.18" stop-color="${hue[0]}"/><stop offset="0.6" stop-color="${hue[1]}"/><stop offset="1" stop-color="#2b2766"/></radialGradient>
+    <clipPath id="${id}c"><path d="${almond(h, w)}"/></clipPath></defs>
+    <ellipse cx="0" cy="${n(cy)}" rx="${n(w * 1.15)}" ry="${n(h * 0.68)}" fill="url(#${id}g)"/>
+    <ellipse cx="0" cy="-2" rx="${n(w * 0.55)}" ry="${n(h * 0.035)}" fill="${hue[1]}" opacity="0.35"/>
+    <path d="${almond(h, w)}" fill="url(#${id}t)"/>
+    <g clip-path="url(#${id}c)">${swirl}${rings}</g>
+    <ellipse cx="0" cy="${n(cy)}" rx="${n(w * 0.11)}" ry="${n(h * 0.1)}" fill="#ffffff" opacity="0.9"/>
+    <path d="${almond(h, w)}" fill="none" stroke="${hue[2]}" stroke-width="10" opacity="0.7"/>
+    <path d="${almond(h, w)}" fill="none" stroke="#ffffff" stroke-width="3.5"/>
+    ${star(w * 0.62, cy - h * 0.3, 14)}${star(-w * 0.7, cy + h * 0.05, 10)}${star(w * 0.5, cy + h * 0.32, 8)}${star(-w * 0.45, cy - h * 0.42, 7)}`;
 }
 
 // ---------------------------------------------------------------------------------------------------

@@ -6,6 +6,19 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Changed
+
+- `examples/story-0.5` ("Out of Line"): voices, score and sound effects generated with ElevenLabs
+  (`eleven.ts`: every spoken line, one score cue per act timed to its shots, the effects; cached by
+  a hash of each request so a rerun spends nothing; `sound.ts` stays the offline fallback). Lines
+  play with their balloons and lip sync from the voices' character timings (`cuesFromAlignment`),
+  the music ducks under them. Fixes: a cleaner doodle face (oval eyes, a button nose, graphite
+  hair) and redrawn rifts and vortex; Miso the cat naps, wakes, paws, shakes off the rain and flees
+  the storm (animal clips); the dawn hand-off is a reach to Comma's mouth (no snap) and the
+  home toss is aimed so the ball's arc meets his mouth; Nib stops short of the fallen crates and
+  Comma is hidden behind them; the florist no longer crosses Nib; readable laptop lines in the
+  closing desk shot; no corner link on the end card.
+
 ### Fixed
 
 - Two-handed carries (`boxFit` + `also: holdBoth` + `carry`): the far hand gripped nothing — it hung

@@ -3,8 +3,10 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ActionDef, SceneDoc, ToonDoc } from "@anime-studio/core";
+import { type CharacterAlignment, type Vec2, anchorPosition, compileScene, cuesFromAlignment } from "@anime-studio/core";
 import { clipSpeed } from "@anime-studio/kit";
 import { animals, nibs, town } from "./cast";
+import { ACT_OF, ELEVEN, LINES } from "./eleven";
 
 export const dir = import.meta.dirname;
 export const out = join(dir, "out");
@@ -49,11 +51,28 @@ if (!process.env.REBUILD && existsSync(hashFile) && readFileSync(hashFile, "utf8
 writeFileSync(join(out, "chars", "pom.toon.json"), readFileSync(join(dir, "..", "characters", "pom.toon.json")));
 CHARS.pom = JSON.parse(readFileSync(join(out, "chars", "pom.toon.json"), "utf8"));
 
-// --- Audio: the score (one file, carried across the shots) and the effects ---
+// --- Audio ---
+// The ElevenLabs files (eleven.ts → audio/eleven/) when they are there; otherwise the synthesized
+// score and effects (sound.ts → audio/*.mp3) and text-timed lip sync.
 const AUD = join(dir, "audio");
-export const AUDIO: Record<string, string> = Object.fromEntries(
-  ["score", "tap", "scribble", "whoosh", "boing", "thud", "pop", "sparkle", "woof", "whine", "rain", "thunder", "crash", "magic", "glitch", "steps", "tiptoe", "wind", "crickets", "hit", "chime", "click", "birds", "gallop", "splash", "zap", "bark"].map((k) => [k, join(AUD, `${k}.mp3`)]),
-);
+const FX_IDS = ["tap", "scribble", "whoosh", "boing", "thud", "pop", "sparkle", "woof", "whine", "rain", "thunder", "crash", "magic", "glitch", "steps", "tiptoe", "wind", "crickets", "hit", "chime", "click", "birds", "gallop", "splash", "zap", "bark", "fire"];
+const pick = (eleven: string, fallback: string) => (existsSync(eleven) ? eleven : fallback);
+export const AUDIO: Record<string, string> = {
+  score: join(AUD, "score.mp3"),
+  ...Object.fromEntries(FX_IDS.map((k) => [k, pick(join(ELEVEN, "sfx", `${k}.mp3`), join(AUD, `${k}.mp3`))]).filter(([, f]) => existsSync(f))),
+  ...Object.fromEntries([...new Set(Object.values(ACT_OF))].map((a) => [a, join(ELEVEN, "music", `${a}.mp3`)]).filter(([, f]) => existsSync(f))),
+};
+/** The spoken lines that have a voice: their audio id, the mouth cues and how long they last. */
+export const VOICE: Record<string, { audio: string; cues: { start: number; end: number; value: string }[]; length: number; whisper: boolean }> = {};
+for (const [id, line] of Object.entries(LINES)) {
+  const mp3 = join(ELEVEN, "voice", `${id}.mp3`), meta = join(ELEVEN, "voice", `${id}.json`);
+  if (!existsSync(mp3) || !existsSync(meta)) continue;
+  const al = JSON.parse(readFileSync(meta, "utf8")).alignment as CharacterAlignment;
+  const length = al.character_end_times_seconds.at(-1) ?? 1;
+  AUDIO[`v_${id}`] = mp3;
+  // A whispered thought keeps the mouth shut (a voice-over); a spoken line lip syncs its letters.
+  VOICE[line.text] = { audio: `v_${id}`, cues: line.whisper ? [{ start: 0, end: length, value: "X" }] : cuesFromAlignment(al), length, whisper: !!line.whisper };
+}
 
 // --- Action helpers ---
 export type Track = NonNullable<SceneDoc["tracks"]>[string];
@@ -70,9 +89,19 @@ export const sfx = (at: number, audio: string, volume = 0.6, o: Record<string, u
 export const cam = (at: number, o: Record<string, unknown>) => act({ at, action: "camera", ...o });
 export const shake = (at: number, amount = 12, duration = 0.35) => act({ at, action: "shake", amount, duration });
 export const idle = (...ids: string[]) => ids.map((a) => play(0, a, "idle", { loop: true, layer: -1 }));
-/** A spoken line: the mouth lip syncs the text and the line shows in a balloon. */
-export const say = (at: number, actor: string, text: string, o: Record<string, unknown> = {}) =>
-  act({ at, actor, action: "say", text, bubble: true, duration: Math.max(0.9, text.split(/\s+/).length * 0.32), ...o });
+/**
+ * A spoken line, shown in a balloon. With its ElevenLabs voice (eleven.ts LINES, matched by text)
+ * the line plays and the mouth follows the voice's character timings; the balloon stays up for the
+ * longer of the voice and the reading time (`duration`). Without one, the mouth lip syncs the text.
+ */
+export const say = (at: number, actor: string, text: string, o: Record<string, unknown> = {}) => {
+  const read = (o.duration as number | undefined) ?? Math.max(0.9, text.split(/\s+/).length * 0.32);
+  const v = VOICE[text];
+  if (!v) return act({ at, actor, action: "say", text, bubble: true, ...o, duration: read });
+  return act({ at, actor, action: "say", text, bubble: true, ...o, audio: v.audio, cues: v.cues, volume: (o.volume as number) ?? 1, duration: Math.max(read, v.length + 0.2) });
+};
+/** How long a line's voice lasts (its reading time without one). */
+export const lineLength = (text: string, fallback = 1.2) => VOICE[text]?.length ?? fallback;
 export const balloon = (at: number, o: Record<string, unknown>) => act({ at, action: "fx", type: "speech", ...o });
 /** A step from 0 to 1 (or any two values) at time `at`. */
 export const step = (at: number, a = 0, b = 1): Track => (at <= 0 ? [[0, b]] : [[0, a], [at - 0.001, a], [at, b]]);
@@ -104,10 +133,18 @@ export interface Shot {
   doc: Record<string, any> & { script: ActionDef[] };
   /** Music volume in this shot. */
   music?: number;
+  /** Local times where the score turns (eleven.ts cuts the shot's part of the act's cue there). */
+  beats?: number[];
+  /** The handle in the corner (default on; off on the end card, which shows the repo itself). */
+  signature?: boolean;
 }
 
-/** Turns a shot into a scene document: the characters it uses, the audio table, the score carried on from `start`. */
-export function sceneDoc(shot: Shot, start: number, scoreVolume = 0.7): SceneDoc {
+/**
+ * Turns a shot into a scene document: the characters it uses, the audio table and the music — the
+ * act's ElevenLabs cue started `from` seconds in (the shot's offset in its act), or the synthesized
+ * score carried on from the shot's start in the film. The music ducks under the voices.
+ */
+export function sceneDoc(shot: Shot, start: number, music: { audio: string; from: number } = { audio: "score", from: start }, scoreVolume = 0.7): SceneDoc {
   const used = new Set((shot.doc.actors ?? []).map((a: { character: string }) => a.character));
   return {
     format: "toon-scene", version: 1, width: W, height: H, fps: FPS, duration: shot.duration, background: "#1d1b3a",
@@ -115,10 +152,21 @@ export function sceneDoc(shot: Shot, start: number, scoreVolume = 0.7): SceneDoc
     audio: AUDIO,
     camera: { x: W / 2, y: H / 2, zoom: 1 },
     ...shot.doc,
-    props: [...(shot.doc.props ?? []), { id: "sign", art: signature(), x: 0, y: 0, z: 2000, parallax: 0 }],
+    props: [...(shot.doc.props ?? []), ...(shot.signature === false ? [] : [{ id: "sign", art: signature(), x: 0, y: 0, z: 2000, parallax: 0 }])],
     script: [
-      { at: 0, action: "sound", audio: "score", volume: (shot.music ?? 1) * scoreVolume, from: start },
-      ...shot.doc.script,
+      { at: 0, action: "sound", audio: music.audio, volume: (shot.music ?? 1) * scoreVolume, from: music.from, duck: 0.35 },
+      // (an effect with no file — fire, without the ElevenLabs set — is left out)
+      ...shot.doc.script.filter((a) => a.action !== "sound" || (a as { audio: string }).audio in AUDIO),
     ],
   } as unknown as SceneDoc;
+}
+
+/**
+ * Where actors' anchors are at given times in a shot (compiled without its rigid bodies): used to
+ * hand a prop from one anchor to another along a path that starts and ends exactly on them.
+ */
+export function anchorsAt(shot: Shot, queries: [actor: string, anchor: string, t: number][]): Vec2[] {
+  const doc = sceneDoc({ ...shot, doc: { ...shot.doc, props: (shot.doc.props ?? []).map((p: Prop) => ({ ...p, body: undefined })) } }, 0) as SceneDoc & { characters: Record<string, string> };
+  const scene = compileScene({ ...doc, characters: Object.fromEntries(Object.keys(doc.characters).map((k) => [k, k])) } as SceneDoc, { characters: CHARS });
+  return queries.map(([a, n, t]) => anchorPosition(scene, a, n, t));
 }

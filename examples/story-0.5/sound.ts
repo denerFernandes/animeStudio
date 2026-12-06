@@ -1,5 +1,5 @@
 /**
- * The film's sound, synthesized in code (no samples, no copyrighted music): the score — one file
+ * The film's offline sound (the fallback when eleven.ts's ElevenLabs files are missing), synthesized in code (no samples, no copyrighted music): the score — one file
  * for the whole film, a cue per act timed to the shots — and every effect the scenes name.
  *
  *   npx tsx examples/story-0.5/sound.ts      → examples/story-0.5/audio/*.mp3 (needs ffmpeg)

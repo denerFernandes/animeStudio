@@ -35,7 +35,7 @@ reference of every package, the agent skills and a gallery of runnable examples.
     <img src="examples/story-0.5/poster-play.jpg" alt="Out of Line, an animeStudio short film — click to play (3 min)" width="720">
   </a>
   <br>
-  <sub>▶ <a href="examples/story-0.5/animestudio-story.mp4">Watch "Out of Line"</a> (3 min): a doodle girl chases her dog through the worlds of the engine, and every world redraws her in its own style. Animals, every build, runs, sneaks, falls, held props, physics, rain, fire and magic, speech balloons in place of voices, and a score synthesized in code. Everything is made with animeStudio (<a href="examples/story-0.5">source</a>, <code>pnpm story:0.5</code>).</sub>
+  <sub>▶ <a href="examples/story-0.5/animestudio-story.mp4">Watch "Out of Line"</a> (3 min): a doodle girl chases her dog through the worlds of the engine, and every world redraws her in its own style. Animals, every build, runs, sneaks, falls, held props, physics, rain, fire and magic; dialogue in voices and speech balloons, lip synced from the voices' timings; voices, score and sound effects generated with ElevenLabs (<a href="examples/story-0.5/eleven.ts">eleven.ts</a>, cached; the synthesized score in <code>sound.ts</code> is the offline fallback). Everything else is made with animeStudio (<a href="examples/story-0.5">source</a>, <code>pnpm story:0.5</code>).</sub>
 </p>
 
 ## What's new in 0.5
@@ -44,7 +44,7 @@ reference of every package, the agent skills and a gallery of runnable examples.
 
 - **Speech balloons and heavy characters (0.5.2)**: a `speech` fx (`say`, `think`, `shout`) and
   `say` with `bubble` put dialogue in comic balloons sized from their letters — the short film
-  above is told this way, with no voices. `heavy` on a `CartoonLook` is now weight all over the
+  above shows each line in one while its voice plays. `heavy` on a `CartoonLook` is now weight all over the
   figure in every view (trunk, hips, limbs, cheeks, double chin), and anime faces are flat skin
   with sloped shoulders and fuller arms.
 - **Animals redrawn (0.5.1)**: every `animalCharacter` species is built like a real quadruped —
