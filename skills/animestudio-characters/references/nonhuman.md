@@ -33,7 +33,7 @@ records the masses and joints (handy for checking a sheet or placing props).
 
 Drawing: smooth outlines, slender tapered legs (stocky for hog and bear) that merge into the body
 as one silhouette with no seam lines inside (each limb piece is an ink part under a fill part:
-`thighF` + `thighFInk`, `cannonF`, `pawF`, `upperArmF`, `forearmF`, `handF`, and the `B` side), a
+`thighF` + `thighFInk`, `gaskinF`, `cannonF`, `pawF`, `upperArmF`, `forearmF`, `handF`, and the `B` side), a
 line that gets finer on the smallest animals. Each species has its own head: muzzle, nose, ears
 and eye style — a white eye with a pupil (dog, sheep), a coloured iris with a slit (cat, fox, dragon) or
 a glossy bead (horse, hog, rabbit, bear, mouse); one eye in profile, two from the front

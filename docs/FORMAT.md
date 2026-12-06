@@ -409,6 +409,7 @@ and are left out, so a hand thrust out in front of the chest stays in front, fra
 |---|---|---|
 | `bones` | — | Chain root → end. 2 bones: analytic two-bone solver. 3+: FABRIK |
 | `bend` | `1` | Bend direction for two-bone chains: `1` or `-1` |
+| `zigzag` | `false` | A three-bone chain folding as a zigzag (a quadruped's hind leg: thigh, gaskin, cannon): the last bone turns with the first, so the two joints open and close together and the leg keeps its lightning-bolt shape from stretched to folded. `bend` is the side the first joint folds to |
 | `mix` | `1` | 0 = FK only, 1 = full IK |
 
 The target is the chain tip in the rest pose plus the `ik.<id>.x` / `ik.<id>.y` offsets.

@@ -79,8 +79,16 @@ export interface QuadrupedGait {
   hop?: number;
   hops?: number;
   hopPhase?: number;
-  /** The neck's own tilt during the gait (degrees: + lowered). */
+  /** The neck's own tilt during the gait (degrees: + lowered): a galloping horse's neck stretched forward. */
   neck?: number;
+  /** The whole body tipped nose-down through the gait (degrees): a runner's level, driving topline. */
+  tip?: number;
+  /**
+   * The tail carried out behind through the gait (degrees added to the first tail bone: the way that
+   * streams it back), and how many tail bones follow it through with a lag (`tail1`…, default 1).
+   */
+  tailLift?: number;
+  tailBones?: number;
   /**
    * A gallop's or a bound's swing, where the feet spend most of the cycle in the air. Each foot
    * follows through behind its lift-off point with the leg stretched (`kick`, a fraction of `a`), is
@@ -99,8 +107,8 @@ export interface QuadrupedGait {
     reach: { hind: number; fore: number };
     /**
      * When in its swing (0..1) each foot ends its follow-through and when it arrives stretched ahead
-     * (default hind `[0.25, 0.8]`, fore `[0.15, 0.6]`). The front foot comes forward fast at first, so
-     * the folded leg is under the shoulder through the gathered suspension.
+     * (default hind `[0.25, 0.8]`, fore `[0.15, 0.6]`). The front foot is carried forward folded under
+     * the shoulder through the gathered suspension and unfolds into its reach at the end.
      */
     carry?: { hind?: [number, number]; fore?: [number, number] };
   };
@@ -175,18 +183,22 @@ function footTracks(g: QuadrupedGait, phase: number, fore: boolean): { x: Tracks
     let x: number;
     if (s <= sk) x = hermite(-a, -Math.min(v * sk, 2.5 * kick), -a - kick, 0, s / sk);
     else if (s <= sr) {
-      // The front leg snaps forward under the shoulder as it folds (it never trails back toward the
-      // hind legs), then eases out to its reach; the hind leg swings through evenly.
+      // The front foot comes under the shoulder as the leg folds (it never trails back toward the
+      // hind legs), is carried forward folded, and unfolds into its reach late (it does not wait
+      // stretched out in front); the hind foot comes under the hip before it rises (the stifle
+      // stays forward of the hip: the thigh never swings back past the vertical), then reaches.
       const u = (s - sk) / (sr - sk);
-      x = -a - kick + (2 * a + kick + reach) * (fore ? 0.35 * smooth(0, 1, u) + 0.65 * u * (2 - u) : smooth(0, 1, u));
+      x = -a - kick + (2 * a + kick + reach) * through(fore ? [[0, 0], [0.3, 0.42], [0.62, 0.66], [1, 1]] : [[0, 0], [0.3, 0.42], [0.7, 0.8], [1, 1]], u);
     }
     else x = hermite(a + reach, 0, a, -Math.min(v * (1 - sr), 2.5 * reach), (s - sr) / (1 - sr));
+    // The front foot is highest folded under the chest and comes down as the leg straightens ahead;
+    // the hind foot flicks up behind as the hock folds and comes through under the belly.
     const y = fore
-      ? through([[0, 0], [sk, 0.3], [sm, 0.8], [sr, 1], [(sr + 1) / 2, 0.6], [1, 0]], s)
-      : through([[0, 0], [sk, 0.7], [sm, 1], [sr, 0.5], [1, 0]], s);
+      ? through([[0, 0], [sk, 0.25], [0.22, 0.85], [0.45, 1], [0.65, 0.85], [sr, 0.55], [(sr + 1) / 2, 0.3], [1, 0]], s)
+      : through([[0, 0], [sk, 0.3], [sk + (sr - sk) * 0.35, 0.85], [sm, 1], [sr, 0.45], [1, 0]], s);
     const fold = g.fold ?? 55;
     const r = fore
-      ? through([[0, roll], [sk, fold * 0.7], [sm, fold], [sr, fold * 0.45], [(sr + 1) / 2, -lean - 10], [1, -lean]], s)
+      ? through([[0, roll], [sk, fold * 0.6], [0.25, fold], [0.5, fold * 0.8], [sr, -lean - 12], [1, -lean]], s)
       : through([[0, roll], [sk, 55], [sm, 35], [sr, -lean - 5], [1, -lean]], s);
     return { x: x + ox, y: oy - lift * y, rot: r };
   };
@@ -258,9 +270,9 @@ function bodyMotion(g: QuadrupedGait) {
   const arch = (p: number) => (g.flight && sp ? (arm / 2) * Math.sin((flex(p) * Math.PI) / 180) : 0);
   return {
     tilt, pitch, flex,
-    turns: !!(g.pitch || g.flex || (sp && shPhase !== g.bobPhase)),
+    turns: !!(g.tip || g.pitch || g.flex || (sp && shPhase !== g.bobPhase)),
     y: (p: number) => (sp ? (hipDy(p) * sp.chest + shDy(p) * sp.rump) / arm : hipDy(p)) - arch(p),
-    hipsRot: (p: number) => tilt(p) + pitch(p) - flex(p),
+    hipsRot: (p: number) => (g.tip ?? 0) + tilt(p) + pitch(p) - flex(p),
     bodyRot: (p: number) => 2 * flex(p),
     bodyX: (p: number) => (g.stretch ? -g.stretch * Math.cos(TAU * (p - (g.flexPhase ?? 0))) : 0),
   };
@@ -346,6 +358,8 @@ export function quadrupedGait(g: QuadrupedGait): { duration: number; loop: boole
   t["bones.neck.rotation"] = loopOf(d, n, (p) => (g.neck ?? 0) + nod(p) - 0.5 * (tilt(p) + pitch(p) + flex(p)));
   t["bones.head.rotation"] = loopOf(d, n, (p) => -0.4 * nod(p - 0.08));
   // The tail follows the hips through, a little behind them.
-  t["bones.tail1.rotation"] = loopOf(d, n, (p) => g.tail * Math.sin(TAU * g.bobs * (p - g.bobPhase - 0.12)));
+  for (let k = 0; k < (g.tailBones ?? 1); k++) {
+    t[`bones.tail${k + 1}.rotation`] = loopOf(d, n, (p) => (k ? 0 : g.tailLift ?? 0) + (g.tail / (k + 1)) * Math.sin(TAU * g.bobs * (p - g.bobPhase - 0.12 * (k + 1))));
+  }
   return { duration: d, loop: true, stride: rr((2 * g.a) / g.duty), tracks: t };
 }

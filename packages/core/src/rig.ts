@@ -140,6 +140,8 @@ export interface RigIk {
   bones: number[];
   bend: 1 | -1;
   mix: number;
+  /** A three-bone chain whose last bone turns with its first (a quadruped's hind leg). */
+  zigzag?: boolean;
   /** Chain tip in the setup pose (character space). */
   restTarget: Vec2;
 }
@@ -620,7 +622,8 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
         throw new RigError(`bone "${def.bones[k]}" must be a child of "${def.bones[k - 1]}"`, path);
       }
     }
-    return { id: def.id, bones: chain, bend: def.bend ?? 1, mix: def.mix ?? 1, restTarget: boneTip(chain[chain.length - 1]) };
+    if (def.zigzag && chain.length !== 3) throw new RigError("a zigzag chain has three bones", path);
+    return { id: def.id, bones: chain, bend: def.bend ?? 1, mix: def.mix ?? 1, ...(def.zigzag ? { zigzag: true } : {}), restTarget: boneTip(chain[chain.length - 1]) };
   });
 
   const physics: RigPhysics[] = (doc.physics ?? []).map((def: PhysicsDef, i) => {

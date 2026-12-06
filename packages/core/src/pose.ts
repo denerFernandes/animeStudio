@@ -301,6 +301,37 @@ function solveTwoBone(rig: Rig, s: PoseState, world: Mat[], a: number, b: number
   computeWorld(rig, s, world);
 }
 
+/**
+ * A three-bone chain folding as a zigzag (a quadruped's hind leg: thigh, gaskin, cannon): the last
+ * bone keeps its angle to the first, so the chain is a two-bone one whose first bone is the first
+ * and the last bones laid end to end and whose second is the middle bone — the stifle and the hock
+ * open and close together. Neither joint passes the straight line: the chain stops 6° short of
+ * the stretch that would bend its second joint backwards and of the fold that would turn its first
+ * joint inside out, so the leg stays a lightning bolt.
+ */
+function solveZigzag(rig: Rig, s: PoseState, world: Mat[], a: number, b: number, c: number, target: Vec2, bend: 1 | -1, mix: number): void {
+  const pa = origin(world[a]), pb = origin(world[b]), pc = origin(world[c]), pt = tip(rig, world, c);
+  const v1: Vec2 = [pb[0] - pa[0] + pt[0] - pc[0], pb[1] - pa[1] + pt[1] - pc[1]];
+  const l1 = Math.hypot(v1[0], v1[1]), l2 = dist(pb, pc);
+  if (l1 < 1e-6 || l2 < 1e-6) return;
+  // The first and the last bones' angles to the line they make together: how far the chain's own
+  // turn (0 stretched, 180 folded flat) is from each joint's.
+  const dt = bend * wrapAngle(angleOf(sub(pb, pa)) - angleOf(v1)), dc = bend * wrapAngle(angleOf(sub(pt, pc)) - angleOf(v1));
+  const reach = (turn: number) => Math.sqrt(Math.max(0, l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(turn * DEG)));
+  const far = Math.min(l1 + l2 - 1e-4, reach(Math.max(0, dt, dc) + 6)), near = Math.max(Math.abs(l1 - l2) + 1e-4, reach(174 + Math.min(0, dt, dc)));
+  const d = clamp(dist(pa, target), Math.min(near, far), far);
+  const base = angleOf(sub(target, pa));
+  const a1 = base - bend * (Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)) / DEG);
+  const a2 = base + bend * (Math.acos(clamp((l2 * l2 + d * d - l1 * l1) / (2 * l2 * d), -1, 1)) / DEG);
+  const delta1 = wrapAngle(a1 - angleOf(v1)) * mix;
+  // (The middle bone turns with the first: what is left is its own turn, and the last bone's back.)
+  const delta2 = wrapAngle(a2 - angleOf(sub(pc, pb)) - delta1 / (mix || 1)) * mix;
+  rotateWorld(rig, s, world, a, delta1);
+  rotateWorld(rig, s, world, b, delta2);
+  rotateWorld(rig, s, world, c, -delta2);
+  computeWorld(rig, s, world);
+}
+
 /** The bend (1 / -1) whose elbow lies most in direction `from` (unit vector) from the target. */
 function elbowSide(rig: Rig, world: Mat[], a: number, b: number, target: Vec2, from: Vec2): 1 | -1 {
   const pa = origin(world[a]), pb = origin(world[b]);
@@ -606,7 +637,8 @@ export function evaluatePose(
       computeWorld(rig, s, world);
       bend = elbowSide(rig, world, a, b, target, held.from);
     }
-    if (k.bones.length === 2) solveTwoBone(rig, s, world, k.bones[0], k.bones[1], target, bend, mix);
+    if (k.zigzag) solveZigzag(rig, s, world, k.bones[0], k.bones[1], k.bones[2], target, bend, mix);
+    else if (k.bones.length === 2) solveTwoBone(rig, s, world, k.bones[0], k.bones[1], target, bend, mix);
     else solveFabrik(rig, s, world, k.bones, target, mix);
   });
 

@@ -152,6 +152,48 @@ describe("pose", () => {
     close(tip[1], target[1], 0.05);
   });
 
+  it("solves a zigzag chain: the last bone turns with the first, both joints fold together", () => {
+    // A hind leg: the thigh forward and down, the gaskin back and down, the cannon straight down.
+    const leg = {
+      format: "toon", version: 1, name: "leg",
+      skeleton: [
+        { id: "root" },
+        { id: "thigh", parent: "root", from: [0, -100], to: [20, -65] },
+        { id: "gaskin", parent: "thigh", from: [20, -65], to: [-10, -30] },
+        { id: "cannon", parent: "gaskin", from: [-10, -30], to: [-8, 0] },
+      ],
+      parts: [],
+      ik: [{ id: "foot", bones: ["thigh", "gaskin", "cannon"], bend: 1, zigzag: true }],
+    };
+    const rig = compileRig(leg as never);
+    const ref = { kind: "ik" as const, index: 0 };
+    const at = (dx: number, dy: number) =>
+      evaluatePose(rig, {
+        time: 0,
+        tracks: [
+          { channel: "ik.foot.x", ref: { ...ref, prop: "x" }, track: normalizeTrack([[0, dx]]) },
+          { channel: "ik.foot.y", ref: { ...ref, prop: "y" }, track: normalizeTrack([[0, dy]]) },
+        ],
+      }).world;
+    const ang = (m: ArrayLike<number>) => (Math.atan2(m[1], m[0]) * 180) / Math.PI;
+    const [t, g, c] = ["thigh", "gaskin", "cannon"].map((b) => rig.boneIndex.get(b)!);
+    // On its rest target the leg stands as drawn.
+    const rest = at(0, 0);
+    close(ang(rest[t]), ang(rig.bones[t].setupWorld), 0.01);
+    close(ang(rest[g]), ang(rig.bones[g].setupWorld), 0.01);
+    for (const [dx, dy] of [[30, -40], [-45, -10], [10, -60]]) {
+      const world = at(dx, dy);
+      const tip = apply(world[c], [rig.bones[c].length, 0]);
+      close(tip[0], -8 + dx, 0.05);
+      close(tip[1], dy, 0.05);
+      // The cannon keeps its angle to the thigh; the stifle stays forward of the hip→hock line.
+      close(ang(world[c]) - ang(world[t]), ang(rig.bones[c].setupWorld) - ang(rig.bones[t].setupWorld), 0.01);
+      const hip = [world[t][4], world[t][5]], stifle = [world[g][4], world[g][5]], hock = [world[c][4], world[c][5]];
+      expect((hock[0] - hip[0]) * (stifle[1] - hip[1]) - (hock[1] - hip[1]) * (stifle[0] - hip[0])).toBeLessThan(0);
+    }
+    expect(() => compileRig({ ...leg, ik: [{ id: "foot", bones: ["gaskin", "cannon"], zigzag: true }] } as never)).toThrow(/three bones/);
+  });
+
   it("drives switch parts from visemes and poses", () => {
     const rig = compileRig(stick);
     const ctrl = (name: string, v: string) => ({ channel: `controls.${name}`, ref: { kind: "control" as const, name }, track: normalizeTrack([[0, v]]) });

@@ -258,7 +258,9 @@ describe("animal runs: the gallop and the bound", () => {
         const turn = (pose: typeof rest, bone: string) => wrap(angle(pose.world[rig.boneIndex.get(bone)!]) - angle(rest.world[rig.boneIndex.get(bone)!]));
         // The trunk's pitch: the mean of its two halves (the spine's flex turns them opposite ways).
         const pitch = Math.max(...poses.map(({ pose }) => Math.abs((turn(pose, "hips") + turn(pose, "body")) / 2)));
-        expect(pitch, `${species} ${gait}`).toBeLessThan(gait === "run" ? 6 : 9);
+        // (A run tips the body nose-down by up to 4°: a horse's high withers come level.)
+        expect(pitch, `${species} ${gait}`).toBeLessThan(gait === "run" ? 8 : 9);
+        if (gait === "run") expect(Math.min(...poses.map(({ pose }) => (turn(pose, "hips") + turn(pose, "body")) / 2)), `${species} rears`).toBeGreaterThan(-4);
       }
     }
   });
@@ -295,7 +297,7 @@ describe("animal runs: the gallop and the bound", () => {
       const { rig, poses, joints } = cycle(doc, "run");
       const drop = joints.elbow[1] - joints.withers[1];
       const least = Math.min(...poses.map(({ pose }) => pose.world[rig.boneIndex.get("armF2")!][5] - pose.world[rig.boneIndex.get("armF1")!][5]));
-      expect(least / drop, species).toBeGreaterThan(0.5);
+      expect(least / drop, species).toBeGreaterThan(0.42);
     }
   });
 
@@ -319,6 +321,39 @@ describe("animal runs: the gallop and the bound", () => {
       }
       expect(behind / air, species).toBeLessThan(0.3);
     }
+  });
+
+  it("keeps the hind leg a lightning bolt in every gait: the stifle forward of the hip→hock line, the hock behind the stifle→ankle line", () => {
+    for (const species of ANIMAL_SPECIES) {
+      const doc = animalCharacter({ name: species, species, color: "#8a6a4a" });
+      for (const gait of ["walk", "trot", "run"]) {
+        const { rig, poses } = cycle(doc, gait);
+        for (const { pose, t } of poses) {
+          const at = (b: string): [number, number] => [pose.world[rig.boneIndex.get(b)!][4], pose.world[rig.boneIndex.get(b)!][5]];
+          const side = (a: [number, number], b: [number, number], p: [number, number]) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+          for (const s of ["F", "B"]) {
+            const hip = at(`leg${s}1`), stifle = at(`shin${s}`), hock = at(`leg${s}2`), ankle = at(`foot${s}`);
+            expect(side(hip, hock, stifle), `${species} ${gait} ${s} stifle at ${t}`).toBeLessThan(0);
+            expect(side(stifle, ankle, hock), `${species} ${gait} ${s} hock at ${t}`).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
+  });
+
+  it("pumps the head and streams the tail in a horse's gallop, the neck stretched forward", () => {
+    const doc = animalCharacter({ name: "horse", species: "horse", color: "#8a6a4a" });
+    const c = doc.clips!.run as Clip;
+    const values = (ch: string) => (c.tracks[ch] as number[][]).map((k) => k[1]);
+    const neck = values("bones.neck.rotation");
+    // The neck is lowered all through the cycle, and nods by more than 10° from top to bottom.
+    expect(Math.min(...neck)).toBeGreaterThan(4);
+    expect(Math.max(...neck) - Math.min(...neck)).toBeGreaterThan(10);
+    // The tail is carried out behind (a walk lets it hang).
+    const mean = (v: number[]) => v.reduce((x, y) => x + y, 0) / v.length;
+    expect(mean(values("bones.tail1.rotation"))).toBeGreaterThan(40);
+    expect(Math.abs(mean(((doc.clips!.walk as Clip).tracks["bones.tail1.rotation"] as number[][]).map((k) => k[1])))).toBeLessThan(1);
+    expect(c.tracks["bones.tail2.rotation"]).toBeDefined();
   });
 
   it("keeps a toe where it landed through the stance of a run (a hoof lands tilted, in line with its leg)", () => {

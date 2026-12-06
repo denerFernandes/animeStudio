@@ -229,6 +229,7 @@ export const IkSchema = z.strictObject({
   bones: z.array(z.string()).min(2),
   bend: z.union([z.literal(1), z.literal(-1)]).optional(),
   mix: z.number().min(0).max(1).optional(),
+  zigzag: z.boolean().optional().describe("A three-bone chain folding as a zigzag (a quadruped's hind leg: thigh, gaskin, cannon): the last bone turns with the first, so the two joints open and close together; `bend` is the side the first joint folds to"),
 });
 
 const Unit = z.number().min(0).max(1);

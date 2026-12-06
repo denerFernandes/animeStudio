@@ -15,8 +15,10 @@
  * Legs grow out of the masses and taper: the front leg from the shoulder blade (its IK root near
  * the withers, the point of the shoulder drawn in front of it) to the elbow at the chest line
  * pointing back, the forearm down to the wrist a quarter of the way up and the foot below it; the
- * hind leg as a lightning bolt — the hip joint inside the pelvis, the stifle forward (drawn fixed in
- * the upper bone's frame), the hock pointing back, the cannon down to the ankle and the foot. Feet
+ * hind leg as a lightning bolt — the hip joint inside the pelvis, the thigh forward to the stifle,
+ * the gaskin back to the hock, the cannon down to the ankle and the foot: three bones on a zigzag IK
+ * chain (the cannon turns with the thigh), so the stifle and the hock open and close together and
+ * the bolt keeps its shape from the stretch of a push-off to the fold of a swing. Feet
  * follow the posture class: paws (digitigrade), hooves (unguligrade), flat soles (plantigrade: a
  * bear; a rabbit's folded hind feet — the heel on the ground under a low ankle, the whole sole
  * forward of it). Far legs are a shade darker.
@@ -33,7 +35,8 @@
  * Profile facing right is the main view (`profile`); `half` (a three-quarter view turned toward the
  * camera: the body foreshortened, the far legs between the near ones, a three-quarter face), `front`
  * (looking at the camera) and `back` (walking away) share the skeleton. Feet are four IK chains —
- * hind legs `footF` / `footB` (bones `legF1 legF2`, `legB1 legB2`), front legs `handF` / `handB`
+ * hind legs `footF` / `footB` (bones `legF1 shinF legF2`, `legB1 shinB legB2`: thigh, gaskin,
+ * cannon), front legs `handF` / `handB`
  * (bones `armF1 armF2`, `armB1 armB2`; F = the near side) — so the kit's conventions (`rigInfo`, the
  * director's measurements, `walkTo` stride matching) hold.
  *
@@ -265,6 +268,29 @@ function middleJoint(a: P, c: P, l1: number, l2: number, side: 1 | -1): P {
   return add(add(a, mul(u, x)), mul(n, h));
 }
 
+/** A hind leg at rest: the thigh, the gaskin and the cannon as vectors, and the side its stifle folds to. */
+interface HindLeg { t: P; g: P; c: P; bend: 1 | -1 }
+
+/**
+ * The stifle and the hock of a hind leg from its hip joint to its ankle, as the zigzag IK chain
+ * solves it: the cannon turns with the thigh, so the two joints open and close together. `reach` is
+ * how far the ankle can be from the hip.
+ */
+function hindJoints(J: P, ankle: P, h: HindLeg): { K: P; H: P; reach: number } {
+  const v1 = add(h.t, h.c), l1 = len(v1), l2 = len(h.g);
+  // (Neither joint passes the straight line: the chain stops 6° short of it, as the solver does.)
+  const off = (v: P) => h.bend * (((((Math.atan2(v[1], v[0]) - Math.atan2(v1[1], v1[0])) * 180) / Math.PI + 540) % 360) - 180);
+  const dt = off(h.t), dc = off(h.c);
+  const at = (turn: number) => Math.sqrt(Math.max(0, l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos((turn * Math.PI) / 180)));
+  const far = Math.min(l1 + l2 - 1e-4, at(Math.max(0, dt, dc) + 6)), near = Math.min(far, Math.max(Math.abs(l1 - l2) + 1e-4, at(174 + Math.min(0, dt, dc))));
+  const d = Math.max(near, Math.min(far, len(sub(ankle, J))));
+  const base = Math.atan2(ankle[1] - J[1], ankle[0] - J[0]);
+  const a1 = base - h.bend * Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
+  const a2 = base + h.bend * Math.acos(Math.max(-1, Math.min(1, (l2 * l2 + d * d - l1 * l1) / (2 * l2 * d))));
+  const K = add(J, turn(h.t, [0, 0], ((a1 - Math.atan2(v1[1], v1[0])) * 180) / Math.PI));
+  return { K, H: add(K, [Math.cos(a2) * l2, Math.sin(a2) * l2]), reach: far };
+}
+
 const fmt = (p: P) => `${rr(p[0])} ${rr(p[1])}`;
 const W1 = (bone: string) => ({ [bone]: 1 });
 const W2 = (a: string, b: string, t: number) => ({ [a]: 1 - t, [b]: t });
@@ -424,6 +450,12 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
     const E2 = middleJoint(Q2, Wr2, Lf1, Lf2, -1), H2 = middleJoint(J2, A2, Lh1, Lh2, -1);
     return { Q: Q2, S: reframe(S, Q, E, Q2, E2), E: E2, Wr: Wr2, toeF: off(toeF, farDx + farFore, farDy), J: J2, K: reframe(K, J, H, J2, H2), H: H2, A: A2, toeH: off(toeH, farDx + farHind, farDy) };
   })();
+  // The hind leg is a zigzag chain: the side its stifle folds to, as it stands.
+  const hindBend = (j: { J: P; K: P; H: P; A: P }): 1 | -1 => {
+    const v1 = add(sub(j.K, j.J), sub(j.A, j.H)), to = sub(j.A, j.J);
+    return v1[0] * to[1] - v1[1] * to[0] >= 0 ? 1 : -1;
+  };
+  const hindRest: HindLeg = { t: sub(K, J), g: sub(H, K), c: sub(A, H), bend: hindBend(nearJ) };
   const footBone = (id: string, parent: string, at: P, tip: P) => ({ id, parent, from: at, to: tip, inheritRotation: false });
   const nTail = sp.tail === "stub" || sp.tail === "pompom" ? 1 : sp.tail === "curl" ? 4 : 3;
   const tailKind = look.tail ?? sp.tail;
@@ -458,14 +490,16 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
     { id: "earB", parent: "head", from: earFarBase, to: earFarTip, mass: 0.3 },
     ...tailPts.slice(0, -1).map((p, i) => ({ id: `tail${i + 1}`, parent: i ? `tail${i}` : "hips", from: p, to: tailPts[i + 1], mass: 0.3 })),
     // Legs: far first.
-    { id: "legB1", parent: "hips", from: farJ.J, to: farJ.H, mass: 0.8 },
-    { id: "legB2", parent: "legB1", from: farJ.H, to: farJ.A, mass: 0.5 },
+    { id: "legB1", parent: "hips", from: farJ.J, to: farJ.K, mass: 0.6 },
+    { id: "shinB", parent: "legB1", from: farJ.K, to: farJ.H, mass: 0.4 },
+    { id: "legB2", parent: "shinB", from: farJ.H, to: farJ.A, mass: 0.3 },
     footBone("footB", "legB2", farJ.A, farJ.toeH),
     { id: "armB1", parent: "body", from: farJ.Q, to: farJ.E, mass: 0.6 },
     { id: "armB2", parent: "armB1", from: farJ.E, to: farJ.Wr, mass: 0.5 },
     footBone("handB", "armB2", farJ.Wr, farJ.toeF),
-    { id: "legF1", parent: "hips", from: J, to: H, mass: 0.8 },
-    { id: "legF2", parent: "legF1", from: H, to: A, mass: 0.5 },
+    { id: "legF1", parent: "hips", from: J, to: K, mass: 0.6 },
+    { id: "shinF", parent: "legF1", from: K, to: H, mass: 0.4 },
+    { id: "legF2", parent: "shinF", from: H, to: A, mass: 0.3 },
     footBone("footF", "legF2", A, toeH),
     { id: "armF1", parent: "body", from: Q, to: E, mass: 0.6 },
     { id: "armF2", parent: "armF1", from: E, to: Wr, mass: 0.5 },
@@ -516,24 +550,37 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
       : [0.46, 0.96].map((f) => lineOf(`M${fmt([x1 - h * f, g - h * 0.5])} q${rr(h * 0.1)} ${rr(h * 0.2)} ${rr(h * 0.04)} ${rr(h * 0.4)}`, 0.6)).join("");
     return { shapes, over: claws };
   };
-  /** The thigh and the gaskin as one drumstick: a full round at the hip, the stifle forward, a lean line down the back to the hock. */
-  const thighPath = (J: P, K: P, H: P, rt: number, rg: number) => {
+  /**
+   * The hind leg above the hock, in two pieces that meet at the stifle: the thigh (a full round at
+   * the hip, the stifle forward, the ham down the back) and the gaskin (lean, down to the hock).
+   * Standing they make one drumstick; the stifle opens and closes between them.
+   */
+  const thighPaths = (J: P, K: P, H: P, rt: number, rg: number) => {
     const back = J[0] - Cp[0] + prx * 0.95; // from the hip joint back to the buttock
     const ub = unit(sub(H, J)), nf0: P = [-ub[1], ub[0]], nf = mul(nf0, nf0[0] < 0 ? -1 : 1);
     const ug = unit(sub(H, K)), ng0: P = [-ug[1], ug[0]], ng = mul(ng0, ng0[0] < 0 ? -1 : 1);
     const at = (t: number, s: number): P => add(lerp(J, H, t), mul(nf, s));
     const ang = (v: P) => (Math.atan2(v[1], v[0]) * 180) / Math.PI;
-    return bez([
+    const rk = Math.max(rg * 1.2, rt * 0.3); // the stifle's round
+    const thigh = bez([
       { p: at(-0.16, rt * 0.7) },
-      { p: add(K, mul(nf, rt * 0.3)), a: ang(lerp(ub, ug, 0.5)), k: 0.4 },
+      { p: add(K, mul(nf, rk)), a: ang(lerp(ub, ug, 0.5)), k: 0.4 },
+      { p: add(K, mul(ug, rk)), a: ang(nf) + 180, k: 0.4 },
+      { p: add(lerp(H, J, 0.5), mul(nf, -rg * 1.25)), a: ang(ub) + 180 },
+      { p: at(0.14, -Math.max(rt, back * 0.86)), a: ang(ub) + 180 },
+      { p: at(-0.2, -rt * 0.6) },
+    ]).d;
+    const gaskin = bez([
+      { p: add(K, mul(ng, rk)), a: ang(ug), k: 0.4 },
       { p: add(lerp(K, H, 0.62), mul(ng, rg * 1.15)), a: ang(ug) },
       { p: add(H, mul(ng, rg)), a: ang(ug), k: 0.3 },
       { p: add(H, mul(ug, rg)), a: ang(ng) + 180, k: 0.5 },
       { p: add(H, mul(ng, -rg)), a: ang(ug) + 180, k: 0.3 },
-      { p: add(lerp(H, J, 0.42), mul(nf, -rg * 1.25)), a: ang(ub) + 180 },
-      { p: at(0.14, -Math.max(rt, back * 0.86)), a: ang(ub) + 180 },
-      { p: at(-0.2, -rt * 0.6) },
+      { p: add(lerp(H, K, 0.55), mul(ng, -rg * 1.3)), a: ang(ug) + 180 },
+      { p: add(K, mul(ng, -rk)), a: ang(ug) + 180, k: 0.4 },
+      { p: add(K, mul(ug, -rk)), a: ang(ng), k: 0.5 },
     ]).d;
+    return { thigh, gaskin };
   };
   const legPieces = (side: "F" | "B", jt: typeof nearJ) => {
     const far = side === "B";
@@ -543,11 +590,13 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
     // (A flat sole lies on the ground: its heel and ball are no thicker than they stand high.)
     const rt = hwk[0] / 2, rg = hwk[1] / 2, rc = plantHind ? Math.min(hwk[2] / 2, ankleH * 0.96) : hwk[2] / 2;
     const mid = lerp(E, Wr, 0.5);
+    const hindUpper = thighPaths(J, K, H, rt, rg);
     const hand = footArt(Wr, rw, toeF, footLen, far, true), foot = footArt(A, rc, toeH, hindFoot, far, false);
     // Socks: the foot and the lower half of the leg above it (a hoofed leg: the foot's own cannon).
     const sockOn = (shapes: string[]) => (socks ? shapes.map((d) => fillOf(d, sockFill)).join("") : "");
     const pieces: { id: string; bone: string; shapes: string[]; over: string }[] = [
-      { id: `thigh${side}`, bone: `leg${side}1`, shapes: [thighPath(J, K, H, rt, rg)], over: "" },
+      { id: `thigh${side}`, bone: `leg${side}1`, shapes: [hindUpper.thigh], over: "" },
+      { id: `gaskin${side}`, bone: `shin${side}`, shapes: [hindUpper.gaskin], over: "" },
       { id: `cannon${side}`, bone: `leg${side}2`, shapes: [capsule(H, rg, A, rc)], over: hoofed || plantHind ? "" : sockOn([capsule(lerp(H, A, 0.3), lerp([rg, 0], [rc, 0], 0.3)[0], A, rc)]) },
       { id: `paw${side}`, bone: `foot${side}`, shapes: foot.shapes, over: sockOn(hoofed ? foot.shapes.slice(0, -1) : foot.shapes) + foot.over },
       { id: `upperArm${side}`, bone: `arm${side}1`, shapes: [capsule(lerp(Q, E, 0.3), Math.max(re, 0.24 * R), E, re)], over: "" },
@@ -980,11 +1029,29 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
   // the flexible runners: an extended and a gathered one) or a bound. The feet are on the ground a
   // short time and fly the rest: stretched out behind and ahead, gathered under the body between.
   const transverse = sp.run === "transverse";
-  const runPhases = bound ? { hindF: 0, hindB: 0.04, foreF: 0.5, foreB: 0.58 } : transverse ? { hindB: 0, hindF: 0.1, foreB: 0.3, foreF: 0.42 } : { hindB: 0, hindF: 0.07, foreF: 0.48, foreB: 0.55 };
+  //
+  // The transverse gallop follows Muybridge's "The Horse in Motion" (Sallie Gardner, 1878; frames
+  // numbered as on the plate), the cycle starting as the first hind foot lands:
+  //   0.00 frame 4   the trailing hind lands under the belly, the leading hind beside it; front legs folded
+  //   0.09 frame 5   both hind feet on the ground, the body over them; a front leg starts to unfold
+  //   0.18 frame 6   the hind legs push off behind; the trailing front leg straight ahead, about to land
+  //   0.27 frame 7   the stretch: the leading hind leaving the ground behind, the trailing fore landing ahead
+  //   0.36 frame 8   on the trailing fore; the hind legs trail in the air, hooves flicking up
+  //   0.45 frame 9   the leading fore reaches the ground ahead as the trailing one passes the vertical
+  //   0.55 frame 10  on the leading fore; the trailing fore lifts and folds; the hind legs start forward
+  //   0.64 frame 11  the leading fore vertical, the hind legs gathering under the belly
+  //   0.73 frame 1   the leading fore pushes off, the last foot on the ground
+  //   0.82 frame 2   the gathered suspension: all four feet under the body, front legs folded
+  //   0.91 frame 3   still in the air, the hind legs reaching forward for the ground
+  // The neck is stretched forward and the head pumps (down as the front legs take the weight, up in
+  // the suspension); the back stays level; the tail streams behind.
+  const runPhases = bound ? { hindF: 0, hindB: 0.04, foreF: 0.5, foreB: 0.58 } : transverse ? { hindB: 0, hindF: 0.13, foreB: 0.34, foreF: 0.53 } : { hindB: 0, hindF: 0.1, foreF: 0.47, foreB: 0.57 };
   // Each end of the body is lowest as its pair of legs carries the weight (the middle of their stance).
   const midStance = (p: number, q: number) => rr(((p + q) / 2 + g.run.duty / 2 + 0.02) * 1e3) / 1e3;
   const runA = rr(g.run.a * Lh);
-  const runFlex = sp.flex ?? (transverse ? 2 : bound ? 10 : 13);
+  const runFlex = sp.flex ?? (transverse ? 4 : bound ? 10 : 13);
+  // A long tail streams out behind a runner: carried toward the horizontal, a little above it.
+  const streamTail = nTail > 1 && tailKind !== "curl" ? rr((((((tailKind === "hair" ? 178 : -172) - tailDir) % 360) + 540) % 360 - 180) * (tailKind === "hair" ? 0.85 : 0.7)) : 0;
   // A foot on a steep pastern (a hoof) lands tilted, in line with the straight leg that reaches for the ground.
   const leanOf = (v: P, root: P, end: P, c: number) => {
     const cap = Math.max(0, Math.min(1, ((Math.atan2(v[1], v[0]) * 180) / Math.PI - 35) / 20));
@@ -995,20 +1062,23 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
   const foreOff = Math.max(runPhases.foreF, runPhases.foreB) + g.run.duty;
   const runBase: Omit<QuadrupedGait, "crouch"> = {
     dur: g.run.dur, a: runA, duty: g.run.duty, phases: runPhases,
-    lift: transverse ? { hind: rr(Lh * 0.2), fore: rr(Lf * 0.3) } : smallHopper ? { hind: rr(Lh * 0.4), fore: rr(Lf * 0.5) } : { hind: rr(Lh * 0.3), fore: rr(Lf * 0.4) },
+    lift: transverse ? { hind: rr(Lh * 0.3), fore: rr(Lf * 0.34) } : smallHopper ? { hind: rr(Lh * 0.4), fore: rr(Lf * 0.42) } : { hind: rr(Lh * 0.3), fore: rr(Lf * 0.27) },
     // (The two ends a few px apart at most: the body seesaws a few degrees, it never rears.)
     bob: rr(Math.min(legH * (transverse ? 0.025 : 0.035), (spine.rump + spine.chest) * 0.04)), bobs: 1,
     bobPhase: midStance(runPhases.hindF, runPhases.hindB), shoulderPhase: midStance(runPhases.foreF, runPhases.foreB), spine,
     // (Small bounders — a rabbit, a mouse — leap: the whole body rises well above its short legs.)
     hop: rr(legH * (transverse ? 0.1 : smallHopper ? 0.6 : 0.16)), ...(transverse ? { hops: 1, hopPhase: rr(((foreOff + 1) / 2) * 1e3) / 1e3 } : { hops: 2, hopPhase: rr(((hindOff + foreOn) / 2) * 1e3) / 1e3 }),
-    flex: runFlex, flexPhase: 0.88, stretch: rr((transverse ? 0.04 : smallHopper ? 0.15 : 0.1) * R),
-    nod: transverse ? 5 : 3, nods: 1, nodPhase: midStance(runPhases.foreF, runPhases.foreB) + 0.05, tail: 9, fold: 100, toe, center: { fore: center.fore, hind: rr(center.hind - 0.35 * runA) }, neck: 6,
+    flex: runFlex, flexPhase: 0.88, stretch: rr((transverse ? 0.06 : smallHopper ? 0.15 : 0.1) * R),
+    // The head pumps: lowest (and forward) as the front legs carry the weight, up in the suspension.
+    nod: transverse ? 7 : 4, nods: 1, nodPhase: midStance(runPhases.foreF, runPhases.foreB) + 0.05, tail: 7, fold: 100, toe, center: { fore: center.fore, hind: rr(center.hind - 0.35 * runA) },
+    neck: rr(Math.max(6, (sp.neck[1] - 30) * 0.7)), tip: bound ? 0 : rr(Math.min(4, sp.withers * 25)),
+    tailLift: streamTail, tailBones: Math.min(nTail, 3),
     lean: { fore: leanOf(toe.fore, Q, Wr, center.fore), hind: leanOf(toe.hind, J, A, center.hind) },
     flight: transverse
-      ? { kick: { hind: 0.5, fore: 0.06 }, reach: { hind: 0.4, fore: 0.5 }, carry: { fore: [0.06, 0.62] } }
-      : { kick: { hind: 0.6, fore: 0.1 }, reach: { hind: 0.9, fore: 0.9 }, carry: { hind: [0.28, 0.8], fore: [0.08, 0.75] } },
+      ? { kick: { hind: 0.25, fore: 0.06 }, reach: { hind: 0.4, fore: 0.5 }, carry: { hind: [0.15, 0.8], fore: [0.06, 0.85] } }
+      : { kick: { hind: 0.5, fore: 0.1 }, reach: { hind: 0.9, fore: 0.9 }, carry: { hind: [0.22, 0.8], fore: [0.08, 0.85] } },
   };
-  const runGait: QuadrupedGait = { ...runBase, crouch: gaitCrouch(runBase, gaitLegs) };
+  const runGait: QuadrupedGait = { ...runBase, crouch: gaitCrouch(runBase, gaitLegs, 0.94) };
   const sneakGait: QuadrupedGait = {
     ...walkGait, phases: { hindF: 0, foreF: 0.25, hindB: 0.5, foreB: 0.75 }, dur: rr(g.walk.dur * 1.7), a: rr(g.walk.a * Lh * 0.85), duty: 0.75,
     lift: { hind: rr(Lh * 0.1), fore: rr(Lf * 0.14) }, bob: rr(legH * 0.01), bobs: 2, bobPhase: 0.06, shoulderPhase: 0.31, pitch: 0, flex: 0,
@@ -1024,7 +1094,7 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
   const bellyLow = Math.max(...torsoPoly.map((p) => p[1]));
   Object.assign(clips, animalActions({
     pivot, bl: L, rumpC: Cp, rumpR: Pm / 2, chestC: Cr, chestR: R / 2, bellyY: bellyLow, hipH: -J[1],
-    S: Q, J, Af: Wr, Ah: A, Lf: [Lf1, Lf2], Lh: [Lh1, Lh2], pawH: ankleH, pawF: wristH, species: look.species, wings: !!wingColor, tailBones,
+    S: Q, J, Af: Wr, Ah: A, Lf: [Lf1, Lf2], Lh: [Lh1, Lh2], hind: hindRest, pawH: ankleH, pawF: wristH, species: look.species, wings: !!wingColor, tailBones,
   }));
   // Moving, the far feet step on the near feet's lines (the standing stagger is taken back).
   // (Gaits all along; poses moved into from rest — sitting, lying — once they have left it.)
@@ -1075,8 +1145,8 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
       tail: { bone: tailBones[tailBones.length - 1], at: rr2(tailPts[tailPts.length - 1]) },
     },
     ik: [
-      { id: "footF", bones: ["legF1", "legF2"], bend: -1 },
-      { id: "footB", bones: ["legB1", "legB2"], bend: -1 },
+      { id: "footF", bones: ["legF1", "shinF", "legF2"], bend: hindBend(nearJ), zigzag: true },
+      { id: "footB", bones: ["legB1", "shinB", "legB2"], bend: hindBend(farJ), zigzag: true },
       { id: "handF", bones: ["armF1", "armF2"], bend: -1 },
       { id: "handB", bones: ["armB1", "armB2"], bend: -1 },
     ],
@@ -1146,6 +1216,8 @@ interface ActionGeo {
   pivot: P; bl: number; rumpC: P; rumpR: number; chestC: P; chestR: number; bellyY: number; hipH: number;
   /** IK roots and targets at rest: the front leg's root `S` and wrist `Af`, the hind leg's hip `J` and ankle `Ah`. */
   S: P; J: P; Af: P; Ah: P; Lf: [number, number]; Lh: [number, number];
+  /** The hind leg's three bones at rest. */
+  hind: HindLeg;
   /** Heights of the hind and front IK targets over the ground. */
   pawH: number; pawF: number;
   species: AnimalSpecies; wings: boolean; tailBones: string[];
@@ -1163,15 +1235,16 @@ function bodyAt(g: ActionGeo, dx: number, dy: number, th: number) {
 /** The hind ankle's x offset that folds the leg with its hock on (not under) the ground, from a hip joint at `Jw`. */
 function foldedHind(g: ActionGeo, Jw: P, minDx = 0): number {
   const floor = -g.pawH * 0.9;
-  let best = { dx: g.Lh[0] * 0.6, score: Infinity };
-  for (let dx = minDx; dx <= g.Lh[0] + g.Lh[1]; dx += 1) {
-    const ankle: P = [Jw[0] + dx, -g.pawH];
-    if (len(sub(ankle, Jw)) > (g.Lh[0] + g.Lh[1]) * 0.98) break;
-    const hock = middleJoint(Jw, ankle, g.Lh[0], g.Lh[1], -1);
-    const score = hock[1] > floor ? 1000 + hock[1] : Math.abs(hock[1] - floor);
-    if (score < best.score) best = { dx, score };
+  const reach = hindJoints(Jw, Jw, g.hind).reach;
+  // From the leg stretched forward along the ground, the paw comes back until the hock touches down.
+  let far = minDx;
+  while (len(sub([Jw[0] + far + 1, -g.pawH], Jw)) <= reach * 0.98) far++;
+  let best = far;
+  for (let dx = far; dx >= minDx; dx -= 1) {
+    if (hindJoints(Jw, [Jw[0] + dx, -g.pawH], g.hind).H[1] > floor) break;
+    best = dx;
   }
-  return Jw[0] + best.dx - g.Ah[0];
+  return Jw[0] + best - g.Ah[0];
 }
 
 /** A sitting pose's channels: the rump on the ground, the chest raised over straight front legs, hind paws forward, hocks down. */

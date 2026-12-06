@@ -43,10 +43,37 @@ change defaults and drawings; documents written for an earlier version keep vali
   point, and the legs stretch out front and back. A rotary gallop (dog, cat, fox, bear, dragon) has
   an extended and a gathered suspension with the back hollowing and arching; a transverse one
   (horse, hog, sheep) one gathered suspension and a stiff back, the hooves landing in line with
-  their legs; a rabbit and a mouse leap. In the air a front leg folds under the shoulder and
-  comes forward (it never trails back under the belly toward the hind legs). The feet are on the ground about a fifth of the cycle; the
-  speeds (`animalSpeed`) are unchanged. A rabbit's and a mouse's hop (`walk`, `trot`) rocks a few
+  their legs; a rabbit and a mouse leap. In the air a front leg folds under the shoulder and is
+  carried forward folded (it never trails back under the belly toward the hind legs, and it does
+  not wait stretched out in front); a hind foot comes under the hip before it rises. The horse's
+  gallop follows Muybridge's "The Horse in Motion" frame by frame (the footfalls spread so the
+  four legs read apart); the neck stretches forward and the head pumps, the body is tipped level,
+  the back flexes a little and the tail streams out behind. The feet are on the ground about a
+  fifth of the cycle; the speeds (`animalSpeed`) are unchanged. A rabbit's and a mouse's hop (`walk`, `trot`) rocks a few
   degrees instead of rearing, and the heel no longer sinks under the hip.
+
+### Added
+
+- **Core**: zigzag IK chains — `ik[].zigzag: true` on a three-bone chain (a quadruped's hind leg:
+  thigh, gaskin, cannon) turns the last bone with the first, so the two joints open and close
+  together; neither joint passes the straight line.
+- **Kit**: `quadrupedGait` takes `tip` (the body tipped nose-down), `tailLift` and `tailBones` (the
+  tail streaming out behind, its bones following through).
+- **Kit**: `quadrupedGait` takes `flight` (a run's swing: follow-through, tucked carry, reach and
+  paw back), `hop` / `hops` / `hopPhase` (the body rising in the suspensions) and `lean` (a hoof
+  landing tilted about its toe); `gaitCrouch(g, legs)` gives the crouch a gait needs for its legs
+  to reach every planted position.
+
+### Changed
+
+- **Kit**: an animal's hind leg has a stifle joint. The thigh and the gaskin were one rigid piece
+  (the leg bent only at the hock, so it stood as a straight stick when stretched and folded as a
+  wide block); they are now two bones and two drawings (`legF1` the thigh, the new `shinF` the
+  gaskin, `legF2` the cannon; parts `thighF`, the new `gaskinF`, `cannonF`; the same on the `B`
+  side) on a zigzag IK chain, so the leg keeps its lightning bolt — stifle forward, hock back —
+  in every gait and pose. The standing drawing, the IK chains' names and targets (`ik.footF`,
+  `ik.footB`: still the ankle), the anchors and the walk/trot/sneak tracks are unchanged; legs
+  bend more at the stifle than before where they used to bend at the hock only (a bear's walk).
 
 
 ## [0.5.2] — 2026-12-06
