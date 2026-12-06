@@ -28,6 +28,16 @@ pose = f(document, time)   // every frame is a pure function → parallel, out-o
 **Documentation:** [denerfernandes.github.io/animeStudio](https://denerfernandes.github.io/animeStudio/) — the guides, the API
 reference of every package, the agent skills and a gallery of runnable examples.
 
+## Short film
+
+<p align="center">
+  <a href="examples/story-0.5/animestudio-story.mp4">
+    <img src="examples/story-0.5/poster-play.jpg" alt="Out of Line, an animeStudio short film — click to play (3 min)" width="720">
+  </a>
+  <br>
+  <sub>▶ <a href="examples/story-0.5/animestudio-story.mp4">Watch "Out of Line"</a> (3 min): a doodle girl chases her dog through the worlds of the engine, and every world redraws her in its own style. Animals, every build, runs, sneaks, falls, held props, physics, rain, fire and magic, speech balloons in place of voices, and a score synthesized in code. Everything is made with animeStudio (<a href="examples/story-0.5">source</a>, <code>pnpm story:0.5</code>).</sub>
+</p>
+
 ## What's new in 0.5
 
 <p align="center"><img src="docs/images/animals-0.5.1.jpg" alt="The ten animal species redrawn in 0.5.1: dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse and dragon" width="720"></p>

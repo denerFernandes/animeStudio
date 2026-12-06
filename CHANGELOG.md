@@ -11,16 +11,23 @@ change defaults and drawings; documents written for an earlier version keep vali
 - Speech balloons: a `speech` fx draws a comic balloon with `text` over an actor (or at a scene
   point: a voice from off screen) in three looks, `style` `say` (rounded, curved tail), `think` (a
   cloud with trailing puffs) and `shout` (a spiky burst). The text wraps into balanced lines, the
-  balloon leans the way the speaker faces and never mirrors. `say` takes `bubble` (`true`, `think`
+  balloon is sized from its letters (capitals wider; a shout's spikes clear the text), leans the
+  way the speaker faces and never mirrors. `say` takes `bubble` (`true`, `think`
   or `shout`) to show its line's `text` in one for the line's length: dialogue without voices.
   New exports `SPEECH_STYLES`, `GLYPH_FX` and `wrapSpeech`.
+- `examples/story-0.5`: "Out of Line", a 3-minute short film with a plot (`pnpm story:0.5`). A doodle girl
+  chases her dog through Cartoon Town, a painted meadow and a rainy anime alley, and each world
+  redraws her in its own style. It is told in pantomime and speech balloons, and its score and
+  effects are synthesized in code.
 
 ### Fixed
 
 - `getUp` no longer crouches the actor from the start of the scene: the sit-up's lowered hips held
   from time 0 (before their first key), so a character who fell later stood in a crouch until then.
 - `toon video` / `Rasterizer`: a faded group holding a faded text (a doodle's `{ }` at 0.8 inside a
-  group at 0.8) no longer aborts the render with a resvg panic; such a group is not padded.
+  group at 0.8) no longer aborts the render with a resvg panic; such a group is not padded. Nor
+  does a faded shape outside the frame under a filter (a posterize impact frame over a set with
+  lit windows off screen): a plain shape there takes its opacity as `fill-opacity`, the same pixels.
 
 ### Changed
 
