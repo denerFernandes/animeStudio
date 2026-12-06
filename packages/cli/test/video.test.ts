@@ -80,7 +80,7 @@ describe("video export helpers", () => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><g transform="matrix(1.5 0 0 1.5 100 90)"><g opacity="0.5">${blurred}</g></g><g opacity="0.5"><circle cx="20" cy="20" r="5"/></g></svg>`;
     const guarded = guardOpacity(svg);
     expect(guarded).toContain(`<g opacity="0.5"><defs>`);
-    expect(guarded).toContain(`fill="#fc0" opacity="0.4"/>`); // nor anything inside it
+    expect(guarded).toContain(`fill="#fc0" fill-opacity="0.4"/>`); // nor anything inside it (a plain shape folds its opacity)
     expect(guarded).toContain(`<g opacity="0.5"><rect x="-1000000"`); // a group without a filter is still padded
     const px = new Rasterizer({ width: 200, height: 100 }).rgba(svg);
     expect(px[(60 * 200 + 100) * 4 + 3]).toBeGreaterThan(0);
@@ -94,6 +94,17 @@ describe("video export helpers", () => {
     expect(guarded).toContain(`<g opacity="0.5"><rect x="-1000000"`);
     const px = new Rasterizer({ width: 200, height: 100 }).rgba(svg);
     expect(px[(20 * 200 + 20) * 4 + 3]).toBeGreaterThan(0);
+  });
+
+  it("survives a faded shape outside the frame under a filter (an impact frame over a set: a resvg panic otherwise)", () => {
+    const f = `<filter id="f" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.299 0.587 0.114 0 0 0.299 0.587 0.114 0 0 0.299 0.587 0.114 0 0 0 0 0 1 0"/></filter>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><defs>${f}</defs><g filter="url(#f)"><rect x="-50" y="-50" width="300" height="300" fill="#36c"/><rect x="900" y="20" width="12" height="16" fill="#fc0" opacity="0.7"/><rect x="40" y="40" width="20" height="20" fill="#fff" opacity="0.5"/><circle cx="5" cy="5" r="3" stroke="#000" opacity="0.5"/></g></svg>`;
+    const guarded = guardOpacity(svg);
+    expect(guarded).toContain(`<rect x="900" y="20" width="12" height="16" fill="#fc0" fill-opacity="0.7"/>`);
+    expect(guarded).toContain(`stroke="#000" opacity="0.5"/>`); // a stroked shape keeps its opacity
+    const px = new Rasterizer({ width: 100, height: 100 }).rgba(svg);
+    // The white square at half opacity over the grey of #36c: lighter than the background.
+    expect(px[(50 * 100 + 50) * 4]).toBeGreaterThan(px[(80 * 100 + 80) * 4] + 40);
   });
 
   it("survives clipped or masked shapes entirely outside the frame, and keeps clip coordinates", () => {

@@ -132,6 +132,19 @@ const HAS_FILTER = /\sfilter\s*=|\sstyle\s*=\s*["'][^"']*(?<![-\w])filter\s*:/;
 /** The attributes moved from a self-closing shape to the padded group wrapped around it. */
 const MOVED = /\s(?:opacity|clip-path|mask|transform)\s*=\s*(?:"[^"]*"|'[^']*')/g;
 
+/** Shapes whose `opacity` equals a `fill-opacity` when they have no stroke. */
+const FOLDABLE = new Set(["path", "circle", "ellipse", "rect", "polygon"]);
+const OPACITY_ATTR = /\sopacity\s*=\s*(?:"([^"]*)"|'([^']*)')/;
+
+/** A self-closing shape's `opacity` moved into its `fill-opacity`, if it has no stroke, filter, clip or mask. */
+function foldOpacity(tag: string, attrs: string, name: string): string {
+  const m = OPACITY_ATTR.exec(attrs);
+  if (!m || /\s(?:fill-opacity|stroke|filter|clip-path|mask|style)\s*=/.test(attrs.replace(/\sstroke\s*=\s*["']none["']/, ""))) return tag;
+  const v = Number(m[1] ?? m[2]);
+  if (!Number.isFinite(v)) return tag;
+  return `<${name}${attrs.replace(m[0], ` fill-opacity="${Math.max(0, Math.min(1, v))}"`)}/>`;
+}
+
 /**
  * Does the element whose content starts at `from` (up to its closing tag) hold an element resvg draws
  * on a layer of its own sized by the group: one with a filter, or a text with its own opacity, clip or
@@ -162,6 +175,8 @@ function layeredInside(svg: string, from: number): boolean {
  * clip keeps its coordinates) with the shape inside. Not inside definitions, clips or masks, and not
  * under a filter (the pad would grow the filter region), nor in a group holding a filtered element
  * or a text with its own opacity, clip or mask (resvg would size the group by the pad and panic).
+ * Where no pad may go, a self-closing shape with no stroke has its `opacity` turned into
+ * `fill-opacity` instead (an off-canvas faded shape under a filter panics too).
  * Clips and masks are left alone in a frame
  * that has any in bounding-box units (the pad would change that box). The pixels are unchanged.
  */
@@ -182,6 +197,9 @@ export function guardOpacity(svg: string): string {
     // inside it: resvg sizes the group's layer by the pads and panics (resvg-js 2.6).
     const filtered = guarded && padHere && name === "g" && !self && layeredInside(svg, offset + tag.length);
     if (!self) open.push(padHere && !filtered);
+    // Where no pad may go (under a filter), a shape with no stroke takes its opacity as fill-opacity:
+    // the same pixels, and no layer of its own for resvg to size (an off-canvas one panics there).
+    if (self && !allowed && FOLDABLE.has(name)) return foldOpacity(tag, attrs, name);
     if (!guarded || !padHere || filtered) return tag;
     if (name === "g" && !self) return `${tag}${OPACITY_PAD}`;
     if (self && LEAVES.has(name)) {
