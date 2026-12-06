@@ -13,7 +13,7 @@ import { registerEmotions, registerOf, registerPalette, registerTones, teethStro
 import { headKeepOut, model, torsoKeepOut } from "./model";
 import { type HeadView, bodyView, headView, SNUG } from "./piece";
 import { faceView } from "./face";
-import { ANIME_EMOTIONS, chibiControl, FACE_FX, FACE_FX_CONTROL, fxId, fxParts, IRIS, JAW_TURN, jawCones, SHOULDER_UNDER } from "./expressions";
+import { ANIME_EMOTIONS, ANIME_GAPE, chibiControl, FACE_FX, FACE_FX_CONTROL, fxId, fxParts, IRIS, JAW_TURN, jawCones, SHOULDER_UNDER } from "./expressions";
 import { legsSolid, torsoOccluder } from "./solids";
 import { gestures3d } from "./gestures";
 import { jawParts, withTurnaround } from "./turnaround";
@@ -242,6 +242,9 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   // `jaw` control and the `gape` emotion (`JAW_TURN`° a weight), it takes this occluder down with
   // the drawn jaw — the cheeks to the chin, as cones from the head to the jaw — so the upper arms
   // stay behind a dropped chin. At rest it is inside the head's (it changes nothing).
+  // (An anime chin barely drops — `ANIME_GAPE.drop` against the cartoon gape's 0.45 head radius a
+  // weight — and its occluder with it.)
+  const jawTurn = style.eyes === "anime" ? r(JAW_TURN * (ANIME_GAPE.drop / 0.45)) : JAW_TURN;
   const jawFrom: V3 = [0, m.y.mouth, -u * 0.5], jawTo: V3 = [0, m.y.head + u * anatomy.face.chinY - u * 0.2, u * 0.55];
   const jawOccluder = { over: r(u * 4), shapes: jawCones(m, jawTo, grow) };
   // The legs, the hips and a skirt hide the arms too (a hand behind the skirt).
@@ -491,12 +494,12 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         annoyed: { "parts.eyes.variant": "half", "parts.mouth.morph.frown": 0.5, "parts.brows.morph.cross": 0.6, "bones.head.rotation": 3 },
         // The cartoon gape (swallow whole, scream, a big yawn): the jaw dropped, eyes wide, brows up.
         // Weighted past 1 (`{ gape: 2 }`) the jaw unhinges.
-        gape: { "parts.eyes.variant": "wide", "parts.mouth.morph.gape": 1, "bones.jaw.rotation": JAW_TURN, "parts.brows.morph.up": 1, "bones.head.rotation": -4 },
+        gape: { "parts.eyes.variant": "wide", "parts.mouth.morph.gape": 1, "bones.jaw.rotation": jawTurn, "parts.brows.morph.up": 1, "bones.head.rotation": -4 },
         // (A register's own: adventure's grin and shout, film's open laugh.)
         ...registerEmotions(style),
       }),
       // The jaw on its own: `gape` (weighted: `{ gape: 2 }` unhinges it) or `shut`.
-      jaw: { type: "pose", poses: { shut: {}, gape: { "parts.mouth.morph.gape": 1, "bones.jaw.rotation": JAW_TURN } } },
+      jaw: { type: "pose", poses: { shut: {}, gape: { "parts.mouth.morph.gape": 1, "bones.jaw.rotation": jawTurn } } },
       // The face details on their own, over any emotion (an emotion may set them too).
       faceFx: FACE_FX_CONTROL,
       // Super-deformed at runtime: `chibi` shrinks the body to half (the root, which scales the 3D

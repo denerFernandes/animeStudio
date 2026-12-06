@@ -77,9 +77,14 @@ change defaults and drawings; documents written for an earlier version keep vali
   tongue mound, the teeth one even band and none in `o` / `u`) with a fine lip line (0.7 of the
   outline) instead of pointed lenses ringed in ink, and `smile` is a closed line. On a face turned
   away the mouth keeps a readable width — its near corner moves out over the cheek — where it was a
-  dot or a heart-shaped blob on the face's edge. The `gape` emotion on an anime face is the shocked
-  trapezoid inside the face, about an eye wide, the chin dropping under it (`ANIME_GAPE`); it was
-  the cartoon gape, a mouth from cheek to cheek on a jaw rounded out to the head's width. The TV
+  dot or a heart-shaped blob on the face's edge. The `gape` emotion on an anime face is the shock
+  mouth of TV anime (`ANIME_GAPE`): a small soft trapezoid on the mouth's line, wider than tall, a
+  dark inside with a small tongue and no teeth, the face keeping its outline (the chin barely
+  drops, no cel shadow on the jaw) — the wide eyes carry the shock; on a turned face its far side
+  is shorter and clear of the cheek. It was the cartoon gape, a mouth from cheek to cheek on a jaw
+  rounded out to the head's width. `scared` opens the mouth a little, its corners down (it was a
+  closed line). Long anime hair behind the far cheek of a turned face no longer draws broken
+  strokes over the cheek's outline down to the chin. `gapeMouth` takes `tongue` (its size). The TV
   register's hair shine is a ring of light (a smooth upper edge, a pointed lower one, tapering at
   both ends) where an even wavy stripe read as a stray line over the fringe. New exports
   `cupFrame` and `ANIME_GAPE`; `mouthInside` takes the mouth's `style`. Anime drawings change;

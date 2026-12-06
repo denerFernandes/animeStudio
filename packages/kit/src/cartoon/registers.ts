@@ -79,12 +79,16 @@ export function registerPalette(palette: Record<string, string>, style: Required
  * The emotions a register draws its own way (merged over the shared ones). `adventure`: happiness
  * is the huge grin (`happy`, `joy`, `excited`, `starry`), anger a shout (`angry`, `fuming`: the
  * mouth wide open, the teeth and the tongue), surprise a big round mouth. `film`: a smile that
- * opens a little, joy a big open mouth with the tongue, anger a shout.
+ * opens a little, joy a big open mouth with the tongue, anger a shout. Every anime register: fear
+ * opens the mouth a little, its corners down (`scared`: a closed line read as merely serious).
  */
 export function registerEmotions(style: Required<CartoonStyle>): Record<string, Record<string, unknown>> {
   const reg = registerOf(style);
+  if (style.eyes !== "anime") return {};
+  const scared = { scared: { "parts.eyes.variant": "wide", "parts.mouth.morph.frown": 0.6, "parts.mouth.morph.D": 0.4, "parts.brows.morph.sad": 1 } };
   if (reg === "adventure")
     return {
+      ...scared,
       happy: { "parts.eyes.variant": "open", "parts.mouth.morph.grin": 0.9, "parts.brows.morph.up": 0.4, "bones.head.rotation": -3 },
       joy: { "parts.eyes.variant": "happy", "parts.mouth.morph.grin": 1, "parts.brows.morph.up": 0.6, "bones.head.rotation": -6 },
       excited: { "parts.eyes.variant": "shine", "parts.mouth.morph.grin": 1, "parts.brows.morph.up": 0.8, "bones.head.rotation": -6 },
@@ -95,6 +99,7 @@ export function registerEmotions(style: Required<CartoonStyle>): Record<string, 
     };
   if (reg === "film")
     return {
+      ...scared,
       happy: { "parts.eyes.variant": "open", "parts.mouth.morph.smile": 0.8, "parts.mouth.morph.C": 0.3, "parts.brows.morph.up": 0.3, "bones.head.rotation": -3 },
       joy: { "parts.eyes.variant": "happy", "parts.mouth.morph.grin": 1, "parts.brows.morph.up": 0.5, "bones.head.rotation": -6 },
       excited: { "parts.eyes.variant": "shine", "parts.mouth.morph.grin": 0.9, "parts.brows.morph.up": 0.8, "bones.head.rotation": -6 },
@@ -103,7 +108,7 @@ export function registerEmotions(style: Required<CartoonStyle>): Record<string, 
       fuming: { "parts.eyes.variant": "open", "parts.vein.variant": "on", "parts.mouth.morph.shout": 0.9, "parts.brows.morph.cross": 1, "bones.head.rotation": 4 },
       surprised: { "parts.eyes.variant": "wide", "parts.mouth.morph.E": 0.8, "parts.brows.morph.up": 1, "bones.head.rotation": -5 },
     };
-  return {};
+  return scared;
 }
 
 /**

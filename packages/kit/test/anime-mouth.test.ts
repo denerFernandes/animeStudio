@@ -124,25 +124,38 @@ describe("anime mouths on a face (every register)", () => {
       }
     }
   });
-  it("gape is the shocked trapezoid inside the face: about an eye wide, a flat top, the chin dropping under it", () => {
-    expect(ANIME_GAPE).toEqual({ drop: 0.7, width: 0.8 });
+  it("gape is the small shock mouth inside the face: wider than tall, no teeth, a small tongue, the chin barely dropping", () => {
+    expect(ANIME_GAPE).toEqual({ drop: 0.08, width: 0.38, height: 0.72, tongue: 0.6 });
     for (const [name, d] of docs) {
+      // (The mouth at rest, seen from the front, is 0.3 head radius wide.)
+      const u = box(sample(part(d, "mouthF").base)).w / 0.3;
       for (const s of ["F", "H", "", "V"]) {
         const mouth = part(d, `mouth${s}`), line = part(d, `jawLine${s}`);
-        const rest = box(sample(mouth.base)), open = sample(mouth.shapes.gape), b = box(open);
+        const open = sample(mouth.shapes.gape), b = box(open);
         const jaw0 = box(sample(line.base)), jaw1 = box(sample(line.shapes.gape));
-        // Wider and much taller than the mouth at rest, and far narrower than the face.
-        expect(b.w, `${name} ${s}`).toBeGreaterThan(rest.w * 1.25);
+        // Small to medium, never a slit and never taller than wide.
+        expect(b.w, `${name} ${s}`).toBeGreaterThan(u * 0.16);
+        expect(b.w, `${name} ${s}`).toBeLessThan(u * 0.5);
         expect(b.h, `${name} ${s}`).toBeGreaterThan(b.w * 0.5);
-        if (s === "F") expect(b.w, name).toBeLessThan(rest.w * 2.1);
-        // A cup: its widest in the upper half (a flat top lip), filling its box.
-        expect(fill(open), `${name} ${s}`).toBeGreaterThan(0.68);
-        // The jaw keeps its width (no cheeks rounding out) and drops; the mouth stays above the chin.
+        expect(b.h, `${name} ${s}`).toBeLessThan(b.w * 1.1);
+        // A soft trapezoid: a flat top lip, filling its box.
+        expect(fill(open), `${name} ${s}`).toBeGreaterThan(0.66);
+        // The face keeps its outline: the jaw no wider, the chin a little lower, the mouth well above it.
         expect(jaw1.w, `${name} ${s}`).toBeLessThan(jaw0.w + 1);
-        expect(jaw1.y1, `${name} ${s}`).toBeGreaterThan(jaw0.y1 + 4);
-        expect(b.y1, `${name} ${s}`).toBeLessThan(jaw1.y1);
+        expect(jaw1.y1, `${name} ${s}`).toBeGreaterThan(jaw0.y1 + 0.5);
+        expect(jaw1.y1 - jaw0.y1, `${name} ${s}`).toBeLessThan(u * 0.12);
+        expect(b.y1, `${name} ${s}`).toBeLessThan(jaw1.y1 - u * 0.08);
+        // A small tongue at the bottom, no cel shadow on the jaw.
+        const tongue = box(sample(part(d, `tongue${s}`).shapes.gape));
+        expect(tongue.w, `${name} ${s}`).toBeLessThan(b.w * 0.6);
+        expect(part(d, `jawShade${s}`), `${name} ${s}`).toBeUndefined();
       }
     }
+    // tv shows no teeth in the gape; every register's fear opens the mouth a little.
+    const tv = docs[0][1];
+    expect(part(tv, "teethF").shapes.gape).toBe(part(tv, "teethF").base);
+    for (const [name, d] of docs) expect(d.controls.emotion.poses.scared["parts.mouth.morph.D"], name).toBeCloseTo(0.4);
+    expect(modern.controls.emotion.poses.scared["parts.mouth.morph.D"]).toBeUndefined();
     // Other styles keep the cartoon gape: a mouth as wide as the head.
     const m = box(sample(part(modern, "mouthF").shapes.gape)), j = box(sample(part(modern, "jawLineF").base));
     expect(m.w).toBeGreaterThan(j.w * 0.62);

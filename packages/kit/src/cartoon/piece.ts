@@ -173,6 +173,26 @@ export function headView(m: Model, vw: View): HeadView {
     // ±Infinity — not a field value the outline can be traced through.)
     earF[i] = ears.val[i] < 0 ? Math.max(ears.val[i], head.val[i] < 0 ? head.depth[i] - ears.depth[i] : 1, hair.val[i] < 0 ? hair.depth[i] - ears.depth[i] : -Infinity) : ears.val[i];
   }
+  // (Anime: that spill only beside hair that is in front of the head. Long hair hanging behind the
+  // far cheek of a turned face is behind it all along: its sliver along the cheek drew broken
+  // strokes over the face's outline, down to the chin.)
+  if (m.style.eyes === "anime") {
+    const reach = Math.ceil(3.2 / g.step) + 1, spill: number[] = [];
+    const over = (k: number) => head.val[k] < 0 && hair.val[k] < 0 && head.depth[k] - hair.depth[k] < 0;
+    for (let j = 0; j < g.h; j++)
+      for (let i = 0; i < g.w; i++) {
+        const k = j * g.w + i;
+        if (front[k] >= 0 || Math.min(head.val[k], ears.val[k]) < 0) continue;
+        let near = false;
+        for (let b = -reach; b <= reach && !near; b++)
+          for (let a = -reach; a <= reach && !near; a++) {
+            const ii = i + a, jj = j + b;
+            near = ii >= 0 && jj >= 0 && ii < g.w && jj < g.h && over(jj * g.w + ii);
+          }
+        if (!near) spill.push(k);
+      }
+    for (const k of spill) front[k] = Math.max(front[k], 0.5);
+  }
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let j = 0; j < g.h; j++)
     for (let i = 0; i < g.w; i++) {

@@ -1472,7 +1472,7 @@ export function mouthInside(L: P, R: P, scale = 1, style: MouthStyle = {}) {
  * corners); the upper `teeth`, a row along the top lip (`teeth` deep in the middle); the `tongue`
  * low, a mound on the bottom. Draw the inside dark (the mouth's fill); the lower teeth stay hidden.
  */
-export function gapeMouth(l: P, rr: P, top: number, bottom: number, o: { out?: number; teeth?: number } = {}) {
+export function gapeMouth(l: P, rr: P, top: number, bottom: number, o: { out?: number; teeth?: number; tongue?: number } = {}) {
   const w = rr[0] - l[0], mx = (l[0] + rr[0]) / 2, out = o.out ?? w * 0.12, h = bottom - top;
   // A cubic whose controls sit at one height passes through `y` in its middle: c = (8y − y0 − y1) / 6.
   const ctl = (y: number, a: P, b: P) => (8 * y - a[1] - b[1]) / 6;
@@ -1484,8 +1484,10 @@ export function gapeMouth(l: P, rr: P, top: number, bottom: number, o: { out?: n
   const ta: P = [l[0] + w * 0.03, l[1] + 1], tb: P = [rr[0] - w * 0.03, rr[1] + 1], tT = ctl(top + 1, ta, tb);
   const teeth = `M${C(...ta)} C${C(ta[0] + w * 0.2, tT - 3, tb[0] - w * 0.2, tT - 3)} ${C(...tb)} C${C(tb[0] - w * 0.2, tT + t, ta[0] + w * 0.2, tT + t)} ${C(...ta)} Z`;
   // The tongue: a mound across the bottom, two thirds of the mouth wide, down past the lower edge.
-  const ga: P = [mx - w * 0.36, bottom - h * 0.2], gb: P = [mx + w * 0.36, bottom - h * 0.2];
-  const gT = ctl(bottom - h * 0.36, ga, gb), gB = ctl(bottom + h * 0.25, gb, ga);
+  // (`o.tongue`: its size against that — a smaller mound, lower in the mouth.)
+  const g = o.tongue ?? 1;
+  const ga: P = [mx - w * 0.36 * g, bottom - h * 0.2 * g], gb: P = [mx + w * 0.36 * g, bottom - h * 0.2 * g];
+  const gT = ctl(bottom - h * 0.36 * g, ga, gb), gB = ctl(bottom + h * 0.25, gb, ga);
   const tongue = `M${C(...ga)} C${C(ga[0] + w * 0.08, gT, gb[0] - w * 0.08, gT)} ${C(...gb)} C${C(gb[0], gB, ga[0], gB)} ${C(...ga)} Z`;
   return { mouth, teeth, tongue };
 }

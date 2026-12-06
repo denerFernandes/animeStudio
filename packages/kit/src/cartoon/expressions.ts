@@ -79,11 +79,13 @@ export const ANIME_EMOTIONS: Record<string, Record<string, unknown>> = {
 /** Weight of the `gape` morph that draws the jaw fully unhinged (weight 1: a big cartoon gape). */
 export const GAPE_FULL = 2;
 /**
- * The anime gape with the jaw unhinged (weight `GAPE_FULL`; the `gape` emotion is half of it), in
- * head radii: how far the chin drops and how wide the mouth opens. At weight 1 the mouth is about
- * an eye wide and a little less tall — the shocked trapezoid, inside the face.
+ * The anime gape at weight 1 (the `gape` emotion) — the shock mouth of TV anime, a small soft
+ * trapezoid whose eyes carry the shock: `width` of the mouth and `drop` of the chin in head radii
+ * (the face keeps its outline: the chin barely moves), `height` of the mouth as a share of its
+ * width (never taller than wide), `tongue` the size of the tongue against a cartoon gape's (a
+ * small mound at the bottom; no teeth). Weight 2 opens twice as far (a scream), still inside the face.
  */
-export const ANIME_GAPE = { drop: 0.7, width: 0.8 };
+export const ANIME_GAPE = { drop: 0.08, width: 0.38, height: 0.72, tongue: 0.6 };
 /** Degrees the 3D `jaw` bone turns a weight of gape (its occluder follows the drawn jaw down). */
 export const JAW_TURN = 36;
 /**
@@ -145,6 +147,10 @@ export function jawCones(m: Model, to: V3, grow: number) {
  *
  * The mouth's top lip stays clear of the nose (`touchesNose`, the face's rule: lowered until it
  * is); below, the mouth goes past the rest chin by design — the jaw drops with it.
+ *
+ * An anime face (`at.corners`: its mouth's corners at rest) draws the shock mouth instead, at
+ * weight 1 (`ANIME_GAPE`): small, wider than tall, inside the face, no teeth and no jaw shadow, the
+ * chin barely lower.
  */
 export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth: string; teeth: string; tongue: string; corners?: [P2, P2] }, touchesNose: (p: P2) => boolean) {
   const u = m.b.u;
@@ -193,6 +199,8 @@ export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth:
   // little past it: they round out), from the hinge — where it meets the head's outline — down.
   // (Anime: the chin drops less and the lower head only stretches down — no cheeks rounding out to
   // the head's width.)
+  // (The anime shapes are drawn for weight 1 — the others for the jaw unhinged, weight `GAPE_FULL`.)
+  const full = anime ? 1 : GAPE_FULL;
   const drop = u * (anime ? ANIME_GAPE.drop : 0.9);
   const rest = Math.max(...B.map((q) => q[1])) - Yj;
   const b = rest + drop;
@@ -217,12 +225,12 @@ export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth:
   // line from the smallest gape on, keeping the head's own drawing and shading above it).
   const Bin = B.map((q): P2 => {
     // (Anime: no band where the outline stays.)
-    const d = Math.hypot(q[0] - cx, q[1] - Yj) || 1, k = (Math.min(u * 0.3, d * 0.6) / d) * (anime ? Math.min(1, moved(q) * 14) : 1);
+    const d = Math.hypot(q[0] - cx, q[1] - Yj) || 1, k = (Math.min(u * (anime ? 0.1 : 0.3), d * 0.6) / d) * (anime ? Math.min(1, moved(q) * 14) : 1);
     return [q[0] + (cx - q[0]) * k, q[1] + (Yj - q[1]) * k];
   });
-  const jawLine = { base: line(B), shapes: { gape: morphTowards(line(B), line(U), GAPE_FULL) } };
+  const jawLine = { base: line(B), shapes: { gape: morphTowards(line(B), line(U), full) } };
   const jawBase = `${line(B)} ${segs([...B].reverse())} Z`, jawOpen = `${line(U)} ${segs([...Bin].reverse())} Z`;
-  const jaw = { base: jawBase, shapes: { gape: morphTowards(jawBase, jawOpen, GAPE_FULL) } };
+  const jaw = { base: jawBase, shapes: { gape: morphTowards(jawBase, jawOpen, full) } };
   // Cel shaded looks: the side of the dropped jaw turned away from the light (lower right) in
   // shadow, up to the rest chin (whose drawing is shaded there too) — none at rest.
   const inner = U.map((q, i): P2 => {
@@ -234,29 +242,68 @@ export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth:
     return [q[0] + (Bin[i][0] - q[0]) * f, q[1] + (Bin[i][1] - q[1]) * f];
   });
   const shadeBase = `${line(B)} ${segs([...B].reverse())} Z`, shadeOpen = `${line(U)} ${segs([...inner].reverse())} Z`;
-  const jawShade = m.shade ? { base: shadeBase, shapes: { gape: morphTowards(shadeBase, shadeOpen, GAPE_FULL) } } : undefined;
+  // (None on an anime face: its chin barely moves, and a patch of shadow beside the mouth reads as a stain.)
+  const jawShade = m.shade && !anime ? { base: shadeBase, shapes: { gape: morphTowards(shadeBase, shadeOpen, full) } } : undefined;
   // The mouth unhinged: its corners on the jaw's sides a third of the way down (pulled down and out
   // to the head's width), the top lip under the nose, the round lower edge a chin's thickness above
   // the dropped chin.
   const margin = u * 0.06, sc = 0.3;
   const cr = jawAt(Math.asin(sc)), cl = jawAt(Math.PI - Math.asin(sc));
   let l: P = [cl[0] + margin, cl[1]], rr: P = [cr[0] - margin, cr[1]];
-  const bottom = Yj + b - u * (anime ? 0.14 : 0.16);
-  // The anime gape: a rounded trapezoid inside the face — the rest mouth's corners moved out from
-  // its middle (so a turned face keeps its short far side) to `ANIME_GAPE.width` head radii, never
-  // nearer the face's outline than a tenth of a head radius; a flat top lip, a round lower edge.
-  const opts = { out: (rr[0] - l[0]) * 0.07, teeth: u * 0.13 };
+  let bottom = Yj + b - u * 0.16;
+  // The anime gape: a small rounded trapezoid inside the face — the rest mouth's corners moved out
+  // from its middle (so a turned face keeps its short far side) to `ANIME_GAPE.width` head radii,
+  // never nearer the face's outline than a tenth of a head radius (what the far side loses there the
+  // near side takes half of: never a slit); a flat top lip on the mouth's line, a round lower edge
+  // `ANIME_GAPE.height` of the width below it — never taller than the mouth is wide, and clear of
+  // the chin. No teeth; a small tongue.
+  const opts: { out: number; teeth: number; tongue?: number } = { out: (rr[0] - l[0]) * 0.07, teeth: u * 0.13 };
+  const tall = () => Math.min(u * ANIME_GAPE.width * ANIME_GAPE.height, (rr[0] - l[0]) * 0.9);
   if (anime) {
-    const [L, R] = at.corners!, k = (u * ANIME_GAPE.width) / Math.max(1, R[0] - L[0]), y = at.mid[1];
-    const reach = (x: number, dir: number) => {
-      let t = 0;
-      while (t < Math.abs(x - at.mid[0]) && field(at.mid[0] + dir * (t + u * 0.1), y) < 0) t += u / 60;
-      return at.mid[0] + dir * t;
-    };
-    l = [reach(at.mid[0] + (L[0] - at.mid[0]) * k, -1), y];
-    rr = [reach(at.mid[0] + (R[0] - at.mid[0]) * k, 1), y];
-    opts.out = -(rr[0] - l[0]) * 0.03;
-    opts.teeth = u * 0.09;
+    const [L, R] = at.corners!, W = u * ANIME_GAPE.width, k = W / Math.max(1, R[0] - L[0]), y = at.mid[1];
+    if (R[0] - L[0] > u * 0.05) {
+      // The face's own span at a height (the run of its inside nearest the mouth's middle).
+      const span = (yy: number): [number, number] => {
+        let best: [number, number] = [at.mid[0], at.mid[0]], gap = Infinity, a: number | undefined;
+        for (let x = xmin - u * 0.1; x <= xmax + u * 0.2; x += u / 60) {
+          const inside = x <= xmax + u * 0.1 && field(x, yy) < 0;
+          if (inside && a === undefined) a = x;
+          if (!inside && a !== undefined) {
+            const d = at.mid[0] < a ? a - at.mid[0] : at.mid[0] > x ? at.mid[0] - x : 0;
+            if (d < gap) { gap = d; best = [a, x]; }
+            a = undefined;
+          }
+        }
+        return best;
+      };
+      // (Clear of the outline all the way down the mouth: the cheek comes in towards the chin.)
+      let lo = -Infinity, hi = Infinity;
+      for (const h of [0, 0.4, 0.8]) {
+        // (The round lower edge is narrower than the top lip: a seventh of the width in on each side.)
+        const [a, b2] = span(y + W * ANIME_GAPE.height * h), pad = u * (0.1 - h * 0.05) - (h > 0.5 ? W * 0.15 : 0);
+        lo = Math.max(lo, a + pad);
+        hi = Math.min(hi, b2 - pad);
+      }
+      const lx = at.mid[0] + (L[0] - at.mid[0]) * k, rx = at.mid[0] + (R[0] - at.mid[0]) * k;
+      l = [Math.max(lx, lo), y];
+      rr = [Math.min(rx, hi), y];
+      // (What one side loses to the outline the other takes half of.)
+      const lost = (W - (rr[0] - l[0])) / 2;
+      if (lost > 0) { l = [Math.max(lx - lost, lo), y]; rr = [Math.min(rx + lost, hi), y]; }
+      if (rr[0] - l[0] < W * 0.5) l = [Math.max(rr[0] - W * 0.5, lo), y];
+      if (rr[0] - l[0] < W * 0.5) rr = [Math.min(l[0] + W * 0.5, hi), y];
+    } else {
+      // (A side view: the mouth opens from the face's outline in, half as wide.)
+      const dir = at.mid[0] >= 0 ? 1 : -1;
+      let x = Math.max(L[0] * dir, R[0] * dir) * dir;
+      for (let i = 0; i < 60 && field(x + dir * u * 0.04, y) < 0; i++) x += (dir * u) / 60;
+      for (let i = 0; i < 60 && field(x + dir * u * 0.04, y) >= 0; i++) x -= (dir * u) / 60;
+      l = [Math.min(x, x - dir * W * 0.5), y];
+      rr = [Math.max(x, x - dir * W * 0.5), y];
+    }
+    opts.out = -(rr[0] - l[0]) * 0.04;
+    opts.tongue = ANIME_GAPE.tongue;
+    bottom = Math.min(y + tall(), Yj + b - u * 0.12);
   }
   const sample = (d: string) => parsePath(d).flatMap((sp) => {
     const out: P2[] = [];
@@ -270,19 +317,20 @@ export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth:
     }
     return out;
   });
-  let top = at.mid[1] - u * 0.06, made = gapeMouth(l, rr, top, bottom, opts), clear = false;
+  let top = at.mid[1] - u * (anime ? 0.03 : 0.06), made = gapeMouth(l, rr, top, bottom, opts), clear = false;
   for (let i = 0; i < 30; i++) {
-    const half = morphTowards(at.mouth, made.mouth, GAPE_FULL);
+    const half = morphTowards(at.mouth, made.mouth, full);
     if (![...sample(made.mouth), ...sample(half)].some(touchesNose)) { clear = true; break; }
     top += u * 0.015;
     // (The anime gape's corners stay level with its top lip: a flat top.)
-    if (anime) { l = [l[0], l[1] + u * 0.015]; rr = [rr[0], rr[1] + u * 0.015]; }
+    if (anime) { l = [l[0], l[1] + u * 0.015]; rr = [rr[0], rr[1] + u * 0.015]; bottom = Math.min(l[1] + tall(), Yj + b - u * 0.12); }
     made = gapeMouth(l, rr, top, bottom, opts);
   }
   return {
-    mouth: morphTowards(at.mouth, made.mouth, GAPE_FULL),
-    teeth: morphTowards(at.teeth, made.teeth, GAPE_FULL),
-    tongue: morphTowards(at.tongue, made.tongue, GAPE_FULL),
+    mouth: morphTowards(at.mouth, made.mouth, full),
+    // (The anime gape shows no teeth: a dark inside.)
+    teeth: anime ? at.teeth : morphTowards(at.teeth, made.teeth, full),
+    tongue: morphTowards(at.tongue, made.tongue, full),
     jaw, jawShade, jawLine, clear,
   };
 }
