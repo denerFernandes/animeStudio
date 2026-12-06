@@ -38,8 +38,9 @@ export function cartoonCharacter(look: CartoonLook, opts: CartoonOptions = {}): 
 
 function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<CartoonStyle>): ToonDoc {
   const [LIPS, LIPS_W0] = look.lipstick ? ["palette(lips)", lw(3.6)] : ["palette(mouthLine)", lw(2.4)];
-  // (Adventure: a thin lip line round the big mouths, about 0.6 of the outline.)
-  const LIPS_W = registerOf(style) === "adventure" && !look.lipstick ? r(LIPS_W0 * 0.6) : LIPS_W0;
+  // (Adventure: a thin lip line round the big mouths, about 0.6 of the outline; the other anime
+  // registers a fine one too — 0.7 — so a small open mouth is a shape, not a ring of ink.)
+  const LIPS_W = look.lipstick || style.eyes !== "anime" ? LIPS_W0 : r(LIPS_W0 * (registerOf(style) === "adventure" ? 0.6 : 0.7));
   const anatomy = opts.anatomy ?? styledAnatomy(cartoonAnatomy(look), style, look);
   const broken = checkAnatomy(anatomy).filter((x) => x.severity === "error");
   if (broken.length) throw new Error(`${look.name}: anatomy breaks ${broken.length} rule(s): ${broken.map((x) => `${x.rule} — ${x.message}`).join("; ")}`);

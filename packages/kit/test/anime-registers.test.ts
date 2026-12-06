@@ -88,7 +88,8 @@ describe("anime registers", () => {
     expect(film.palette.ink).not.toBe("#000000");
     expect(film.palette.skinLine).not.toBe(film.palette.ink);
     expect(film.palette.hairLine).not.toMatch(/^#(000000|111111)$/);
-    expect(film.parts.find((p: Doc) => p.id === "mouth").strokeWidth).toBe(1.8);
+    // (A fine lip line: 0.7 of the film line, 1.8.)
+    expect(film.parts.find((p: Doc) => p.id === "mouth").strokeWidth).toBe(1.26);
     expect(film.art["pupilsF-0"]).toContain("palette(irisDeep)");
     expect(film.art.noseF).toContain("palette(flush)");
     const teeth = film.parts.find((p: Doc) => p.id === "teethF");

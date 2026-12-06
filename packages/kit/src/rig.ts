@@ -23,9 +23,46 @@ export const r = (n: number) => Math.round(n * 100) / 100;
  * (a negative roundness pulls the corners out: a grin wider than the mouth; an optional fourth value
  * sags the top lip's middle by that much, so the corners can rise high while the middle stays low — a
  * crescent).
+ *
+ * `shape: "cup"` draws the anime mouth instead of the pointed lens: the top lip nearly flat, the
+ * lower edge a round **U** between the corners (a "D" lying down; a round shape — `o`, `u` — arches
+ * its top lip too: an oval), as two cubic curves. The corners are where the lens has them and the
+ * opening is as deep, so both read the same table. `lens` names the shapes a cup mouth still draws
+ * as the lens (a register's crescent grin), in the cup's commands; `name` is the shape being drawn.
  */
-export interface MouthStyle { symmetric?: boolean; lift?: number; visemes?: "preston" | "japanese"; table?: Record<string, [number, number, number, number?]> }
-export function mouthPath(L: P, R: P, open: number, smile: number, round: number, o: MouthStyle = {}, sag = 0): string {
+export interface MouthStyle { symmetric?: boolean; lift?: number; visemes?: "preston" | "japanese"; table?: Record<string, [number, number, number, number?]>; shape?: "lens" | "cup"; lens?: readonly string[] }
+/**
+ * A cup mouth's lips as drawn (`MouthStyle.shape: "cup"`): the corners `l` / `rr`, the heights the
+ * top lip (`top`) and the lower edge (`bot`) pass through in the middle (`mx`), and how far in from
+ * the corners their control points are (`tx`, `bx`: shares of the width).
+ */
+export function cupFrame(L: P, R: P, open: number, smile: number, round: number, o: MouthStyle = {}, sag = 0) {
+  const w = R[0] - L[0];
+  const k = o.lift ?? 1;
+  const l: P = [L[0] + w * round * 0.22, L[1] - smile * (o.symmetric ? 5 : 4) * k];
+  const rr: P = [R[0] - w * round * 0.22, R[1] - smile * (o.symmetric ? 5 : 6) * k];
+  const my = (l[1] + rr[1]) / 2, rd = Math.max(0, Math.min(1, round));
+  // (The lens's curves pass half way to their control points: the cup's lips go through the same
+  // heights — the top one arched by a share of the opening in a round mouth.)
+  const top = my + (smile * 3 * k - open * 0.15 + sag * k) / 2 - open * 0.55 * rd;
+  const bot = my + (smile * 4 * k + open * 1.4) / 2;
+  return { l, rr, mx: (l[0] + rr[0]) / 2, my, top, bot, tx: 0.28 - 0.2 * rd, bx: 0.08 };
+}
+export function mouthPath(L: P, R: P, open: number, smile: number, round: number, o: MouthStyle = {}, sag = 0, name?: string): string {
+  if (o.shape === "cup") {
+    const C = (c1: P, c2: P, e: P) => `C${r(c1[0])} ${r(c1[1])} ${r(c2[0])} ${r(c2[1])} ${r(e[0])} ${r(e[1])}`;
+    const { l, rr, mx, my, top, bot, tx, bx } = cupFrame(L, R, open, smile, round, o, sag);
+    const w = rr[0] - l[0];
+    if (name !== undefined && o.lens?.includes(name)) {
+      // The lens in the cup's commands: each quadratic curve as the same cubic one (its control
+      // point — twice as far as the curve's middle — two thirds of the way from each end).
+      const up = (a: P, y: number): P => [a[0] + ((mx - a[0]) * 2) / 3, a[1] + ((my + (y - my) * 2 - a[1]) * 2) / 3];
+      return `M${r(l[0])} ${r(l[1])} ${C(up(l, top), up(rr, top), rr)} ${C(up(rr, bot), up(l, bot), l)} Z`;
+    }
+    // (A cubic whose control points are `d` from its ends' height passes 0.75 `d` from it.)
+    const at = (a: P, side: number, inset: number, y: number): P => [a[0] + side * inset * w, a[1] + (y - my) / 0.75];
+    return `M${r(l[0])} ${r(l[1])} ${C(at(l, 1, tx, top), at(rr, -1, tx, top), rr)} ${C(at(rr, -1, bx, bot), at(l, 1, bx, bot), l)} Z`;
+  }
   const w = R[0] - L[0];
   const k = o.lift ?? 1;
   const l: P = [L[0] + w * round * 0.22, L[1] - smile * (o.symmetric ? 5 : 4) * k];
@@ -41,11 +78,11 @@ export function mouthPath(L: P, R: P, open: number, smile: number, round: number
  * the visemes as the Japanese vowels (`JAPANESE_MOUTHS`).
  */
 export function mouthShapes(L: P, R: P, scale = 1, style: MouthStyle = {}) {
-  const m = (o: number, s: number, rd: number, sag = 0) => mouthPath(L, R, o * scale, s, rd, style, sag);
+  const m = (name: string | undefined, o: number, s: number, rd: number, sag = 0) => mouthPath(L, R, o * scale, s, rd, style, sag, name);
   const table = mouthTable(style);
   return {
-    base: m(...table.base),
-    shapes: Object.fromEntries(Object.entries(table.shapes).map(([k, v]) => [k, m(...v)])) as Record<"A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "smile" | "frown" | "grin", string>,
+    base: m(undefined, ...table.base),
+    shapes: Object.fromEntries(Object.entries(table.shapes).map(([k, v]) => [k, m(k, ...v)])) as Record<"A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "smile" | "frown" | "grin", string>,
   };
 }
 
@@ -1384,6 +1421,25 @@ export function mouthInside(L: P, R: P, scale = 1, style: MouthStyle = {}) {
       const c = `${r((L[0] + R[0]) / 2)} ${r((L[1] + R[1]) / 2)}`;
       return `M${c} Q${c} ${c} Q${c} ${c} Z`;
     }
+    if (style.shape === "cup") {
+      // A cup mouth (the mouth's shape clips both): the teeth one even band under the top lip — the
+      // lip's line again, lowered by a tooth's height, none in a round mouth (o, u) — and the tongue
+      // a mound across the bottom.
+      const f = cupFrame(L, R, o, smile, round, style, sag), cw = f.rr[0] - f.l[0];
+      const Q = (a: P, mid: number, b: P) => `Q${r(f.mx)} ${r(2 * mid - (a[1] + b[1]) / 2)} ${r(b[0])} ${r(b[1])}`;
+      if (kind === "teeth") {
+        const t = Math.min(o * 0.45, 4.2 * scale) * Math.max(0, 1 - Math.max(0, round) * 2.4);
+        if (t < 0.05) {
+          const c = `${r((L[0] + R[0]) / 2)} ${r((L[1] + R[1]) / 2)}`;
+          return `M${c} Q${c} ${c} Q${c} ${c} Z`;
+        }
+        const a: P = [f.l[0] - cw * 0.1, f.l[1] + t], b: P = [f.rr[0] + cw * 0.1, f.rr[1] + t];
+        return `M${r(a[0])} ${r(a[1])} ${Q(a, f.top - o - 4, b)} ${Q(b, f.top + t, a)} Z`;
+      }
+      const h = Math.min((f.bot - f.top) * 0.38, 8 * scale);
+      const a: P = [f.mx - cw * 0.44, f.bot + 1], b: P = [f.mx + cw * 0.44, f.bot + 1];
+      return `M${r(a[0])} ${r(a[1])} ${Q(a, f.bot - h, b)} ${Q(b, f.bot + o * 0.5 + 2, a)} Z`;
+    }
     const l: P = [L[0] + w * round * 0.22, L[1] - smile * (style.symmetric ? 5 : 4) * k];
     const rr: P = [R[0] - w * round * 0.22, R[1] - smile * (style.symmetric ? 5 : 6) * k];
     const mx = (l[0] + rr[0]) / 2;
@@ -1465,7 +1521,8 @@ function mouthTable(style: MouthStyle = {}) {
   const jp = style.visemes === "japanese";
   return {
     base: (jp ? [1.2, 0.5, 0.1] : [1.5, 0.7, 0]) as [number, number, number],
-    shapes: { ...(jp ? JAPANESE_MOUTHS : preston), smile: [4, 2.2, 0], frown: [1.5, -1.4, 0.1], grin: [14, 2.4, 0], ...style.table } as Record<string, [number, number, number, number?]>,
+    // (A cup mouth's smile is a closed line: an anime smile shows no inside.)
+    shapes: { ...(jp ? JAPANESE_MOUTHS : preston), smile: [style.shape === "cup" ? 1.5 : 4, 2.2, 0], frown: [1.5, -1.4, 0.1], grin: [14, 2.4, 0], ...style.table } as Record<string, [number, number, number, number?]>,
   };
 }
 

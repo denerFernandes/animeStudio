@@ -16,6 +16,6 @@ export { withTones } from "./cartoon/draw";
 export { type AnatomyIssue, type CartoonAnatomy, animeStyle, armLength, cartoonAnatomy, checkAnatomy, styledAnatomy, THIGH_R } from "./cartoon/anatomy";
 export { ANIME_REGISTERS } from "./cartoon/registers";
 export { type PieceOpts, piece } from "./cartoon/piece";
-export { CHIBI_HEADS, FACE_FX, GAPE_FULL, JAW_TURN, SHOULDER_UNDER } from "./cartoon/expressions";
+export { ANIME_GAPE, CHIBI_HEADS, FACE_FX, GAPE_FULL, JAW_TURN, SHOULDER_UNDER } from "./cartoon/expressions";
 export { cartoonCharacter } from "./cartoon/build";
 export { boxFit, cartoonInfo, HOLD, holdBoth, holdFit } from "./cartoon/info";

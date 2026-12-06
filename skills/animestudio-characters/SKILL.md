@@ -134,7 +134,8 @@ control), drawn as anime: 6 heads tall for a teen (6.4 woman, 6.7 man, fewer for
 tapering limbs, a pointed jaw, modern TV-anime eyes (about an eighth of the head's height, wider
 than tall, an eye apart: a tapered lash line with a wing, no outline round the eye, an iris under the
 lid in tones of `eyeColor`, two shines; bigger in `chibi`), thin brows, a one-tick
-nose, a small mouth that speaks Japanese vowels (`visemes: "japanese"`). Use the anime hairs:
+nose, a small mouth that speaks Japanese vowels (`visemes: "japanese"`) and opens as a cup (a flat
+top lip over a round lower edge, a fine lip line; from the side it sits on the cheek). Use the anime hairs:
 `animeSpiky` `animeShort` `animeLong` `animePonytail` `animeTwintails` (the older hairs work but read
 as western cartoon hair). Every cartoon style (modern included) also gets the anime emotions
 (`dizzy` `teary` `crying` `flustered` `embarrassed` `starry` `blank` `wince` `fuming` `nervous`),

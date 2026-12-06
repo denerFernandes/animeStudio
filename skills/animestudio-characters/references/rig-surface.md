@@ -66,3 +66,5 @@ Returns `RigInfo`: `height` (as drawn at rest in `profile`, hair and hats includ
 
 `{ "action": "pose", "control": "jaw", "value": { "gape": 2 } }`, then `"shut"` (0.1 s closes
 cleanly); or `emotion: "gape"`. Visemes add on top up to gape ≈ 1; keep `say` off while unhinged.
+On an anime face (`style: "anime"`, every register) the gape is the shocked mouth, not the cartoon
+one: a rounded trapezoid inside the face, about an eye wide at weight 1, the chin dropping under it.

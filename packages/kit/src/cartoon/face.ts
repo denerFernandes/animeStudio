@@ -10,6 +10,9 @@ import { type Model, frontHalf } from "./model";
 import { gapeView } from "./expressions";
 import { registerMouths, registerOf, registerTeeth } from "./registers";
 
+/** The least width an anime mouth keeps on a face turned away, as a share of its width seen from the front. */
+export const ANIME_MOUTH_TURNED = 0.62;
+
 /** Face features of a view: eye variants, pupils, lids, mouth and brow shapes, nose, extras. */
 export function faceView(m: Model, look: CartoonLook, vw: View) {
   const theta = vw.yaw;
@@ -467,7 +470,19 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
       const E = of(e), V = of(v);
       return base.map((b, i): [number, number] => [b[0] + (E[i][0] - b[0]) + (V[i][0] - b[0]), b[1] + (E[i][1] - b[1]) + (V[i][1] - b[1])]);
     }));
-    const pts = [shapes.base, ...Object.values(shapes.shapes)].flatMap((d) => pathPoints(parsePath(d))).concat(combos.flat());
+    // (A cup's control points stand well off its curves — under the corners, a third deeper than
+    // the lower edge: an anime mouth is held to the rule where it is drawn, along its curves.)
+    const drawn = (q: [number, number][]) => {
+      if (!anime) return q;
+      const out: [number, number][] = [];
+      for (let i = 0; i + 3 < q.length; i += 3)
+        for (let k = 0; k <= 6; k++) {
+          const t = k / 6, mt = 1 - t, w = [mt ** 3, 3 * mt * mt * t, 3 * mt * t * t, t ** 3];
+          out.push([0, 1].map((c) => w.reduce((sum, wk, j) => sum + wk * q[i + j][c], 0)) as [number, number]);
+        }
+      return out;
+    };
+    const pts = [shapes.base, ...Object.values(shapes.shapes)].flatMap((d) => drawn(pathPoints(parsePath(d)) as [number, number][])).concat(combos.flatMap(drawn));
     const v = { noseL: 0, noseR: 0, sideL: 0, sideR: 0, below: 0 };
     for (const p of pts) {
       if (noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap)) p[0] < mid ? v.noseL++ : v.noseR++;
@@ -482,16 +497,48 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   let open = open0;
   // (A register's own mouth shapes: adventure's wide grin, film's open laugh.)
   const table = registerMouths(m.style, theta);
-  const build = () => {
-    const style = { symmetric: theta < 0.35 || theta > 2.8, lift, visemes: m.style.visemes, ...(table ? { table } : {}) };
-    mid = se.point(0, my)[0];
+  // Anime mouths are cups (a flat top lip over a round lower edge), not pointed lenses; adventure's
+  // crescent grin keeps its shape (its teeth are fitted to it).
+  const cup = anime ? { shape: "cup" as const, ...(adv ? { lens: ["grin"] } : {}) } : {};
+  // An anime face turned well away keeps a mouth wide enough to read: where the far corner goes
+  // round the face the near one moves out over the cheek (the anime convention: a mouth seen from
+  // the side is drawn on the cheek, never a dot on the face's edge).
+  // (The far corner is the one nearer the middle of the mouth as drawn; it may come in to the
+  // middle and past it, the whole mouth on the near cheek — a cup's side goes straight down from
+  // its corner, where the face's outline turns in to the chin.)
+  const turned = anime && theta >= 0.35 && theta <= 2.8;
+  const farSide = !turned ? 0 : se.point(0, m.y.mouth)[0] - corner(-1, m.y.mouth, 1)[0] < corner(1, m.y.mouth, 1)[0] - se.point(0, m.y.mouth)[0] ? -1 : 1;
+  const least = (side: number, off: number) => (farSide === side && off ? -0.8 : table ? 0.4 : 0.5);
+  const less = (side: number, k: number) => (farSide === side && k <= (table ? 0.4 : 0.5) ? k - 0.08 : k * 0.92);
+  const corners = (): [P2, P2] => {
     const L = corner(-1, my, kL), R = corner(1, my, kR);
+    if (!turned) return [L, R];
+    // (Shortening the near corner — a rule broken on its side — gives up at most a quarter of it.)
+    const want = m.mouthW * 2 * Math.max(0.75, Math.min(1, farSide < 0 ? kR : kL)) * ANIME_MOUTH_TURNED;
+    if (R[0] - L[0] >= want) return [L, R];
+    const side = -farSide, k = side < 0 ? kL : kR;
+    let x = side * Math.max(0.2, k) * m.mouthW, near = side < 0 ? L : R;
+    for (let i = 0; i < 40 && Math.abs(x) < m.mouthW * 3; i++) {
+      // (Out past the part of the cheek still turned away, then as far as the face looks at the camera.)
+      const nx = x * 1.05, seen = se.visible(nx, my, m.mouthMargin);
+      if (!seen && se.visible(x, my, m.mouthMargin)) break;
+      x = nx;
+      if (!seen) continue;
+      near = se.point(x, my);
+      if (Math.abs(near[0] - (side < 0 ? R : L)[0]) >= want) break;
+    }
+    return side < 0 ? [near, R] : [L, near];
+  };
+  const build = () => {
+    const style = { symmetric: theta < 0.35 || theta > 2.8, lift, visemes: m.style.visemes, ...(table ? { table } : {}), ...cup };
+    mid = se.point(0, my)[0];
+    const [L, R] = corners();
     return { L, R, style, shapes: mouthShapes(L as P, R as P, open, style) };
   };
   let made = build(), clear = false;
   // Fix what breaks, cheapest change first: shorten the corner that touches (the nose's side or the
   // face's edge), flatten the smile, open less, then lower the mouth (never into the chin).
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < (turned ? 100 : 60); i++) {
     const v = check(made.shapes);
     if (!v.noseL && !v.noseR && !v.sideL && !v.sideR && !v.below) { clear = true; break; }
     // Facing the camera the nose is above the middle of the mouth: shortening the corners does not
@@ -501,8 +548,8 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     else if (frontal && (v.noseL || v.noseR) && my - m.y.mouth < m.chinRoom * 0.4) {
       my += u * 0.015;
       open = Math.min(open, (m.chinRoom - (my - m.y.mouth)) / 27);
-    } else if ((v.noseR || v.sideR) && v.noseR + v.sideR >= v.noseL + v.sideL && kR > (table ? 0.4 : 0.5)) kR *= 0.92;
-    else if ((v.noseL || v.sideL) && kL > (table ? 0.4 : 0.5)) kL *= 0.92;
+    } else if ((v.noseR || v.sideR) && v.noseR + v.sideR >= v.noseL + v.sideL && kR > least(1, v.sideR)) kR = less(1, kR);
+    else if ((v.noseL || v.sideL) && kL > least(-1, v.sideL)) kL = less(-1, kL);
     else if ((v.noseL || v.noseR) && lift > 0.3) lift *= 0.85;
     // (A register — its big mouths held to the rule — may close the talking mouth a little more.)
     else if (v.below && open > open0 * (table ? 0.32 : 0.45)) open *= 0.9;
@@ -510,13 +557,20 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
       my += u * 0.015;
       open = Math.min(open, (m.chinRoom - (my - m.y.mouth)) / 27);
     } else if (v.below && my > m.y.mouth - u * 0.06) my -= u * 0.01;
+    // (An anime mouth moved out over the cheek: where the jaw's outline rises under it, less far.)
+    else if (v.below && farSide > 0 && kL > 0.5) kL *= 0.92;
+    else if (v.below && farSide < 0 && kR > 0.5) kR *= 0.92;
+    // (Still off the face at its side — the lower edge by the far corner, where the chin's outline
+    // turns in under it: the whole mouth moves to the near cheek, then opens less.)
+    else if (turned && (v.sideL || v.sideR) && (farSide < 0 ? kL : kR) > -0.8) farSide < 0 ? (kL -= 0.08) : (kR -= 0.08);
+    else if (turned && (v.sideL || v.sideR) && open > open0 * 0.3) open *= 0.9;
     else break;
     made = build();
   }
   const { L, R, style } = made;
   const mouth = made.shapes;
   const inside = mouthInside(L as P, R as P, open, style);
-  const gape = gapeView(m, vw, { mid: se.point(0, my), nose: se.point(0, m.y.nose)[1], mouth: mouth.base, teeth: inside.teeth.base, tongue: inside.tongue.base }, (p) => noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap));
+  const gape = gapeView(m, vw, { mid: se.point(0, my), nose: se.point(0, m.y.nose)[1], mouth: mouth.base, teeth: inside.teeth.base, tongue: inside.tongue.base, ...(anime ? { corners: [L, R] as [P2, P2] } : {}) }, (p) => noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap));
   (mouth.shapes as Record<string, string>).gape = gape.mouth;
   // (A register's teeth: adventure's grin all teeth with tooth lines, film's laugh none.)
   const regTeeth = registerTeeth(m.style, inside.teeth, L as P, R as P, open, style, gape.teeth);

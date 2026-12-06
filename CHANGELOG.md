@@ -13,6 +13,17 @@ change defaults and drawings; documents written for an earlier version keep vali
   landing tilted about its toe); `gaitCrouch(g, legs)` gives the crouch a gait needs for its legs
   to reach every planted position.
 
+
+- **Core**: zigzag IK chains — `ik[].zigzag: true` on a three-bone chain (a quadruped's hind leg:
+  thigh, gaskin, cannon) turns the last bone with the first, so the two joints open and close
+  together; neither joint passes the straight line.
+- **Kit**: `quadrupedGait` takes `tip` (the body tipped nose-down), `tailLift` and `tailBones` (the
+  tail streaming out behind, its bones following through).
+- **Kit**: `quadrupedGait` takes `flight` (a run's swing: follow-through, tucked carry, reach and
+  paw back), `hop` / `hops` / `hopPhase` (the body rising in the suspensions) and `lean` (a hoof
+  landing tilted about its toe); `gaitCrouch(g, legs)` gives the crouch a gait needs for its legs
+  to reach every planted position.
+
 ### Changed
 
 - `examples/story-0.5` ("Out of Line"): voices, score and sound effects generated with ElevenLabs
@@ -25,6 +36,16 @@ change defaults and drawings; documents written for an earlier version keep vali
   home toss is aimed so the ball's arc meets his mouth; Nib stops short of the fallen crates and
   Comma is hidden behind them; the florist no longer crosses Nib; readable laptop lines in the
   closing desk shot; no corner link on the end card.
+
+
+- **Kit**: an animal's hind leg has a stifle joint. The thigh and the gaskin were one rigid piece
+  (the leg bent only at the hock, so it stood as a straight stick when stretched and folded as a
+  wide block); they are now two bones and two drawings (`legF1` the thigh, the new `shinF` the
+  gaskin, `legF2` the cannon; parts `thighF`, the new `gaskinF`, `cannonF`; the same on the `B`
+  side) on a zigzag IK chain, so the leg keeps its lightning bolt — stifle forward, hock back —
+  in every gait and pose. The standing drawing, the IK chains' names and targets (`ik.footF`,
+  `ik.footB`: still the ankle), the anchors and the walk/trot/sneak tracks are unchanged; legs
+  bend more at the stifle than before where they used to bend at the hock only (a bear's walk).
 
 ### Fixed
 
@@ -51,29 +72,18 @@ change defaults and drawings; documents written for an earlier version keep vali
   the back flexes a little and the tail streams out behind. The feet are on the ground about a
   fifth of the cycle; the speeds (`animalSpeed`) are unchanged. A rabbit's and a mouse's hop (`walk`, `trot`) rocks a few
   degrees instead of rearing, and the heel no longer sinks under the hip.
-
-### Added
-
-- **Core**: zigzag IK chains — `ik[].zigzag: true` on a three-bone chain (a quadruped's hind leg:
-  thigh, gaskin, cannon) turns the last bone with the first, so the two joints open and close
-  together; neither joint passes the straight line.
-- **Kit**: `quadrupedGait` takes `tip` (the body tipped nose-down), `tailLift` and `tailBones` (the
-  tail streaming out behind, its bones following through).
-- **Kit**: `quadrupedGait` takes `flight` (a run's swing: follow-through, tucked carry, reach and
-  paw back), `hop` / `hops` / `hopPhase` (the body rising in the suspensions) and `lean` (a hoof
-  landing tilted about its toe); `gaitCrouch(g, legs)` gives the crouch a gait needs for its legs
-  to reach every planted position.
-
-### Changed
-
-- **Kit**: an animal's hind leg has a stifle joint. The thigh and the gaskin were one rigid piece
-  (the leg bent only at the hock, so it stood as a straight stick when stretched and folded as a
-  wide block); they are now two bones and two drawings (`legF1` the thigh, the new `shinF` the
-  gaskin, `legF2` the cannon; parts `thighF`, the new `gaskinF`, `cannonF`; the same on the `B`
-  side) on a zigzag IK chain, so the leg keeps its lightning bolt — stifle forward, hock back —
-  in every gait and pose. The standing drawing, the IK chains' names and targets (`ik.footF`,
-  `ik.footB`: still the ankle), the anchors and the walk/trot/sneak tracks are unchanged; legs
-  bend more at the stifle than before where they used to bend at the hock only (a bear's walk).
+- Anime mouths (every register, every angle) read as drawn mouths, not pasted shapes. Open mouths
+  are cups (`MouthStyle.shape: "cup"`: a flat top lip over a round lower edge, a dark inside, a
+  tongue mound, the teeth one even band and none in `o` / `u`) with a fine lip line (0.7 of the
+  outline) instead of pointed lenses ringed in ink, and `smile` is a closed line. On a face turned
+  away the mouth keeps a readable width — its near corner moves out over the cheek — where it was a
+  dot or a heart-shaped blob on the face's edge. The `gape` emotion on an anime face is the shocked
+  trapezoid inside the face, about an eye wide, the chin dropping under it (`ANIME_GAPE`); it was
+  the cartoon gape, a mouth from cheek to cheek on a jaw rounded out to the head's width. The TV
+  register's hair shine is a ring of light (a smooth upper edge, a pointed lower one, tapering at
+  both ends) where an even wavy stripe read as a stray line over the fringe. New exports
+  `cupFrame` and `ANIME_GAPE`; `mouthInside` takes the mouth's `style`. Anime drawings change;
+  the other styles are untouched.
 
 
 ## [0.5.2] — 2026-12-06

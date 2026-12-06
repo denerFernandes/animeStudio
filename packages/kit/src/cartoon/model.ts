@@ -481,8 +481,13 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
         const k = prevColor(p);
         if (k !== "hair") return k;
         const a = Math.atan2(p[0], p[2]);
-        const band = hy - u * 0.62 + Math.abs(Math.sin(a * 7)) * u * 0.07 - Math.cos(a) * u * 0.05;
-        return p[2] > -u * 0.2 && Math.abs(p[1] - band) < u * 0.045 && Math.abs(a) < 1.25 ? "hairLight" : "hair";
+        // A ring of light, not a line: a smooth upper edge, the lower one in points (the light
+        // caught lock by lock), tapering to nothing at both ends — an even wavy stripe read as a
+        // stray line over the fringe.
+        const taper = Math.cos(Math.min(1, Math.abs(a) / 1.2) * (Math.PI / 2));
+        const saw = Math.abs((((a * 7) / Math.PI) % 2 + 2) % 2 - 1);
+        const top = hy - u * 0.68 - Math.cos(a) * u * 0.05;
+        return p[2] > -u * 0.2 && taper > 0.05 && p[1] > top && p[1] < top + u * (0.035 + 0.13 * saw) * taper ? "hairLight" : "hair";
       };
       break;
     }
