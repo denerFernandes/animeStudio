@@ -276,7 +276,7 @@ describe("animal runs: the gallop and the bound", () => {
       });
       expect(gaps.length / N, `${species} airborne`).toBeGreaterThan(0.25);
       expect(Math.max(...gaps), `${species} extended`).toBeGreaterThan(1.6 * body);
-      expect(Math.min(...gaps), `${species} gathered`).toBeLessThan(0.25 * body);
+      expect(Math.min(...gaps), `${species} gathered`).toBeLessThan(0.45 * body);
     }
   });
 
@@ -296,6 +296,28 @@ describe("animal runs: the gallop and the bound", () => {
       const drop = joints.elbow[1] - joints.withers[1];
       const least = Math.min(...poses.map(({ pose }) => pose.world[rig.boneIndex.get("armF2")!][5] - pose.world[rig.boneIndex.get("armF1")!][5]));
       expect(least / drop, species).toBeGreaterThan(0.5);
+    }
+  });
+
+  it("folds the front leg under the shoulder in the air: it does not trail back toward the hind legs", () => {
+    for (const species of ANIMAL_SPECIES) {
+      const doc = animalCharacter({ name: species, species, color: "#8a6a4a" });
+      const c = doc.clips!.run as Clip;
+      const at = (tr: (number | string)[][], t: number) => {
+        let i = 0;
+        while (i < tr.length - 2 && (tr[i + 1][0] as number) < t) i++;
+        const t0 = tr[i][0] as number, t1 = tr[i + 1][0] as number;
+        return (tr[i][1] as number) + ((tr[i + 1][1] as number) - (tr[i][1] as number)) * ((t - t0) / (t1 - t0 || 1));
+      };
+      // Of the time the front foot is off the ground, the share it spends behind where it stands at rest.
+      let air = 0, behind = 0;
+      for (let i = 0; i < 200; i++) {
+        const t = (c.duration * i) / 200;
+        if (at(c.tracks["ik.handF.y"], t) > -1) continue;
+        air++;
+        if (at(c.tracks["ik.handF.x"], t) < 0) behind++;
+      }
+      expect(behind / air, species).toBeLessThan(0.3);
     }
   });
 

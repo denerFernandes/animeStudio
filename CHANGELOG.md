@@ -43,7 +43,8 @@ change defaults and drawings; documents written for an earlier version keep vali
   point, and the legs stretch out front and back. A rotary gallop (dog, cat, fox, bear, dragon) has
   an extended and a gathered suspension with the back hollowing and arching; a transverse one
   (horse, hog, sheep) one gathered suspension and a stiff back, the hooves landing in line with
-  their legs; a rabbit and a mouse leap. The feet are on the ground about a fifth of the cycle; the
+  their legs; a rabbit and a mouse leap. In the air a front leg folds under the shoulder and
+  comes forward (it never trails back under the belly toward the hind legs). The feet are on the ground about a fifth of the cycle; the
   speeds (`animalSpeed`) are unchanged. A rabbit's and a mouse's hop (`walk`, `trot`) rocks a few
   degrees instead of rearing, and the heel no longer sinks under the hip.
 

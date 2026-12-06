@@ -50,7 +50,7 @@ runs shorter (a long skirt shuffles) — do not expect a sprinter's stride.
 |---|---|---|
 | `walk` | lateral sequence: hind 0, fore on the same side .25, other hind .5, other fore .75; three feet down most of the time (rabbit and mouse hop instead) | strolling, sniffing about |
 | `trot` | diagonal pairs together, a short float between | a purposeful dog, a horse on its way |
-| `run` / `gallop` | rotary (dog, cat, fox, bear, dragon: an extended suspension with the legs stretched out front and back, then a gathered one with them crossed under an arched back), transverse (horse, hog, sheep: one gathered suspension, a stiff back) or a bound (rabbit, mouse: a leap). The feet are on the ground about a fifth of the cycle; the body stays near level (it pitches a few degrees, it never rears) | chases, fleeing |
+| `run` / `gallop` | rotary (dog, cat, fox, bear, dragon: an extended suspension with the legs stretched out front and back, then a gathered one with the front legs folded under the shoulder and the hind legs reaching forward under an arched back), transverse (horse, hog, sheep: one gathered suspension, a stiff back) or a bound (rabbit, mouse: a leap). The feet are on the ground about a fifth of the cycle; the body stays near level (it pitches a few degrees, it never rears) | chases, fleeing |
 | `sneak` | a slow crouched walk, head low | stalking |
 
 The body moves as two bouncing balls, the hips and the shoulders, a quarter cycle apart, so the

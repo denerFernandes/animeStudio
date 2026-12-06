@@ -99,8 +99,8 @@ export interface QuadrupedGait {
     reach: { hind: number; fore: number };
     /**
      * When in its swing (0..1) each foot ends its follow-through and when it arrives stretched ahead
-     * (default hind `[0.25, 0.8]`, fore `[0.15, 0.6]`): a horse's front legs come forward early, knee
-     * up, and wait; a dog's stay tucked back through the gathered suspension.
+     * (default hind `[0.25, 0.8]`, fore `[0.15, 0.6]`). The front foot comes forward fast at first, so
+     * the folded leg is under the shoulder through the gathered suspension.
      */
     carry?: { hind?: [number, number]; fore?: [number, number] };
   };
@@ -174,10 +174,15 @@ function footTracks(g: QuadrupedGait, phase: number, fore: boolean): { x: Tracks
     const ox = endRoll[0] * w0 + landed[0] * w1, oy = endRoll[1] * w0 + landed[1] * w1;
     let x: number;
     if (s <= sk) x = hermite(-a, -Math.min(v * sk, 2.5 * kick), -a - kick, 0, s / sk);
-    else if (s <= sr) x = -a - kick + (2 * a + kick + reach) * smooth(sk, sr, s);
+    else if (s <= sr) {
+      // The front leg snaps forward under the shoulder as it folds (it never trails back toward the
+      // hind legs), then eases out to its reach; the hind leg swings through evenly.
+      const u = (s - sk) / (sr - sk);
+      x = -a - kick + (2 * a + kick + reach) * (fore ? 0.35 * smooth(0, 1, u) + 0.65 * u * (2 - u) : smooth(0, 1, u));
+    }
     else x = hermite(a + reach, 0, a, -Math.min(v * (1 - sr), 2.5 * reach), (s - sr) / (1 - sr));
     const y = fore
-      ? through([[0, 0], [sk, 0.35], [sm, 0.55], [sr, 1], [(sr + 1) / 2, 0.6], [1, 0]], s)
+      ? through([[0, 0], [sk, 0.3], [sm, 0.8], [sr, 1], [(sr + 1) / 2, 0.6], [1, 0]], s)
       : through([[0, 0], [sk, 0.7], [sm, 1], [sr, 0.5], [1, 0]], s);
     const fold = g.fold ?? 55;
     const r = fore

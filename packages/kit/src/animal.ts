@@ -1005,8 +1005,8 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
     nod: transverse ? 5 : 3, nods: 1, nodPhase: midStance(runPhases.foreF, runPhases.foreB) + 0.05, tail: 9, fold: 100, toe, center: { fore: center.fore, hind: rr(center.hind - 0.35 * runA) }, neck: 6,
     lean: { fore: leanOf(toe.fore, Q, Wr, center.fore), hind: leanOf(toe.hind, J, A, center.hind) },
     flight: transverse
-      ? { kick: { hind: 0.5, fore: 0.15 }, reach: { hind: 0.4, fore: 0.5 } }
-      : { kick: { hind: 0.6, fore: 0.6 }, reach: { hind: 0.9, fore: 0.9 }, carry: { hind: [0.28, 0.8], fore: [0.3, 0.75] } },
+      ? { kick: { hind: 0.5, fore: 0.06 }, reach: { hind: 0.4, fore: 0.5 }, carry: { fore: [0.06, 0.62] } }
+      : { kick: { hind: 0.6, fore: 0.1 }, reach: { hind: 0.9, fore: 0.9 }, carry: { hind: [0.28, 0.8], fore: [0.08, 0.75] } },
   };
   const runGait: QuadrupedGait = { ...runBase, crouch: gaitCrouch(runBase, gaitLegs) };
   const sneakGait: QuadrupedGait = {
