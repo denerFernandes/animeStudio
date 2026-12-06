@@ -238,11 +238,22 @@ anchor — flat on the floor.
 A rig with a pose control named `side` (`right` / `left`) gets it from the actor's facing every frame
 (`left` when the actor is mirrored): use it to keep asymmetric details on the same side of the body.
 A held prop is drawn just above its holder, and the parts on the holding anchor's bone (the hand)
-above the prop: the fingers wrap around it — a `switch` part on that bone shows its `grip` variant
+above the prop: the fingers wrap around it — a `switch` part on that bone (and on the bones of the
+grab's `also` anchors: every hand holding it) shows its `grip` variant
 while the prop is held (or the variant named after the anchor when it has one: a prop held at `fist`),
 over whatever the clips and controls chose for the hand, and goes back to them on release. A `grab` action may `fit` the prop to the body: `fit: [{ point, anchor }, { point, anchor }?]` puts the
 prop's first point (its art's coordinates, scaled and mirrored as the prop is drawn — a flipped prop keeps its
-point on the anchor) on the first anchor, turned so its second point points at the second anchor, every frame; with one point it turns with that anchor's bone. The second entry may be a
+point on the anchor) on the first anchor, turned so its second point points at the second anchor, every frame; with one point it turns with that anchor's bone.
+**Two-handed carry.** When both points are on hands that end IK chains (`hand` and `handB`: the kit's
+`boxFit`), the prop is carried between them instead: centred between where the playing clip puts the
+hands (`carry`), level with the line between them, foreshortened along its axis as that line turns
+away from the picture on a 2.5D rig (its length in the picture over its length in 3D, never below
+0.35: a box seen end-on), and mirrored rather than turned upside down when the line points the other
+way (facing left, seen from behind). Each hand is then held on its point (its chain reaches it in 3D,
+keeping the hand's depth), so both hands are on the prop's ends whatever its size; a hand on the far
+side of the prop (the line turned more than about 17° from the picture) is drawn under it, behind its
+load, and seen end-on it stays behind the near hand. After `release` the hands ease off the points
+over 0.25 s. A `reach` of the same chain overrides its hold. `carryHold` (API) reports it. The second entry may be a
 direction instead, `{ point, angle }` (degrees in the actor's frame: 0 forward, -90 up), turning with
 the first anchor's bone — or, with `fixed: true`, not (a cigarette held upright between the fingers).
 On a 2.5D rig it may be a 3D direction, `{ point, dir: [x, y, z], view? }` (body space: z towards the
@@ -302,7 +313,7 @@ tenth of the skeleton's height of the lowest 3D point); arms hang too but end at
 picture, as is a leg held on an absolute target (a pedal). A placed leg keeps its IK mix: springs on it give way.
 A two-bone IK chain of 3D bones held on a target (a scene `reach`, `ikTarget`) that is not a leg is
 solved in 3D too, before the projection: the target (character space) is put on the plane through the
-chain's root joint parallel to the picture (the root's view depth), and the limb reaches it bending
+chain's root joint parallel to the picture (the root's view depth; a hold's `depth`, when given: a carrying hand kept in front of the body), and the limb reaches it bending
 towards the grip's `from` (that direction in the picture), else the way its middle joint bends in the
 pose (else down and back) — the upper bone's `rotation`/`spread` and the lower one's `rotation`/`turn`
 solved (the upper's `turn` and the lower's `spread` kept), of the two solutions the one nearest the
@@ -779,7 +790,7 @@ takes over from wherever the first has got to.
 | `mount` | `on` (actor id, or `null` to get off), `anchor` (`"seat"`), `point` (this actor's point, character space, placed on the anchor; default the origin — e.g. the hip joint), `duration` (blend, 0.3), `behind?` (part ids), `facing?` (`"ridden"` / `"own"`) | Rides another actor (a bicycle, a horse, a chair): this actor's `point` follows the ridden actor's **posed** anchor every frame, with its rotation added and its facing (`facing: "own"` keeps this actor's own: seated on furniture drawn turned, facing the way the seat is turned, not the way its unflipped drawing faces); its own `x`/`y` are kept for when it gets off (blended back over `duration`). Parts in `behind` are drawn just under the ridden actor (the far leg behind a bicycle's frame) |
 | `reach` | `chain` (IK chain id), `target` (`{ actor, anchor }`, `[x, y]` scene point, or `null`), `duration` (blend, 0.3) | Holds an IK chain's tip on another actor's anchor, followed every frame (feet on turning pedals, hands on a handlebar), or on a scene point (feet on the floor while sitting); `null` lets go. The chain's mix is raised to the blend weight. A reach taking over a blend under way continues from where the hand is, no jump (from the point and weight the blend had reached). With `animation.arcs` (3.8) the blend travels along an arc away from the chain's root instead of a straight line. On a 2.5D rig a chain of 3D bones (an arm) is reached in 3D (2.6b): the target on the plane through the shoulder parallel to the picture, the arm's channels blended with the pose's by the blend weight; a target inside the head is moved out of it (the face clearance) |
 | `say` | `audio?`, `lipsync?` (cues id), `cues?` (inline), `text?` + `duration?`, `control` (first `viseme` control), `bubble?` (`true` = `say`, or `think` / `shout`) | Plays audio and lip syncs; with `bubble`, also shows the line's `text` in a speech balloon over the speaker for the line's length (+0.5 s) — dialogue without voices |
-| `grab` | `prop`, `anchor`, `also?` (other anchors holding it too: their hands drawn over it — a two-handed hold), `fit?`, `hang?` | Attaches a prop to an actor anchor. With `fit`, the prop is fitted to the body (2.6). With `hang`, it hangs from the hand by its handle and swings (below) |
+| `grab` | `prop`, `anchor`, `also?` (other anchors holding it too: their hands close on it and are drawn over it — a two-handed hold; under it when on its far side in a carry), `fit?`, `hang?` | Attaches a prop to an actor anchor. With `fit`, the prop is fitted to the body (2.6). With `hang`, it hangs from the hand by its handle and swings (below) |
 | `release` | `prop`, `velocity?`, `keep?` | Releases a grabbed prop. With `keep`, a prop without a body stays where the hand let go of it (put down on a table) instead of going back to its tracks, until it is grabbed again |
 | `put` | `prop`, `on` (another prop id, or `null`) | The prop rests on another from now (eyes on a tray, a cup on a tray carried away, things in a drawer): carried with it, keeping where it sat on it at that moment (turning with it); `null` leaves it where its carrier brought it. A hand grabbing it later takes it off |
 | `impulse` | `prop`, `vector` | Changes a dynamic prop's velocity by `vector` (px/s) |

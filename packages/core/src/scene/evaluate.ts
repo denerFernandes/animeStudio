@@ -16,7 +16,7 @@ import { actorPose } from "./actorPose";
 import { cameraAt, viewMatrix } from "./camera";
 import { afterimageNodes, applyLook, boilFilter, type FrameItem, fxTargetScreen, impactItems, smearAmount, stretchWarp, transitionCenter } from "./drawing";
 import { actorPlacement, actorPlacementState, drawingTime, inSmoothTime, placementMatrix, samplePlacement } from "./placement";
-import { cordPath, propPlacement } from "./props";
+import { carryHold, cordPath, propPlacement } from "./props";
 import { type ActorSmear, ghostNodes, limbGhosts, limbSpeeds, poseHeight, SMEAR_BODY, SMEAR_PROP, smearAlong } from "./smears";
 import { behindRidden, screenBox } from "./targets";
 import type { CompiledScene } from "./types";
@@ -155,7 +155,11 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
     }
     // (Not over a flat prop's front: the hand holds it from behind, only its back is wrapped by the
     // fingers; nor over a prop held behind the body.)
-    const holdBones = new Set(scene.props.flatMap((pr) => pr.grabs.filter((g) => g.actor === actor.id && t >= g.start && t < g.end && !heldBehind.has(pr.id) && !(pr.def.back && propPlacement(scene, pr, t, poses).side === "front")).flatMap((g) => [g.anchor, ...(g.also ?? [])].map((an) => actor.rig.anchors[an]?.bone))).filter((b): b is number => b !== undefined));
+    // (Nor a carrying hand on the far side of what it carries: `carryHold`'s `behind`.)
+    const holdBones = new Set(scene.props.flatMap((pr) => pr.grabs.filter((g) => g.actor === actor.id && t >= g.start && t < g.end && !heldBehind.has(pr.id) && !(pr.def.back && propPlacement(scene, pr, t, poses).side === "front")).flatMap((g) => {
+      const behind = carryHold(scene, pr, g, t)?.behind ?? [];
+      return [g.anchor, ...(g.also ?? [])].filter((an) => !behind.includes(an)).map((an) => actor.rig.anchors[an]?.bone);
+    })).filter((b): b is number => b !== undefined));
     const overParts = new Set(holdBones.size ? actor.rig.parts.filter((pt) => "bone" in pt && holdBones.has((pt as { bone: number }).bone)).map((pt) => pt.id) : []);
     // The boil follows the actor's drawings; the held hand and the parts behind a mount share it.
     const boiled = boil > 0 ? boilFilter(`actor-${actor.id}`, boil, drawingTime(scene, actor, t), scene.fps, m) : undefined;

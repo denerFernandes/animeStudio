@@ -31,5 +31,5 @@ export { actorPlacement, drawingTime, inSmoothTime, twosAt } from "./scene/place
 export type { CameraState } from "./camera";
 export { cameraAt, viewMatrix } from "./scene/camera";
 export { actorBake, actorPose, anchorPosition, anchorTurn } from "./scene/actorPose";
-export { hangAngle, hangBake, propPlacement, screenPoint } from "./scene/props";
+export { carryHold, type CarryHold, hangAngle, hangBake, propPlacement, screenPoint } from "./scene/props";
 export { evaluateScene, frameCount, frameTime } from "./scene/evaluate";

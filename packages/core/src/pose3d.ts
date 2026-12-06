@@ -224,6 +224,11 @@ export interface IkHold {
   weight: number;
   /** Where the forearm comes from at the grip (a unit vector in character space). */
   from?: Vec2;
+  /**
+   * How far the target is from the camera (view space: `viewPoint`'s depth, of the body at rest size);
+   * left out, on the plane through the chain's root parallel to the picture.
+   */
+  depth?: number;
 }
 
 /**
@@ -244,7 +249,7 @@ const FACE_SHELL = 0.982;
  *
  * A two-bone chain of 3D bones held on a target (`ikTargets`, not a leg) is solved in 3D and listed
  * in the frame's `ik3d` for the 2D pass to skip: the target (character space) is put on the plane
- * through the chain's root parallel to the picture, the limb reaches it (`solveLimb3d`) bending
+ * through the chain's root parallel to the picture (or at the hold's `depth`), the limb reaches it (`solveLimb3d`) bending
  * towards the grip's `from` (else the way the elbow bends in the pose, else down and back), and the
  * four channel values are blended with the pose's by the hold's weight. Then the face clearance,
  * of the whole arm (`r3.clear`): in 3D, an upper arm or elbow inside a keep-out (normalised distance
@@ -358,8 +363,8 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     const own: Vec2 = [k.restTarget[0] + s.ikX[c] + (extra?.[0] ?? 0), k.restTarget[1] + s.ikY[c] + (extra?.[1] ?? 0)];
     const u = w / mix;
     const aim: Vec2 = [own[0] + (held.point[0] - own[0]) * u, own[1] + (held.point[1] - own[1]) * u];
-    // On the plane through the root joint parallel to the picture.
-    const depth = viewPoint(pos[ia], yaw, pitch)[2];
+    // On the plane through the root joint parallel to the picture (or at the hold's own depth).
+    const depth = held.depth ?? viewPoint(pos[ia], yaw, pitch)[2];
     const target = fromView([aim[0] - off[0], aim[1] - off[1]], depth, yaw, pitch);
     // The elbow: towards where the forearm comes from at a grip, else the way it bends in the pose.
     const pole = held.from ? fromView(held.from, 0, yaw, pitch) : elbowPole(r3, rot, pos, ia, ib, 0.1);

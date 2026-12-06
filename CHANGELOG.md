@@ -6,6 +6,17 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Fixed
+
+- Two-handed carries (`boxFit` + `also: holdBoth` + `carry`): the far hand gripped nothing — it hung
+  open in the middle of a tray, drawn over the loaves, from a three-quarter view. A grab whose `fit`
+  puts its two points on two hands is now a carry: the prop sits centred between the hands,
+  foreshortened as the body turns, both hands are held on its two points (in 3D, at their own
+  depth), the `also` hands close on it (`grip`), a hand on the far side of it is drawn under it, and
+  a holder facing left or seen from behind gets the prop mirrored instead of upside down. The kit's
+  `carry` holds the hands clear of a heavy look's belly (seen from the side they were inside its
+  outline, the tray drawn behind the body). New `carryHold`; `ikTarget` holds take a `depth`.
+
 ## [0.5.2] — 2026-12-06
 
 ### Added

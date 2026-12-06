@@ -7,6 +7,7 @@ import type { FaceCarry, FaceClear } from "../pose3d";
 import { RigError } from "../rig";
 import { SceneError } from "./errors";
 import { actorPlacement, drawnAt, inSmoothTime, resolvingMount } from "./placement";
+import { carryHolds } from "./props";
 import { aimTargets, groundFeet, reachTargets } from "./targets";
 import type { CompiledActor, CompiledScene } from "./types";
 
@@ -16,6 +17,7 @@ export const resolvingAim = new Set<CompiledActor>();
 /** Pose of an actor before physics. */
 /**
  * The hand variants of an actor holding props at `t`: every switch part on a holding anchor's bone
+ * (the grab's anchor and its `also` anchors)
  * shows the variant named after the anchor when it has one (a prop held at `fist`), else its `grip`
  * (the fingers close around what they hold) — whatever the clips and controls chose for the hand.
  */
@@ -24,12 +26,15 @@ function holdingVariants(scene: CompiledScene, actor: CompiledActor, t: number):
   for (const prop of scene.props) {
     for (const g of prop.grabs) {
       if (g.actor !== actor.id || t < g.start || t >= g.end) continue;
-      const anchor = actor.rig.anchors[g.anchor];
-      if (!anchor) continue;
-      for (const part of actor.rig.parts) {
-        if (part.type !== "switch" || part.bone !== anchor.bone) continue;
-        const variant = g.anchor in part.variants ? g.anchor : "grip" in part.variants ? "grip" : undefined;
-        if (variant) (out ??= {})[part.id] = variant;
+      // (Every hand holding it: the grab's and its `also` hands — a two-handed hold.)
+      for (const name of [g.anchor, ...(g.also ?? [])]) {
+        const anchor = actor.rig.anchors[name];
+        if (!anchor) continue;
+        for (const part of actor.rig.parts) {
+          if (part.type !== "switch" || part.bone !== anchor.bone) continue;
+          const variant = name in part.variants ? name : "grip" in part.variants ? "grip" : undefined;
+          if (variant) (out ??= {})[part.id] = variant;
+        }
       }
     }
   }
@@ -74,6 +79,10 @@ function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, c
       resolvingAim.delete(actor);
     }
   }
+  // Carrying something in both hands (`carryHold`): the hands on the prop's ends — under a reach of
+  // the same chain, which wins.
+  const carrying = carryHolds(scene, actor, t);
+  if (carrying) for (const [chain, h] of Object.entries(carrying)) if (!reach?.[chain]?.weight) (reach ??= {})[chain] = h;
   return evaluatePose(actor.rig, { ...input(), ikTarget: reach });
 }
 

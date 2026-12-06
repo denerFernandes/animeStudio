@@ -406,9 +406,11 @@ export interface CharacterInput {
    * Absolute IK targets (character space) per chain, e.g. feet on a bicycle's pedals: the chain
    * aims at `point` with at least `weight` mix, blending from its own target. On a 2.5D rig a
    * two-bone chain of 3D bones (not a leg) is solved in 3D (`applyRig3d`), its channel values
-   * blended with the pose's by the weight.
+   * blended with the pose's by the weight — the target on the plane through the chain's root
+   * parallel to the picture, or at `depth` (view space, `viewPoint`'s third coordinate: a hand kept
+   * as far in front of the body as it was).
    */
-  ikTarget?: Record<string, { point: Vec2; weight: number; from?: Vec2 }>;
+  ikTarget?: Record<string, { point: Vec2; weight: number; from?: Vec2; depth?: number }>;
   /** Control values set from outside the tracks (the scene sets `side` from the actor's facing). */
   controls?: Record<string, Value>;
   /**

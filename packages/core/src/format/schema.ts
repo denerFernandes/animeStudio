@@ -866,7 +866,7 @@ export const ActionSchema = z.discriminatedUnion("action", [
     action: z.literal("grab"),
     prop: z.string(),
     anchor: z.string(),
-    also: z.array(z.string()).optional().describe("Other anchors whose hands hold it too (a two-handed hold: a phone in both thumbs, a tray): their hands are drawn over it like the holding hand's"),
+    also: z.array(z.string()).optional().describe("Other anchors whose hands hold it too (a two-handed hold: a phone in both thumbs, a tray): their hands close on it and are drawn over it like the holding hand's (under it when on its far side in a two-handed carry)"),
     fit: z
       .array(
         z.union([

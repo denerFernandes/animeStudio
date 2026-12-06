@@ -19,8 +19,11 @@ import { BESIDE_VIEWS, deg, r, VIEWS, WAVE_IN, WAVE_SWING } from "./draw";
  * hand resting on the face — on the eyes, under the chin) or a little past it; and where the arm
  * would still cross the head (a hand out of reach above a big head, a forearm across the face) the
  * nearest place where the hand, the elbow and the middle of the forearm are all clear of it is used.
+ *
+ * `front` is how far forward the torso as drawn comes at a height (body space: a heavy look's belly)
+ * and `wrist` the forearm's thickness there: what is carried in front of the belly is held clear of it.
  */
-export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number; sx: number; T: number; W: number; hip: number; D: number; arm: number; lookDown?: number }) {
+export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number; sx: number; T: number; W: number; hip: number; D: number; arm: number; lookDown?: number; front?: (y: number) => number; wrist?: number }) {
   const { u, sh, sx, T, W, hip, D, arm } = o;
   const P = (n: string): V3 => rig3dPoint(doc as never, {}, n) ?? [0, 0, 0];
   const add = (p: V3, d: V3): V3 => [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
@@ -202,13 +205,24 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
   // Raised arms go up beside the head (`beside`), never across it. `clear`: a new clip whose hands
   // never go to the face is marked `clear` (the engine keeps its arms off the face in the picture, for
   // any anatomy and from any angle; the shared clips are marked where they are made, `characterClips`).
+  const carryY = sh + T * 0.78, carryZ = Math.max(T * 0.55, (o.front?.(carryY) ?? -Infinity) + (o.wrist ?? 0) * 1.5);
   const G: Record<string, { F?: Key[]; B?: Key[]; pole?: (side: number, at?: V3) => V3; body?: [number, number][]; hips?: [number, number][]; duration?: number; head?: boolean; torso?: boolean; touch?: boolean; nod?: number; down?: boolean; clear?: boolean }> = {
     // Using a phone (ergonomics studies: held in front of the lower chest, near the middle, about a
     // forearm's length from the eyes, the elbow down by the side, the head bent towards it). One hand,
     // its thumb scrolling (the commonest grip); `textingTwo`: both thumbs typing.
     texting: { duration: 2.4, nod: 24, down: true, F: [[0, [-sx * 0.05, sh + T * 0.48, T * 0.6]], [0.5, [-sx * 0.05, sh + T * 0.48 - 2, T * 0.61]], [1, [-sx * 0.05, sh + T * 0.48, T * 0.6]]], pole: (sd) => [sd * 0.5, 1, -0.5] },
     // Carrying a box in both hands in front of the belly, the hands on its sides, the elbows bent.
-    carry: { duration: 1.6, clear: true, F: hold([-sx * 0.75, sh + T * 0.78, T * 0.55]), B: hold([sx * 0.75, sh + T * 0.78, T * 0.55]), pole: (sd) => [sd, 1, -0.3] },
+    // Reference: a baker or a waiter carrying a tray (a mover a box) at belly height, from life
+    // drawing — from the front both hands at the ends, the fingers round the sides or under the rim;
+    // from a three-quarter view the near hand's fist on the near end and the far hand behind the
+    // prop at the far end, only its knuckles showing past or under it; from the side the far hand
+    // hidden. Handedness, facing right (the camera on the character's left): `hand` (F) is the left
+    // hand, palm in against the near side, its thumb on the far side of the grip (hidden); `handB`
+    // is the right hand, palm in against the far side, seen from its back through the prop. The
+    // engine puts each hand on its point of the prop and draws the far one behind it (`carryHold`).
+    // (In front of a belly: the wrists a forearm's thickness and a half past its front — seen from the
+    // side, the hands and what they hold show in front of it, not inside its outline.)
+    carry: { duration: 1.6, clear: true, F: hold([-sx * 0.75, carryY, carryZ]), B: hold([sx * 0.75, carryY, carryZ]), pole: (sd) => [sd, 1, -0.3] },
     textingTwo: { duration: 1.2, nod: 24, down: true, F: [[0, [-sx * 0.2, sh + T * 0.48, T * 0.55]], [0.5, [-sx * 0.2, sh + T * 0.48 - 2, T * 0.56]], [1, [-sx * 0.2, sh + T * 0.48, T * 0.55]]], B: [[0, [sx * 0.2, sh + T * 0.48, T * 0.55]], [0.5, [sx * 0.2, sh + T * 0.48 - 2, T * 0.56]], [1, [sx * 0.2, sh + T * 0.48, T * 0.55]]], pole: (sd) => [sd * 0.6, 1, -0.4] },
     // Holding a game controller in both hands, thumbs busy (in front of the belly, elbows in).
     gamepad: { duration: 1, clear: true, F: [[0, [-sx * 0.12, sh + T * 0.55, T * 0.5]], [0.5, [-sx * 0.12, sh + T * 0.55 - 3, T * 0.52]], [1, [-sx * 0.12, sh + T * 0.55, T * 0.5]]], B: [[0, [sx * 0.12, sh + T * 0.55, T * 0.5]], [0.5, [sx * 0.12, sh + T * 0.56, T * 0.48]], [1, [sx * 0.12, sh + T * 0.55, T * 0.5]]], pole: (sd) => [sd * 0.7, 1, -0.3] },

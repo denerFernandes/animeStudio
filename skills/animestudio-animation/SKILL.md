@@ -122,7 +122,8 @@ angles). Every clip, emotion and view name used here exists on them; check other
   - phone: `fit: holdFit("phone", grip, top)`, play `HOLD.phone.clip` (`texting`); both thumbs:
     `textingTwo` + `also: holdBoth`.
   - book/tablet: `holdFit("book", …)` + `read` + `also: holdBoth`.
-  - box/tray in both hands: `fit: boxFit(left, right)`, `also: holdBoth`, play `carry`.
+  - box/tray in both hands: `fit: boxFit(left, right)`, `also: holdBoth`, play `carry` (both hands
+    go onto the two points; the far hand is drawn behind the prop when the body turns).
   - bag, bucket, lantern: `grab` with `hang` (swings like a pendulum with the walk).
 - An object held at the start of a scene is grabbed at `at: 0`. Measure where a released prop lands
   (`propPlacement`) and put the table under it — never guess.

@@ -53,8 +53,12 @@ import { HOLD, boxFit, holdBoth } from "@anime-studio/kit";
 { at: 3.0, actor: "ben", action: "release", prop: "box", keep: true },  // put down where the hands are
 ```
 
-`boxFit(left, right)`: the box's left point on `hand`, turned so its right point is on `handB`.
-Give the `carry` clip a `duration` that ends just after the release, or the arms keep carrying air.
+`boxFit(left, right)`: the box's left point on `hand`, its right point on `handB`. The engine carries
+it between the hands: centred where `carry` puts them, foreshortened as the body turns (a box seen
+end-on from the side), both hands moved onto its two points whatever its width, the far hand drawn
+behind it (under the box, behind a tray's load) once the body turns, and a flipped holder's box
+mirrored, never upside down. Put the points where the hands grip: the sides of a box, the rim of a
+tray. Give the `carry` clip a `duration` that ends just after the release, or the arms keep carrying air.
 
 **A bag swinging from the hand**
 

@@ -1,16 +1,16 @@
 /** Props at a time: held (fitted, hung), kept, riding other props, rigid bodies; cords; screen points. */
 
 import type { PropDef } from "../format/schema";
-import { apply, type Mat, multiply, type Vec2 } from "../math";
+import { apply, invert, type Mat, multiply, type Vec2 } from "../math";
 import { bakeHang, type HangBake, sampleHang } from "../physics";
-import type { EvaluatedPose } from "../pose";
+import { type EvaluatedPose, evaluatePose } from "../pose";
 import { viewPoint } from "../pose3d";
 import { surfaceY } from "../surface";
 import { actorPose, anchorPosition, anchorTurn, baking, resolvingAim } from "./actorPose";
 import { cameraAt } from "./camera";
 import { transitionCenter } from "./drawing";
 import { actorPlacement, drawnAt, inSmoothTime, type Placement, placementMatrix, resolvingMount, samplePlacement } from "./placement";
-import type { CompiledProp, CompiledScene, Grab } from "./types";
+import type { CompiledActor, CompiledProp, CompiledScene, Grab } from "./types";
 
 /** Hung props whose swing is being baked (the prop's place needed meanwhile hangs straight). */
 const hangBaking = new Set<Grab>();
@@ -93,11 +93,165 @@ function hungPlacement(scene: CompiledScene, prop: CompiledProp, grab: Grab, t: 
 }
 
 /**
+ * The shortest a carried prop is drawn along its axis, as a fraction of its length (its line between
+ * the hands seen end-on: the box's end, thicker than the line itself to read).
+ */
+export const CARRY_SHORTEST = 0.35;
+/**
+ * A carrying hand farther from the camera than the other by more than this fraction of the distance
+ * between them (the line between the hands turned more than about 17° from the picture) is behind
+ * the prop: drawn under it, not wrapped over its front.
+ */
+export const CARRY_BEHIND = 0.3;
+/** How long (seconds) the hands take to leave a carried prop's points after it is let go. */
+export const CARRY_RELEASE = 0.25;
+
+/** A two-handed carry at a moment (see `carryHold`). */
+export interface CarryHold {
+  /** The prop's placement: x, y, rotation (degrees), scale (foreshortened along its axis), flip. */
+  placement: { x: number; y: number; rotation: number; scale: [number, number]; flip: boolean };
+  /** The two hands' IK holds (character space): each wrist where its anchor is on its prop point, at the hand's own depth. */
+  holds: Record<string, { point: Vec2; weight: number; depth?: number }>;
+  /** The anchors whose hands are behind the prop seen from the camera (drawn under it). */
+  behind: string[];
+}
+
+/** The IK chain a hand anchor is the end of (its bone hangs from the chain's last bone), if any. */
+function anchorChain(actor: CompiledActor, anchor: string) {
+  const a = actor.rig.anchors[anchor];
+  if (!a) return undefined;
+  const parent = actor.rig.bones[a.bone]?.parent;
+  return actor.rig.ik.find((k) => k.bones.length > 0 && k.bones[k.bones.length - 1] === parent);
+}
+
+const carryCache = new WeakMap<Grab, { t: number; m: Mat; hold: CarryHold }[]>();
+
+/**
+ * A two-handed carry (`fit` with two points on two hands, each the end of an IK chain: the kit's
+ * `boxFit`): the prop sits between the hands where the playing clip puts them (the pose without
+ * reaches: `carry` holds them in front of the belly), level with the line between them, centred on
+ * it, and foreshortened along its axis as that line turns away from the picture (on a 2.5D rig: its
+ * length in the picture over its length in 3D, `CARRY_SHORTEST` at least). It is never drawn upside
+ * down: when the line points the other way (the holder facing left, seen from behind) it is mirrored
+ * instead. Then each hand is held where its anchor is on the prop's point (its wrist the anchor's
+ * offset from it away, at the hand's own depth), so both hands are on the prop's ends whatever its
+ * size; a hand on the far side of it (`CARRY_BEHIND`) is drawn under it. Undefined for any other
+ * grab. `t` is a scene time (the pose at the holder's drawing time).
+ */
+export function carryHold(scene: CompiledScene, prop: CompiledProp, grab: Grab, t: number): CarryHold | undefined {
+  const fit = grab.fit;
+  if (!fit || fit.length !== 2 || !("anchor" in fit[0]) || !("anchor" in fit[1])) return undefined;
+  const f1 = fit[0] as { point: Vec2; anchor: string }, f2 = fit[1] as { point: Vec2; anchor: string };
+  const actor = scene.actors.find((a) => a.id === grab.actor);
+  if (!actor || f1.anchor === f2.anchor) return undefined;
+  const c1 = anchorChain(actor, f1.anchor), c2 = anchorChain(actor, f2.anchor);
+  if (!c1 || !c2 || c1 === c2) return undefined;
+  const m = actorPlacement(actor, t);
+  const cached = carryCache.get(grab);
+  const hit = cached?.find((e) => e.t === t && e.m.every((v, i) => v === m[i]));
+  if (hit) return hit.hold;
+  const rig = actor.rig;
+  const free = evaluatePose(rig, { time: drawnAt(scene, actor, t), clips: actor.clips, tracks: actor.tracks, seed: actor.seed });
+  const at = (an: string): { anchor: Vec2; wrist: Vec2 } => {
+    const a = rig.anchors[an];
+    const w = free.world[a.bone];
+    return { anchor: apply(multiply(w, rig.bones[a.bone].setupWorldInv), a.at), wrist: [w[4], w[5]] };
+  };
+  const h1 = at(f1.anchor), h2 = at(f2.anchor);
+  // The line between the hands in 3D: how it is foreshortened, which hand is nearer the camera.
+  const l1 = c1.bones[c1.bones.length - 1], l2 = c2.bones[c2.bones.length - 1];
+  const fr = free.frame3d, v1 = fr?.tipView.get(l1), v2 = fr?.tipView.get(l2);
+  let k = 1, seen = 1;
+  const behind: string[] = [];
+  // The line between the hands' anchors in the picture (character space).
+  let ax = h2.anchor[0] - h1.anchor[0];
+  const ay = h2.anchor[1] - h1.anchor[1];
+  if (fr && v1 && v2) {
+    const dx = v2[0] - v1[0], dy = v2[1] - v1[1], d3 = Math.hypot(dx, dy, v2[2] - v1[2]);
+    if (d3 > 1e-6) {
+      seen = Math.hypot(dx, dy) / d3;
+      k = Math.max(CARRY_SHORTEST, seen);
+      // Seen nearly end-on the line's direction in the picture is noise (a hair of depth or height
+      // between the hands): the prop is drawn as if it were across at least as much as it is long
+      // (`CARRY_SHORTEST`), the way the body's left-to-right points then.
+      const least = CARRY_SHORTEST * d3;
+      if (Math.abs(ax) < least) ax = Math.cos(fr.yaw) < 0 ? -least : least;
+      const z1 = fr.tipDepth.get(l1) ?? 0, z2 = fr.tipDepth.get(l2) ?? 0;
+      if (z1 - z2 > CARRY_BEHIND * d3) behind.push(f2.anchor);
+      else if (z2 - z1 > CARRY_BEHIND * d3) behind.push(f1.anchor);
+    }
+  }
+  // The prop in the scene: its points' middle on the hands' middle, its axis along the hands' line.
+  const a1 = apply(m, h1.anchor), a2 = apply(m, h2.anchor);
+  const lx = m[0] * ax + m[2] * ay, ly = m[1] * ax + m[3] * ay;
+  const base = samplePlacement(prop.placement, prop.def, t);
+  const alongX = Math.abs(f2.point[0] - f1.point[0]) >= Math.abs(f2.point[1] - f1.point[1]);
+  const scale: [number, number] = alongX ? [base.scale[0] * k, base.scale[1]] : [base.scale[0], base.scale[1] * k];
+  const line = Math.atan2(ly, lx);
+  const place = (flip: boolean) => {
+    const fs = flip ? -1 : 1;
+    const p1: Vec2 = [f1.point[0] * scale[0] * fs, f1.point[1] * scale[1]], p2: Vec2 = [f2.point[0] * scale[0] * fs, f2.point[1] * scale[1]];
+    return { p1, p2, rot: line - Math.atan2(p2[1] - p1[1], p2[0] - p1[0]) };
+  };
+  let flip = base.flip;
+  let q = place(flip);
+  if (Math.cos(q.rot) < 0) q = place((flip = !flip));
+  const c = Math.cos(q.rot), s = Math.sin(q.rot);
+  const turn = (p: Vec2): Vec2 => [p[0] * c - p[1] * s, p[0] * s + p[1] * c];
+  const mid = turn([(q.p1[0] + q.p2[0]) / 2, (q.p1[1] + q.p2[1]) / 2]);
+  const x = (a1[0] + a2[0]) / 2 - mid[0], y = (a1[1] + a2[1]) / 2 - mid[1];
+  // The hands on the prop's points (character space), each at its own depth (of the body at rest size).
+  const toChar = invert(m);
+  const K = fr?.k ?? 1, z0 = fr ? viewPoint(fr.pos[0], fr.yaw, fr.pitch)[2] : 0;
+  const holds: CarryHold["holds"] = {};
+  // (A hand behind the prop goes as far along it as the line between the hands really shows: seen
+  // end-on, it is behind the near hand, hidden — not out at the end of a prop drawn longer to read.)
+  const along = (p: Vec2, other: Vec2, an: string): Vec2 => {
+    if (!behind.includes(an) || seen >= k) return p;
+    const u = seen / k;
+    return [other[0] + (p[0] - other[0]) * u, other[1] + (p[1] - other[1]) * u];
+  };
+  for (const [chain, h, p, v] of [[c1, h1, along(q.p1, q.p2, f1.anchor), v1], [c2, h2, along(q.p2, q.p1, f2.anchor), v2]] as const) {
+    const tp = turn(p), pc = apply(toChar, [x + tp[0], y + tp[1]]);
+    holds[chain.id] = { point: [pc[0] - (h.anchor[0] - h.wrist[0]), pc[1] - (h.anchor[1] - h.wrist[1])], weight: 1, ...(v ? { depth: z0 + (v[2] - z0) / K } : {}) };
+  }
+  const hold: CarryHold = { placement: { x, y, rotation: (q.rot * 180) / Math.PI, scale, flip }, holds, behind };
+  const list = cached ?? [];
+  list.push({ t, m, hold });
+  if (list.length > 4) list.shift();
+  carryCache.set(grab, list);
+  return hold;
+}
+
+/**
+ * The IK holds of an actor's two-handed carries at `t` (`carryHold`), in character space: while it
+ * carries, and for `CARRY_RELEASE` after it lets go, the hands easing off the prop's points then.
+ */
+export function carryHolds(scene: CompiledScene, actor: CompiledActor, t: number): Record<string, { point: Vec2; weight: number; depth?: number }> | undefined {
+  let out: Record<string, { point: Vec2; weight: number; depth?: number }> | undefined;
+  for (const prop of scene.props) for (const g of prop.grabs) {
+    if (g.actor !== actor.id || t < g.start || t >= g.end + CARRY_RELEASE || !g.fit) continue;
+    const held = t < g.end;
+    const hold = carryHold(scene, prop, g, held ? t : g.end - 1e-4);
+    if (!hold) continue;
+    const u = held ? 1 : 1 - (t - g.end) / CARRY_RELEASE;
+    const w = u * u * (3 - 2 * u);
+    for (const [chain, h] of Object.entries(hold.holds)) {
+      if (w > (out?.[chain]?.weight ?? 0)) (out ??= {})[chain] = { ...h, weight: w };
+    }
+  }
+  return out;
+}
+
+/**
  * A prop fitted to the body: its first point on the first anchor, turned so its second point points
  * at the second anchor (or, with one point, turning with that anchor's bone). The points are taken
- * in the prop's own drawing: scaled, and mirrored when the prop is flipped.
+ * in the prop's own drawing: scaled, and mirrored when the prop is flipped. Two points on two hands
+ * are a two-handed carry (`carryHold`).
  */
-function fittedPlacement(scene: CompiledScene, prop: CompiledProp, grab: Grab, t: number, scale: [number, number], flip: boolean, pose?: EvaluatedPose): { x: number; y: number; rotation: number; scale?: [number, number]; side?: "front" | "back" } {
+function fittedPlacement(scene: CompiledScene, prop: CompiledProp, grab: Grab, t: number, scale: [number, number], flip: boolean, pose?: EvaluatedPose): { x: number; y: number; rotation: number; scale?: [number, number]; side?: "front" | "back"; flip?: boolean } {
+  const carry = carryHold(scene, prop, grab, t);
+  if (carry) return carry.placement;
   const [f1, f2] = grab.fit! as [{ point: Vec2; anchor: string }, ({ point: Vec2; anchor: string } | { point: Vec2; angle: number; fixed?: boolean } | { point: Vec2; dir: [number, number, number]; view?: string; face?: [number, number, number]; fixed?: boolean })?];
   const fs = flip ? -1 : 1;
   /** A prop point as drawn (scaled, mirrored when flipped). */

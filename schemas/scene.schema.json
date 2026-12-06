@@ -2452,7 +2452,7 @@
                 "type": "string"
               },
               "also": {
-                "description": "Other anchors whose hands hold it too (a two-handed hold: a phone in both thumbs, a tray): their hands are drawn over it like the holding hand's",
+                "description": "Other anchors whose hands hold it too (a two-handed hold: a phone in both thumbs, a tray): their hands close on it and are drawn over it like the holding hand's (under it when on its far side in a two-handed carry)",
                 "type": "array",
                 "items": {
                   "type": "string"

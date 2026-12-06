@@ -5,7 +5,7 @@ import { type ToonDoc } from "@anime-studio/core";
 import { humanClips } from "../human";
 import { type P, cartoonHands, characterClips, emotions, fluid, limbBones, limbIk } from "../rig";
 import { aimForward, mix, shade } from "../util";
-import { type P2, type V3, type View, onSurface, project } from "../volume";
+import { type P2, type V3, type View, onSurface, project, surfaceZ } from "../volume";
 import { type CartoonLook, type CartoonOptions, type CartoonStyle } from "./look";
 import { type ViewKey, deg, HAND_MIRROR, HEAD_PITCH, headAngle, INK, lw, r, SUFFIX, SW, VIEWS, WEIGHT, withTones } from "./draw";
 import { armLength, cartoonAnatomy, checkAnatomy, natural, resolveStyle, styledAnatomy } from "./anatomy";
@@ -530,7 +530,14 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     }),
   };
   (doc as { palette: Record<string, string> }).palette = registerTones(withTones(registerPalette(doc.palette, style), style.ink ? { ink: style.ink } : {}), style);
-  gestures3d(doc as never, { u, sh: j3.shoulderF[1], sx: -j3.shoulderF[0], T: b.T, W: b.W, hip: m.y.hip, D: b.D, arm: armLen, ...(style.eyes === "anime" ? { lookDown: m.eye.ry * 0.2 } : {}) });
+  // (The torso's front as drawn at a height — a heavy look's belly — and the forearm's thickness: hands
+  // held in front of the body stay clear of it.)
+  const torsoFront = (y: number) => {
+    let z = -Infinity;
+    for (let x = -G.belly.r[0]; x <= G.belly.r[0]; x += Math.max(1, G.belly.r[0] / 12)) z = Math.max(z, surfaceZ(m.torso, x, y) ?? -Infinity);
+    return z;
+  };
+  gestures3d(doc as never, { u, sh: j3.shoulderF[1], sx: -j3.shoulderF[0], T: b.T, W: b.W, hip: m.y.hip, D: b.D, arm: armLen, front: torsoFront, wrist: b.arm[1] * G.arm[2], ...(style.eyes === "anime" ? { lookDown: m.eye.ry * 0.2 } : {}) });
   const turned = withTurnaround(doc, views, sx, hx, !!tail, headPoints);
   // (Anime eyes: the chibi switch grows each eye about its middle.)
   if (eyeSides) withAnimeChibi(turned as never, chibiEyes(anatomy.face.eye, u), m.y.brow);
