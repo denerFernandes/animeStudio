@@ -1,6 +1,6 @@
 {
   "name": "@anime-studio/rigid",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Deterministic rigid-body physics (Rapier) for animeStudio scenes.",
   "keywords": [
     "animation",

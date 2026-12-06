@@ -1,6 +1,6 @@
 {
   "name": "@anime-studio/lipsync",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Lip sync for animeStudio: Preston Blair visemes from Rhubarb, TTS timestamps, text and audio alignment.",
   "keywords": [
     "animation",

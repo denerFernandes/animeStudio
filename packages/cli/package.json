@@ -1,6 +1,6 @@
 {
   "name": "@anime-studio/cli",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "The toon CLI for animeStudio: validate, describe, render, debug and lip sync character and scene documents.",
   "keywords": [
     "animation",

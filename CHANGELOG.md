@@ -6,6 +6,8 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.5.2] — 2026-12-06
+
 ### Added
 
 - Speech balloons: a `speech` fx draws a comic balloon with `text` over an actor (or at a scene
@@ -44,7 +46,6 @@ change defaults and drawings; documents written for an earlier version keep vali
   × 1.22, wrist × 1.15; the hands keep their size), so they no longer read as sticks beside the
   torso. Look fields, bones, parts, controls, clips and anchors are unchanged; an anatomy passed
   with `anatomy` is drawn as given.
-
 - `heavy` on a `CartoonLook` is weight all over the figure, in every view and style, not a belly
   seen from the side alone. From the front the trunk is wider and rounder, with love handles and
   a belly that widens the waist and hangs over the waistband; the hips, thighs and calves and the
@@ -448,7 +449,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/denerFernandes/animeStudio/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/denerFernandes/animeStudio/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/denerFernandes/animeStudio/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/denerFernandes/animeStudio/compare/v0.3.0...v0.4.0

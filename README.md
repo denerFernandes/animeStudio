@@ -42,6 +42,11 @@ reference of every package, the agent skills and a gallery of runnable examples.
 
 <p align="center"><img src="docs/images/animals-0.5.1.jpg" alt="The ten animal species redrawn in 0.5.1: dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse and dragon" width="720"></p>
 
+- **Speech balloons and heavy characters (0.5.2)**: a `speech` fx (`say`, `think`, `shout`) and
+  `say` with `bubble` put dialogue in comic balloons sized from their letters — the short film
+  above is told this way, with no voices. `heavy` on a `CartoonLook` is now weight all over the
+  figure in every view (trunk, hips, limbs, cheeks, double chin), and anime faces are flat skin
+  with sloped shoulders and fuller arms.
 - **Animals redrawn (0.5.1)**: every `animalCharacter` species is built like a real quadruped —
   ribcage, pelvis and head masses, legs that bend the right way, a head of its own per species —
   and walks, trots, gallops or bounds with planted feet that never slide. Part ids of the old
