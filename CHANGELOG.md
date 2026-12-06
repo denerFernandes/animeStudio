@@ -6,6 +6,13 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- **Kit**: `quadrupedGait` takes `flight` (a run's swing: follow-through, tucked carry, reach and
+  paw back), `hop` / `hops` / `hopPhase` (the body rising in the suspensions) and `lean` (a hoof
+  landing tilted about its toe); `gaitCrouch(g, legs)` gives the crouch a gait needs for its legs
+  to reach every planted position.
+
 ### Changed
 
 - `examples/story-0.5` ("Out of Line"): voices, score and sound effects generated with ElevenLabs
@@ -29,6 +36,17 @@ change defaults and drawings; documents written for an earlier version keep vali
   a holder facing left or seen from behind gets the prop mirrored instead of upside down. The kit's
   `carry` holds the hands clear of a heavy look's belly (seen from the side they were inside its
   outline, the tray drawn behind the body). New `carryHold`; `ikTarget` holds take a `depth`.
+- **Kit**: running animals no longer rear up and bunch their legs. The `run` / `gallop` clip of
+  every `animalCharacter` species is redrawn: the body stays near level (the trunk pitched up to
+  12° in a horse's gallop and 45° in a rabbit's bound, now under 5°), the front legs no longer
+  fold up into the chest as two stubs, the hind feet land behind each other instead of at one
+  point, and the legs stretch out front and back. A rotary gallop (dog, cat, fox, bear, dragon) has
+  an extended and a gathered suspension with the back hollowing and arching; a transverse one
+  (horse, hog, sheep) one gathered suspension and a stiff back, the hooves landing in line with
+  their legs; a rabbit and a mouse leap. The feet are on the ground about a fifth of the cycle; the
+  speeds (`animalSpeed`) are unchanged. A rabbit's and a mouse's hop (`walk`, `trot`) rocks a few
+  degrees instead of rearing, and the heel no longer sinks under the hip.
+
 
 ## [0.5.2] — 2026-12-06
 

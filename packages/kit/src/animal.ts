@@ -39,9 +39,11 @@
  *
  * Gaits (`quadrupedGait`) move each foot on its own phase: the walk is a lateral-sequence walk
  * (near hind 0, near fore 0.25, far hind 0.5, far fore 0.75: three feet down most of the time), the
- * trot moves diagonal pairs together with a short suspension, the run is a gallop (rotary, with a
- * gathered and an extended suspension and the spine squashing and stretching, for flexible runners;
- * transverse with one suspension for a horse) or a bound (a rabbit, a mouse). Planted feet stay put
+ * trot moves diagonal pairs together with a short suspension, the run is a gallop (rotary, with an
+ * extended suspension — the legs stretched out front and back — and a gathered one — the legs
+ * crossed under an arched back —, for flexible runners; transverse with one gathered suspension and
+ * a stiff back for a horse) or a bound (a rabbit, a mouse). In a run the feet are on the ground about
+ * a fifth of the cycle and fly the rest, and the body stays near level. Planted feet stay put
  * on the ground while the body travels over them, the shoulders and the hips bob as two offset
  * balls, the head lags the shoulders and the tail follows the hips.
  */
@@ -53,9 +55,9 @@ import type { RigInfo } from "./info";
 import type { P, Tracks } from "./rig";
 import { withViews } from "./views";
 import { aimForward, mix, shade } from "./util";
-import { type QuadrupedGait, quadrupedGait } from "./quadrupedGait";
+import { type QuadrupedGait, gaitCrouch, quadrupedGait } from "./quadrupedGait";
 
-export { type QuadrupedGait, quadrupedGait } from "./quadrupedGait";
+export { type GaitLeg, type QuadrupedGait, gaitCrouch, quadrupedGait } from "./quadrupedGait";
 
 export type AnimalSpecies = "dog" | "cat" | "fox" | "horse" | "hog" | "rabbit" | "bear" | "sheep" | "mouse" | "dragon";
 export type AnimalEars = "pointy" | "floppy" | "long" | "round" | "horse" | "flop" | "fin" | "tall";
@@ -130,6 +132,8 @@ interface Species {
   tuck: number; hang?: number;
   /** Back line: the withers above the ribcage's top, the croup below it (negative: the rump is higher), a shoulder hump. */
   withers: number; croup: number; hump?: number;
+  /** How far the spine arches and hollows in the run (degrees; default by the run's style: a horse's back is stiff, a cat's very supple). */
+  flex?: number;
   /** The loin raised into an arch (a rabbit's round back), R. */
   arch?: number;
   /** How far forward of the buttock the hock stands (of the pelvis's half length; default 0.05), and how far the cannon slants forward (default 0.2: a hoof 0.06). */
@@ -169,7 +173,7 @@ const SPECIES: Record<AnimalSpecies, Species> = {
     neck: [0.5, 44, 0.62, 0.44], head: { r: 0.44, muzzle: "dog" },
     fw: [0.25, 0.17, 0.13], hw: [0.5, 0.17, 0.13], wrist: 0.2, hock: 0.34, foot: "paw", footLen: 0.36, footH: 0.14,
     ears: "floppy", earSize: 1, tail: "thin", tailLen: 0.95, tailW: 0.13, run: "rotary",
-    gaits: { walk: { dur: 0.86, a: 0.27, duty: 0.66 }, trot: { dur: 0.52, a: 0.36, duty: 0.42 }, run: { dur: 0.44, a: 0.42, duty: 0.3 } },
+    gaits: { walk: { dur: 0.86, a: 0.27, duty: 0.66 }, trot: { dur: 0.52, a: 0.36, duty: 0.42 }, run: { dur: 0.44, a: 0.28, duty: 0.2 } },
     markings: ["muzzle", "chest"], nose: "#2a201e",
   },
   cat: {
@@ -177,7 +181,7 @@ const SPECIES: Record<AnimalSpecies, Species> = {
     neck: [0.34, 36, 0.62, 0.5], head: { r: 0.54, muzzle: "cat" },
     fw: [0.24, 0.15, 0.12], hw: [0.52, 0.16, 0.12], wrist: 0.2, hock: 0.33, foot: "paw", footLen: 0.36, footH: 0.15,
     ears: "pointy", earSize: 1, tail: "long", tailLen: 2.0, tailW: 0.13, run: "rotary",
-    gaits: { walk: { dur: 0.9, a: 0.3, duty: 0.66 }, trot: { dur: 0.5, a: 0.34, duty: 0.42 }, run: { dur: 0.36, a: 0.42, duty: 0.28 } },
+    gaits: { walk: { dur: 0.9, a: 0.3, duty: 0.66 }, trot: { dur: 0.5, a: 0.34, duty: 0.42 }, run: { dur: 0.36, a: 0.27, duty: 0.18 } },
     markings: ["muzzle", "chest"], nose: "#e58a9a", whiskers: true,
   },
   fox: {
@@ -185,7 +189,7 @@ const SPECIES: Record<AnimalSpecies, Species> = {
     neck: [0.5, 40, 0.6, 0.44], head: { r: 0.46, muzzle: "fox" },
     fw: [0.22, 0.14, 0.1], hw: [0.48, 0.14, 0.1], wrist: 0.22, hock: 0.32, foot: "paw", footLen: 0.34, footH: 0.13,
     ears: "tall", earSize: 1.1, tail: "bushy", tailLen: 1.65, tailW: 0.55, run: "rotary",
-    gaits: { walk: { dur: 0.8, a: 0.3, duty: 0.66 }, trot: { dur: 0.46, a: 0.38, duty: 0.4 }, run: { dur: 0.38, a: 0.44, duty: 0.28 } },
+    gaits: { walk: { dur: 0.8, a: 0.3, duty: 0.66 }, trot: { dur: 0.46, a: 0.38, duty: 0.4 }, run: { dur: 0.38, a: 0.286, duty: 0.182 } },
     markings: ["belly", "chest", "muzzle", "tailTip", "socks", "earTips"], nose: "#2a201e", whiskers: true,
   },
   horse: {
@@ -193,7 +197,7 @@ const SPECIES: Record<AnimalSpecies, Species> = {
     neck: [0.9, 54, 0.8, 0.46], head: { r: 0.34, muzzle: "horse" },
     fw: [0.36, 0.22, 0.16], hw: [0.74, 0.26, 0.17], wrist: 0.36, hock: 0.42, foot: "hoof", footLen: 0.2, footH: 0.12,
     ears: "horse", earSize: 1, tail: "hair", tailLen: 1.2, tailW: 0.26, run: "transverse",
-    gaits: { walk: { dur: 1.15, a: 0.28, duty: 0.64 }, trot: { dur: 0.72, a: 0.32, duty: 0.44 }, run: { dur: 0.56, a: 0.4, duty: 0.32 } },
+    gaits: { walk: { dur: 1.15, a: 0.28, duty: 0.64 }, trot: { dur: 0.72, a: 0.32, duty: 0.44 }, run: { dur: 0.56, a: 0.26, duty: 0.208 } },
     markings: ["blaze", "socks"], nose: "#2a201e",
   },
   hog: {
@@ -201,7 +205,7 @@ const SPECIES: Record<AnimalSpecies, Species> = {
     neck: [0.1, 20, 0.7, 0.6], head: { r: 0.46, muzzle: "snout" },
     fw: [0.34, 0.21, 0.16], hw: [0.6, 0.24, 0.16], wrist: 0.32, hock: 0.38, foot: "trotter", footLen: 0.18, footH: 0.13,
     ears: "flop", earSize: 1, tail: "curl", tailLen: 0.75, tailW: 0.075, run: "transverse",
-    gaits: { walk: { dur: 0.72, a: 0.28, duty: 0.66 }, trot: { dur: 0.44, a: 0.3, duty: 0.44 }, run: { dur: 0.36, a: 0.36, duty: 0.32 } },
+    gaits: { walk: { dur: 0.72, a: 0.28, duty: 0.66 }, trot: { dur: 0.44, a: 0.3, duty: 0.44 }, run: { dur: 0.36, a: 0.234, duty: 0.208 } },
     markings: [], nose: "#c86a7e",
   },
   rabbit: {
@@ -209,15 +213,15 @@ const SPECIES: Record<AnimalSpecies, Species> = {
     neck: [0.08, 35, 0.6, 0.56], head: { r: 0.5, muzzle: "rabbit" },
     fw: [0.24, 0.14, 0.11], hw: [0.78, 0.22, 0.18], wrist: 0.2, hock: 0.06, foot: "plantigrade", footLen: 0.46, footH: 0.12,
     ears: "long", earSize: 1.3, tail: "pompom", tailLen: 0.3, tailW: 0.24, run: "bound",
-    gaits: { walk: { dur: 0.7, a: 0.3, duty: 0.5 }, trot: { dur: 0.5, a: 0.36, duty: 0.4 }, run: { dur: 0.4, a: 0.44, duty: 0.3 } },
+    gaits: { walk: { dur: 0.7, a: 0.3, duty: 0.5 }, trot: { dur: 0.5, a: 0.36, duty: 0.4 }, run: { dur: 0.4, a: 0.286, duty: 0.195 } },
     markings: ["muzzle", "chest", "tailTip"], nose: "#e58a9a", teeth: "buck",
   },
   bear: {
     R: 108, leg: 0.8, len: 2.0, rib: 1.25, pelvis: 0.76, tuck: 0.06, hang: 0.03, withers: 0.06, hump: 0.14, croup: 0.1, hockAt: 0.2, stifle: 0.16,
     neck: [0.24, 26, 0.86, 0.74], head: { r: 0.42, muzzle: "bear" },
     fw: [0.38, 0.26, 0.22], hw: [0.48, 0.26, 0.22], wrist: 0.1, hock: 0.08, foot: "plantigrade", footLen: 0.42, footH: 0.13,
-    ears: "round", earSize: 1, tail: "stub", tailLen: 0.16, tailW: 0.12, run: "rotary",
-    gaits: { walk: { dur: 1.1, a: 0.28, duty: 0.66 }, trot: { dur: 0.66, a: 0.32, duty: 0.44 }, run: { dur: 0.5, a: 0.38, duty: 0.32 } },
+    ears: "round", earSize: 1, tail: "stub", tailLen: 0.16, tailW: 0.12, run: "rotary", flex: 8,
+    gaits: { walk: { dur: 1.1, a: 0.28, duty: 0.66 }, trot: { dur: 0.66, a: 0.32, duty: 0.44 }, run: { dur: 0.5, a: 0.247, duty: 0.208 } },
     markings: ["muzzle"], nose: "#2a201e",
   },
   sheep: {
@@ -225,7 +229,7 @@ const SPECIES: Record<AnimalSpecies, Species> = {
     neck: [0.32, 40, 0.5, 0.4], head: { r: 0.3, muzzle: "sheep" },
     fw: [0.14, 0.1, 0.08], hw: [0.16, 0.11, 0.08], wrist: 0.32, hock: 0.38, foot: "hoof", footLen: 0.12, footH: 0.09,
     ears: "flop", earSize: 0.8, tail: "stub", tailLen: 0.16, tailW: 0.2, run: "transverse",
-    gaits: { walk: { dur: 0.85, a: 0.28, duty: 0.66 }, trot: { dur: 0.5, a: 0.32, duty: 0.44 }, run: { dur: 0.42, a: 0.38, duty: 0.32 } },
+    gaits: { walk: { dur: 0.85, a: 0.28, duty: 0.66 }, trot: { dur: 0.5, a: 0.32, duty: 0.44 }, run: { dur: 0.42, a: 0.247, duty: 0.208 } },
     markings: [], nose: "#2a201e", wool: true,
   },
   mouse: {
@@ -233,7 +237,7 @@ const SPECIES: Record<AnimalSpecies, Species> = {
     neck: [0.1, 40, 0.7, 0.66], head: { r: 0.46, muzzle: "mouse" },
     fw: [0.22, 0.13, 0.1], hw: [0.5, 0.16, 0.1], wrist: 0.2, hock: 0.3, foot: "paw", footLen: 0.34, footH: 0.14, hindFoot: 1.6,
     ears: "round", earSize: 1.5, tail: "long", tailLen: 3.0, tailW: 0.08, run: "bound",
-    gaits: { walk: { dur: 0.5, a: 0.3, duty: 0.62 }, trot: { dur: 0.34, a: 0.34, duty: 0.42 }, run: { dur: 0.26, a: 0.42, duty: 0.3 } },
+    gaits: { walk: { dur: 0.5, a: 0.3, duty: 0.62 }, trot: { dur: 0.34, a: 0.34, duty: 0.42 }, run: { dur: 0.26, a: 0.28, duty: 0.2 } },
     markings: ["belly"], nose: "#e58a9a", whiskers: true, teeth: "buck",
   },
   dragon: {
@@ -241,7 +245,7 @@ const SPECIES: Record<AnimalSpecies, Species> = {
     neck: [0.8, 50, 0.52, 0.4], head: { r: 0.42, muzzle: "dragon" },
     fw: [0.32, 0.18, 0.14], hw: [0.68, 0.24, 0.16], wrist: 0.22, hock: 0.34, foot: "claw", footLen: 0.38, footH: 0.14,
     ears: "fin", earSize: 1, tail: "spade", tailLen: 1.9, tailW: 0.28, run: "rotary",
-    gaits: { walk: { dur: 1, a: 0.3, duty: 0.66 }, trot: { dur: 0.6, a: 0.34, duty: 0.42 }, run: { dur: 0.48, a: 0.4, duty: 0.3 } },
+    gaits: { walk: { dur: 1, a: 0.3, duty: 0.66 }, trot: { dur: 0.6, a: 0.34, duty: 0.42 }, run: { dur: 0.48, a: 0.26, duty: 0.195 } },
     markings: ["belly"], nose: "#2a201e", spikes: true, horns: true, wings: true, teeth: "fangs",
   },
 };
@@ -948,6 +952,8 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
     };
     return rr(Math.max(need(Q, off(Wr, center.fore), Lf), need(J, off(A, center.hind), Lh)));
   };
+  // The same from a gait's own stance and body motion (a run's feet land tilted and its body hops).
+  const gaitLegs = { fore: { root: Q, end: Wr, length: Lf }, hind: { root: J, end: A, length: Lh }, pivot };
   const spine = { rump: rr(Math.abs(pivot[0] - J[0])), chest: rr(Math.abs(Q[0] - pivot[0])) };
   const bound = sp.run === "bound";
   const smallHopper = bound && Lh < 90 * k;
@@ -958,25 +964,51 @@ export function animalCharacter(look: AnimalLook): ToonDoc {
     lift: { hind: rr(Lh * 0.15), fore: rr(Lf * 0.16) }, bob: rr(legH * 0.022), bobs: 2, bobPhase: 0.06, shoulderPhase: 0.31, spine,
     nod: look.species === "horse" ? 4 : 2.5, nods: 2, nodPhase: 0.36, tail: 5, fold: 60, reach: 0.06, toe, center, crouch: crouchFor(g.walk.a * Lh, legH * 0.022),
   };
-  if (smallHopper) Object.assign(walkGait, { bobs: 1, bob: rr(legH * 0.12), bobPhase: 0.1, shoulderPhase: 0.6, pitch: 5, pitchPhase: 0.6, nods: 1, nodPhase: 0.66, lift: { hind: rr(Lh * 0.3), fore: rr(Lf * 0.3) }, crouch: crouchFor(g.walk.a * Lh, legH * 0.12) });
+  // A hop's seesaw: the two ends a few px apart at most on a short body, so it rocks and never rears.
+  const hopBob = rr(Math.min(legH * 0.12, (spine.rump + spine.chest) * 0.05));
+  // A hopper's heel lands behind its hip joint: under it the thigh would stand on end and its hock sink into the ground.
+  const hopCenter = (a: number) => ({ fore: center.fore, hind: rr(Math.min(center.hind, J[0] - A[0] - a)) });
+  if (smallHopper) Object.assign(walkGait, { center: hopCenter(g.walk.a * Lh), bobs: 1, bob: hopBob, bobPhase: 0.1, shoulderPhase: 0.6, pitch: 3, pitchPhase: 0.6, nods: 1, nodPhase: 0.66, lift: { hind: rr(Lh * 0.3), fore: rr(Lf * 0.3) }, crouch: crouchFor(g.walk.a * Lh, hopBob) });
   const trotGait: QuadrupedGait = {
     dur: g.trot.dur, a: rr(g.trot.a * Lh), duty: g.trot.duty,
     phases: bound ? { hindF: 0, hindB: 0.03, foreF: 0.5, foreB: 0.56 } : { hindF: 0, foreB: 0, hindB: 0.5, foreF: 0.5 },
     lift: { hind: rr(Lh * 0.2), fore: rr(Lf * 0.24) }, bob: rr(legH * 0.04), bobs: 2, bobPhase: 0.12, shoulderPhase: 0.12, spine,
     nod: 1.5, nods: 2, nodPhase: 0.2, tail: 7, fold: 80, reach: 0.12, toe, center, crouch: crouchFor(g.trot.a * Lh, legH * 0.04),
   };
-  if (bound) Object.assign(trotGait, { bobs: 1, bob: rr(legH * 0.12), bobPhase: 0.15, shoulderPhase: 0.62, pitch: 6, pitchPhase: 0.6, flex: 6, flexPhase: 0.95, nods: 1, nodPhase: 0.7, crouch: crouchFor(g.trot.a * Lh, legH * 0.12) });
+  if (bound) Object.assign(trotGait, { center: hopCenter(g.trot.a * Lh), bobs: 1, bob: hopBob, bobPhase: 0.15, shoulderPhase: 0.62, pitch: 3, pitchPhase: 0.6, flex: 6, flexPhase: 0.95, nods: 1, nodPhase: 0.7, crouch: crouchFor(g.trot.a * Lh, hopBob) });
+  // The run: a gallop (transverse for a horse, a hog and a sheep: one gathered suspension; rotary for
+  // the flexible runners: an extended and a gathered one) or a bound. The feet are on the ground a
+  // short time and fly the rest: stretched out behind and ahead, gathered under the body between.
   const transverse = sp.run === "transverse";
-  const runPhases = bound ? { hindF: 0, hindB: 0.04, foreF: 0.5, foreB: 0.58 } : transverse ? { hindB: 0, hindF: 0.1, foreB: 0.4, foreF: 0.5 } : { hindB: 0, hindF: 0.08, foreF: 0.45, foreB: 0.53 };
-  const runGait: QuadrupedGait = {
-    dur: g.run.dur, a: rr(g.run.a * Lh), duty: g.run.duty, phases: runPhases,
-    lift: { hind: rr(Lh * 0.28), fore: rr(Lf * 0.36) }, bob: rr(legH * 0.07), bobs: 1, bobPhase: 0.14, shoulderPhase: 0.58, spine,
-    pitch: transverse ? 4 : 3, pitchPhase: 0.62,
-    flex: transverse ? 3 : 9, flexPhase: transverse ? 0.95 : 0.92, stretch: rr((transverse ? 0.05 : 0.12) * R),
-    nod: transverse ? 7 : 3, nods: 1, nodPhase: 0.62, tail: 9, fold: 100, reach: 0.18, toe, center, crouch: crouchFor(g.run.a * Lh, -legH * 0.03), neck: 6,
+  const runPhases = bound ? { hindF: 0, hindB: 0.04, foreF: 0.5, foreB: 0.58 } : transverse ? { hindB: 0, hindF: 0.1, foreB: 0.3, foreF: 0.42 } : { hindB: 0, hindF: 0.07, foreF: 0.48, foreB: 0.55 };
+  // Each end of the body is lowest as its pair of legs carries the weight (the middle of their stance).
+  const midStance = (p: number, q: number) => rr(((p + q) / 2 + g.run.duty / 2 + 0.02) * 1e3) / 1e3;
+  const runA = rr(g.run.a * Lh);
+  const runFlex = sp.flex ?? (transverse ? 2 : bound ? 10 : 13);
+  // A foot on a steep pastern (a hoof) lands tilted, in line with the straight leg that reaches for the ground.
+  const leanOf = (v: P, root: P, end: P, c: number) => {
+    const cap = Math.max(0, Math.min(1, ((Math.atan2(v[1], v[0]) * 180) / Math.PI - 35) / 20));
+    return rr(cap * 0.8 * (Math.atan2(end[0] + v[0] + c + runA - root[0], -root[1]) * 180) / Math.PI);
   };
-  // Small bounders (a rabbit, a mouse) leap: the whole body rises well above its short legs.
-  if (smallHopper) Object.assign(runGait, { bob: rr(legH * 0.3), crouch: rr(crouchFor(g.run.a * Lh) - legH * 0.25), lift: { hind: rr(Lh * 0.45), fore: rr(Lf * 0.55) }, pitch: 10, flex: 12, stretch: rr(0.15 * R) });
+  // The suspensions: one after the fore feet leave (gathered); a rotary gallop and a bound have another after the hind feet leave (extended).
+  const hindOff = Math.max(runPhases.hindF, runPhases.hindB) + g.run.duty, foreOn = Math.min(runPhases.foreF, runPhases.foreB);
+  const foreOff = Math.max(runPhases.foreF, runPhases.foreB) + g.run.duty;
+  const runBase: Omit<QuadrupedGait, "crouch"> = {
+    dur: g.run.dur, a: runA, duty: g.run.duty, phases: runPhases,
+    lift: transverse ? { hind: rr(Lh * 0.2), fore: rr(Lf * 0.3) } : smallHopper ? { hind: rr(Lh * 0.4), fore: rr(Lf * 0.5) } : { hind: rr(Lh * 0.3), fore: rr(Lf * 0.4) },
+    // (The two ends a few px apart at most: the body seesaws a few degrees, it never rears.)
+    bob: rr(Math.min(legH * (transverse ? 0.025 : 0.035), (spine.rump + spine.chest) * 0.04)), bobs: 1,
+    bobPhase: midStance(runPhases.hindF, runPhases.hindB), shoulderPhase: midStance(runPhases.foreF, runPhases.foreB), spine,
+    // (Small bounders — a rabbit, a mouse — leap: the whole body rises well above its short legs.)
+    hop: rr(legH * (transverse ? 0.1 : smallHopper ? 0.6 : 0.16)), ...(transverse ? { hops: 1, hopPhase: rr(((foreOff + 1) / 2) * 1e3) / 1e3 } : { hops: 2, hopPhase: rr(((hindOff + foreOn) / 2) * 1e3) / 1e3 }),
+    flex: runFlex, flexPhase: 0.88, stretch: rr((transverse ? 0.04 : smallHopper ? 0.15 : 0.1) * R),
+    nod: transverse ? 5 : 3, nods: 1, nodPhase: midStance(runPhases.foreF, runPhases.foreB) + 0.05, tail: 9, fold: 100, toe, center: { fore: center.fore, hind: rr(center.hind - 0.35 * runA) }, neck: 6,
+    lean: { fore: leanOf(toe.fore, Q, Wr, center.fore), hind: leanOf(toe.hind, J, A, center.hind) },
+    flight: transverse
+      ? { kick: { hind: 0.5, fore: 0.15 }, reach: { hind: 0.4, fore: 0.5 } }
+      : { kick: { hind: 0.6, fore: 0.6 }, reach: { hind: 0.9, fore: 0.9 }, carry: { hind: [0.28, 0.8], fore: [0.3, 0.75] } },
+  };
+  const runGait: QuadrupedGait = { ...runBase, crouch: gaitCrouch(runBase, gaitLegs) };
   const sneakGait: QuadrupedGait = {
     ...walkGait, phases: { hindF: 0, foreF: 0.25, hindB: 0.5, foreB: 0.75 }, dur: rr(g.walk.dur * 1.7), a: rr(g.walk.a * Lh * 0.85), duty: 0.75,
     lift: { hind: rr(Lh * 0.1), fore: rr(Lf * 0.14) }, bob: rr(legH * 0.01), bobs: 2, bobPhase: 0.06, shoulderPhase: 0.31, pitch: 0, flex: 0,

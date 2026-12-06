@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileRig, compileScene, evaluatePose, renderCharacter, evaluateScene, frameToSVG, makeTrack, resolveChannel, validateScene, validateToon } from "@anime-studio/core";
-import { ANIMAL_SPECIES, animalCharacter, animalInfo, animalSpeed, quadrupedGait } from "../src";
+import { ANIMAL_SPECIES, animalCharacter, animalInfo, animalSpeed, gaitCrouch, quadrupedGait } from "../src";
 
 const dog = animalCharacter({ name: "rex", species: "dog", color: "#c98a4a", collar: "#d94f3d" });
 
@@ -229,5 +229,119 @@ describe("animalCharacter", () => {
   it("draws the smallest animals with a finer line", () => {
     const width = (species: "mouse" | "bear") => Number(/stroke-width="([\d.]+)"/.exec(String(animalCharacter({ name: "a", species, color: "#b08050" }).art!.head))![1]);
     expect(width("mouse")).toBeLessThan(width("bear"));
+  });
+});
+
+describe("animal runs: the gallop and the bound", () => {
+  type Clip = { duration: number; stride: number; tracks: Record<string, (number | string)[][]> };
+  type Joints = Record<"withers" | "hip" | "wrist" | "ankle" | "toeF" | "toeH" | "elbow", [number, number]>;
+  const N = 48;
+  const playing = (clip: string, time: number) => ({ time, clips: [{ clip, start: 0, speed: 1, loop: true, weight: 1, layer: 0, blend: "override", fadeIn: 0, fadeOut: 0 }] }) as never;
+  /** The poses over a clip's cycle, with the rig, the rest pose and the construction. */
+  const cycle = (doc: ReturnType<typeof animalCharacter>, clip: string) => {
+    const rig = compileRig(doc);
+    const c = doc.clips![clip] as Clip;
+    const poses = Array.from({ length: N }, (_, i) => ({ t: (c.duration * i) / N, pose: evaluatePose(rig, playing(clip, (c.duration * i) / N)) }));
+    const rest = evaluatePose(rig, { time: 0, clips: [] } as never);
+    const anatomy = (doc.meta as { kit: { anatomy: { joints: Joints; chestLine: number } } }).kit.anatomy;
+    return { rig, c, poses, rest, joints: anatomy.joints, legH: -anatomy.chestLine };
+  };
+  const angle = (m: ArrayLike<number>) => (Math.atan2(m[1], m[0]) * 180) / Math.PI;
+  const wrap = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
+  const FEET = ["footF", "footB", "handF", "handB"] as const;
+
+  it("keeps the body near level in every gait: it pitches a few degrees and never rears", () => {
+    for (const species of ANIMAL_SPECIES) {
+      const doc = animalCharacter({ name: species, species, color: "#8a6a4a" });
+      for (const gait of ["walk", "trot", "run"]) {
+        const { rig, poses, rest } = cycle(doc, gait);
+        const turn = (pose: typeof rest, bone: string) => wrap(angle(pose.world[rig.boneIndex.get(bone)!]) - angle(rest.world[rig.boneIndex.get(bone)!]));
+        // The trunk's pitch: the mean of its two halves (the spine's flex turns them opposite ways).
+        const pitch = Math.max(...poses.map(({ pose }) => Math.abs((turn(pose, "hips") + turn(pose, "body")) / 2)));
+        expect(pitch, `${species} ${gait}`).toBeLessThan(gait === "run" ? 6 : 9);
+      }
+    }
+  });
+
+  it("has an extended and a gathered suspension in a rotary gallop: legs stretched out front and back, then crossed under the body", () => {
+    for (const species of ["dog", "cat", "fox"] as const) {
+      const doc = animalCharacter({ name: species, species, color: "#8a6a4a" });
+      const { rig, poses, joints, legH } = cycle(doc, "run");
+      const body = joints.withers[0] - joints.hip[0];
+      // The gap from the hind feet to the fore feet while all four are off the ground.
+      const gaps = poses.flatMap(({ pose }) => {
+        const at = (b: string) => pose.world[rig.boneIndex.get(b)!];
+        if (!FEET.every((b) => at(b)[5] < (b.startsWith("foot") ? joints.ankle[1] : joints.wrist[1]) - 0.06 * legH)) return [];
+        return [Math.min(at("handF")[4], at("handB")[4]) - Math.max(at("footF")[4], at("footB")[4])];
+      });
+      expect(gaps.length / N, `${species} airborne`).toBeGreaterThan(0.25);
+      expect(Math.max(...gaps), `${species} extended`).toBeGreaterThan(1.6 * body);
+      expect(Math.min(...gaps), `${species} gathered`).toBeLessThan(0.25 * body);
+    }
+  });
+
+  it("gives a horse, a hog and a sheep a suspension, and the small bounders a leap", () => {
+    for (const species of ["horse", "hog", "sheep", "rabbit", "mouse"] as const) {
+      const doc = animalCharacter({ name: species, species, color: "#8a6a4a" });
+      const { rig, poses, joints, legH } = cycle(doc, "run");
+      const air = poses.filter(({ pose }) => FEET.every((b) => pose.world[rig.boneIndex.get(b)!][5] < (b.startsWith("foot") ? joints.ankle[1] : joints.wrist[1]) - 0.06 * legH));
+      expect(air.length / N, species).toBeGreaterThan(0.15);
+    }
+  });
+
+  it("does not fold the front leg up into the chest: the elbow stays well under the shoulder through the run", () => {
+    for (const species of ANIMAL_SPECIES) {
+      const doc = animalCharacter({ name: species, species, color: "#8a6a4a" });
+      const { rig, poses, joints } = cycle(doc, "run");
+      const drop = joints.elbow[1] - joints.withers[1];
+      const least = Math.min(...poses.map(({ pose }) => pose.world[rig.boneIndex.get("armF2")!][5] - pose.world[rig.boneIndex.get("armF1")!][5]));
+      expect(least / drop, species).toBeGreaterThan(0.5);
+    }
+  });
+
+  it("keeps a toe where it landed through the stance of a run (a hoof lands tilted, in line with its leg)", () => {
+    for (const species of ANIMAL_SPECIES) {
+      const doc = animalCharacter({ name: species, species, color: "#8a6a4a" });
+      const { rig, c, joints } = cycle(doc, "run");
+      for (const [chain, toe] of [["handF", joints.toeF], ["footF", joints.toeH]] as const) {
+        const xs = c.tracks[`ik.${chain}.x`];
+        const i = xs.findIndex((k) => k[2] === "linear");
+        const t0 = xs[i - 1][0] as number, t1 = xs[i][0] as number;
+        // A foot that lands tilted is flat from the middle of its stance: it touched down that long before.
+        const tilted = species === "horse" || species === "hog" || species === "sheep";
+        const landed = tilted ? t0 - (t1 - t0) * (0.5 / 0.3) * 0.9 : t0;
+        // (A leaping rabbit's front legs are still stretching for the ground as their stance begins.)
+        const from = species === "rabbit" && chain === "handF" ? landed + (t1 - landed) * 0.35 : landed;
+        const b = rig.boneIndex.get(chain)!;
+        const inv = rig.bones[b].setupWorldInv;
+        const lx = inv[0] * toe[0] + inv[2] * toe[1] + inv[4], ly = inv[1] * toe[0] + inv[3] * toe[1] + inv[5];
+        const pts = Array.from({ length: 9 }, (_, k) => {
+          const t = from + ((t1 - from) * k) / 8;
+          const m = evaluatePose(rig, playing("run", ((t % c.duration) + c.duration) % c.duration)).world[b];
+          // The toe on the ground: its place in the character plus the body's travel.
+          return [m[0] * lx + m[2] * ly + m[4] + (c.stride * t) / c.duration, m[1] * lx + m[3] * ly + m[5]];
+        });
+        const spread = (k: number) => Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k]));
+        expect(spread(0), `${species} ${chain} slides`).toBeLessThan(3);
+        expect(spread(1), `${species} ${chain} lifts`).toBeLessThan(3);
+      }
+    }
+  });
+
+  it("quadrupedGait: a flight swing follows through behind the stance and reaches ahead of it, hop lifts the body, gaitCrouch lets the legs reach", () => {
+    const base = { dur: 1, a: 20, duty: 0.2, phases: { hindB: 0, hindF: 0.07, foreF: 0.48, foreB: 0.55 }, lift: { hind: 12, fore: 14 }, bob: 1, bobs: 1, bobPhase: 0.1, nod: 0, nods: 1, nodPhase: 0, tail: 0 };
+    const xs = (g: Parameters<typeof quadrupedGait>[0], chain: string) => (quadrupedGait(g).tracks[`ik.${chain}.x`] as (number | string)[][]).map((k) => k[1] as number);
+    expect(Math.min(...xs(base, "footF"))).toBeGreaterThan(-20 - 9);
+    const flight = { ...base, flight: { kick: { hind: 0.5, fore: 0.2 }, reach: { hind: 0.4, fore: 0.8 } } };
+    expect(Math.min(...xs(flight, "footF"))).toBeLessThan(-20 * 1.4);
+    expect(Math.max(...xs(flight, "footF"))).toBeGreaterThan(20 * 1.35);
+    expect(Math.max(...xs(flight, "handF"))).toBeGreaterThan(20 * 1.7);
+    expect(quadrupedGait(flight).stride).toBeCloseTo(200, 5);
+    const ys = (g: Parameters<typeof quadrupedGait>[0]) => (quadrupedGait(g).tracks["bones.hips.y"] as number[][]).map((k) => k[1]);
+    expect(Math.min(...ys({ ...flight, hop: 10, hops: 2, hopPhase: 0.38 }))).toBeLessThan(Math.min(...ys(flight)) - 8);
+    const legs = { fore: { root: [40, -100] as [number, number], end: [40, -10] as [number, number], length: 92 }, hind: { root: [-40, -100] as [number, number], end: [-45, -8] as [number, number], length: 95 } };
+    const low = gaitCrouch(flight, legs), wide = gaitCrouch({ ...flight, a: 40 }, legs);
+    expect(low).toBeGreaterThanOrEqual(0);
+    expect(wide).toBeGreaterThan(low + 4);
   });
 });
