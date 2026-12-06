@@ -2405,6 +2405,22 @@
               },
               "volume": {
                 "type": "number"
+              },
+              "bubble": {
+                "description": "Show `text` in a speech balloon over the speaker while the line lasts (`true` = say; or a look: say | think | shout): a `speech` fx from `at` to the line's end + 0.5 s",
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "say",
+                      "think",
+                      "shout"
+                    ]
+                  }
+                ]
               }
             },
             "required": [
@@ -3116,6 +3132,7 @@
                   "aura",
                   "ghost",
                   "caption",
+                  "speech",
                   "fire",
                   "smoke",
                   "splash",
@@ -3179,11 +3196,11 @@
                 "type": "string"
               },
               "text": {
-                "description": "caption: the text",
+                "description": "caption / speech: the text (speech: wrapped at about 20 characters, \\n breaks a line)",
                 "type": "string"
               },
               "style": {
-                "description": "caption: title | impact | ko | place. impactFrame: flash (default: the frame white, then black) | silhouette (actors and props as solid shapes on a plain backdrop, swapping tones halfway) | invert (the drawing's colours inverted) | posterize (the drawing in two tones, swapping halfway)",
+                "description": "caption: title | impact | ko | place. speech: say (default: a rounded balloon) | think (a cloud) | shout (a spiky burst). impactFrame: flash (default: the frame white, then black) | silhouette (actors and props as solid shapes on a plain backdrop, swapping tones halfway) | invert (the drawing's colours inverted) | posterize (the drawing in two tones, swapping halfway)",
                 "type": "string",
                 "enum": [
                   "title",
@@ -3193,7 +3210,10 @@
                   "flash",
                   "silhouette",
                   "invert",
-                  "posterize"
+                  "posterize",
+                  "say",
+                  "think",
+                  "shout"
                 ]
               },
               "angle": {
