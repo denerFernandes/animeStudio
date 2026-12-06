@@ -6,6 +6,14 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.5.3] — 2026-12-06
+
+### Fixed
+
+- The npm packages of 0.5.2 were published without being built and carried 0.5.1's code. 0.5.3 is
+  0.5.2 rebuilt: install it to get every change listed under 0.5.2. The source is unchanged, and
+  0.5.2 is deprecated on npm.
+
 ## [0.5.2] — 2026-12-06
 
 ### Added
@@ -522,7 +530,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/denerFernandes/animeStudio/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/denerFernandes/animeStudio/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/denerFernandes/animeStudio/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/denerFernandes/animeStudio/compare/v0.4.0...v0.5.0
