@@ -6,13 +6,25 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.5.2] — 2026-12-06
+
 ### Added
 
+- Speech balloons: a `speech` fx draws a comic balloon with `text` over an actor (or at a scene
+  point: a voice from off screen) in three looks, `style` `say` (rounded, curved tail), `think` (a
+  cloud with trailing puffs) and `shout` (a spiky burst). The text wraps into balanced lines, the
+  balloon is sized from its letters (capitals wider; a shout's spikes clear the text), leans the
+  way the speaker faces and never mirrors. `say` takes `bubble` (`true`, `think`
+  or `shout`) to show its line's `text` in one for the line's length: dialogue without voices.
+  New exports `SPEECH_STYLES`, `GLYPH_FX` and `wrapSpeech`.
+- `examples/story-0.5`: "Out of Line", a 3-minute short film with a plot (`pnpm story:0.5`). A doodle girl
+  chases her dog through Cartoon Town, a painted meadow and a rainy anime alley, and each world
+  redraws her in its own style. It is told in pantomime and speech balloons, and its score and
+  effects are synthesized in code.
 - **Kit**: `quadrupedGait` takes `flight` (a run's swing: follow-through, tucked carry, reach and
   paw back), `hop` / `hops` / `hopPhase` (the body rising in the suspensions) and `lean` (a hoof
   landing tilted about its toe); `gaitCrouch(g, legs)` gives the crouch a gait needs for its legs
   to reach every planted position.
-
 
 - **Core**: zigzag IK chains — `ik[].zigzag: true` on a three-bone chain (a quadruped's hind leg:
   thigh, gaskin, cannon) turns the last bone with the first, so the two joints open and close
@@ -26,6 +38,31 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Changed
 
+- Human characters, anime style (all three registers): the face is flat skin. The cel shadow that
+  covered the far cheek, the jaw and the chin of a pointed anime face (it read as a stain or a
+  beard) is now a rim down the far cheek and under the jaw, with the hair's cast shadow; the body's
+  shading is unchanged. `PieceOpts` has a new optional `shadeAt` (how far a surface turns from the
+  light before `piece` shades it).
+- Human characters, shaded styles (`painted`, `anime`, any style with `shade`): the far hand is
+  painted in the skin's own colour, like its arm. It was a shadow tone, so the hand (and, in the
+  anime style, the lower forearm drawn with it) read as a glove with a seam across the forearm.
+- Human characters, anime proportions: the shoulder line slopes from the base of the neck to the
+  shoulders' ends instead of a straight bar with square corners, and the arms are fuller (upper arm
+  × 1.22, wrist × 1.15; the hands keep their size), so they no longer read as sticks beside the
+  torso. Look fields, bones, parts, controls, clips and anchors are unchanged; an anatomy passed
+  with `anatomy` is drawn as given.
+- `heavy` on a `CartoonLook` is weight all over the figure, in every view and style, not a belly
+  seen from the side alone. From the front the trunk is wider and rounder, with love handles and
+  a belly that widens the waist and hangs over the waistband; the hips, thighs and calves and the
+  upper arms fill out (on top of `limbs`), the shoulders carry the arms a little wider and the
+  arms hang clear of the belly; the face has fuller cheeks, a soft double chin under the jaw and a
+  thicker neck, the head the same size. On a `female` look more of the weight goes to the hips,
+  the thighs, the upper arms and the bust and less to the front of the belly, so she reads heavy,
+  not pregnant. The shirt now ends in one clean line under the belly — trousers, shorts and
+  skirts come out from under a flat roll over the waistband instead of a wavy seam, and a
+  skirt's waistband no longer pokes out in the walk. `cartoonInfo().depth.front` and the `chest`
+  anchor follow the deeper belly. A look with `heavy` 0 or absent is drawn byte for byte as
+  before; look fields, bones, controls, clips, anchors and part ids are unchanged.
 - `examples/story-0.5` ("Out of Line"): voices, score and sound effects generated with ElevenLabs
   (`eleven.ts`: every spoken line, one score cue per act timed to its shots, the effects; cached by
   a hash of each request so a rerun spends nothing; `sound.ts` stays the offline fallback). Lines
@@ -36,7 +73,6 @@ change defaults and drawings; documents written for an earlier version keep vali
   home toss is aimed so the ball's arc meets his mouth; Nib stops short of the fallen crates and
   Comma is hidden behind them; the florist no longer crosses Nib; readable laptop lines in the
   closing desk shot; no corner link on the end card.
-
 
 - **Kit**: an animal's hind leg has a stifle joint. The thigh and the gaskin were one rigid piece
   (the leg bent only at the hock, so it stood as a straight stick when stretched and folded as a
@@ -49,6 +85,12 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Fixed
 
+- `getUp` no longer crouches the actor from the start of the scene: the sit-up's lowered hips held
+  from time 0 (before their first key), so a character who fell later stood in a crouch until then.
+- `toon video` / `Rasterizer`: a faded group holding a faded text (a doodle's `{ }` at 0.8 inside a
+  group at 0.8) no longer aborts the render with a resvg panic; such a group is not padded. Nor
+  does a faded shape outside the frame under a filter (a posterize impact frame over a set with
+  lit windows off screen): a plain shape there takes its opacity as `fill-opacity`, the same pixels.
 - Two-handed carries (`boxFit` + `also: holdBoth` + `carry`): the far hand gripped nothing — it hung
   open in the middle of a tray, drawn over the loaves, from a three-quarter view. A grab whose `fit`
   puts its two points on two hands is now a carry: the prop sits centred between the hands,
@@ -89,60 +131,6 @@ change defaults and drawings; documents written for an earlier version keep vali
   both ends) where an even wavy stripe read as a stray line over the fringe. New exports
   `cupFrame` and `ANIME_GAPE`; `mouthInside` takes the mouth's `style`. Anime drawings change;
   the other styles are untouched.
-
-
-## [0.5.2] — 2026-12-06
-
-### Added
-
-- Speech balloons: a `speech` fx draws a comic balloon with `text` over an actor (or at a scene
-  point: a voice from off screen) in three looks, `style` `say` (rounded, curved tail), `think` (a
-  cloud with trailing puffs) and `shout` (a spiky burst). The text wraps into balanced lines, the
-  balloon is sized from its letters (capitals wider; a shout's spikes clear the text), leans the
-  way the speaker faces and never mirrors. `say` takes `bubble` (`true`, `think`
-  or `shout`) to show its line's `text` in one for the line's length: dialogue without voices.
-  New exports `SPEECH_STYLES`, `GLYPH_FX` and `wrapSpeech`.
-- `examples/story-0.5`: "Out of Line", a 3-minute short film with a plot (`pnpm story:0.5`). A doodle girl
-  chases her dog through Cartoon Town, a painted meadow and a rainy anime alley, and each world
-  redraws her in its own style. It is told in pantomime and speech balloons, and its score and
-  effects are synthesized in code.
-
-### Fixed
-
-- `getUp` no longer crouches the actor from the start of the scene: the sit-up's lowered hips held
-  from time 0 (before their first key), so a character who fell later stood in a crouch until then.
-- `toon video` / `Rasterizer`: a faded group holding a faded text (a doodle's `{ }` at 0.8 inside a
-  group at 0.8) no longer aborts the render with a resvg panic; such a group is not padded. Nor
-  does a faded shape outside the frame under a filter (a posterize impact frame over a set with
-  lit windows off screen): a plain shape there takes its opacity as `fill-opacity`, the same pixels.
-
-### Changed
-
-- Human characters, anime style (all three registers): the face is flat skin. The cel shadow that
-  covered the far cheek, the jaw and the chin of a pointed anime face (it read as a stain or a
-  beard) is now a rim down the far cheek and under the jaw, with the hair's cast shadow; the body's
-  shading is unchanged. `PieceOpts` has a new optional `shadeAt` (how far a surface turns from the
-  light before `piece` shades it).
-- Human characters, shaded styles (`painted`, `anime`, any style with `shade`): the far hand is
-  painted in the skin's own colour, like its arm. It was a shadow tone, so the hand (and, in the
-  anime style, the lower forearm drawn with it) read as a glove with a seam across the forearm.
-- Human characters, anime proportions: the shoulder line slopes from the base of the neck to the
-  shoulders' ends instead of a straight bar with square corners, and the arms are fuller (upper arm
-  × 1.22, wrist × 1.15; the hands keep their size), so they no longer read as sticks beside the
-  torso. Look fields, bones, parts, controls, clips and anchors are unchanged; an anatomy passed
-  with `anatomy` is drawn as given.
-- `heavy` on a `CartoonLook` is weight all over the figure, in every view and style, not a belly
-  seen from the side alone. From the front the trunk is wider and rounder, with love handles and
-  a belly that widens the waist and hangs over the waistband; the hips, thighs and calves and the
-  upper arms fill out (on top of `limbs`), the shoulders carry the arms a little wider and the
-  arms hang clear of the belly; the face has fuller cheeks, a soft double chin under the jaw and a
-  thicker neck, the head the same size. On a `female` look more of the weight goes to the hips,
-  the thighs, the upper arms and the bust and less to the front of the belly, so she reads heavy,
-  not pregnant. The shirt now ends in one clean line under the belly — trousers, shorts and
-  skirts come out from under a flat roll over the waistband instead of a wavy seam, and a
-  skirt's waistband no longer pokes out in the walk. `cartoonInfo().depth.front` and the `chest`
-  anchor follow the deeper belly. A look with `heavy` 0 or absent is drawn byte for byte as
-  before; look fields, bones, controls, clips, anchors and part ids are unchanged.
 
 ## [0.5.1] — 2026-12-05
 
