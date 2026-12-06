@@ -252,6 +252,23 @@ describe("speech balloons", () => {
     expect(textX(left.markup)).toBeLessThan(0);
   });
 
+  it("sizes a balloon from its letters: capitals are wider, the shout's spikes clear the text", () => {
+    const burst = (text: string) => {
+      const m = fxMarkup("speech", 0.5, 1, { color: "#000", variant: "shout", text, duration: 2, seed: 1 });
+      const pts = [...m.matchAll(/<path d="M([^"]+) Z" fill="#ffffff"/g)].at(-1)![1].split(" L").map((p) => p.split(" ").map(Number));
+      const cx = Number(/<text x="(-?[\d.]+)"/.exec(m)![1]);
+      const ys = pts.map((p) => p[1]);
+      const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      // The narrowest valley level with the text (within 20 px of its middle line).
+      const inner = Math.min(...pts.filter((p) => Math.abs(p[1] - cy) < 20).map((p) => Math.abs(p[0] - cx)));
+      return { width: Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0])), inner };
+    };
+    const caps = burst("HANG ON, COMMA!"), lower = burst("hang on, comma!");
+    expect(caps.width).toBeGreaterThan(lower.width * 1.1);
+    // 15 heavy capitals at 40 px are about 380 px wide: the spikes stay outside them.
+    expect(caps.inner).toBeGreaterThan(190);
+  });
+
   it("takes the say, think and shout looks and rejects others", () => {
     for (const style of ["say", "think", "shout"]) {
       expect(validateScene(base([{ at: 0, actor: "a", action: "fx", type: "speech", text: "Hi", style }]), { characters: { stick } }).ok).toBe(true);

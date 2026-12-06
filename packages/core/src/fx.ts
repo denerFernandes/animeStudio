@@ -252,8 +252,23 @@ function auraMarkup(u: number, t: number, style: FxStyle): string {
   );
 }
 
-/** Width of a line of balloon text in em (bold sans: about 0.58 em a character). */
-const SPEECH_EM = 0.58;
+/**
+ * Width of a line of balloon text in em, character by character (a bold sans: capitals and m/w
+ * wide, i/l/punctuation narrow, about 0.58 em otherwise), `heavy` for the shout's black weight.
+ */
+function speechWidth(line: string, heavy = false): number {
+  let w = 0;
+  for (const ch of line) {
+    if (ch === " ") w += 0.3;
+    else if ("MWmw@%".includes(ch)) w += 0.88;
+    else if ("iljI.,:;!'|".includes(ch)) w += 0.3;
+    else if ('ftr()-"'.includes(ch)) w += 0.4;
+    else if (ch >= "A" && ch <= "Z") w += 0.72;
+    else if (ch >= "0" && ch <= "9") w += 0.6;
+    else w += 0.58;
+  }
+  return w * (heavy ? 1.06 : 1);
+}
 
 /** Greedy line breaking at spaces: no line longer than `max` characters (unless one word is). */
 function greedyLines(words: string[], max: number): string[] {
@@ -302,10 +317,10 @@ function speechMarkup(t: number, style: FxStyle): string {
   const lines = wrapSpeech(style.text ?? "", v === "shout" ? 16 : 20);
   const size = v === "shout" ? 40 : 34;
   const lh = size * 1.18;
-  const longest = Math.max(1, ...lines.map((l) => l.length));
+  const textW = Math.max(0.6, ...lines.map((l) => speechWidth(l, v === "shout"))) * size;
   const padX = v === "say" ? 30 : 44;
   const padY = v === "say" ? 20 : 32;
-  const w = longest * size * SPEECH_EM + padX * 2;
+  const w = textW + padX * 2;
   const h = lines.length * lh + padY * 2;
   // The tail's tip, then the balloon above it, its near edge just behind the tip.
   const tip: [number, number] = [dir * 26, -70];
@@ -337,8 +352,11 @@ function speechMarkup(t: number, style: FxStyle): string {
     // Ink: the shapes stroked wide under the fill, so the overlaps read as one outline.
     body = puffs + `<g fill="${c}" stroke="${c}" stroke-width="8">${cloud}</g><g fill="${fill}">${cloud}</g>`;
   } else if (v === "shout") {
-    // A burst: spikes round an ellipse, a zigzag tail.
-    const rx = w / 2 + 18, ry = h / 2 + 16;
+    // A burst: spikes round an ellipse, a zigzag tail. The spikes' valleys (0.86 of the ellipse)
+    // must clear the text's corners, so the ellipse is sized from the text, not from the box.
+    const ry = h / 2 + 16;
+    const corner = Math.min(0.95, (lines.length * lh) / 2 / ry);
+    const rx = Math.max(w / 2 + 18, (textW / 2 + 14) / (0.86 * Math.sqrt(1 - corner * corner)));
     const n = Math.max(14, Math.round((rx + ry) / 18));
     const rr = seededRandom(style.seed);
     const pts = Array.from({ length: n * 2 }, (_, i) => {
