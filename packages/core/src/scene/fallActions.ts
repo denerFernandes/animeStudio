@@ -162,8 +162,12 @@ export function compileGetUp(ctx: CompileContext, a: Extract<ActionDef, { action
   pushFallKeys(ctx, a.actor, a.at, up);
   if (hb && up.hipsY.length) {
     const buf = channelBuffer(a.actor, `bones.${hb}.y`);
+    const before = buf.valueAt(a.at);
     buf.takeOver(a.at);
-    buf.push(...up.hipsY);
+    // Until the getUp the hips keep what they had: the channel's first key would otherwise hold from
+    // the start of the scene (the lowered hips of the sit-up, a crouch long before the fall).
+    if (before !== undefined && a.at > 0 && !buf.keys.some((k) => k.t < a.at - 1e-9)) buf.push({ t: 0, v: before, ease: "step" });
+    buf.push({ ...up.hipsY[0], ease: "step" }, ...up.hipsY.slice(1));
   }
   // (Up before the landing's squash is over: eased back to the actor's own scale, as a pair, then
   // the number it was.)

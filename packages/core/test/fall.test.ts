@@ -247,6 +247,21 @@ describe("fall and getUp", () => {
     expect(apply(actorPlacement(a, 5.3), [0, 0])[0]).toBeCloseTo(apply(actorPlacement(a, 4.6), [0, 0])[0], 6);
   });
 
+  it("leaves the hips alone before the getUp, even when it starts with them lowered", () => {
+    for (const side of ["back", "front"] as const) {
+      const a = actor(compile(scene([
+        { at: 1, actor: "a", action: "fall", side },
+        { at: 4, actor: "a", action: "getUp", duration: 1.2 },
+      ] as ActionDef[])));
+      const hips = (t: number) => channel(a, "bones.hips.y", t) ?? 0;
+      // Standing before the fall, lying until the getUp: no crouch there (the sit-up's lowered hips
+      // once held from the scene's start).
+      expect(hips(0.5), side).toBe(0);
+      expect(hips(3.9), side).toBe(0);
+      expect(Math.max(...[4.2, 4.4, 4.6, 4.8].map(hips)), side).toBeGreaterThan(0);
+    }
+  });
+
   it("takes over a walk under way", () => {
     const sc = compile(scene([
       { at: 0, actor: "a", action: "walkTo", x: 1400, duration: 3 },
