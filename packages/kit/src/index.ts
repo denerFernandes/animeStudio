@@ -9,5 +9,6 @@ export * from "./room";
 export * from "./critter";
 export * from "./animal";
 export * from "./creature";
+export * from "./robot";
 export * from "./livingProp";
 export * from "./anime";

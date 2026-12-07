@@ -17,6 +17,7 @@ import {
   CRITTER_INK, CRITTER_LINE, add, browPair, circle, critterEmotions, ellipse, eyePair, frontMouth, ink, jawMouth, lerp, outlined, pathEl, rr,
 } from "./critter";
 import { type P, type Tracks, gait } from "./rig";
+import { type RobotOption, antennaArt, headPlate, ledEyePair, panel, piston, rivet, robotPalette, robotTrim } from "./robot";
 import { aimForward, mix, shade } from "./util";
 
 // ------------------------------------------------------------------ helpers
@@ -84,6 +85,11 @@ export interface BirdLook {
   comb?: string;
   size?: number;
   eyes?: number;
+  /**
+   * A robot trim (`true` or a `RobotTrim`): LED eyes, an antenna with a glowing bulb, a bolted plate
+   * on the back of the head and on the chest, metal wings with rivets and piston legs.
+   */
+  robot?: RobotOption;
 }
 
 interface BirdSpec { body: [number, number]; head: number; neck: number; beak: [number, number]; leg: number; tail: number; walkA: number; eye: number; flat?: boolean }
@@ -119,11 +125,13 @@ export function birdCharacter(look: BirdLook): ToonDoc {
   const wingC = look.wing ?? shade(look.color, 0.8);
   const crestC = look.crest === true ? look.color : look.crest || undefined;
   const comb = look.comb ?? (kind === "chicken" ? "#d8392f" : undefined);
+  const robo = robotTrim(look.robot);
   const palette: Record<string, string> = {
     ink: CRITTER_INK, plume: look.color, plumeFar: shade(look.color, 0.85), plume2: c2, wing: wingC, wingFar: shade(wingC, 0.82),
-    beak: look.beak ?? (kind === "duck" ? "#f2a33a" : "#f2c14e"), legs: look.legs ?? "#e8a23a", mouth: "#5a2028", tongue: "#e86a7a", teeth: "#ffffff",
-    ...(crestC ? { crest: crestC } : {}), ...(comb ? { comb } : {}),
+    beak: look.beak ?? (kind === "duck" ? "#f2a33a" : "#f2c14e"), legs: look.legs ?? (robo ? shade(robo.metal, 0.58) : "#e8a23a"), mouth: "#5a2028", tongue: "#e86a7a", teeth: "#ffffff",
+    ...(crestC ? { crest: crestC } : {}), ...(comb ? { comb } : {}), ...(robo ? robotPalette(robo) : {}),
   };
+  const plates = !!robo?.plates, pistons = !!robo?.pistons, ledEyes = !!robo?.eyes, antenna = !!robo?.antenna;
   // Legs: hidden thigh in the belly, the visible shank from the "knee" (the ankle) to the toes.
   const legBones = (side: "F" | "B", dx: number) => {
     const hip: P = [dx, hipY + bry * 0.25], knee: P = [dx + s(6), -legL * 0.6], ankle: P = [dx - s(1), -s(3)];
@@ -144,6 +152,8 @@ export function birdCharacter(look: BirdLook): ToonDoc {
   };
   const wF = wing("F", 0), wB = wing("B", s(6));
   const tail0: P = [-brx * 0.8, bc[1] + bry * 0.05];
+  // The antenna (robot): from the back of the crown, up and back.
+  const antBase: P = add(hc, [-hr * 0.5, -hr * 0.78]), antTip: P = add(antBase, [-hr * 0.45, -hr * 1.25]);
   const tailTip: P = add(tail0, [-s(sp.tail), kind === "duck" ? -s(8) : s(4)]);
   const skeleton = [
     { id: "root" },
@@ -153,6 +163,7 @@ export function birdCharacter(look: BirdLook): ToonDoc {
     { id: "head", parent: "body", from: neckTop, to: beakTip, mass: 1, limits: { rotation: [-45, 45] } },
     { id: "pupils", parent: "head", from: add(hc, [hr * 0.4, -hr * 0.1]) },
     { id: "tail1", parent: "hips", from: tail0, to: tailTip, mass: 0.3 },
+    ...(antenna ? [{ id: "antenna", parent: "head", from: antBase, to: antTip, mass: 0.2 }] : []),
     ...wB.bones,
     ...legBones("B", s(-6)),
     ...legBones("F", s(4)),
@@ -175,9 +186,11 @@ export function birdCharacter(look: BirdLook): ToonDoc {
     const fw = bry * 0.36;
     let feathers = pathEl(`M${bt(-fw * 0.3, -fw * 0.75)} Q${bt(m * 0.55, -fw * 0.8)} ${bt(m, 0)} L${bt(m * 0.82, fw * 0.4)} L${bt(m * 0.66, fw * 0.55)} L${bt(m * 0.5, fw * 0.8)} Q${bt(m * 0.2, fw * 1.15)} ${bt(-fw * 0.3, fw * 0.75)} Z`, `fill="${fill}" ${ink()}`);
     feathers += pathEl(`M${bt(m * 0.82, fw * 0.4)} L${bt(m * 0.45, fw * 0.05)} M${bt(m * 0.66, fw * 0.55)} L${bt(m * 0.3, fw * 0.3)}`, `fill="none" ${ink(CRITTER_LINE * 0.8)}`);
-    return { inner, feathers };
+    // Robot plates: a row of rivets along the coverts and one at the wrist.
+    const bolts = plates ? [0.25, 0.5, 0.75].map((f) => rivet([w.sh[0] + ax * f, w.sh[1] + ay * f], Math.max(1.2, wd * 0.12))).join("") + rivet(w.wr, Math.max(1.2, wd * 0.14)) : "";
+    return { inner: inner + bolts, feathers };
   };
-  const wbArt = wingArt(wB, "palette(wingFar)"), wfArt = wingArt(wF, "palette(wing)");
+  const wbArt = wingArt(wB, plates ? "palette(metalFar)" : "palette(wingFar)"), wfArt = wingArt(wF, plates ? "palette(metal)" : "palette(wing)");
   art.wingB2 = wbArt.feathers; art.wingB1 = wbArt.inner; art.wingF2 = wfArt.feathers; art.wingF1 = wfArt.inner;
   parts.push({ id: "wingB2", type: "rigid", bone: "armB2", art: "wingB2" }, { id: "wingB1", type: "rigid", bone: "armB1", art: "wingB1" });
   // Legs and toes.
@@ -192,15 +205,29 @@ export function birdCharacter(look: BirdLook): ToonDoc {
     : toes(side, dx, "palette(legs)");
   art.footB = footArt("B", s(-6)); art.footF = footArt("F", s(4));
   const legW = Math.max(3, s(kind === "chicken" || kind === "duck" ? 6 : 4.5));
-  parts.push({ id: "legB", type: "hose", bones: ["legB2"], width: legW, fill: "palette(legs)", stroke: "palette(ink)", strokeWidth: W }, { id: "footBArt", type: "rigid", bone: "footB", art: "footB" });
+  // Piston legs (robot): a housing and a rod along the shank, from the knee to the ankle.
+  const shank = (dx: number): [P, P] => [[dx + s(6), -legL * 0.6], [dx - s(1), -s(3)]];
+  if (pistons) { art.legB = piston(...shank(s(-6)), legW * 1.4); art.legF = piston(...shank(s(4)), legW * 1.4); }
+  const legPart = (side: "F" | "B") => (pistons ? { id: `leg${side}`, type: "rigid", bone: `leg${side}2`, art: `leg${side}` } : { id: `leg${side}`, type: "hose", bones: [`leg${side}2`], width: legW, fill: "palette(legs)", stroke: "palette(ink)", strokeWidth: W });
+  parts.push(legPart("B"), { id: "footBArt", type: "rigid", bone: "footB", art: "footB" });
   // Tail feathers.
   const tw = s(kind === "chicken" ? 22 : kind === "owl" ? 14 : 12);
   art.tail = pathEl(`M${rr(tail0[0] + s(6))} ${rr(tail0[1] - tw * 0.5)} L${rr(tailTip[0])} ${rr(tailTip[1] - tw * (kind === "chicken" ? 1.6 : 0.7))} Q${rr(tailTip[0] - s(5))} ${rr(tailTip[1])} ${rr(tailTip[0])} ${rr(tailTip[1] + tw * 0.4)} L${rr(tail0[0] + s(6))} ${rr(tail0[1] + tw * 0.5)} Z`, `fill="palette(wing)" ${ink()}`);
   parts.push({ id: "tail", type: "rigid", bone: "tail1", art: "tail" });
   // Body and head (one outline), the belly.
-  parts.push({ id: "legF", type: "hose", bones: ["legF2"], width: legW, fill: "palette(legs)", stroke: "palette(ink)", strokeWidth: W }, { id: "footFArt", type: "rigid", bone: "footF", art: "footF" });
+  parts.push(legPart("F"), { id: "footFArt", type: "rigid", bone: "footF", art: "footF" });
   parts.push({ id: "torso", type: "hull", points: [{ bone: "hips", at: add(bc, [-brx * 0.35, 0]), r: bry * 0.9 }, { bone: "body", at: add(bc, [brx * 0.25, -bry * 0.05]), r: bry }, { bone: "body", at: add(neckTop, [0, bry * 0.15]), r: Math.min(bry * 0.6, hr * 0.8) }], fill: "palette(plume)", stroke: "palette(ink)", strokeWidth: W });
   parts.push({ id: "belly", type: "hull", points: [{ bone: "hips", at: add(bc, [-brx * 0.1, bry * 0.45]), r: bry * 0.45 }, { bone: "body", at: add(bc, [brx * 0.4, bry * 0.15]), r: bry * 0.55 }], fill: "palette(plume2)" });
+  if (plates) {
+    // A bolted chest plate with a vent.
+    art.chestPlate = panel(add(bc, [brx * 0.42, -bry * 0.08]), bry * 0.62, bry * 0.55, { angle: -12, vent: true });
+    parts.push({ id: "chestPlate", type: "rigid", bone: "body", art: "chestPlate" });
+  }
+  if (antenna) {
+    const a = antennaArt(antBase, antTip, hr * 0.2);
+    art.antenna = a.art; art.antennaGlow = a.glow;
+    parts.push({ id: "antennaGlow", type: "rigid", bone: "antenna", art: "antennaGlow" }, { id: "antenna", type: "rigid", bone: "antenna", art: "antenna" });
+  }
   if (crestC) {
     art.crest = pathEl(`M${rr(hc[0] - hr * 0.3)} ${rr(hc[1] - hr * 0.8)} Q${rr(hc[0] - hr * 0.9)} ${rr(hc[1] - hr * 1.7)} ${rr(hc[0] - hr * 0.1)} ${rr(hc[1] - hr * 1.6)} Q${rr(hc[0])} ${rr(hc[1] - hr * 1.25)} ${rr(hc[0] + hr * 0.3)} ${rr(hc[1] - hr * 0.9)} Z`, `fill="palette(crest)" ${ink()}`);
     parts.push({ id: "crest", type: "rigid", bone: "head", art: "crest" });
@@ -217,12 +244,16 @@ export function birdCharacter(look: BirdLook): ToonDoc {
   const jm = jawMouth({ corner: [beakBase[0] - bl * 0.05, beakBase[1]], front: [beakTip[0] - bl * 0.04, beakTip[1] - bh * 0.02], chin: bh * 0.55, open: bh * 1.4, lift: bh * 0.25, teeth: false });
   const erx = hr * sp.eye * (look.eyes ?? 1) * 0.75, ery = erx * 1.2;
   const nearEye: P = add(hc, [hr * 0.22, -hr * 0.18]), farEye: P = add(nearEye, [erx * 1.4, -hr * 0.04]);
-  const ep = eyePair({ near: nearEye, far: farEye, rx: erx, ry: ery, lid: "palette(plume)" });
+  const ep = ledEyes
+    ? ledEyePair({ near: nearEye, far: farEye, rx: erx * 1.1, ry: erx * 1.1 })
+    : eyePair({ near: nearEye, far: farEye, rx: erx, ry: ery, lid: "palette(plume)" });
+  if (plates) art.headPlate = headPlate(hc, hr, -hr * 0.28);
   Object.assign(art, Object.fromEntries(Object.entries(ep.variants).map(([v, a]) => [`eye_${v}`, a])));
   art.pupils = ep.pupils; art.lids = ep.lids;
   const brows = browPair({ near: nearEye, far: farEye, rx: erx, ry: ery });
   parts.push(
     { id: "head", type: "rigid", bone: "head", art: "head" },
+    ...(plates ? [{ id: "headPlate", type: "rigid", bone: "head", art: "headPlate" }] : []),
     { id: "mouth", type: "morph", bone: "head", base: jm.mouth.base, shapes: jm.mouth.shapes, fill: "palette(mouth)", stroke: "palette(ink)", strokeWidth: rr(W * 0.8) },
     { id: "tongue", type: "morph", bone: "head", base: jm.tongue.base, shapes: jm.tongue.shapes, fill: "palette(tongue)", clip: "mouth" },
     { id: "jaw", type: "morph", bone: "head", base: jm.jaw.base, shapes: jm.jaw.shapes, fill: "palette(beak)", stroke: "palette(ink)", strokeWidth: W },
@@ -256,7 +287,15 @@ export function birdCharacter(look: BirdLook): ToonDoc {
   const flapK = (lo: number, hi: number, d: number) => ({ "bones.armF1.rotation": [[0, lo], [d / 2, hi, "easeInOut"], [d, lo, "easeInOut"]], "bones.armB1.rotation": [[0, lo * 0.9], [d / 2, hi * 0.9, "easeInOut"], [d, lo * 0.9, "easeInOut"]], "bones.armF2.rotation": [[0, -10], [d / 2, 25], [d, -10]], "bones.armB2.rotation": [[0, -10], [d / 2, 25], [d, -10]] });
   const up = -legLen * 3.2;
   const clips: Record<string, unknown> = {
-    idle: { duration: 2.4, loop: true, tracks: { "bones.head.rotation": [[0, 0], [0.5, 0], [0.56, -8, "step"], [1.3, -8], [1.36, 4, "step"], [2, 4], [2.06, 0, "step"], [2.4, 0]], "bones.tail1.rotation": [[0, 0], [1.2, 6], [2.4, 0]] } },
+    idle: { duration: 2.4, loop: true, tracks: { "bones.head.rotation": [[0, 0], [0.5, 0], [0.56, -8, "step"], [1.3, -8], [1.36, 4, "step"], [2, 4], [2.06, 0, "step"], [2.4, 0]], "bones.tail1.rotation": [[0, 0], [1.2, 6], [2.4, 0]],
+      ...(antenna ? { "parts.antennaGlow.opacity": [[0, 1], [0.6, 0.25], [1.2, 1], [1.8, 0.25], [2.4, 1]] } : {}) } },
+    // Standing head-bob: the head thrusts forward, holds while the body settles, pulls back and holds (twice a cycle).
+    bob: { duration: 0.9, loop: true, tracks: {
+      "bones.head.x": [[0, 0], [0.07, s(7), "easeOut"], [0.38, s(7)], [0.45, 0, "easeOut"], [0.52, 0], [0.59, s(5), "easeOut"], [0.8, s(5)], [0.87, 0, "easeOut"], [0.9, 0]],
+      "bones.head.rotation": [[0, 0], [0.07, 4], [0.38, 4], [0.45, -2], [0.52, -2], [0.59, 3], [0.8, 3], [0.87, 0], [0.9, 0]],
+      "bones.body.rotation": [[0, 0], [0.2, 2], [0.45, 0], [0.65, 2], [0.9, 0]],
+      "bones.tail1.rotation": [[0, 0], [0.45, 5], [0.9, 0]],
+    } },
     turn: { duration: 0.24, tracks: { "bones.root.scaleX": [[0, 1], [0.1, 0.62, "easeIn"], [0.14, 0.62], [0.24, 1, "easeOut"]] } },
     walk, hop, run,
     flap: { duration: 0.36, loop: true, tracks: { ...flapK(10, 80, 0.36), "bones.hips.y": [[0, 0], [0.18, -3], [0.36, 0]] } },
@@ -272,7 +311,7 @@ export function birdCharacter(look: BirdLook): ToonDoc {
   };
   const doc: ToonDoc = {
     format: "toon", version: 1, name: look.name,
-    meta: { description: `${look.name}: a cartoon ${kind} built by birdCharacter (profile facing right).`, kit: { builder: "birdCharacter", kind } },
+    meta: { description: `${look.name}: a cartoon ${robo ? "robot " : ""}${kind} built by birdCharacter (profile facing right).`, kit: { builder: "birdCharacter", kind, ...(robo ? { robot: true } : {}) } },
     palette, art, skeleton: skeleton as never, parts: parts as never,
     anchors: {
       head: { bone: "head", at: [rr(hc[0]), rr(hc[1])] }, face: { bone: "head", at: [rr(hc[0] + hr * 0.5), rr(hc[1])] },
@@ -281,7 +320,8 @@ export function birdCharacter(look: BirdLook): ToonDoc {
       hip: { bone: "hips", at: [0, rr(hipY + bry * 0.25)] },
     },
     ik: [{ id: "footF", bones: ["legF1", "legF2"], bend: -1 }, { id: "footB", bones: ["legB1", "legB2"], bend: -1 }],
-    physics: [{ type: "spring", bones: ["tail1"], stiffness: 0.5, damping: 0.35 }, { type: "jiggle", bone: "body", stiffness: 0.6, damping: 0.4, translate: 0.2, squash: 0.2 }] as never,
+    physics: [{ type: "spring", bones: ["tail1"], stiffness: 0.5, damping: 0.35 }, { type: "jiggle", bone: "body", stiffness: 0.6, damping: 0.4, translate: 0.2, squash: 0.2 },
+      ...(antenna ? [{ type: "spring", bones: ["antenna"], stiffness: 0.35, damping: 0.2 }] : [])] as never,
     controls: {
       emotion: critterEmotions({ head: "head", mouths: ["mouth", "tongue", "jaw"], brows: true, tail: { bone: "tail1", up: -12 } }),
       look: { type: "aim", targets: [{ bone: "head", weight: 0.6, mode: "rotate", forward: 0, maxAngle: 35 }, { bone: "pupils", mode: "translate", radius: rr(erx * 0.35) }] },
@@ -320,6 +360,8 @@ export interface BlobLook {
   horns?: string;
   /** How wobbly the jelly is (0..1, default 0.6). */
   wobble?: number;
+  /** A robot trim (`true` or a `RobotTrim`): LED eyes, a bolted chest plate with a vent, antennae with LED bulbs. */
+  robot?: RobotOption;
 }
 
 /**
@@ -332,10 +374,14 @@ export function blobCharacter(look: BlobLook): ToonDoc {
   const H = look.height ?? 150, Wd = H * (look.width ?? 0.9) / 2;
   const W = CRITTER_LINE;
   const c2 = look.color2 ?? mix(look.color, "#fff8ec", 0.55);
+  const robo = robotTrim(look.robot);
+  const roboAntennae = !!robo?.antenna;
+  const hasAntennae = !!look.antennae || roboAntennae;
   const palette: Record<string, string> = {
     ink: CRITTER_INK, body: look.color, bodyFar: shade(look.color, 0.85), body2: c2, mouth: "#5a2028", tongue: "#e86a7a", teeth: "#ffffff",
     ...(look.spots ? { spots: look.spots } : {}), ...(look.horns ? { horn: look.horns } : {}),
-    ...(look.antennae ? { antenna: look.antennae === true ? look.color : look.antennae } : {}),
+    ...(hasAntennae ? { antenna: !look.antennae || look.antennae === true ? look.color : look.antennae } : {}),
+    ...(robo ? robotPalette(robo) : {}),
   };
   const base: P = [0, -H * 0.28], mid: P = [0, -H * 0.5], top: P = [0, -H * 0.74];
   const arms = look.arms ?? true;
@@ -355,7 +401,7 @@ export function blobCharacter(look: BlobLook): ToonDoc {
       { id: "armF2", parent: "armF1", from: add(shR, [H * 0.1, H * 0.08]), to: add(shR, [H * 0.14, H * 0.2]), mass: 0.3 },
       { id: "handF", parent: "armF2", from: add(shR, [H * 0.14, H * 0.2]) },
     ] : []),
-    ...(look.antennae ? [
+    ...(hasAntennae ? [
       { id: "antennaL", parent: "head", from: [-Wd * 0.35, -H * 0.92], to: [-Wd * 0.6, -H * 1.18], mass: 0.2 },
       { id: "antennaR", parent: "head", from: [Wd * 0.35, -H * 0.92], to: [Wd * 0.6, -H * 1.18], mass: 0.2 },
     ] : []),
@@ -364,7 +410,14 @@ export function blobCharacter(look: BlobLook): ToonDoc {
   const parts: Record<string, unknown>[] = [];
   art.shadow = ellipse([0, 0], Wd * 1.1, H * 0.05, `fill="#000000" opacity="0.16"`);
   parts.push({ id: "shadow", type: "rigid", bone: "ground", art: "shadow" });
-  if (look.antennae) {
+  if (roboAntennae) {
+    for (const side of ["L", "R"]) {
+      const sx = side === "L" ? -1 : 1;
+      const a = antennaArt([sx * Wd * 0.35, -H * 0.9], [sx * Wd * 0.6, -H * 1.18], H * 0.045);
+      art[`antenna${side}`] = a.art; art[`antennaGlow${side}`] = a.glow;
+      parts.push({ id: `antennaGlow${side}`, type: "rigid", bone: `antenna${side}`, art: `antennaGlow${side}` }, { id: `antenna${side}`, type: "rigid", bone: `antenna${side}`, art: `antenna${side}` });
+    }
+  } else if (look.antennae) {
     for (const side of ["L", "R"]) {
       const sx = side === "L" ? -1 : 1;
       art[`antenna${side}`] = pathEl(`M${rr(sx * Wd * 0.35)} ${rr(-H * 0.9)} Q${rr(sx * Wd * 0.4)} ${rr(-H * 1.1)} ${rr(sx * Wd * 0.6)} ${rr(-H * 1.18)}`, `fill="none" ${ink(W * 2.2)}`) + pathEl(`M${rr(sx * Wd * 0.35)} ${rr(-H * 0.9)} Q${rr(sx * Wd * 0.4)} ${rr(-H * 1.1)} ${rr(sx * Wd * 0.6)} ${rr(-H * 1.18)}`, `fill="none" stroke="palette(antenna)" stroke-width="${rr(W)}" stroke-linecap="round"`) +
@@ -390,6 +443,10 @@ export function blobCharacter(look: BlobLook): ToonDoc {
     { bone: "body", at: [0, -H * 0.45], r: Wd * 0.98 }, { bone: "head", at: [0, -H * 0.66], r: Wd * 0.82 },
   ], fill: "palette(body)", stroke: "palette(ink)", strokeWidth: W });
   parts.push({ id: "belly", type: "hull", points: [{ bone: "hips", at: [0, -H * 0.22], r: H * 0.16 }, { bone: "body", at: [0, -H * 0.32], r: Wd * 0.55 }], fill: "palette(body2)" });
+  if (robo?.plates) {
+    art.chestPlate = panel([0, -H * 0.27], Wd * 0.7, H * 0.17, { vent: true });
+    parts.push({ id: "chestPlate", type: "rigid", bone: "body", art: "chestPlate" });
+  }
   if (look.spots) {
     art.spots = [[-0.55, -0.62, 0.1], [0.62, -0.5, 0.07], [-0.4, -0.85, 0.06], [0.45, -0.82, 0.08]].map(([x, y, rad]) => circle([x * Wd, y * H], rad * H, `fill="palette(spots)"`)).join("");
     parts.push({ id: "spots", type: "rigid", bone: "head", art: "spots" });
@@ -397,7 +454,11 @@ export function blobCharacter(look: BlobLook): ToonDoc {
   // Face.
   const eyeY = -H * 0.66;
   const erx = look.cyclops ? Wd * 0.34 : Wd * 0.2, ery = erx * 1.15;
-  const ep = look.cyclops
+  const ep = robo?.eyes
+    ? (look.cyclops
+      ? ledEyePair({ near: [0, eyeY], far: [0, eyeY], rx: erx, ry: erx, farScale: [1, 1], look: [0, 0] })
+      : ledEyePair({ near: [-Wd * 0.26, eyeY], far: [Wd * 0.26, eyeY], rx: erx, ry: erx, farScale: [1, 1], look: [0, 0] }))
+    : look.cyclops
     ? eyePair({ near: [0, eyeY], far: [0, eyeY], rx: erx, ry: ery, farScale: [1, 1], look: [0, 0.05], lid: "palette(body)" })
     : eyePair({ near: [-Wd * 0.26, eyeY], far: [Wd * 0.26, eyeY], rx: erx, ry: ery, farScale: [1, 1], look: [0, 0.05], lid: "palette(body)" });
   Object.assign(art, Object.fromEntries(Object.entries(ep.variants).map(([v, a]) => [`eye_${v}`, a])));
@@ -427,7 +488,8 @@ export function blobCharacter(look: BlobLook): ToonDoc {
   }
   const sq = (pairs: [number, number][]) => pairs.map(([t, v]) => [t, rr(v)]);
   const clips: Record<string, unknown> = {
-    idle: { duration: 2.4, loop: true, tracks: { "bones.body.squash": sq([[0, 0], [1.2, -0.03 * (1 + wob)], [2.4, 0]]), "bones.head.rotation": [[0, 0], [0.8, -3], [1.6, 3], [2.4, 0]] } },
+    idle: { duration: 2.4, loop: true, tracks: { "bones.body.squash": sq([[0, 0], [1.2, -0.03 * (1 + wob)], [2.4, 0]]), "bones.head.rotation": [[0, 0], [0.8, -3], [1.6, 3], [2.4, 0]],
+      ...(roboAntennae ? Object.fromEntries(["L", "R"].map((sd, i) => [`parts.antennaGlow${sd}.opacity`, i ? [[0, 0.25], [0.6, 1], [1.2, 0.25], [1.8, 1], [2.4, 0.25]] : [[0, 1], [0.6, 0.25], [1.2, 1], [1.8, 0.25], [2.4, 1]]])) : {}) } },
     turn: { duration: 0.24, tracks: { "bones.root.scaleX": [[0, 1], [0.1, 0.62, "easeIn"], [0.14, 0.62], [0.24, 1, "easeOut"]] } },
     walk, run, hop: walk,
     bounce: { ...hopCycle({ dur: 0.6, a: 0, duty: 0.4, height: H * 0.22, squash: "body", amount: 0.2 }), stride: 0 },
@@ -444,7 +506,7 @@ export function blobCharacter(look: BlobLook): ToonDoc {
   };
   const doc: ToonDoc = {
     format: "toon", version: 1, name: look.name,
-    meta: { description: `${look.name}: a jelly creature built by blobCharacter (facing the camera).`, kit: { builder: "blobCharacter" } },
+    meta: { description: `${look.name}: a ${robo ? "robot " : ""}jelly creature built by blobCharacter (facing the camera).`, kit: { builder: "blobCharacter", ...(robo ? { robot: true } : {}) } },
     palette, art, skeleton: skeleton as never, parts: parts as never,
     anchors: {
       head: { bone: "head", at: [0, rr(eyeY)] }, face: { bone: "head", at: [0, rr(eyeY)] }, mouth: { bone: "head", at: [0, rr(my)] }, top: { bone: "head", at: [0, rr(-H * 0.95)] },
@@ -455,7 +517,7 @@ export function blobCharacter(look: BlobLook): ToonDoc {
     ik: [],
     physics: [
       { type: "jiggle", bone: "head", stiffness: 0.45 - 0.2 * wob, damping: 0.25, translate: 0.35, squash: 0.5 * wob + 0.1 },
-      ...(look.antennae ? [{ type: "spring", bones: ["antennaL"], stiffness: 0.4, damping: 0.25 }, { type: "spring", bones: ["antennaR"], stiffness: 0.4, damping: 0.25 }] : []),
+      ...(hasAntennae ? [{ type: "spring", bones: ["antennaL"], stiffness: 0.4, damping: 0.25 }, { type: "spring", bones: ["antennaR"], stiffness: 0.4, damping: 0.25 }] : []),
       ...(arms ? [{ type: "spring", bones: ["armF2"], stiffness: 0.55, damping: 0.4 }, { type: "spring", bones: ["armB2"], stiffness: 0.55, damping: 0.4 }] : []),
     ] as never,
     controls: {

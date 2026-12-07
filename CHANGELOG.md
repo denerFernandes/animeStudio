@@ -6,6 +6,20 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- Robot trim for the kit's non-human characters: `birdCharacter` and `blobCharacter` take
+  `robot` (`true` or a `RobotTrim`: `metal`, `led`, `eyes`, `antenna`, `plates`, `pistons`). A robot
+  bird gets LED eyes, an antenna with a glowing bulb on a spring, a bolted plate on the back of its
+  head and on its chest, metal wings with rivets and piston legs; a robot blob gets LED eyes, a
+  chest plate with a vent and antennae with LED bulbs. The LED eyes keep the eye variants, so
+  blinks (a shutter) and emotions work unchanged, and `idle` pulses the bulbs. The pieces are
+  exported for hand-written rigs: `robotTrim`, `robotPalette`, `ledEyePair`, `panel`, `piston`,
+  `antennaArt`, `headPlate`, `rivet`.
+- `birdCharacter`: a `bob` clip, the standing head-bob (the head thrusts forward and holds, then
+  pulls back and holds).
+- `examples/robot-chicken`: Tinpeck, a robot chicken built with the trim, and its model sheet.
+
 ## [0.5.3] — 2026-12-06
 
 ### Fixed

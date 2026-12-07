@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type ToonDoc, compileRig, compileScene, evaluatePose, evaluateScene, frameToSVG, makeTrack, renderCharacter, resolveChannel, validateScene, validateToon } from "@anime-studio/core";
-import { birdCharacter, blobCharacter, clipSpeed, critterInfo, fitClips, hopCycle, livingPropCharacter } from "../src";
+import { birdCharacter, blobCharacter, clipSpeed, critterInfo, fitClips, hopCycle, ledEyePair, livingPropCharacter, robotTrim } from "../src";
 
 const birds = (["songbird", "pigeon", "duck", "chicken", "owl"] as const).map((kind) => birdCharacter({ name: kind, kind, color: "#4f8fd8" }));
 const blobs = [blobCharacter({ name: "gloop", color: "#7ccf6a", antennae: true, spots: "#5aae4c" }), blobCharacter({ name: "mono", color: "#a77bd8", cyclops: true, horns: "#fff", arms: false })];
@@ -63,7 +63,7 @@ describe("birdCharacter", () => {
     for (const b of birds) {
       const v = validateToon(b);
       expect(v.ok, `${b.name}: ${JSON.stringify(v.issues.slice(0, 3))}`).toBe(true);
-      for (const c of ["idle", "walk", "hop", "run", "flap", "fly", "land", "peck", "sing", "talk", "jump", "turn"]) expect(Object.keys(b.clips ?? {}), `${b.name} ${c}`).toContain(c);
+      for (const c of ["idle", "walk", "hop", "run", "flap", "fly", "land", "peck", "sing", "talk", "jump", "turn", "bob"]) expect(Object.keys(b.clips ?? {}), `${b.name} ${c}`).toContain(c);
       const ctl = b.controls as Record<string, { type: string }>;
       expect(ctl.emotion.type).toBe("pose");
       expect(ctl.look.type).toBe("aim");
@@ -128,5 +128,57 @@ describe("livingPropCharacter", () => {
     const info = critterInfo(props[0]);
     expect(info.armLength.F).toBeGreaterThan(20);
     expect(info.legLength!.F).toBeGreaterThan(20);
+  });
+});
+
+describe("robot trim", () => {
+  const bird = birdCharacter({ name: "tinpeck", kind: "chicken", color: "#e0873e", robot: true });
+  const blob = blobCharacter({ name: "unit", color: "#a77bd8", cyclops: true, robot: { led: "#ff4b5c" } });
+  const partIds = (d: ToonDoc) => (d.parts as { id: string; type: string }[]).map((p) => p.id);
+
+  it("resolves the option to its defaults", () => {
+    expect(robotTrim(undefined)).toBeUndefined();
+    expect(robotTrim(false)).toBeUndefined();
+    expect(robotTrim(true)).toMatchObject({ eyes: true, antenna: true, plates: true, pistons: true });
+    expect(robotTrim({ antenna: false, led: "#f00" })).toMatchObject({ antenna: false, led: "#f00", plates: true });
+  });
+
+  it("builds valid robot rigs with plates, LED eyes, antennae and pistons", () => {
+    for (const d of [bird, blob]) {
+      const v = validateToon(d);
+      expect(v.ok, `${d.name}: ${JSON.stringify(v.issues.slice(0, 3))}`).toBe(true);
+      expect(d.palette).toMatchObject({ metal: "#9fb0bf" });
+      expect(partIds(d)).toContain("chestPlate");
+    }
+    expect(blob.palette).toMatchObject({ led: "#ff4b5c" });
+    expect(partIds(bird)).toEqual(expect.arrayContaining(["headPlate", "antenna", "antennaGlow"]));
+    expect(partIds(blob)).toEqual(expect.arrayContaining(["antennaL", "antennaGlowR"]));
+    // Piston legs are rigid parts on the shanks instead of hoses.
+    const legF = (bird.parts as { id: string; type: string; bone?: string }[]).find((p) => p.id === "legF");
+    expect(legF).toMatchObject({ type: "rigid", bone: "legF2" });
+    // The LED eyes keep the eye variants, so blinks and emotions still work.
+    const eyes = (bird.parts as { id: string; variants?: Record<string, string> }[]).find((p) => p.id === "eyes")!;
+    expect(Object.keys(eyes.variants!)).toEqual(["open", "wide", "closed", "happy", "half"]);
+    expect(String(bird.art!.eye_open)).toContain("palette(lens)");
+    expect(String(bird.art!.pupils)).toContain("palette(led)");
+    expect((bird.clips!.idle as { tracks: Record<string, unknown> }).tracks).toHaveProperty(["parts.antennaGlow.opacity"]);
+    scene("tinpeck", bird, "walk");
+    scene("unit", blob, "walk");
+  });
+
+  it("switches pieces off and leaves a plain bird untouched", () => {
+    const owl = birdCharacter({ name: "owl", kind: "owl", color: "#8a6a4a", robot: { antenna: false, pistons: false, plates: false } });
+    expect(partIds(owl)).not.toContain("antenna");
+    expect(partIds(owl)).not.toContain("headPlate");
+    expect((owl.parts as { id: string; type: string }[]).find((p) => p.id === "legF")?.type).toBe("hose");
+    const plain = birdCharacter({ name: "hen", kind: "chicken", color: "#e0873e" });
+    expect(plain.palette).not.toHaveProperty("metal");
+    expect(partIds(plain)).not.toContain("chestPlate");
+  });
+
+  it("ledEyePair draws every variant", () => {
+    const e = ledEyePair({ near: [0, 0], far: [8, 0], rx: 6, ry: 6 });
+    for (const v of ["open", "wide", "closed", "happy", "half"]) expect(e.variants[v as keyof typeof e.variants].length).toBeGreaterThan(50);
+    expect(e.lids).toContain("palette(metalDark)");
   });
 });

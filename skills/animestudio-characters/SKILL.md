@@ -111,6 +111,7 @@ import { animalCharacter, birdCharacter, blobCharacter, livingPropCharacter } fr
 const biscuit = animalCharacter({ name: "Biscuit", species: "dog", color: "#c98a4a", collar: "#d94f3d" });
 const tweet = birdCharacter({ name: "Tweet", kind: "songbird", color: "#4f8fd8", crest: true });
 const gloop = blobCharacter({ name: "Gloop", color: "#7ccf6a", antennae: true });
+const tinpeck = birdCharacter({ name: "Tinpeck", kind: "chicken", color: "#e0873e", robot: true }); // LED eyes, antenna, plates, pistons
 const earl = livingPropCharacter({ name: "Earl", kind: "teapot", color: "#e07a5f", steam: true });
 ```
 

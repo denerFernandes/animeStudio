@@ -54,14 +54,30 @@ Clips: gaits `walk` `trot` `run` (= `gallop`) `sneak`; `idle` `turn` `sit` `lie`
 ## `birdCharacter(look)`
 
 `kind`: `songbird` `pigeon` `duck` `chicken` `owl`; `color`, `color2` (belly), `wing`, `beak`,
-`legs`, `crest` (colour or `true`), `comb`, `size`, `eyes`. Profile only. Clips `idle` `walk`
-(head-bobbing) `hop` `run` `flap` `fly` `land` `peck` `sing` `talk` `jump` `wave` `turn`.
+`legs`, `crest` (colour or `true`), `comb`, `size`, `eyes`, `robot`. Profile only. Clips `idle` `walk`
+(head-bobbing) `bob` (standing head-bob) `hop` `run` `flap` `fly` `land` `peck` `sing` `talk` `jump` `wave` `turn`.
 
 ## `blobCharacter(look)`
 
 A jelly monster facing the camera: `color`, `color2`, `height` (150), `width` (0.9 of the height),
-`arms` (default true), `antennae`, `cyclops`, `spots`, `horns`, `wobble` (0..1). Clips `idle` `walk`
+`arms` (default true), `antennae`, `cyclops`, `spots`, `horns`, `wobble` (0..1), `robot`. Clips `idle` `walk`
 `run` `hop` (whole-body hops) `bounce` `jump` `squish` `melt` `talk` `shake` `wave` `cheer` `turn`.
+
+## Robot trim (`robot`)
+
+`birdCharacter` and `blobCharacter` take `robot: true` or a `RobotTrim` — `metal` (plates, default
+steel `#9fb0bf`), `led` (eyes and bulbs, default cyan `#3fe0ff`), and the switches `eyes`, `antenna`,
+`plates`, `pistons` (all default true). A bird gets LED eyes, an antenna with a glowing bulb on a
+spring, bolted head and chest plates, metal wings with rivets and piston legs; a blob gets LED
+eyes, a chest plate with a vent and antennae with bulbs. LED eyes keep the eye variants, so blinks
+(a shutter) and every emotion work; `idle` pulses the bulbs (`parts.antennaGlow….opacity`).
+For a hand-written rig the pieces are exported: `ledEyePair`, `panel`, `piston`, `antennaArt`,
+`headPlate`, `rivet`, with `robotPalette(robotTrim(true))` for the palette entries.
+
+```ts
+const tinpeck = birdCharacter({ name: "Tinpeck", kind: "chicken", color: "#e0873e", size: 1.6, robot: { metal: "#a3b3c2" } });
+const unit = blobCharacter({ name: "Unit", color: "#a77bd8", cyclops: true, robot: { led: "#ff4b5c", metal: "#d9b54a" } });
+```
 
 ## `livingPropCharacter(look)`
 

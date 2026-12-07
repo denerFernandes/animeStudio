@@ -188,7 +188,7 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
   as clean cartoon shapes with a head of its own per species, built from ribcage, pelvis and head masses with legs that bend the right way, in profile, three-quarter,
   front and back views, with real gaits — a lateral-sequence walk, a diagonal trot, a gallop with a suspension — and its feet
   planted under `walkTo`; `birdCharacter` (walk, hop, flap, fly, peck), `blobCharacter` (a jelly
-  monster that hops) and `livingPropCharacter` (a talking teapot, mug, lamp, box or can). All take
+  monster that hops), both with an optional robot trim (`robot`: LED eyes, antenna, bolted plates, piston legs), and `livingPropCharacter` (a talking teapot, mug, lamp, box or can). All take
   the same emotions, lip sync, `walkTo` and director as the human cast.
 - **Anime characters**: `style: "anime"` — six to seven heads tall, modern TV-anime eyes (a
   tapered lash line, an iris under the lid, two shines, no outline round the eye), locks of hair, anime emotions (spiral, `><`, sparkle and dot eyes, tears,
