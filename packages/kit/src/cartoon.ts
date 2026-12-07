@@ -18,4 +18,5 @@ export { ANIME_REGISTERS } from "./cartoon/registers";
 export { type PieceOpts, piece } from "./cartoon/piece";
 export { ANIME_GAPE, CHIBI_HEADS, FACE_FX, GAPE_FULL, JAW_TURN, SHOULDER_UNDER } from "./cartoon/expressions";
 export { cartoonCharacter } from "./cartoon/build";
+export { ANIME_MOUTH_TURNED, CARTOON_MOUTH_TURNED, PROFILE_TALK } from "./cartoon/face";
 export { boxFit, cartoonInfo, HOLD, holdBoth, holdFit } from "./cartoon/info";

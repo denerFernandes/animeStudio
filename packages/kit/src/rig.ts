@@ -22,7 +22,8 @@ export const r = (n: number) => Math.round(n * 100) / 100;
  * front); `lift` scales how high the corners go; `table` replaces shapes' open / smile / roundness
  * (a negative roundness pulls the corners out: a grin wider than the mouth; an optional fourth value
  * sags the top lip's middle by that much, so the corners can rise high while the middle stays low — a
- * crescent).
+ * crescent). `lifts` scales each corner's own lift (L, R): a face turned towards a profile lifts the
+ * far corner under the nose less, the near one on the cheek keeps the smile.
  *
  * `shape: "cup"` draws the anime mouth instead of the pointed lens: the top lip nearly flat, the
  * lower edge a round **U** between the corners (a "D" lying down; a round shape — `o`, `u` — arches
@@ -30,17 +31,22 @@ export const r = (n: number) => Math.round(n * 100) / 100;
  * opening is as deep, so both read the same table. `lens` names the shapes a cup mouth still draws
  * as the lens (a register's crescent grin), in the cup's commands; `name` is the shape being drawn.
  */
-export interface MouthStyle { symmetric?: boolean; lift?: number; visemes?: "preston" | "japanese"; table?: Record<string, [number, number, number, number?]>; shape?: "lens" | "cup"; lens?: readonly string[] }
+export interface MouthStyle { symmetric?: boolean; lift?: number; lifts?: [number, number]; visemes?: "preston" | "japanese"; table?: Record<string, [number, number, number, number?]>; shape?: "lens" | "cup"; lens?: readonly string[] }
 /**
  * A cup mouth's lips as drawn (`MouthStyle.shape: "cup"`): the corners `l` / `rr`, the heights the
  * top lip (`top`) and the lower edge (`bot`) pass through in the middle (`mx`), and how far in from
  * the corners their control points are (`tx`, `bx`: shares of the width).
  */
+/** How high a smile lifts each corner (L, R) per unit of smile. */
+const cornerLift = (o: MouthStyle): [number, number] => {
+  const k = o.lift ?? 1;
+  return [(o.symmetric ? 5 : 4) * k * (o.lifts?.[0] ?? 1), (o.symmetric ? 5 : 6) * k * (o.lifts?.[1] ?? 1)];
+};
 export function cupFrame(L: P, R: P, open: number, smile: number, round: number, o: MouthStyle = {}, sag = 0) {
   const w = R[0] - L[0];
   const k = o.lift ?? 1;
-  const l: P = [L[0] + w * round * 0.22, L[1] - smile * (o.symmetric ? 5 : 4) * k];
-  const rr: P = [R[0] - w * round * 0.22, R[1] - smile * (o.symmetric ? 5 : 6) * k];
+  const l: P = [L[0] + w * round * 0.22, L[1] - smile * cornerLift(o)[0]];
+  const rr: P = [R[0] - w * round * 0.22, R[1] - smile * cornerLift(o)[1]];
   const my = (l[1] + rr[1]) / 2, rd = Math.max(0, Math.min(1, round));
   // (The lens's curves pass half way to their control points: the cup's lips go through the same
   // heights — the top one arched by a share of the opening in a round mouth.)
@@ -65,8 +71,8 @@ export function mouthPath(L: P, R: P, open: number, smile: number, round: number
   }
   const w = R[0] - L[0];
   const k = o.lift ?? 1;
-  const l: P = [L[0] + w * round * 0.22, L[1] - smile * (o.symmetric ? 5 : 4) * k];
-  const rr: P = [R[0] - w * round * 0.22, R[1] - smile * (o.symmetric ? 5 : 6) * k];
+  const l: P = [L[0] + w * round * 0.22, L[1] - smile * cornerLift(o)[0]];
+  const rr: P = [R[0] - w * round * 0.22, R[1] - smile * cornerLift(o)[1]];
   const mx = (l[0] + rr[0]) / 2;
   const topY = (l[1] + rr[1]) / 2 + smile * 3 * k - open * 0.15 + sag * k;
   const botY = (l[1] + rr[1]) / 2 + smile * 4 * k + open;
@@ -1440,8 +1446,8 @@ export function mouthInside(L: P, R: P, scale = 1, style: MouthStyle = {}) {
       const a: P = [f.mx - cw * 0.44, f.bot + 1], b: P = [f.mx + cw * 0.44, f.bot + 1];
       return `M${r(a[0])} ${r(a[1])} ${Q(a, f.bot - h, b)} ${Q(b, f.bot + o * 0.5 + 2, a)} Z`;
     }
-    const l: P = [L[0] + w * round * 0.22, L[1] - smile * (style.symmetric ? 5 : 4) * k];
-    const rr: P = [R[0] - w * round * 0.22, R[1] - smile * (style.symmetric ? 5 : 6) * k];
+    const l: P = [L[0] + w * round * 0.22, L[1] - smile * cornerLift(style)[0]];
+    const rr: P = [R[0] - w * round * 0.22, R[1] - smile * cornerLift(style)[1]];
     const mx = (l[0] + rr[0]) / 2;
     const topY = (l[1] + rr[1]) / 2 + smile * 3 * k - o * 0.15 + sag * k;
     const botY = (l[1] + rr[1]) / 2 + smile * 4 * k + o;

@@ -28,6 +28,19 @@ change defaults and drawings; documents written for an earlier version keep vali
 - `birdCharacter`: a `bob` clip, the standing head-bob (the head thrusts forward and holds, then
   pulls back and holds).
 - `examples/robot-chicken`: Tinpeck, a robot chicken built with the trim, and its model sheet.
+- `MouthStyle.lifts` (`[L, R]`): each mouth corner's own lift scaled. `CARTOON_MOUTH_TURNED`, `PROFILE_TALK` and
+  `ANIME_MOUTH_TURNED` are exported.
+
+### Changed
+
+- `cartoonCharacter` (TV-cartoon styles): the mouth reads turned towards a profile. In `profile`
+  and the angles from `q24` to `side` it keeps 0.8 of its front width (`CARTOON_MOUTH_TURNED`; the
+  near corner moves out over the cheek, the far end at the front of the face; it was a dot about
+  12% of the head wide), the far corner under the nose lifts less so a smile and a frown bend the
+  near one, and the visemes open to 11% of the head's height for `D` (`PROFILE_TALK`; C, E and H
+  at least 6%, about 7% and 4.6% before) — down past the chin's outline if they must, as a drawn
+  profile's jaw drops, never into the nose. `front` and `half` are unchanged; anime faces keep
+  their own rule.
 
 ## [0.5.3] — 2026-12-06
 
