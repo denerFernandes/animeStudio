@@ -15,6 +15,14 @@ export interface Line {
   voiceEnd?: number;
   /** A sung line: everybody present sings it. */
   song?: boolean;
+  /**
+   * The line's voice (an audio file as the pipeline resolves it), starting at `s`: the director
+   * plays it with the line — as the speaker's speech (so music beds duck under it and a replay
+   * mutes it), or as a plain sound for a narrator or a speaker who is not in the block.
+   */
+  audio?: string;
+  /** Volume of `audio` (default 1). */
+  volume?: number;
 }
 
 /** A moment in the episode, always relative to a line. */
@@ -191,6 +199,12 @@ export interface Music {
   duck?: number;
   /** Fade in/out (s, default 1). */
   fade?: number;
+  /**
+   * Also written into the scenes: each block plays the bed as a looping `sound` carried across the
+   * cuts (`from`), ducking under the lines that have `audio` — so `toon video` and anything else
+   * that plays the scenes' own audio has the music. Do not play `Directed.music` as well then.
+   */
+  embed?: boolean;
 }
 
 /**
@@ -231,7 +245,16 @@ export interface Staging {
    * camera and the beats only. `conversation`: a stable framing of whoever takes part in the exchange
    * (two-shot / group), re-framed only when they change, someone comes or goes, or every 12 s at most.
    */
-  camera?: { style?: "dynamic" | "conversation" };
+  camera?: {
+    style?: "dynamic" | "conversation";
+    /**
+     * `hard`: comedy cutting — every shot that is not a move by nature (`follow`, `push-in`,
+     * `pull-out`, `reveal`, `cross`, `on`, `crash`, `whip`) is a straight cut to a locked-off framing:
+     * measured at the cut and held still, so the camera never drifts over a line. Default `blend`.
+     * A camera beat's own `cut` / `lock` override it.
+     */
+    cut?: "blend" | "hard";
+  };
 }
 
 /**
@@ -240,6 +263,25 @@ export interface Staging {
  * swing (degrees). Passed to the scene's `grab` as `hang`.
  */
 export interface PropHang { point?: [number, number]; length?: number; damping?: number; limit?: number }
+
+/**
+ * A prop pulled along the floor by a handle (a wheeled suitcase, a shopping trolley, a toy on a
+ * string's stick): taken in the far hand (the near one stays free), it trails behind the holder,
+ * leaning towards them by `tilt` degrees (default 20), its `wheel` point (a point of the kind,
+ * default `wheel`, else the bottom of its art) on the floor and its `handle` point (default
+ * `handle`, else `grip`) in the hand, the arm held back and down to it whatever the walk swings.
+ */
+export interface PropPull { handle?: string; wheel?: string; tilt?: number }
+
+/**
+ * A prop carried level on one hand in front of the body (a waiter's tray, a plate, a pizza box): in
+ * the far hand (the near one stays free), its `point` (a point of the kind, default `grip`, else its
+ * origin) on the palm, kept level whatever the arm and the body do, the hand held in front of the
+ * body — `reach` of the arm's length forward of the shoulder (default 0.5) and `drop` of it below the
+ * shoulder (default 0.6) — still through walks and talking. A `hold` beat offers it: the arm
+ * stretches out towards whoever is in front (until the beat's `until`).
+ */
+export interface PropTray { point?: string; reach?: number; drop?: number; /** Which hand carries it: `far` (default) or `near` (the arm in full view). */ hand?: "near" | "far" }
 
 export interface Mark {
   x: number;
@@ -324,8 +366,10 @@ export interface Kit {
    * holder's forearm comes from at the grip, degrees in the holder's frame (0 = forward, 90 = from
    * below; default 70, down and a little forward): the elbow goes there. `hang`: carried hanging
    * from the hand, swinging (held in the far hand when it is free, so the near one stays free).
+   * `pull`: pulled along the floor behind the holder by its handle (a wheeled suitcase: see `PropPull`).
+   * `tray`: carried level on one hand in front of the body (a waiter's tray: see `PropTray`).
    */
-  props: Record<string, { art: (o: { color?: string }) => string; radius: number; points?: Record<string, [number, number]>; gripFrom?: number; cord?: PropCord; hang?: PropHang }>;
+  props: Record<string, { art: (o: { color?: string }) => string; radius: number; points?: Record<string, [number, number]>; gripFrom?: number; cord?: PropCord; hang?: PropHang; pull?: PropPull; tray?: PropTray }>;
   /** Motion graphics by name (a logo's pieces, stickers, icons): art drawn around the origin. */
   graphics?: Record<string, (o: { color?: string }) => string>;
   /**

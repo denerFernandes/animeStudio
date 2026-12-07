@@ -119,7 +119,7 @@ describe("director golden outputs", () => {
     };
     expect(digest).toMatchInlineSnapshot(`
       {
-        "check": "eee54c2ad854bca7",
+        "check": "2b3ee7bb1f252410",
         "rest": "33b8bf0cadda09c4",
         "scenes": {
           "bench": "c95a1cc7f0a1118a",

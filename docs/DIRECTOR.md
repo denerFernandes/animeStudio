@@ -30,6 +30,11 @@ the same way), a narrator, `"sfx"`, or `"song"` / `song: true` (everybody presen
 the voice really stops, measured from the line's audio) or, without it, until the line end minus
 its usual trailing silence (0.22 s), because aligners tend to end drawn-out last words early.
 
+A line may carry its own voice: `audio` (the line's audio file, starting at `s`) and `volume?`. The
+scene then speaks it — the `say` of its speaker gets the `audio` (a plain `sound` when the speaker is
+not in the block) — so `toon video` and everything else that plays the scenes' own audio has the
+dialogue, and the scenes' looping sounds (an embedded music bed, below) duck under it.
+
 ## Kit
 
 ```ts
@@ -64,6 +69,20 @@ someone), so the `talk` and walk clips swing the other one. A 2.5D rig turning r
 same hand. `give` reaches out with the hand that holds it and the receiver takes it hanging (far hand
 first); `hold` (a prop) raises it hanging from the near hand; hand in hand (`hold` of people), a hand
 that holds someone's passes a hung prop to its other hand when that one is free.
+
+**Trays and wheeled suitcases.** `kit.props.<kind>.tray` (`{ point?, reach?, drop?, hand? }`) is
+something carried level on one hand: its `point` (default `grip`, the middle of its underside) sits
+on the palm and it stays level whichever way the holder faces and whatever the body does; the arm is
+held in front of the body (`reach` 0.5 and `drop` 0.6 arm lengths forward of and below the
+shoulder), in the far hand unless `hand: "near"`. `kit.props.<kind>.pull` (`{ handle?, wheel?,
+tilt? }`) is something pulled along the floor behind its holder: the hand takes its `handle` point
+and the art leans (`tilt`, default 20°) so its `wheel` point rests on the floor behind the feet — more
+when the case is too short for the hand to come down to it (a warning when it cannot reach at all).
+Both hold the arm against the clips: a 2.5D rig's arm is posed in 3D and its bones' `clipMix` goes
+to 0 (the walk no longer swings it), any other rig's arm is held on its `hand<side>` IK chain. A
+`pick` takes them that way, `drop` stands the case where it is, and a holder turning round keeps
+them in the same hand. `press` at a carried tray reaches the tray where it is held (taking a
+candy from it).
 
 `RigInfo` (hands, shoulders, arm lengths, back-view shoulders, extents, height) comes from
 `rigInfo` / `cartoonInfo` in `@anime-studio/kit`: the extents and height are **measured from the
@@ -169,6 +188,16 @@ shot's scale when they stand apart.
 { "camera": { "style": "conversation" }, "blocks": [ … ] }
 ```
 
+**Hard cuts** (`camera: { cut: "hard" }`, with or without the conversation style): comedy cutting.
+Every framing — a block's `camera`, a `camera` beat, the conversation camera's re-framings — is a
+straight cut (no blend) to a **locked-off** shot: the framing is measured once, at the cut, and
+does not move while the cast acts, talks and bobs inside it (no drift during a line). The shots
+that are moves by nature stay moves (`follow`, `push-in`, `pull-out`, `reveal`, `cross`, `crash`,
+`whip`, `shake`). One shot can say it for itself on a `camera` beat: `cut: true` (a hard cut into
+it), `lock: true` (locked off; `lock: 0.6` measures the framing that many seconds after the cut —
+someone still walking to their mark is framed where they will be), and `cut: false` / `lock: false`
+take a shot out of a hard-cut staging.
+
 Times are always **relative to a line**: `{ "line": 25 }` (its start), `{ "line": 25, "word":
 "goes" }`, `{ "line": 25, "end": true }`, plus an optional `offset` (s). A line that does not exist
 is an error on that beat (the rest of the block is still staged); a `word` the line does not have
@@ -218,7 +247,8 @@ how it looks comes from the kind (`kit.props.<kind>.cord`: `length`, `coils`, `r
 | `wear` | `who`, `wear` (`{ control: pose }`), or `control` + `value` | Changes outfit/accessories instantly (takes the backpack off on arriving home…). The starting wardrobe of a block goes in its cast entry: `"wear": { "outfit": "swim" }`. Every block starts from the rig's defaults plus its own `wear` |
 | `gesture` | `who`, `clip`, `until?` | A clip (looped until `until`, else once). From the front, `facepalm`, `despair`, `think`, `cover`, `excited` and `shout` are hand positions on the posed face (IK), and the hands come back where they were (on a table…) afterwards |
 | `hands` | `who`, `on` (a fixture or furniture with a `top` anchor) | Forearms on the table: both hands on its top |
-| `sound` | `name` (a kit sound) or `src`, `volume?` | A sound effect at that moment |
+| `sound` | `name` (a kit sound) or `src`, `volume?` | A sound effect at that moment. `volume` scales the kit sound's own volume (`kit.sounds.<name>.volume`) |
+| `freeze` | `who`, `until?` / `duration?` (1.5 s) | A hold: they stay on the drawing they have at that moment — no idle, no blink, no breathing, no settling — until `until`. With a locked-off shot it is the comic beat of silence before the punchline |
 | `give` | `who` (giver), `to`, `prop` | Walks over if needed, both reach out, the prop changes hands between them |
 | `highFive` | `who` (two) | They step close, the near hands meet above between them: a slap and a sparkle (`clap` sound) |
 | `hug` | `who` (two), `until?` | Close together, arms around each other's back, joy and hearts (`hug` sound) |
@@ -233,7 +263,7 @@ how it looks comes from the kind (`kit.props.<kind>.cord`: `length`, `coils`, `r
 | `cradle` | `who` (the adult), `target` (a baby: a small rig), `until?` | Holds the little one in both arms in front of the belly (arms reached in 3D; the baby sits on them, drawn in front while held: its `z` is a stepped track, back to its own after), until `until`, then puts them down |
 | `take` | `who`, `prop` (hung on `who` by `use … hands: false`) | 2.5D rigs: the near hand goes to where it hangs (the mouth: `rig3d.points`), takes it by its `grip` (else a third of the way along it) and brings it in front of the chest (`points.chest`), standing up between the fingers — the arm reached in 3D, so it never crosses the body, sitting (sofa, floor) or standing |
 | `take` (no `prop`) | `who`, `target?` (someone, a prop or a mark), `double?` | A take: anticipation — the body squashes 4% and leans 3° away from the target over 0.12 s, the eyes shut — then the reaction on the moment — the eyes `wide` (else `open`), the body stretched 6% up (4% thinner) and leaning 4° towards it over 0.08 s, the gaze snapping to it, the `surprised` emotion (if the rig has it, kept afterwards) — held 0.35 s and settled over 0.3 s, the eyes let go to the emotion's. `double: true`: a glance at the target on the moment, the gaze back away 0.25 s later (to what a beat last had them look at, else ahead), and the full take 0.2 s after that, 1.4× bigger. Sized by `animation.anticipation` (default 1). The body part is skipped while something else turns, holds or scales the body (sitting, riding, lying, a fall, a landing); a walk under way does not lean over it. An unknown target is an error (the take still happens, looking nowhere) |
-| `hold` | `who`, `prop`, `until?` | With a prop: held up in front of the chest (taken from the body first if it hangs there) until `until`, then the arm goes back to where it rests |
+| `hold` | `who`, `prop`, `until?` | With a prop: held up in front of the chest (taken from the body first if it hangs there) until `until`, then the arm goes back to where it rests. In the near hand — or the far one when the near one carries a tray or pulls a suitcase. A tray (`kit.props.<kind>.tray`) is **offered** instead: the arm that carries it stretches out towards whoever is in front, and comes back at `until` |
 | `putBack` | `who`, `prop` | The prop back where it hung (the same fit as its `use … hands: false`), the hand lets go and the arm goes back to rest (the knees, the floor behind, hanging) |
 | `hold` / `release` | `who` (left → right) | Hand in hand: they step to holding distance (heads side by side, each arm scaled by its own character; as the block opens, with no time to step, they start there) and the hands meet between them; held objects change hands. Holding someone already hand in hand with another extends the chain (everyone steps together). On `release` they step back to their usual spacing — whoever held the hand of someone released lets go of that hand too (keeping any other), and the holding clip ends there |
 | `cross` | `who`, `to` (mark), `until` | Cross to the far ground: back view (a rig without a `back` drawing — `humanClassic` — keeps its profile), hand in hand, foreshortened walk, smaller with depth, the camera closing in on `to` as they go |
@@ -244,7 +274,7 @@ how it looks comes from the kind (`kit.props.<kind>.cord`: `length`, `coils`, `r
 | `vehicle` | `kind`, `lane` (`near`/`far`), `color`, `dir?` | Drives through and leaves (invisible before and after); ids are `<kind><n>`. Lanes are the set marks `nearLane` / `farLane` (their `y`), else just above the near ground, and for the far lane the far ground (`ground.far`, smaller by `depthScale`) |
 | `fixture` | `id`, `value` | Changes a fixture. When its rig has a clip named `value` (`open`, `close`, `slide`…) the clip plays once from that moment and holds its last pose until the next clip of that fixture (a short cross-fade into it) or the end of the block; any other value sets its channel (traffic light `red`/`green`) |
 | `press` | `who`, `at` (a fixture id, `"<fixture>.<anchor>"`, a furniture id or a prop id), `value?`, `hand?` (`"F"` / `"B"`), `until?` | Presses something (a doorbell, a lift button, an intercom, a switch): reaches the anchor named (`"bell.high"`), else its `press`, else `button`, else `top` anchor (else the top of its drawing); a prop's `grip` (else first) point. **The hand** is a free one once they face the point: the near one, else the far one — a hand is not free when it holds a prop (a hung one too), holds someone's hand, or a beat moves that arm within 0.6 s before to 0.5 s after the beat; a 2.5D rig that turns round to face the point keeps its props in the same hand (the other side of the drawing) and the hand is chosen after that swap; both taken: the near one presses (a warning); `hand` overrides. A hung prop in the other hand keeps hanging. **Where they stand** comes from the cast's rig: the shoulder (`rig.shoulder` at their scale, over the ground) ends a horizontal `d` from the point with `hypot(d, Δy) ≤ 0.9 × armLength`, i.e. `d = min(√((0.9·L)² − Δy²), 0.7·L)`, on the side they come from; already within that reach, they do not walk, they only turn to it; a point higher than the arm reaches even straight up: they stand close (`d = 0.25 × L`) and reach up as far as they can (a warning). The approach walk faces the way they go and turns to the point on arrival; 2.5D rigs reach in 3D (the fist stays on the forearm). The hand pushes in (0.12 s), holds (0.1 s, or until `until`), comes back (0.2 s) and lets go, the arm back to rest. The press lands on the beat's moment (the hand on its way before it; after the walk when there is no time). With `value`, the fixture beat fires at the press (a doorbell lighting up). An unknown target or anchor is an error (with the closest match) |
-| `camera` | `type` (`wide`, `group`, `medium` (from the top of the heads to just below the knees of the seated, or the thighs of the standing — use it after the `sit`), `two-shot`, `close`, `crash`, `whip`, `follow`, `reveal`), `who?`, `mark?` | Camera rig from that moment. `close` and `two-shot` frame the faces (the posed `face` anchor, else `head`: they follow someone sitting or leaning); `crash` snaps in on a face with a jolt and focus lines; `whip` swings fast to a face with speed lines (both then keep the face framed smoothly, not shaking with the head). `follow` of an object (a prop, a vehicle, a fixture) frames it with the cast (`close`, `two-shot`… on a prop frame the prop); `reveal` pans towards a mark without losing the cast. With nobody present, a shot with a `mark` stays on the mark (`medium`, `close`… tighter on it; `push-in` / `pull-out` glide there over `until`). `push-in` moves slowly in from the current framing to `to` (default `medium`, or `close`) on `who`, `pull-out` slowly out from a close-up to `to` (default `wide`), both over `until` (or `duration`, default 4 s); `shake` jolts the camera (`amount`, `duration`) |
+| `camera` | `type` (`wide`, `group`, `medium` (from the top of the heads to just below the knees of the seated, or the thighs of the standing — use it after the `sit`), `two-shot`, `close`, `crash`, `whip`, `follow`, `reveal`, `reaction`), `who?`, `mark?`, `cut?`, `lock?` | Camera rig from that moment. `reaction` is a reaction shot: a hard cut to a locked close-up of `who` for `duration` (default 1.5 s), then a hard cut back to the shot before it. `cut: true` cuts into the shot without a blend and `lock` locks it off (see Hard cuts). `close` and `two-shot` frame the faces (the posed `face` anchor, else `head`: they follow someone sitting or leaning); `crash` snaps in on a face with a jolt and focus lines; `whip` swings fast to a face with speed lines (both then keep the face framed smoothly, not shaking with the head). `follow` of an object (a prop, a vehicle, a fixture) frames it with the cast (`close`, `two-shot`… on a prop frame the prop); `reveal` pans towards a mark without losing the cast. With nobody present, a shot with a `mark` stays on the mark (`medium`, `close`… tighter on it; `push-in` / `pull-out` glide there over `until`). `push-in` moves slowly in from the current framing to `to` (default `medium`, or `close`) on `who`, `pull-out` slowly out from a close-up to `to` (default `wide`), both over `until` (or `duration`, default 4 s); `shake` jolts the camera (`amount`, `duration`) |
 | `light` | `mood` (`morning`, `day`, `afternoon`, `evening`, `night`) or `channel` + `value`, `until?` | Lighting change; fixtures that show the time of day follow it |
 | `mount` / `dismount` | `who`, `vehicle` (a block vehicle) | Gets on (walks to it, sits on the seat, feet on the pedals, hands on the handlebar) / gets off and stands beside it |
 | `ride` | `who`, `to`, `until?`, `vehicle?`, `wobble?` (0..1) | Rides to a place (mounts first if needed; `vehicle` defaults to the last one ridden). Pedals turn in step with the ground (`drive` clip `stride`). `wobble` rocks it like a beginner |
@@ -342,6 +372,10 @@ logical id (`"sfx:jump"`) that the pipeline resolves. Music goes in
 returns `music` with a volume envelope that fades in and out and ducks under the dialogue (not
 under songs; lines less than a second apart are one span; a bed whose `until` is before its `from` is an error and is not played) — play it with
 `<Audio volume={(f) => volumeAt(m.volume, m.start + f / fps)}>` starting at `m.start`.
+With `embed: true` the bed is written into the scenes instead: every block it covers plays it as a
+looping `sound` that picks up where the block before left it (`from`), at `volume`, fading in and
+out over `fade` and ducking to `duck` under the lines that have `audio` — `toon video` renders the
+whole mix. Do not play `Directed.music` as well then.
 
 ### Automatic (never written in a staging)
 
@@ -454,7 +488,9 @@ plays (at least 1.6 s), or `until` a moment.
 
 `check()` returns `{ severity, where, message }`: anyone acting in a block they are not in (with
 who is present), characters standing on top of each other for more than half a second (not hand
-in hand, not walking past; depth-aware), a hold whose hands cannot meet (an arm would stretch
+in hand, not walking past; depth-aware), a character **walking through another** on the same ground
+line (bodies never pass through each other: stop before them, or walk past on another depth — a mark
+with its own `y`; not during a beat that brings them together on purpose), a hold whose hands cannot meet (an arm would stretch
 more than 60%), a speaker out of the frame or at its edge (the camera is
 evaluated), unknown ids (with the closest valid one),
 unknown actions/marks/props/vehicles/fixtures/furniture, riding or sitting problems (not a

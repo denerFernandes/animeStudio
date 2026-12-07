@@ -163,6 +163,7 @@ export function pictureIssues(sc: ReturnType<typeof compileScene>, block: Block,
   // Covered faces count only when it matters: standing still behind something for more than half a
   // second, or speaking while covered. Walking past behind a tree, a car or a post is fine.
   const coveredFor = new Map<string, number>();
+  const sideOf = new Map<string, number>();
   const speaking = (id: string, t: number) => time.lines.some((l) => l.s <= t0 + t && l.e >= t0 + t && speakerId(kit, l.speaker) === id);
   const moving = (actor: (typeof sc.actors)[number], t: number) => Math.abs(actorPlacement(actor, t + 0.4)[4] - actorPlacement(actor, t - 0.4)[4]) > 6;
   // Hiding on purpose ("hide" beats, until `until` or the end of the block): a covered face is the point.
@@ -229,6 +230,17 @@ export function pictureIssues(sc: ReturnType<typeof compileScene>, block: Block,
           continue;
         }
         const [ox, oy] = anchorPosition(sc, other.id, oa, t);
+        // Nobody walks through anybody: two characters on the same ground line whose faces change
+        // sides between two looks (a quarter of a second apart) crossed each other's body — one of
+        // them has to go round (another depth: a mark's `y`) or stop before the other.
+        {
+          // (A side counts a good step away: arriving next to someone is not crossing them.)
+          const pm = actorPlacement(actor, t), pn = actorPlacement(other, t), side = Math.abs(fx - ox) > 30 ? Math.sign(fx - ox) : 0;
+          const was = sideOf.get(key);
+          sideOf.set(key, side || was || 0);
+          if (was && side && was !== side && Math.abs(pm[5] - pn[5]) < 12 && Math.abs(fy - oy) < 400)
+            report(`through:${actor.id}:${other.id}`, t, `${moving(actor, t) ? actor.id : other.id} walks through ${moving(actor, t) ? other.id : actor.id}: bodies do not pass through each other — stop before them, or walk past on another depth (a mark with its own y)`);
+        }
         // Each one's reach towards the other: the front of the head when facing them, else the back.
         const pa = actorPlacement(actor, t), po = actorPlacement(other, t);
         const reachTo = (m: number[], e: { front: number; back: number }, towards: number) => ((m[0] >= 0) === towards >= 0 ? e.front : e.back) * Math.hypot(m[0], m[1]);

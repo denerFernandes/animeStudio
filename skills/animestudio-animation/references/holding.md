@@ -108,3 +108,18 @@ keeps props in the same hand when the holder turns round. Prefer them in staging
   `fall`, or it overrides the falling limbs.
 - `fit` without `face` on a flat prop: one side is drawn from every angle.
 - Validate twice: look at the sheet and zoom into the hands (`magick f.png -crop … -resize 400%`).
+
+## Trays and wheeled suitcases (director)
+
+Declare how the prop's kind is carried and the director holds the arm for you:
+
+- `kit.props.<kind>.tray: { reach?, drop?, hand?: "near" }` — carried level on one hand (its `grip`
+  point, the middle of its underside, on the palm). A `hold` beat offers it (the arm stretches out,
+  back at `until`); `press` at it takes something from it. Draw what stands on it above y = 0.
+- `kit.props.<kind>.pull: { handle?, wheel?, tilt? }` — pulled behind the holder, the hand on the
+  `handle` point, the `wheel` point on the floor. `pick` takes it, an `exit` rolls it out, `drop`
+  stands it. A case shorter than the hand can reach gets a warning: draw a longer handle.
+
+The held arm ignores the walk's swing (2.5D rigs: `bones.<arm>.clipMix` 0; others: the hand's IK
+chain). While the near hand carries a tray, `hold` of another prop (a phone) uses the far hand.
+Check the crop of every such hand at full size before rendering.

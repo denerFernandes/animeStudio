@@ -81,7 +81,8 @@ export function conversationCamera(this: BlockScene) {
     const n = this.script.length;
     if (who.length === 1) this.camera({ type: "medium", who }, t - 0.2);
     else this.conversationShot(who, key.includes("@") ? key.slice(key.indexOf("@") + 1) : undefined, t - 0.2);
-    for (const a of this.script.slice(n)) if (a.action === "camera") Object.assign(a, small ? { blend: 1.2 } : { blend: 0, lag: 0.05 });
+    // (With hard cuts every re-framing is a cut to a locked-off shot; a follow of the speaker still tracks.)
+    for (const a of this.script.slice(n)) if (a.action === "camera") Object.assign(a, this.hardCuts ? (Array.isArray(a.frame) ? { blend: 0, lag: 0, lock: 0 } : { blend: 0 }) : small ? { blend: 1.2 } : { blend: 0, lag: 0.05 });
     [current, since, box, afterBeat] = [key, t, span, false];
   }
 }
@@ -129,7 +130,43 @@ export function conversationShot(this: BlockScene, who: string[], speaker: strin
   this.push({ at: abs, action: "camera", follow: speaker, offset, axes: "xy", zoom: 1, lag: 0.6, blend: 1 });
 }
 
-export function camera(this: BlockScene, c: { type: string; who?: string | string[]; mark?: string; to?: string; duration?: number; amount?: number }, at: number) {
+/** Camera types that are a move by nature: never a locked-off shot, never turned into a hard cut. */
+const MOVING = ["follow", "push-in", "pull-out", "reveal", "cross", "on", "crash", "whip", "shake"];
+
+export interface Shot { type: string; who?: string | string[]; mark?: string; to?: string; duration?: number; amount?: number; cut?: boolean; lock?: boolean | number }
+
+/**
+ * A camera shot from a moment on. `cut: true` makes it a hard cut (no blend into it), `lock` a
+ * locked-off shot (the framing measured once — at the cut, or `lock` seconds after it — and held
+ * still while the cast acts inside it); with `Staging.camera.cut: "hard"` both are the default for
+ * every shot that is not a move (`follow`, `push-in`, `pull-out`, `reveal`, `cross`, `on`, `crash`,
+ * `whip`). `reaction` cuts to a locked close-up of `who` for `duration` (default 1.5 s) and cuts
+ * back to the shot before it.
+ */
+export function camera(this: BlockScene, c: Shot, at: number) {
+  if (c.type === "reaction") {
+    const back = this.lastShot;
+    const end = at + (c.duration ?? 1.5);
+    this.camera({ type: "close", who: c.who, cut: true, lock: c.lock ?? true }, at);
+    this.lastShot = back;
+    // Back to the shot before it (framed again as it is then), with a cut.
+    if (end < this.t1 - 0.05) this.camera({ ...(back ?? { type: "wide" }), duration: undefined, cut: true }, end);
+    return;
+  }
+  const n = this.script.length;
+  this.shoot(c, at);
+  const moving = MOVING.includes(c.type);
+  const cut = c.cut ?? (this.hardCuts && !moving), lock = c.lock ?? (this.hardCuts && !moving);
+  for (const a of this.script.slice(n)) {
+    if (a.action !== "camera") continue;
+    if (cut) Object.assign(a, a.frame !== undefined || a.follow !== undefined ? { blend: 0 } : { duration: 0 });
+    if (lock !== false && lock !== undefined && Array.isArray(a.frame)) Object.assign(a, { lock: lock === true ? 0 : lock, lag: 0 });
+  }
+  if (!["shake", "crash", "whip"].includes(c.type)) this.lastShot = c;
+}
+
+/** The camera rig of a shot type (see `camera`, which makes it a cut or a locked-off shot). */
+export function shoot(this: BlockScene, c: Shot, at: number) {
   // What the camera may frame: the cast present, scenery and vehicles (actors), and props.
   const who = (c.who === undefined ? this.present : Array.isArray(c.who) ? c.who : [c.who]).filter((w) => this.present.includes(w) || this.actors.some((a) => a.id === w) || this.propStates.has(w));
   const abs = this.t(at);
@@ -230,9 +267,9 @@ export function camera(this: BlockScene, c: { type: string; who?: string | strin
     case "pull-out": {
       const dur = c.duration ?? 4;
       const to = c.to ?? (c.type === "push-in" ? "medium" : "wide");
-      if (c.type === "pull-out") this.camera({ type: c.to === "wide" || !c.to ? "close" : "medium", who: c.who, mark: c.mark }, at);
+      if (c.type === "pull-out") this.shoot({ type: c.to === "wide" || !c.to ? "close" : "medium", who: c.who, mark: c.mark }, at);
       const n = this.script.length;
-      this.camera({ type: to, who: c.type === "pull-out" && to === "wide" ? undefined : c.who, mark: c.mark, duration: dur }, c.type === "pull-out" ? at + 0.05 : at);
+      this.shoot({ type: to, who: c.type === "pull-out" && to === "wide" ? undefined : c.who, mark: c.mark, duration: dur }, c.type === "pull-out" ? at + 0.05 : at);
       // (A framing blends over the move; a fixed camera on a mark glides there over `duration`.)
       for (const a of this.script.slice(n)) if (a.action === "camera" && (a.frame !== undefined || a.follow !== undefined)) Object.assign(a, { blend: r3(dur), lag: r3(dur * 0.35) });
       break;

@@ -63,8 +63,10 @@ export function dialogue(this: BlockScene, noTurn: Set<number>) {
   for (const l of this.time.lines.filter((l) => l.s >= this.t0 && l.s < this.t1)) {
     const speakers = this.speakerOf(l);
     const at = this.t(l.s);
+    // The line's voice: the (first) speaker's speech, or a plain sound when nobody here says it.
+    if (l.audio && !speakers.length) this.push({ at, action: "sound", audio: l.audio, ...(l.volume !== undefined ? { volume: l.volume } : {}) });
     for (const id of speakers) {
-      this.push({ at, actor: id, action: "say", cues: lineCues(l) });
+      this.push({ at, actor: id, action: "say", cues: lineCues(l), ...(l.audio && id === speakers[0] ? { audio: l.audio, ...(l.volume !== undefined ? { volume: l.volume } : {}) } : {}) });
       const busy = this.busy.some((b) => b.actor === id && b.t0 <= l.s + 0.2 && b.t1 > l.s + 0.2);
       const clip = l.song || norm(l.speaker) === "song" ? "sing" : "talk";
       // Seated on a 2.5D rig the arms rest where the sit put them (a clip cannot move them): talking

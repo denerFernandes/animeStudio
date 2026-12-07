@@ -166,12 +166,16 @@ function motionIssues(sc: ReturnType<typeof compileScene>, block: Block, kit: Ki
       const props = new Map(held.flatMap((p) => {
         const g = p.grabs.find((g) => g.actor === actor.id && g.start <= t && g.end > t);
         if (!g) return [];
-        const pp = propPlacementAt(sc, p, t), h = handAt(g.fit ? { anchor: actor.rig.anchors.hand ? "hand" : g.anchor } : g);
+        // (Fitted to the body — an ear, the mouth — it is measured from the near hand; fitted on the hand that holds it, from that hand.)
+        const onHand = (g.fit as { anchor?: string }[] | undefined)?.[0]?.anchor === g.anchor;
+        const pp = propPlacementAt(sc, p, t), h = handAt(g.fit && !onHand ? { anchor: actor.rig.anchors.hand ? "hand" : g.anchor } : g);
         return [[p.id, [pp[0] - h[0], pp[1] - h[1]] as [number, number]]];
       }));
       if (prev) {
         // Appearing inside the frame.
-        if (prev.op <= 0.01 && op > 0.01 && onScreen(actor.id, t))
+        // (Coming in through a door of the set — a mark with `door`, where the entrance puts them — is an entrance.)
+        const atDoor = Object.values(kit.sets[block.set]?.marks ?? {}).some((mk) => mk.door && Math.abs(mk.x - pl[4]) < 40);
+        if (prev.op <= 0.01 && op > 0.01 && !atDoor && onScreen(actor.id, t))
           report("error", `appear:${actor.id}:${Math.round(t)}`, t, `${actor.id} appears inside the frame: come in from outside the camera's view (enter from a side beyond it, or through a door: a mark with \`door\`)`);
         if (op > 0.01) {
           // Walking backwards (moving one way while facing the other) — not one carried: lifted onto

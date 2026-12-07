@@ -183,9 +183,18 @@ export function beat(this: BlockScene, b: Beat) {
       // A sound of the kit by name, or a file.
       const name = (b.name ?? b.src) as string | undefined;
       if (!name) this.issue("error", `line ${b.line}: "sound" needs a "name" (kit sound) or a "src"`);
-      else if (this.kit.sounds?.[name]) this.sfx(name, at);
+      else if (this.kit.sounds?.[name]) this.sfx(name, at, b.volume as number | undefined);
       else if (b.src) this.push({ at: this.t(at), action: "sound", audio: b.src as string, ...(b.volume !== undefined ? { volume: b.volume } : {}) });
       else this.issue("error", `line ${b.line}: unknown sound "${name}"${closest(name, Object.keys(this.kit.sounds ?? {}))}`);
+      break;
+    }
+    case "freeze": {
+      // Held on one drawing (pose, place, face, blinks, what they hold) until `until` (or `duration`, default 1.5 s).
+      const d = r3(Math.max(1 / (this.kit.fps ?? 30), (until ?? at + ((b.duration as number | undefined) ?? 1.5)) - at));
+      for (const w of who) {
+        this.freezes.push({ actor: w, t0: at, t1: at + d });
+        this.push({ at: this.t(at), actor: w, action: "freeze", duration: d });
+      }
       break;
     }
     case "fx":
@@ -263,10 +272,10 @@ export function beat(this: BlockScene, b: Beat) {
       {
         // A momentary move (a crash zoom, a whip pan, a shake) hands the picture back 2.5 s on, unless timed.
         const momentary = MOMENTARY_CAMERA.includes(b.type as string);
-        const end = until ?? (b.duration !== undefined ? at + (b.duration as number) : momentary ? at + MOMENTARY_HOLD : at);
+        const end = until ?? (b.duration !== undefined ? at + (b.duration as number) : momentary ? at + MOMENTARY_HOLD : b.type === "reaction" ? at + 1.5 : at);
         this.camBeats.push([at, end, momentary]);
       }
-      this.camera({ type: b.type as string, who: b.who as string[] | string, mark: b.mark as string | undefined, to: b.to as string | undefined, duration: until !== undefined ? until - at : (b.duration as number | undefined), amount: b.amount as number | undefined }, at);
+      this.camera({ type: b.type as string, who: b.who as string[] | string, mark: b.mark as string | undefined, to: b.to as string | undefined, duration: until !== undefined ? until - at : (b.duration as number | undefined), amount: b.amount as number | undefined, ...(b.cut !== undefined ? { cut: !!b.cut } : {}), ...(b.lock !== undefined ? { lock: b.lock as boolean | number } : {}) }, at);
       break;
     case "light": {
       const d = r3(until ? until - at : 2);

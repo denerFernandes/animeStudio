@@ -1,6 +1,7 @@
 /**
  * Props in hand: grabbing, carrying, switching and clearing hands, using props with fits.
  */
+import { rig3dPose } from "@anime-studio/core";
 import type { BlockScene } from "./scene";
 import type { Action } from "./shared";
 import { closest } from "./vocabulary";
@@ -14,11 +15,101 @@ export function grab(this: BlockScene, actor: string, prop: string, abs: number,
   const st = this.propStates.get(prop);
   if (!st) return this.issue("error", `unknown prop "${prop}"`);
   const hang = this.hangOf(prop);
-  const hand = side ?? (hang ? this.hangSide(actor, abs, prop) : "F");
+  const def = this.kit.props[this.propKinds.get(prop) ?? ""];
+  const pulled = !hang && !!(def?.pull || def?.tray);
+  // The hand: a hung or pulled prop in the far one when it is free (the near one stays free), a tray
+  // where its kind says (`tray.hand`), anything else in the near one — or the far one when the near one is taken.
+  const anchors = (this.kit.characters[this.characterOf(actor)]?.anchors ?? {}) as Record<string, unknown>;
+  const near = this.handFree(actor, "F", abs, prop) || !anchors.handB || !this.handFree(actor, "B", abs, prop) ? "F" : "B";
+  const hand = side ?? (hang || (pulled && (def?.pull || def?.tray?.hand !== "near")) ? this.hangSide(actor, abs, prop) : near);
+  const pull = !pulled ? undefined : def?.pull ? this.pullFit(actor, prop, hand) : this.trayFit(actor, prop, hand);
   st.heldBy.push({ actor, t0: abs, t1: Infinity });
   this.setHand(prop, hand, abs);
-  this.push({ at: this.t(abs), action: "grab", actor, prop, anchor: this.hand(prop).anchor, ...(hang ? { hang: { ...hang } } : {}) });
+  this.push({ at: this.t(abs), action: "grab", actor, prop, anchor: this.hand(prop).anchor, ...(hang ? { hang: { ...hang } } : {}), ...(pull ? { fit: [{ point: pull.handle, anchor: this.hand(prop).anchor }, { point: pull.wheel, angle: pull.angle, fixed: true }] } : {}) });
   if (hang) this.startCarry(actor, prop, hand, abs);
+  if (pull) {
+    // The arm held back and down to the handle (its IK chain on a point of the body's frame), so the
+    // wheels stay on the floor whatever the walk swings; that arm is busy while it pulls.
+    this.armHeld(actor, hand, pull.offset, abs, abs - this.t0 < 0.05 ? 0 : 0.25);
+    const busy = { actor, side: hand, t0: abs, t1: Infinity };
+    this.armBusy.push(busy);
+    this.pulls.push({ actor, prop, side: hand, t0: abs, t1: Infinity, busy, offsets: [[abs, pull.offset]] });
+  }
+}
+
+/**
+ * How a tray (`kit.props.<kind>.tray`) sits on its holder's hand: its point on the palm, level (the
+ * angle 0: forward in the actor's frame), the hand held in front of the body; `offer` stretches the
+ * arm out and up a little (a `hold` beat).
+ */
+export function trayFit(this: BlockScene, actor: string, prop: string, side: "F" | "B", offer = false): { handle: [number, number]; wheel: [number, number]; angle: number; offset: [number, number] } {
+  const def = this.kit.props[this.propKinds.get(prop) ?? ""], tray = def?.tray ?? {};
+  const grip = def?.points?.[tray.point ?? "grip"] ?? [0, 0];
+  const rig = this.member(actor)?.rig;
+  const arm = rig?.armLength[side] ?? 100;
+  const reach = offer ? 0.78 : (tray.reach ?? 0.5), drop = offer ? 0.6 : (tray.drop ?? 0.6);
+  // (Level: the point above the grip kept straight up, whichever way the holder faces.)
+  return { handle: grip, wheel: [grip[0], grip[1] - 50], angle: -90, offset: [Math.round(reach * arm), Math.round(drop * arm)] };
+}
+
+/**
+ * How a pulled prop (`kit.props.<kind>.pull`) sits in its holder's hand: the handle and wheel points
+ * of its art, the angle (actor frame) from the handle to the wheel, and where the hand is held (forward
+ * of and below the shoulder), so that the wheel rests on the floor.
+ */
+export function pullFit(this: BlockScene, actor: string, prop: string, side: "F" | "B"): { handle: [number, number]; wheel: [number, number]; angle: number; offset: [number, number] } | undefined {
+  const def = this.kit.props[this.propKinds.get(prop) ?? ""];
+  if (!def?.pull) return undefined;
+  const st = this.propStates.get(prop)!;
+  const handle = def.points?.[def.pull.handle ?? "handle"] ?? def.points?.grip ?? [0, -st.radius];
+  const wheel = def.points?.[def.pull.wheel ?? "wheel"] ?? [0, st.radius];
+  const rig = this.member(actor)?.rig, s = this.scaleOf(actor);
+  const len = Math.hypot(wheel[0] - handle[0], wheel[1] - handle[1]);
+  const shoulder = rig?.shoulder[side] ?? [0, -(rig?.height ?? 300) * 0.75], arm = (rig?.armLength[side] ?? 100) * 0.92;
+  // (Everything in the actor's own units: the prop is drawn at scene scale.)
+  const L = len / s, top = -shoulder[1];
+  // The lean: as asked, more when the case is too short for the hand to come down to its handle.
+  let tilt = ((def.pull.tilt ?? 20) * Math.PI) / 180;
+  const lowest = top - arm;
+  if (L * Math.cos(tilt) < lowest) {
+    if (L >= lowest) tilt = Math.acos(Math.min(1, lowest / L)) * 0.5;
+    else this.issue("warning", `"${prop}" is too short to be pulled by ${actor} (its handle ${Math.round(len)} px above its wheel; the hand comes down to ${Math.round(lowest * s)} px): its wheel will not touch the floor`);
+  }
+  const h = Math.max(L * Math.cos(tilt), lowest);
+  // The hand: at the handle's height, behind the shoulder as far as the arm allows (at least a hand's width behind the body).
+  const drop = top - h;
+  const back = Math.min(arm * 0.75, Math.max((rig?.extent.back ?? 30) * 0.5, Math.sqrt(Math.max(0, arm * arm - drop * drop)) * 0.8));
+  return { handle, wheel, angle: 90 + (tilt * 180) / Math.PI, offset: [Math.round(-back), Math.round(drop)] };
+}
+
+/**
+ * An arm held with its hand at a point forward of (behind: negative) and below its shoulder, whatever
+ * the body does: a 2.5D rig's arm posed in 3D, any other rig's on its IK chain (`hand<side>`).
+ */
+export function armHeld(this: BlockScene, actor: string, side: "F" | "B", [fwd, down]: [number, number], at: number, dur: number) {
+  const doc = this.kit.characters[this.characterOf(actor)] as unknown as Parameters<typeof rig3dPose>[0];
+  const sh = doc?.rig3d ? rig3dPose(doc, this.pose3d.get(actor) ?? {})[`arm${side}1`]?.from : undefined;
+  if (sh && this.arm3d(actor, [sh[0], sh[1] + down, sh[2] + fwd], at + dur, dur, side)) {
+    // (The clips — a walk's arm swing — do not move a held arm.)
+    for (const b of [`arm${side}1`, `arm${side}2`]) this.set(actor, `bones.${b}.clipMix`, 0, at, dur, "sineInOut");
+    return;
+  }
+  const chain = `hand${side}`, rig = this.member(actor)?.rig;
+  if (!this.hasChain(actor, chain) || !rig) return;
+  const rest = rig.hand[side], shoulder = rig.shoulder[side];
+  this.set(actor, `ik.${chain}.x`, Math.round(shoulder[0] + fwd - rest[0]), at, dur, "sineInOut");
+  this.set(actor, `ik.${chain}.y`, Math.round(shoulder[1] + down - rest[1]), at, dur, "sineInOut");
+  this.set(actor, `ik.${chain}.mix`, 1, at, dur, "sineInOut");
+}
+
+/** A held arm (`armHeld`) back to rest. */
+export function armFreed(this: BlockScene, actor: string, side: "F" | "B", at: number, dur: number) {
+  const doc = this.kit.characters[this.characterOf(actor)] as { rig3d?: unknown } | undefined;
+  if (doc?.rig3d) {
+    this.armRest(actor, at, dur, side);
+    for (const b of [`arm${side}1`, `arm${side}2`]) this.set(actor, `bones.${b}.clipMix`, 1, at, Math.max(dur, 0.2), "sineInOut");
+  }
+  else if (this.hasChain(actor, `hand${side}`)) this.set(actor, `ik.hand${side}.mix`, 0, at, dur, "sineInOut");
 }
 
 /** How a prop's kind hangs from the hand (`kit.props.<kind>.hang`), if it does. */
@@ -35,6 +126,12 @@ export function startCarry(this: BlockScene, actor: string, prop: string, side: 
 
 export function endCarry(this: BlockScene, prop: string, abs: number) {
   for (const c of this.carries) if (c.prop === prop && c.t1 === Infinity) c.t1 = c.busy.t1 = Math.max(c.t0, abs);
+  // A pulled prop let go: it stands where it is and the arm goes back to rest.
+  for (const p of this.pulls) {
+    if (p.prop !== prop || p.t1 !== Infinity) continue;
+    p.t1 = p.busy.t1 = Math.max(p.t0, abs);
+    this.armFreed(p.actor, p.side, abs, 0.3);
+  }
 }
 
 /** Whether an actor's hand (F near / B far) is free at a moment: holding nothing, in no one's hand, moved by no beat. */
@@ -127,6 +224,29 @@ export function hand(this: BlockScene, prop: string, abs?: number) {
 export function keepHands(this: BlockScene, actor: string, abs: number) {
   for (const [id, st] of this.propStates) {
     if (!st.heldBy.some((h) => h.actor === actor && h.t0 <= abs && h.t1 > abs) || this.hung.get(id)?.actor === actor) continue;
+    // Carried on a held hand (a tray, a pulled suitcase): the same hand, now the other side of the
+    // drawing, held the same way.
+    const pl = this.pulls.find((p) => p.prop === id && p.actor === actor && p.t0 <= abs + 1e-6 && p.t1 > abs);
+    if (pl) {
+      const from = pl.side, to = from === "F" ? "B" : "F";
+      const off = [...pl.offsets].filter((o) => o[0] <= abs + 1e-6).pop()![1], base = (pl.offsets[0][1]);
+      const def = this.kit.props[this.propKinds.get(id) ?? ""];
+      const fit = def?.pull ? this.pullFit(actor, id, to)! : this.trayFit(actor, id, to);
+      // (The offset it had over its rest one — an offered tray stays offered.)
+      const now: [number, number] = [fit.offset[0] + off[0] - base[0], fit.offset[1] + off[1] - base[1]];
+      pl.busy.t1 = abs;
+      pl.side = to;
+      pl.busy = { actor, side: to, t0: abs, t1: pl.t1 };
+      this.armBusy.push(pl.busy);
+      pl.offsets = [[pl.t0, fit.offset], ...pl.offsets.slice(1).map(([t, o]) => [t, [fit.offset[0] + o[0] - base[0], fit.offset[1] + o[1] - base[1]]] as [number, [number, number]])];
+      this.setHand(id, to, abs);
+      const anchor = this.hand(id).anchor;
+      this.push({ at: this.t(abs), action: "release", actor, prop: id });
+      this.push({ at: this.t(abs), action: "grab", actor, prop: id, anchor, fit: [{ point: fit.handle, anchor }, { point: fit.wheel, angle: fit.angle, fixed: true }] });
+      this.armFreed(actor, from, abs, 0);
+      this.armHeld(actor, to, now, abs, 0);
+      continue;
+    }
     const old = this.hand(id);
     this.setHand(id, old.side === "F" ? "B" : "F", abs);
     const now = this.hand(id);

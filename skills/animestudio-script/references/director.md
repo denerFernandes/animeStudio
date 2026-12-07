@@ -108,3 +108,12 @@ compile them in memory with `{ characters: kit.characters }`, or, for the CLI, w
 file and rewrite the map to relative paths (see `examples/director.ts`). `sequence.shots` start
 each block on its first line (`from` inside its scene) and carry the block `transition`s.
 `overlays` are the `texts` with screen rows; `music` the ducked beds (`volumeAt`).
+
+## Voices, music and effects in the scenes
+
+Give each line its voice (`Line.audio`, `Line.volume?`) and the music bed `embed: true`
+(`staging.music: [{ src, volume, duck, embed: true }]`): the scenes then carry the whole mix — the
+`say` speaks the file, the bed loops across the cuts and ducks under the lines — and `toon video`
+renders it. The `sound` beat's `volume` scales the kit sound's own (`kit.sounds.<name>.volume`).
+`check` also reports a character walking through another on the same ground line: stop before
+them, or give the path its own depth (a mark with a `y`).

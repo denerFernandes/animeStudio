@@ -74,6 +74,13 @@ export function build(this: BlockScene): SceneDoc {
   this.ridePoses();
   this.snores();
   this.dialogue(noTurn);
+  // Music beds written into the scene (`Music.embed`): from where the bed is when the block starts.
+  for (const m of this.beds) {
+    const a = Math.max(m.start, this.t0), z = Math.min(m.end, this.t1);
+    if (z - a < 0.05) continue;
+    const first = a - m.start < 0.01, last = m.end <= this.t1 + 0.01;
+    this.push({ at: this.t(a), action: "sound", audio: m.src, volume: m.volume, from: r3(a - m.start), loop: true, duration: r3(z - a), duck: r3(Math.min(1, m.duck / Math.max(1e-6, m.volume))), ...(first && m.fade > 0 ? { fadeIn: m.fade } : {}), ...(last && m.fade > 0 ? { fadeOut: Math.min(m.fade, r3(z - a)) } : {}) });
+  }
   if (this.cameraStyle === "conversation") this.conversationCamera();
   this.checkOverlaps();
   // Anticipation and settle, once every move is known (they keep out of the way of the others).
@@ -128,7 +135,7 @@ export function build(this: BlockScene): SceneDoc {
   });
   // Every sound the script plays is declared in the scene's audio (its src is its id: a file or
   // a logical id the pipeline resolves).
-  const sounds = [...new Set(this.script.filter((a) => a.action === "sound").map((a) => a.audio as string))];
+  const sounds = [...new Set(this.script.filter((a) => (a.action === "sound" || a.action === "say") && a.audio).map((a) => a.audio as string))];
   if (sounds.length) (doc as { audio?: Record<string, string> }).audio = Object.fromEntries(sounds.map((s) => [s, s]));
   return doc;
 }

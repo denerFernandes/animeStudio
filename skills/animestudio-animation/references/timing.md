@@ -109,3 +109,9 @@ const T = 5.0; // the noise off screen
 Start the gesture slightly before the line it goes with (0.1–0.2 s). Use `talk` (loop) under
 speech for small hands; save big clips (`present`, `pointUp`, `shrug`) for the stressed word. In a
 staging the director adds talking hands and head nods (`life`) for you.
+
+## A real freeze
+
+For a comic hold that must not move at all — no idle, no blink — use the scene action
+`{ "at": t, "actor": id, "action": "freeze", "duration": s }` (director: `{ do: "freeze", who,
+until }`). It holds the drawing the actor has at `t`; everything else in the scene goes on.

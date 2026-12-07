@@ -116,10 +116,12 @@ export function characterOf(this: BlockScene, actor: string) {
 }
 
 /** A sound effect of the kit for an event (hit, dash, fall, land, whip, crash, fly, jump…), if it has one. */
-export function sfx(this: BlockScene, event: string, abs: number) {
+export function sfx(this: BlockScene, event: string, abs: number, gain?: number) {
   const s = this.kit.sounds?.[event];
   if (!s) return;
-  const { src, volume } = typeof s === "string" ? { src: s, volume: undefined } : s;
+  const { src, volume: own } = typeof s === "string" ? { src: s, volume: undefined } : s;
+  // (A `sound` beat's own volume scales the kit's.)
+  const volume = gain !== undefined ? r3((own ?? 1) * gain) : own;
   this.push({ at: this.t(abs), action: "sound", audio: src, ...(volume !== undefined ? { volume } : {}) });
 }
 

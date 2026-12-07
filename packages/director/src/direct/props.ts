@@ -18,6 +18,8 @@ export function addProp(this: BlockScene, id: string, kind: string, color: strin
 
 /** Scene y of a prop at a moment (its last key, else where it was put). */
 export function propY(this: BlockScene, id: string, abs: number): number {
+  const carried = this.handHeldAt(id, abs);
+  if (carried) return carried[1];
   const st = this.propStates.get(id);
   const k = st ? [...st.y].reverse().find((k) => k[0] <= this.t(abs)) : undefined;
   return (k?.[1] as number) ?? ((this.props.find((p) => p.id === id)?.y as number) ?? 300);
@@ -112,8 +114,22 @@ export function tie(this: BlockScene, id: string, c: { from: string | [number, n
 export function propX(this: BlockScene, id: string, abs: number): number {
   const st = this.propStates.get(id);
   if (!st) return (this.kit.width ?? 1920) / 2;
+  const carried = this.handHeldAt(id, abs);
+  if (carried) return carried[0];
   const held = st.heldBy.find((h) => h.t0 <= abs && h.t1 > abs);
   if (held) return this.xAt(held.actor, abs);
   const k = [...st.x].reverse().find((k) => k[0] <= this.t(abs));
   return (k?.[1] as number) ?? ((this.props.find((p) => p.id === id)?.x as number) ?? 960);
+}
+
+/**
+ * Where a prop carried on a held hand (a tray, a pulled suitcase's handle) is at a moment (scene
+ * px): the point of its art in the hand, where the director holds that hand.
+ */
+export function handHeldAt(this: BlockScene, id: string, abs: number): [number, number] | undefined {
+  const p = this.pulls.find((p) => p.prop === id && p.t0 <= abs + 1e-6 && p.t1 > abs);
+  if (!p) return undefined;
+  const rig = this.member(p.actor)?.rig, rest = rig?.shoulder[p.side] ?? [0, -(rig?.height ?? 300) * 0.75], s = this.scaleOf(p.actor);
+  const off = [...p.offsets].filter((o) => o[0] <= abs + 1e-6).pop()?.[1] ?? p.offsets[0][1];
+  return [this.xAt(p.actor, abs) + (this.facing(p.actor, abs) ? 1 : -1) * (rest[0] + off[0]) * s, this.groundY(p.actor, abs) + (rest[1] + off[1]) * s];
 }

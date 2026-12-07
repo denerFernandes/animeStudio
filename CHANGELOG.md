@@ -8,6 +8,21 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Added
 
+- Director, comedy cutting: `Staging.camera.cut: "hard"` makes every framing a straight cut to a
+  locked-off shot (measured once at the cut: no drift while a line is spoken); a `camera` beat takes
+  `cut` and `lock` for one shot, and the new `reaction` type cuts to a locked close-up for
+  `duration` and back. Core: `camera … frame` takes `lock` (`true` or seconds after the action).
+- `freeze`: a scene action (`{ actor, duration }`) and a director beat (`who`, `until?` /
+  `duration?`) that hold an actor on one drawing — the comic hold before a punchline.
+- Director: props carried on a held arm. `kit.props.<kind>.tray` is carried level on one hand and
+  offered by a `hold` beat; `kit.props.<kind>.pull` is pulled along the floor behind its holder
+  (a wheeled suitcase: the hand on its handle, its wheels on the floor). Core: `bones.<id>.clipMix`
+  takes the clips' motion off a bone, so a held arm does not swing with the walk.
+- Director: `Line.audio` / `Line.volume` (the line's voice, spoken by the scene's `say`) and
+  `Music.embed` (the bed as a looping, ducking `sound` of every block), so `toon video` renders the
+  whole mix; the `sound` beat's `volume` scales a kit sound's own volume.
+- Director `check`: a character walking through another on the same ground line is an error.
+
 - Robot trim for the kit's non-human characters: `birdCharacter` and `blobCharacter` take
   `robot` (`true` or a `RobotTrim`: `metal`, `led`, `eyes`, `antenna`, `plates`, `pistons`). A robot
   bird gets LED eyes, an antenna with a glowing bulb on a spring, a bolted plate on the back of its
@@ -41,6 +56,13 @@ change defaults and drawings; documents written for an earlier version keep vali
   at least 6%, about 7% and 4.6% before) — down past the chin's outline if they must, as a drawn
   profile's jaw drops, never into the nose. `front` and `half` are unchanged; anime faces keep
   their own rule.
+
+### Fixed
+
+- Director: a kit sound's `volume` (`kit.sounds.<name>: { src, volume }`) was dropped by the
+  `sound` beat; a `hold` of a prop while the near hand carries something uses the far hand; an
+  entrance through a door of the set (`mark.door`) is no longer reported as appearing in the frame;
+  a held prop's jump is measured from the hand that holds it.
 
 ## [0.5.3] — 2026-12-06
 

@@ -77,3 +77,17 @@ cartoon ending.
   plays.
 - **Recaps and songs** reuse footage: a shot with `from` + `duration` + `muteSpeech` shows any
   window of an earlier scene; pick windows where nobody speaks.
+
+## Comedy cutting with the director
+
+Comic timing is cuts and holds, not camera moves. In a staging:
+
+- `camera: { cut: "hard" }` makes every framing a straight cut to a locked-off shot — measured once
+  at the cut, it does not drift while a line is spoken. Moves stay moves (`follow`, `push-in`,
+  `pull-out`, `reveal`, `crash`, `whip`).
+- One shot at a time: a `camera` beat with `cut: true` and `lock: true` (`lock: 0.6` frames where
+  the cast will be 0.6 s later — someone still walking to a mark).
+- A reaction shot: `{ do: "camera", type: "reaction", who, duration }` cuts to a locked close-up and
+  back to the shot before it.
+- The beat of silence: `{ do: "freeze", who, until }` holds a character on one drawing. Put the
+  punchline's picture on screen, freeze, wait at least 0.8 s, then cut.

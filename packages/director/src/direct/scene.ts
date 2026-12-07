@@ -119,6 +119,14 @@ export class BlockScene {
   camBeats: [number, number, boolean?][] = [];
   /** Takes (reaction and double takes) per actor: the face and the body are theirs while they last. */
   takes: { actor: string; t0: number; t1: number }[] = [];
+  /** Props pulled along the floor (`kit.props.<kind>.pull`): by whom, in which hand, from when to when. */
+  pulls: { actor: string; prop: string; side: "F" | "B"; t0: number; t1: number; busy: { actor: string; side: string; t0: number; t1: number }; offsets: [number, [number, number]][] }[] = [];
+  /** Music beds to write into the scene (`Music.embed`): episode times, levels. */
+  beds: { src: string; start: number; end: number; volume: number; duck: number; fade: number }[] = [];
+  /** The last shot the staging asked for (a `reaction` cuts back to it). */
+  lastShot?: camera.Shot;
+  /** Actors frozen by a `freeze` beat: [from, until] (episode time). */
+  freezes: { actor: string; t0: number; t1: number }[] = [];
   /** Blinks staged on head turns (saccades keep out of them). */
   blinkLog: { actor: string; t0: number; t1: number }[] = [];
 
@@ -134,6 +142,8 @@ export class BlockScene {
     readonly animation?: Animation,
     /** How the camera behaves where no beat says otherwise (`Staging.camera.style`). */
     readonly cameraStyle: "dynamic" | "conversation" = "dynamic",
+    /** Every shot that is not a move is a hard cut to a locked-off framing (`Staging.camera.cut: "hard"`). */
+    readonly hardCuts = false,
   ) {
     // The first block starts the episode (whatever cuts show before its first line).
     this.t0 = first ? 0 : time.blockStart(block);

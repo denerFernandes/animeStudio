@@ -30,7 +30,14 @@ export function direct(staging: Staging, lines: Line[], kit: Kit): Directed {
   const build = (block: Block) => {
     if (scenes[block.id] || building.has(block.id)) return;
     building.add(block.id);
-    const bs = new BlockScene(block, kit, time, issues, live[0] === block, photo, block.animation ?? staging.animation, staging.camera?.style === "conversation" ? "conversation" : "dynamic");
+    const bs = new BlockScene(block, kit, time, issues, live[0] === block, photo, block.animation ?? staging.animation, staging.camera?.style === "conversation" ? "conversation" : "dynamic", staging.camera?.cut === "hard");
+    // Embedded music beds (`Music.embed`): the block plays its part of each.
+    for (const m of staging.music ?? []) {
+      if (!m.embed) continue;
+      const quiet = () => undefined;
+      const start = m.from ? time.at(m.from, quiet) : 0, stop = m.until ? time.at(m.until, quiet) : time.end;
+      if (stop > start) bs.beds.push({ src: m.src, start, end: stop, volume: m.volume ?? 0.5, duck: m.duck ?? 0.15, fade: m.fade ?? 1 });
+    }
     scenes[block.id] = bs.build();
     starts[block.id] = bs.t0;
   };
