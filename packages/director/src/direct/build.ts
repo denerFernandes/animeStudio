@@ -69,7 +69,7 @@ export function build(this: BlockScene): SceneDoc {
   // What was left open by the beats: hand-in-hand clips end when the hands let go; a prop goes
   // back into the hand that holds it when its use ends.
   this.settleHolds();
-  for (const g of this.regrabs) g.action.anchor = this.hand(g.prop, g.t).anchor;
+  for (const g of this.regrabs) this.regrab(g);
   this.settleCarries();
   this.ridePoses();
   this.snores();

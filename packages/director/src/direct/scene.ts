@@ -60,7 +60,7 @@ export class BlockScene {
   /** The hand holding each prop over time (a turn round swaps it), so a later grab finds the right one. */
   handLog = new Map<string, [number, "F" | "B"][]>();
   /** Grabs back into the holding hand at a later moment: their anchor is settled when the block is built. */
-  regrabs: { action: Action; prop: string; t: number }[] = [];
+  regrabs: { action: Action; prop: string; t: number; actor?: string }[] = [];
   /** Hand-in-hand clips (and their busy windows) that last until the hands let go. */
   holdClips: { actor: string; t0: number; clip: Action; busy: { actor: string; t0: number; t1: number } }[] = [];
   /** `enter` beats staged as the cast entry's entrance (the first per actor), per actor. */
@@ -68,7 +68,8 @@ export class BlockScene {
   /** What a held prop is doing: fitted to the body (its fit, the hand's 3D target) until a moment. */
   inUse = new Map<string, { actor: string; fit?: Record<string, unknown>[]; target?: [number, number, number]; until: number }>();
   /** Who holds whose hand (a on the left), so a new hold extends the chain instead of breaking it. */
-  handPairs: { a: string; b: string; t0: number; t1: number }[] = [];
+  /** Hands held: `a`'s near hand in `b`'s far one. `beside`: side by side in depth (`a` the farther one), `linked` arm in arm. */
+  handPairs: { a: string; b: string; t0: number; t1: number; beside?: boolean; linked?: boolean; busy?: { t1: number }[] }[] = [];
   faces: { actor: string; t: number }[] = [];
   /** When each actor started crossing to the far ground (smaller from then on). */
   crossed = new Map<string, number>();
@@ -84,7 +85,7 @@ export class BlockScene {
   /** Block furniture (id → kind, scale). */
   furnitureOf = new Map<string, { kind: string; scale: number; y: number; cover?: string }>();
   /** Sitting / lying (on furniture or the ground) and lying after a fall, until they get up. */
-  rests: { actor: string; kind: "sit" | "lie" | "fallen"; on: string | null; t0: number; t1: number; y?: number; front?: boolean; tuck?: boolean; sleep?: boolean; hipY?: number; clip?: Action }[] = [];
+  rests: { actor: string; kind: "sit" | "lie" | "fallen"; on: string | null; t0: number; t1: number; y?: number; front?: boolean; tuck?: boolean; sleep?: boolean; woke?: number; hipY?: number; seatX?: number; seatFront?: boolean; clip?: Action; fold?: { rotation: number; dir: number; mount?: { on: string; anchor: string; point: [number, number] }; ground?: { x: number; y: number; floor: number } } }[] = [];
   /** Compiled rigs of the kit's characters (the lying geometry of `lyingPose`), by character. */
   rigs = new Map<string, Rig>();
   propStates = new Map<string, PropState>();

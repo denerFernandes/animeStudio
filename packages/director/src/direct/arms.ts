@@ -103,7 +103,9 @@ export function handHold(this: BlockScene, prop: string): { grip?: [number, numb
   const fit = this.lastHang.get(prop);
   const keys = fit ? Object.keys(fit) : [];
   const on = keys[0] ? points[keys[0]] : undefined;
-  const free = keys[1] ? points[keys[1]] : Object.entries(points).find(([k]) => k !== "grip" && k !== keys[0])?.[1];
+  // (Never held up by an arbitrary contact point — a glass's lip is beside its grip, not above it:
+  // with no fit and no `top`, the prop stands as it is drawn.)
+  const free = keys[1] ? points[keys[1]] : (points.top ?? (points.grip ? ([points.grip[0], points.grip[1] - 50] as [number, number]) : Object.entries(points).find(([k]) => k !== keys[0])?.[1]));
   const grip = points.grip ?? (on && free ? ([on[0] + (free[0] - on[0]) * 0.3, on[1] + (free[1] - on[1]) * 0.3] as [number, number]) : on);
   return { grip, up: free ?? on };
 }
@@ -119,9 +121,19 @@ export function inHand(this: BlockScene, actor: string, prop: string, at: number
   const { grip, up } = this.handHold(prop);
   const anchor = side === "F" ? "hand" : "handB";
   this.setHand(prop, side, at);
+  const held = grip && up ? this.upFit(actor, prop, side, grip, up) : undefined;
   this.push({ at: this.t(at), action: "release", actor, prop });
-  this.push({ at: this.t(at), action: "grab", actor, prop, anchor, ...(grip ? { fit: [{ point: grip, anchor }, ...(up ? [{ point: up, angle: -90, fixed: true }] : [])] } : {}) });
+  this.push({ at: this.t(at), action: "grab", actor, prop, anchor, ...(held ? { fit: held.fit } : grip ? { fit: [{ point: grip, anchor: this.gripAnchor(actor, side) }] } : {}) });
   if (this.hasPart(actor, `hand${side}`)) this.set(actor, `parts.hand${side}.variant`, "grip", at - 0.15);
+  return held?.long ?? false;
+}
+
+/** A prop held up goes back to the way it is carried at rest (`restFit`) as the arm comes down. */
+export function atRest(this: BlockScene, actor: string, prop: string, at: number, side: "F" | "B") {
+  const fit = this.restFit(actor, prop, side);
+  if (!fit || this.hangOf(prop)) return;
+  this.push({ at: this.t(at), action: "release", actor, prop });
+  this.push({ at: this.t(at), action: "grab", actor, prop, anchor: side === "F" ? "hand" : "handB", fit });
 }
 
 /**
@@ -142,9 +154,10 @@ export function take(this: BlockScene, actor: string, prop: string, at: number) 
 
 /** Holds a prop up in front of the chest (taking it from the body first if it hangs there) until `until`. */
 export function holdProp(this: BlockScene, actor: string, prop: string, at: number, until?: number) {
-  // A tray is offered: the arm that carries it stretches out, and comes back at `until`.
+  // A tray is offered (the arm that carries it stretches out), a glass or a flower carried in front
+  // comes up in front of the chest; back at `until`.
   const carried = this.pulls.find((p) => p.prop === prop && p.actor === actor && p.t0 <= at + 1e-6 && p.t1 > at);
-  if (carried && this.kit.props[this.propKinds.get(prop) ?? ""]?.tray) {
+  if (carried && !this.kit.props[this.propKinds.get(prop) ?? ""]?.pull) {
     const move = (o: [number, number], t: number) => this.armHeld(actor, carried.side, o, t, 0.4);
     const out = this.trayFit(actor, prop, carried.side, true).offset, back = this.trayFit(actor, prop, carried.side).offset;
     move(out, at);
@@ -164,11 +177,17 @@ export function holdProp(this: BlockScene, actor: string, prop: string, at: numb
     const taken = this.pulls.some((p) => p.actor === actor && p.side === "F" && p.t0 <= at + 1e-6 && p.t1 > at);
     side = taken ? "B" : "F";
     if (taken && this.pulls.some((p) => p.actor === actor && p.side === "B" && p.t0 <= at + 1e-6 && p.t1 > at)) return this.issue("error", `${actor} cannot hold "${prop}" up: both hands are carrying something`);
-    this.inHand(actor, prop, at, side);
+    const long = this.inHand(actor, prop, at, side);
     const chest = this.point3d(actor, "chest");
-    if (chest) this.arm3d(actor, side === "F" ? chest : [chest[0] + 6, chest[1] - 4, chest[2]], at + 0.4, 0.4, side);
+    // (A long prop: the fist lower and further out, so it leans clear of the face.)
+    const arm = this.member(actor)?.rig.armLength[side] ?? 100;
+    const hand: [number, number, number] | undefined = chest && (long ? [chest[0], chest[1] + arm * 0.22, chest[2] + arm * 0.3] : side === "F" ? chest : [chest[0] + 6, chest[1] - 4, chest[2]]);
+    if (hand) this.arm3d(actor, hand, at + 0.4, 0.4, side);
   }
-  if (until !== undefined) this.armRest(actor, until, 0.45, side);
+  if (until !== undefined) {
+    this.armRest(actor, until, 0.45, side);
+    if (!this.hung.has(prop)) this.atRest(actor, prop, until + 0.3, side);
+  }
 }
 
 /** Puts a held prop back where it hung on the body (the lips) and the arm back to rest. */

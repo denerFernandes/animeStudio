@@ -19,11 +19,11 @@ Full table: [DIRECTOR.md → Beats](https://github.com/denerFernandes/animeStudi
 | `hit` | `who`, `target`, `ko?` | Dash in, `punch`, impact frame, target thrown back spinning, K.O. until `getUp` |
 | `fall` | `who`, `side?` | Trips (standing), thrown clear (riding), slips off (carried); stars; until `getUp` |
 | `getUp` | `who` | From a seat, a bed, the ground or a fall |
-| `sit` | `who`, `on?`, `view?`, `legs?`, `hands?` | Walks there and sits: hips on the seat, feet on the floor; 2.5D rigs posed in 3D, hands on knees or lap; on the ground `legs: "straight" \| "hug"`. Crossed legs are not supported |
-| `lie`, `sleep` | `who`, `on?` | Face up on the bed's `pillow`/`bed` anchor or the ground; `sleep` adds Zzz and the `sleep` emotion |
+| `sit` | `who`, `on?`, `view?`, `legs?`, `hands?` | Walks there and sits: hips on the seat, feet on the floor; 2.5D rigs posed in 3D, hands on the thighs (default), `hands: "knees"` or `"lap"`; on the ground `legs: "straight" \| "hug"`. Crossed legs are not supported |
+| `lie`, `sleep` | `who`, `on?` | Face up on the bed's `pillow`/`bed` anchor or the ground; `sleep` adds Zzz and the `sleep` emotion. 2.5D rigs sit down first, then lie back (≈1.35 s on the ground); `getUp` reverses it |
 | `mount`, `ride`, `dismount` | `who`, `vehicle`, `to`, `wobble?` | Seat on the saddle, feet on the pedals, hands on the bars; `wobble` for a beginner |
 | `hide`, `peek` | `who`, `behind`, `until?` | Crouches behind something lower than the head; `peek` pops up and back |
-| `hold` / `release` (people) | `who` (list) | Hand in hand |
+| `hold` / `release` (people) | `who` (list), `arms?: "linked"` | Hand in hand; 2.5D rigs stand side by side (taller one behind) and walk as one row; `arms: "linked"`: arm in arm |
 | `highFive`, `hug`, `carry` (piggyback), `cradle` | `who`, `target?` | Contact beats: the closeness is intended, no spacing warning |
 | `pick`, `drop`, `give`, `throw`, `hold` (prop), `use`, `take` (prop), `putBack`, `dribble` | `who`, `prop`, … | Prop handling; the director walks over and picks the free hand |
 | `press` | `who`, `at` | Presses a button/bell: walks within reach, the hand pushes in and back |

@@ -213,7 +213,10 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   // … and a soft roll under the jaw (a double chin): drawn under the head and over the collar
   // (`headView`), it shows below the chin as a second curve from the front and fills the angle under
   // the jaw from the side. (One of the head's ellipsoids: the head's occluder and keep-outs hold it.)
-  const chinRoll: [V3, V3] | undefined = heavy > 0 ? [[0, hy + u * (1.02 + heavy * 0.03), u * 0.1], [u * (0.4 + heavy * 0.22), u * (0.14 + heavy * 0.12), u * (0.4 + heavy * 0.14)]] : undefined;
+  // It comes in past a light build and stays narrower than the jaw: as wide as the chin it read as a
+  // flat band between the head and the collar (a plate under the head), not as a chin.
+  const fat = Math.max(0, (heavy - 0.3) / 0.7);
+  const chinRoll: [V3, V3] | undefined = fat > 0 ? [[0, hy + u * (1 + fat * 0.05), u * 0.1], [u * (0.28 + fat * 0.2), u * (0.13 + fat * 0.13), u * (0.36 + fat * 0.16)]] : undefined;
   if (chinRoll) headParts.push(chinRoll);
   // A nose with volume (it catches the light and casts a shadow), on the face.
   const zn = surfaceZ(skullFace, 0, y.nose) ?? u * 0.8;

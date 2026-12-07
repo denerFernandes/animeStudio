@@ -73,7 +73,9 @@ export function sit(this: BlockScene, actor: string, on: string | null, at: numb
   else if (front) this.frontLegs(actor, sitX, seatY + ("furniture" in place ? (this.sitFrontOf(actor)?.sink ?? 0) * s : 0), floor, dir, at, how, seatView as "front" | "half");
   // Feet on the floor ahead, or (seat too high) dangling: knees bent, shins hanging.
   else if (!d3) this.feetDown(actor, sitX + dir * thigh * (floor - seatY > hipY * 0.3 ? 0.95 : 1.3), dir, Math.min(floor, seatY + (legs ?? 0) * 0.6), at, 0.5);
-  this.rests.push({ actor, kind: "sit", on, t0: at, t1: Infinity, y: floor, front, hipY: seatY + (front && "furniture" in place ? (this.sitFrontOf(actor)?.sink ?? 0) * s : 0) });
+  // (Getting up, each one stands in front of their own seat; facing the camera, right where they sat.)
+  const seatX = "furniture" in place ? { seatX: sitX, seatFront: seatView === "front" || seatView === "half" } : {};
+  this.rests.push({ actor, kind: "sit", on, t0: at, t1: Infinity, y: floor, front, ...seatX, hipY: seatY + (front && "furniture" in place ? (this.sitFrontOf(actor)?.sink ?? 0) * s : 0) });
 }
 
 /**
@@ -122,18 +124,17 @@ export function legOut(this: BlockScene, actor: string, values: Rig3dValues, sid
 
 /**
  * Sitting in 3D (a 2.5D rig): thighs forward (knees up when the seat is low), shins down to the
- * floor, the body a little back; hands on the knees or in the lap. The same pose reads from any
+ * floor, the body a little back; hands on the thighs (`hands: "knees"`: out on the knees; `"lap"`: in the lap). The same pose reads from any
  * angle the rig is drawn at.
  */
 export function sit3d(this: BlockScene, actor: string, seatH: number, at: number, how: { legs?: string; hands?: "knees" | "lap" }, ground = false) {
   if (ground) return this.sitFloor3d(actor, at, how.legs ?? "straight");
   const rig = this.member(actor)?.rig;
-  const tl = (rig?.legLength?.F ?? 200) / 2, sl = tl;
+  const tl = (rig?.legLength?.F ?? 200) / 2;
   // A low seat (shins longer than it is high): the knees rise a little and the shins slope forward
   // to the floor, feet ahead — people put their feet out rather than their knees up to the chest.
   // A high one: the shins hang (the feet dangle).
-  const up = (Math.asin(Math.max(-0.35, Math.min(0.2, (sl - seatH) / tl))) * 180) / Math.PI;
-  const slope = (Math.acos(Math.min(1, (seatH + tl * Math.sin((up * Math.PI) / 180)) / sl)) * 180) / Math.PI;
+  const { up, slope } = seatedLegs(tl * 2, seatH);
   const set = (ch: string, v: number) => this.set(actor, ch, r3(v), at, 0.5, "easeOut");
   for (const side of ["F", "B"]) {
     set(`bones.leg${side}1.rotation`, -90 - up);
@@ -148,7 +149,8 @@ export function sit3d(this: BlockScene, actor: string, seatH: number, at: number
   for (const side of ["F", "B"]) v[`leg${side}1`] = { rotation: -90 - up }, v[`leg${side}2`] = { rotation: 90 + up - slope };
   this.pose3d.set(actor, v);
   this.handsOnLegs(actor, at, v, (P, side) => {
-    return lap ? P.on(`leg${side}1`, 0.55, side === "F" ? 0.45 : -0.45) : P.on(`leg${side}1`, 0.85, 0);
+    // In the lap, on the knees (arms out straight) or, at rest, on the thighs (elbows bent).
+    return lap ? P.on(`leg${side}1`, 0.55, side === "F" ? 0.45 : -0.45) : how.hands === "knees" ? P.on(`leg${side}1`, 0.85, 0) : P.on(`leg${side}1`, 0.58, side === "F" ? 0.15 : -0.15);
   });
 }
 
@@ -224,12 +226,38 @@ export function handsOnLegs(this: BlockScene, actor: string, at: number, values:
   }
 }
 
-export function unsit3d(this: BlockScene, actor: string, at: number) {
+/**
+ * A 2.5D rig stands up. With `rise` (off a seat seen from the side: where the body's origin is
+ * seated and where it will stand, the seat's height in rig units, the way it faces) the legs are
+ * solved along the way so the feet stay where they were on the floor while the hips come up and
+ * forward over them; else they just straighten.
+ */
+export function unsit3d(this: BlockScene, actor: string, at: number, rise?: { from: [number, number]; to: [number, number]; seatH: number; dir: number; dur: number }) {
   this.pose3d.delete(actor);
   this.restArms.delete(actor);
   const set = (ch: string, v: number) => this.set(actor, ch, v, at, 0.45, "easeOut");
+  const rig = this.member(actor)?.rig, s = this.scaleOf(actor);
+  const keys: { leg1: number; leg2: number }[] = [];
+  if (rise && rig?.legLength) {
+    const L = rig.legLength.F, l = L / 2, rad = Math.PI / 180, n = 5;
+    const { up, slope } = seatedLegs(L, rise.seatH);
+    // (The ankle from the hip, seated: ahead and below.)
+    const F0 = l * Math.sin((90 + up) * rad) + l * Math.sin(slope * rad), D0 = l * Math.cos((90 + up) * rad) + l * Math.cos(slope * rad);
+    for (let k = 1; k <= n; k++) {
+      const u = (1 - Math.cos((Math.PI * k) / n)) / 2;
+      const F = F0 - ((rise.to[0] - rise.from[0]) * u * rise.dir) / s, D = D0 + ((rise.from[1] - rise.to[1]) * u) / s;
+      const d = Math.min(Math.hypot(F, D), L), phi = Math.atan2(F, D) / rad, beta = Math.acos(d / L) / rad;
+      keys.push(k === n ? { leg1: 0, leg2: 0 } : { leg1: r3(-(phi + beta)), leg2: r3(2 * beta) });
+    }
+  }
   for (const side of ["F", "B"]) {
-    for (const b of [`leg${side}1`, `leg${side}2`, `arm${side}1`, `arm${side}2`]) set(`bones.${b}.rotation`, 0);
+    for (const b of [`arm${side}1`, `arm${side}2`]) set(`bones.${b}.rotation`, 0);
+    if (keys.length) keys.forEach((k, i) => {
+      const dur = rise!.dur / keys.length, t = at + i * dur;
+      this.set(actor, `bones.leg${side}1.rotation`, k.leg1, t, dur);
+      this.set(actor, `bones.leg${side}2.rotation`, k.leg2, t, dur);
+    });
+    else for (const b of [`leg${side}1`, `leg${side}2`]) set(`bones.${b}.rotation`, 0);
     for (const b of [`leg${side}1`, `leg${side}2`]) {
       set(`bones.${b}.turn`, 0);
       set(`bones.${b}.spread`, 0);
@@ -239,9 +267,20 @@ export function unsit3d(this: BlockScene, actor: string, at: number) {
     set(`bones.arm${side}1.turn`, 0);
     set(`bones.arm${side}2.spread`, 0);
     if (this.hasBone(actor, `foot${side}`)) set(`bones.foot${side}.rotation`, 0);
-    if (this.hasChain(actor, `foot${side}`)) this.set(actor, `ik.foot${side}.mix`, 1, at + 0.3, 0.3);
+    if (this.hasChain(actor, `foot${side}`)) this.set(actor, `ik.foot${side}.mix`, 1, at + (rise ? rise.dur : 0.3), rise ? 0.1 : 0.3);
   }
   set("bones.body.rotation", 0);
+}
+
+/**
+ * The legs of a 2.5D rig on a seat `seatH` high (rig units; `L`: the leg's length): how far the
+ * knees rise above the hips (`up`, degrees) and the shins slope forward to the floor (`slope`).
+ */
+export function seatedLegs(L: number, seatH: number) {
+  const tl = L / 2, sl = tl;
+  const up = (Math.asin(Math.max(-0.35, Math.min(0.2, (sl - seatH) / tl))) * 180) / Math.PI;
+  const slope = (Math.acos(Math.min(1, (seatH + tl * Math.sin((up * Math.PI) / 180)) / sl)) * 180) / Math.PI;
+  return { up, slope };
 }
 
 /** A rig's seated-facing-the-camera description (`meta.sitFront`). */

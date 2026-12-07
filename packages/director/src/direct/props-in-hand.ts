@@ -16,16 +16,22 @@ export function grab(this: BlockScene, actor: string, prop: string, abs: number,
   if (!st) return this.issue("error", `unknown prop "${prop}"`);
   const hang = this.hangOf(prop);
   const def = this.kit.props[this.propKinds.get(prop) ?? ""];
-  const pulled = !hang && !!(def?.pull || def?.tray);
+  // (Something that stands upright — a glass, a flower, a candle — is carried like a tray: the
+  // forearm out in front, the hand round it.)
+  const up = !hang && !def?.pull && !def?.tray && this.carryStyle(actor, prop, "F") === "up";
+  const pulled = !hang && !!(def?.pull || def?.tray || up);
   // The hand: a hung or pulled prop in the far one when it is free (the near one stays free), a tray
   // where its kind says (`tray.hand`), anything else in the near one — or the far one when the near one is taken.
   const anchors = (this.kit.characters[this.characterOf(actor)]?.anchors ?? {}) as Record<string, unknown>;
   const near = this.handFree(actor, "F", abs, prop) || !anchors.handB || !this.handFree(actor, "B", abs, prop) ? "F" : "B";
-  const hand = side ?? (hang || (pulled && (def?.pull || def?.tray?.hand !== "near")) ? this.hangSide(actor, abs, prop) : near);
+  const hand = side ?? (hang || (pulled && !up && (def?.pull || def?.tray?.hand !== "near")) ? this.hangSide(actor, abs, prop) : near);
   const pull = !pulled ? undefined : def?.pull ? this.pullFit(actor, prop, hand) : this.trayFit(actor, prop, hand);
   st.heldBy.push({ actor, t0: abs, t1: Infinity });
   this.setHand(prop, hand, abs);
-  this.push({ at: this.t(abs), action: "grab", actor, prop, anchor: this.hand(prop).anchor, ...(hang ? { hang: { ...hang } } : {}), ...(pull ? { fit: [{ point: pull.handle, anchor: this.hand(prop).anchor }, { point: pull.wheel, angle: pull.angle, fixed: true }] } : {}) });
+  const rest = hang || pull ? undefined : this.restFit(actor, prop, hand);
+  // (Hung by its handle: its `grip` point, unless the kind says where.)
+  const grip = def?.points?.grip;
+  this.push({ at: this.t(abs), action: "grab", actor, prop, anchor: this.hand(prop).anchor, ...(hang ? { hang: { ...(grip ? { point: grip } : {}), ...hang } } : {}), ...(pull ? { fit: [{ point: pull.handle, anchor: this.heldAnchor(actor, prop, hand) }, { point: pull.wheel, angle: pull.angle, fixed: true }] } : {}), ...(rest ? { fit: rest } : {}) });
   if (hang) this.startCarry(actor, prop, hand, abs);
   if (pull) {
     // The arm held back and down to the handle (its IK chain on a point of the body's frame), so the
@@ -37,19 +43,97 @@ export function grab(this: BlockScene, actor: string, prop: string, abs: number,
   }
 }
 
+/** A prop's kind in the kit. */
+export function propDef(this: BlockScene, prop: string) {
+  return this.kit.props[this.propKinds.get(prop) ?? ""];
+}
+
+/**
+ * The grip of a prop and the point that says which way it stands (its `top` point, else straight
+ * above the grip: the prop stands as it is drawn), in its own art; nothing without a `grip` point.
+ */
+export function gripAxis(this: BlockScene, prop: string): { grip: [number, number]; top: [number, number]; length: number } | undefined {
+  const points = this.propDef(prop)?.points;
+  if (!points?.grip) return undefined;
+  const grip = points.grip, top = points.top ?? [grip[0], grip[1] - 50];
+  return { grip, top, length: points.top ? Math.hypot(top[0] - grip[0], top[1] - grip[1]) : 0 };
+}
+
+/** The anchor a gripped prop sits on: the middle of the closed hand (`palm` / `palmB`) when the rig has it, else the hand's. */
+export function gripAnchor(this: BlockScene, actor: string, side: "F" | "B"): string {
+  const anchors = (this.kit.characters[this.characterOf(actor)]?.anchors ?? {}) as Record<string, unknown>;
+  const palm = side === "F" ? "palm" : "palmB";
+  return anchors[palm] ? palm : side === "F" ? "hand" : "handB";
+}
+
+/**
+ * How a prop with a `grip` point is carried in a hand at rest (the `grab`'s `fit`), so that it reads
+ * from every drawn angle:
+ * - a flat two-sided one (`back`: a phone, a book, a letter) lies along the hand, its front towards
+ *   the thigh — the camera sees its back from the holder's side, its edge from the front;
+ * - a long one (`carry: "down"`, or by default one longer than 0.45 of the arm: a bat, a torch, a
+ *   closed umbrella) points down and forward from the fist, unless it would touch the floor;
+ * - anything else stands upright whatever the arm does (a glass does not spill, a flower stands),
+ *   and is carried with the forearm out in front (`trayFit`), the hand closed round it.
+ */
+export function carryStyle(this: BlockScene, actor: string, prop: string, side: "F" | "B"): "flat" | "down" | "up" | undefined {
+  const axis = this.gripAxis(prop), def = this.propDef(prop);
+  if (!axis || !def || def.pull || def.tray || def.hang) return undefined;
+  if (def.back && this.is3d(actor)) return "flat";
+  const rig = this.member(actor)?.rig, s = this.scaleOf(actor);
+  const len = axis.length / s, arm = rig?.armLength[side] ?? 100;
+  const handUp = rig ? -rig.hand[side][1] : 200;
+  const down = def.carry ? def.carry === "down" : len > arm * 0.45;
+  return down && len * Math.cos((20 * Math.PI) / 180) < handUp * 0.92 ? "down" : "up";
+}
+
+export function restFit(this: BlockScene, actor: string, prop: string, side: "F" | "B") {
+  const axis = this.gripAxis(prop), style = this.carryStyle(actor, prop, side);
+  if (!axis || !style) return undefined;
+  const first = { point: axis.grip, anchor: this.gripAnchor(actor, side) };
+  if (style === "flat") return [first, { point: axis.top, dir: [0, 0.94, 0.34], face: [side === "F" ? 1 : -1, 0, 0] }];
+  return [first, { point: axis.top, angle: style === "down" ? 70 : -90, fixed: true }];
+}
+
+/**
+ * How a prop is held up in front of the chest (`hold`): a flat two-sided one (`back`) tilted with
+ * its front to the holder's eyes (the camera sees its back or its edge); a long one (its top would
+ * come up over the face) leaning forward, clear of the face; anything else upright. `long`: the
+ * hand is then held lower and further out.
+ */
+export function upFit(this: BlockScene, actor: string, prop: string, side: "F" | "B", grip: [number, number], up: [number, number]): { fit: unknown[]; long: boolean } {
+  const def = this.propDef(prop);
+  const first = { point: grip, anchor: this.gripAnchor(actor, side) };
+  if (def?.back && this.is3d(actor)) return { fit: [first, { point: up, dir: [0, -0.8, 0.6], face: [0, -0.6, -0.8], fixed: true }], long: false };
+  const rig = this.member(actor)?.rig, s = this.scaleOf(actor);
+  const len = Math.hypot(up[0] - grip[0], up[1] - grip[1]) / s;
+  // (From the chest to the chin: about a fifth of the arm on an adult, less under a child's big head.)
+  const long = !!def?.points?.top && !!rig && len > rig.armLength[side] * 0.3;
+  return { fit: [first, { point: up, angle: long ? -52 : -90, fixed: true }], long };
+}
+
 /**
  * How a tray (`kit.props.<kind>.tray`) sits on its holder's hand: its point on the palm, level (the
  * angle 0: forward in the actor's frame), the hand held in front of the body; `offer` stretches the
  * arm out and up a little (a `hold` beat).
  */
 export function trayFit(this: BlockScene, actor: string, prop: string, side: "F" | "B", offer = false): { handle: [number, number]; wheel: [number, number]; angle: number; offset: [number, number] } {
-  const def = this.kit.props[this.propKinds.get(prop) ?? ""], tray = def?.tray ?? {};
-  const grip = def?.points?.[tray.point ?? "grip"] ?? [0, 0];
+  const def = this.kit.props[this.propKinds.get(prop) ?? ""], tray = def?.tray;
+  const grip = def?.points?.[tray?.point ?? "grip"] ?? [0, 0];
   const rig = this.member(actor)?.rig;
   const arm = rig?.armLength[side] ?? 100;
-  const reach = offer ? 0.78 : (tray.reach ?? 0.5), drop = offer ? 0.6 : (tray.drop ?? 0.6);
+  // A tray: on the palm, offered at arm's length. Anything else carried upright (a glass): in the
+  // closed hand, the forearm level in front of the waist; held up (`hold`), in front of the chest.
+  const reach = tray ? (offer ? 0.78 : (tray.reach ?? 0.5)) : offer ? 0.5 : 0.42;
+  const drop = tray ? (offer ? 0.6 : (tray.drop ?? 0.6)) : offer ? 0.25 : 0.62;
   // (Level: the point above the grip kept straight up, whichever way the holder faces.)
-  return { handle: grip, wheel: [grip[0], grip[1] - 50], angle: -90, offset: [Math.round(reach * arm), Math.round(drop * arm)] };
+  return { handle: grip, wheel: tray ? [grip[0], grip[1] - 50] : (this.gripAxis(prop)?.top ?? [grip[0], grip[1] - 50]), angle: -90, offset: [Math.round(reach * arm), Math.round(drop * arm)] };
+}
+
+/** The anchor of the hand a carried prop sits on: the palm of a tray's or a suitcase's hand, the middle of the hand closed round anything else. */
+export function heldAnchor(this: BlockScene, actor: string, prop: string, side: "F" | "B"): string {
+  const def = this.propDef(prop);
+  return def?.pull || def?.tray ? (side === "F" ? "hand" : "handB") : this.gripAnchor(actor, side);
 }
 
 /**
@@ -242,7 +326,7 @@ export function keepHands(this: BlockScene, actor: string, abs: number) {
       this.setHand(id, to, abs);
       const anchor = this.hand(id).anchor;
       this.push({ at: this.t(abs), action: "release", actor, prop: id });
-      this.push({ at: this.t(abs), action: "grab", actor, prop: id, anchor, fit: [{ point: fit.handle, anchor }, { point: fit.wheel, angle: fit.angle, fixed: true }] });
+      this.push({ at: this.t(abs), action: "grab", actor, prop: id, anchor, fit: [{ point: fit.handle, anchor: this.heldAnchor(actor, id, to) }, { point: fit.wheel, angle: fit.angle, fixed: true }] });
       this.armFreed(actor, from, abs, 0);
       this.armHeld(actor, to, now, abs, 0);
       continue;
@@ -253,7 +337,7 @@ export function keepHands(this: BlockScene, actor: string, abs: number) {
     const use = this.inUse.get(id);
     const active = use && use.actor === actor && use.until > abs;
     // Grabs planned for later go into the hand that holds it then.
-    for (const g of this.regrabs) if (g.prop === id && g.t > abs) g.action.anchor = this.hand(id, g.t).anchor;
+    for (const g of this.regrabs) if (g.prop === id && g.t > abs) this.regrab(g);
     // The arm doing the holding is the other one from now on (the old one is free again).
     if (active && use) {
       for (const b of this.armBusy) if (b.actor === actor && b.side === old.side && b.t0 <= abs && b.t1 > abs) b.t1 = abs;
@@ -268,7 +352,8 @@ export function keepHands(this: BlockScene, actor: string, abs: number) {
     }
     this.push({ at: this.t(abs), action: "release", actor, prop: id });
     const hang = fit ? undefined : this.hangOf(id);
-    this.push({ at: this.t(abs), action: "grab", actor, prop: id, anchor: now.anchor, ...(fit ? { fit } : {}), ...(hang ? { hang: { ...hang } } : {}) });
+    const rest = fit || hang ? undefined : this.restFit(actor, id, now.side as "F" | "B");
+    this.push({ at: this.t(abs), action: "grab", actor, prop: id, anchor: now.anchor, ...(fit ? { fit } : rest ? { fit: rest } : {}), ...(hang ? { hang: { ...hang } } : {}) });
     // A hung prop stays in the same hand: that arm (now the other side of the drawing) carries it.
     if (this.carries.some((c) => c.prop === id && c.t1 === Infinity)) this.startCarry(actor, id, now.side as "F" | "B", abs);
     if (active && use.target) {
@@ -365,7 +450,10 @@ export function use(this: BlockScene, actor: string, prop: string, fit: Record<s
     }
     const side = this.hand(prop).side as "F" | "B";
     this.arm3d(actor, target, fitAt, 0.4, side);
-    this.armRest(actor, until, 0.45, side);
+    // Back to where the arm rests — or to where it carries the prop (a glass held in front).
+    const carried = this.pulls.find((q) => q.prop === prop && q.actor === actor && q.t1 === Infinity);
+    if (carried) this.armHeld(actor, side, [...carried.offsets].pop()![1], until, 0.45);
+    else this.armRest(actor, until, 0.45, side);
     this.armBusy.push({ actor, side, t0: fitAt, t1: until });
     this.inUse.set(prop, { actor, fit: list as Record<string, unknown>[], target, until });
     if (this.hasPart(actor, `hand${side}`)) this.set(actor, `parts.hand${side}.variant`, "grip", fitAt - 0.1);
@@ -381,5 +469,14 @@ export function use(this: BlockScene, actor: string, prop: string, fit: Record<s
   const hang = this.hangOf(prop);
   const back: Action = { at: t1, action: "grab", actor, prop, anchor: this.hand(prop).anchor, ...(hang ? { hang: { ...hang } } : {}) };
   this.push(back);
-  this.regrabs.push({ action: back, prop, t: until });
+  this.regrabs.push({ action: back, prop, t: until, actor });
+  this.regrab(this.regrabs[this.regrabs.length - 1]);
+}
+
+/** A grab back into the holding hand: the hand holding it then, the prop carried the way it rests (`restFit`). */
+export function regrab(this: BlockScene, g: { action: Action; prop: string; t: number; actor?: string }) {
+  const hand = this.hand(g.prop, g.t);
+  g.action.anchor = hand.anchor;
+  const fit = g.actor && !this.hangOf(g.prop) ? this.restFit(g.actor, g.prop, hand.side as "F" | "B") : undefined;
+  if (fit) g.action.fit = fit;
 }

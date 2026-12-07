@@ -38,7 +38,19 @@ export function beat(this: BlockScene, b: Beat) {
         const mid = (xs[0] + xs[xs.length - 1]) / 2;
         order.forEach((w, i) => dest.set(w, centre - mid + xs[i]));
       }
+      // People side by side (hand in hand, arm in arm) go as one.
+      const rows = new Set<string>();
       for (const w of who) {
+        if (rows.has(w)) continue;
+        const row = this.besideRow(w, at);
+        if (row.length < 2) continue;
+        const going = row.filter((id) => who.includes(id));
+        const x = dest.size ? going.reduce((s, id) => s + dest.get(id)!, 0) / going.length : this.placeX(b.to as Place, at, w);
+        this.walkBeside(w, x, at, b.do, until);
+        for (const id of row) rows.add(id);
+      }
+      for (const w of who) {
+        if (rows.has(w)) continue;
         const x = dest.get(w) ?? this.placeX(b.to as Place, at, w);
         this.walk(w, x, at, Math.abs(x - this.xAt(w, at)) / this.speedOf(w, b.do), { clip: b.do, ...(until !== undefined ? { until } : {}) });
       }
@@ -55,11 +67,20 @@ export function beat(this: BlockScene, b: Beat) {
       }
       break;
     case "exit": {
+      const rows = new Set<string>();
       for (const w of who) {
+        if (rows.has(w)) continue;
         // Out beyond the set's edge (past what any camera on it shows).
         const W = this.kit.width ?? 1920, [bx0, , bx1] = this.setDef.bounds ?? [-400, 0, W + 400, 0];
         const half = ((this.member(w)?.rig.extent.front ?? 100) + 60) * this.scaleOf(w);
         const x = b.to === "left" ? Math.min(-500, bx0) - half : Math.max(W + 500, bx1) + half;
+        // (Side by side they leave as one, a little further out so the last of them is gone too.)
+        const row = this.besideRow(w, at);
+        if (row.length > 1) {
+          this.walkBeside(w, x + (b.to === "left" ? -1 : 1) * 80 * this.scaleOf(w), at, b.run ? "run" : "walk");
+          for (const id of row) rows.add(id);
+          continue;
+        }
         this.walk(w, x, at, Math.abs(x - this.xAt(w, at)) / this.speedOf(w, b.run ? "run" : "walk"), { clip: b.run ? "run" : "walk" });
       }
       break;
@@ -217,7 +238,7 @@ export function beat(this: BlockScene, b: Beat) {
       // With a prop: held up in front of the chest; without: two people holding hands.
       if (b.prop) {
         if (one) this.holdProp(one, b.prop as string, at, until);
-      } else this.hold(who, at, (b.view as "profile" | "back") ?? "profile");
+      } else this.hold(who, at, (b.view as "profile" | "back") ?? "profile", b.arms === "linked" ? "linked" : "hands");
       break;
     case "release": {
       // Whoever held their hand lets go too, and steps back with them.

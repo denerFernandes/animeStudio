@@ -368,8 +368,13 @@ export interface Kit {
    * from the hand, swinging (held in the far hand when it is free, so the near one stays free).
    * `pull`: pulled along the floor behind the holder by its handle (a wheeled suitcase: see `PropPull`).
    * `tray`: carried level on one hand in front of the body (a waiter's tray: see `PropTray`).
+   * `back`: the art of its other side — a flat two-sided object (a phone, a tablet, a book, a
+   * letter): held, its front (`art`: the screen, the page) faces its holder, so the camera sees the
+   * back or the edge (a 2.5D rig). A prop with a `grip` point is carried by it at rest: upright, or
+   * (`carry: "down"`; by default one whose `top` is further from its `grip` than 0.45 of the arm: a
+   * bat, a torch) pointing down and forward from the fist; `carry: "up"` keeps a long one upright.
    */
-  props: Record<string, { art: (o: { color?: string }) => string; radius: number; points?: Record<string, [number, number]>; gripFrom?: number; cord?: PropCord; hang?: PropHang; pull?: PropPull; tray?: PropTray }>;
+  props: Record<string, { art: (o: { color?: string }) => string; back?: (o: { color?: string }) => string; carry?: "up" | "down"; radius: number; points?: Record<string, [number, number]>; gripFrom?: number; cord?: PropCord; hang?: PropHang; pull?: PropPull; tray?: PropTray }>;
   /** Motion graphics by name (a logo's pieces, stickers, icons): art drawn around the origin. */
   graphics?: Record<string, (o: { color?: string }) => string>;
   /**

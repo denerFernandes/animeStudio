@@ -449,6 +449,14 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       hand: { bone: "handF", at: j.handF, turn: 1 },
       handB: { bone: "handB", at: j.handB, turn: 1 },
       fist: { bone: "handF", at: [r(j.handF[0] + b.hand * 0.8), j.handF[1]], turn: 1 },
+      // The middle of each closed hand (where a gripped thing sits: the fingers wrap it there, not at the wrist).
+      ...Object.fromEntries((["F", "B"] as const).map((side) => {
+        const h = j[`hand${side}`], e = j[`elbow${side}`], d = Math.hypot(h[0] - e[0], h[1] - e[1]) || 1, R = b.hand * (side === "F" ? 1.2 : 1.16) * 0.58;
+        return [side === "F" ? "palm" : "palmB", { bone: `hand${side}`, at: [r(h[0] + ((h[0] - e[0]) / d) * R), r(h[1] + ((h[1] - e[1]) / d) * R)], turn: 1 }];
+      })),
+      // The elbows: where a partner's hand hooks on, arm in arm.
+      elbow: { bone: "armF2", at: j.elbowF },
+      elbowB: { bone: "armB2", at: j.elbowB },
     },
     ik: limbIk,
     // 2.5D: the limbs, the torso and the head posed in 3D and projected for every drawn angle, so a

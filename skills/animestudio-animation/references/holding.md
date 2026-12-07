@@ -14,8 +14,9 @@ Worked example: [examples/hold.ts](../examples/hold.ts).
 | `put` | `prop`, `on` | The prop rides on another prop (cup on a tray); `null` leaves it there |
 | `reach` | `chain`, `target`, `duration` | An IK chain (`handF`, `handB`, `footF`, `footB`) to an anchor, a prop point or a scene point |
 
-`cartoonCharacter` anchors: `hand` (near), `handB` (far), `fist`, `head`, `face`, `ear`, `earB`,
-`mouth`, `eye`, `top`. The head ones move with each drawn angle.
+`cartoonCharacter` anchors: `hand` (near wrist), `handB` (far), `palm` / `palmB` (the middle of
+the palm: where a grip sits), `elbow` / `elbowB`, `fist`, `head`, `face`, `ear`, `earB`, `mouth`,
+`eye`, `top`. The head ones move with each drawn angle.
 
 ## Draw props for the hand
 
@@ -108,6 +109,20 @@ keeps props in the same hand when the holder turns round. Prefer them in staging
   `fall`, or it overrides the falling limbs.
 - `fit` without `face` on a flat prop: one side is drawn from every angle.
 - Validate twice: look at the sheet and zoom into the hands (`magick f.png -crop … -resize 400%`).
+
+## How the director carries a prop (2.5D rigs)
+
+The grip is in the palm (`palm` / `palmB`), the fist over the prop. Declare the kind well and the
+director picks the carry:
+
+- `back` (the art seen from behind) on a flat prop — a phone, a card: it faces its holder; the
+  camera sees the back, never the screen. Without `back` a phone is carried like a cup.
+- `points.grip` and `points.top` — "up" on the prop runs from `grip` to `top`. A long prop (top
+  further than 0.45 arm from the grip, or `carry: "down"`) hangs down-forward at rest and leans
+  clear of the face when held up. Put `grip` where the hand closes (a bat: near the knob).
+- anything else (a cup, a bottle; `carry: "up"` forces it) is carried upright in front of the
+  body on a raised forearm that ignores the walk's swing.
+- `hang: {}` — hangs from its `grip` point: put `grip` on the handle of a bag, not in its middle.
 
 ## Trays and wheeled suitcases (director)
 

@@ -11,7 +11,7 @@ export function addProp(this: BlockScene, id: string, kind: string, color: strin
     this.issue("error", `unknown prop kind "${kind}"${closest(kind, Object.keys(this.kit.props))}`);
     return;
   }
-  this.props.push({ id, art: def.art({ color }), x: Math.round(x), y: Math.round(y), z });
+  this.props.push({ id, art: def.art({ color }), ...(def.back ? { back: def.back({ color }) } : {}), x: Math.round(x), y: Math.round(y), z });
   this.propKinds.set(id, kind);
   this.propStates.set(id, { id, radius: def.radius, x: [], y: [], scale: [], rotation: [], heldBy: [] });
 }

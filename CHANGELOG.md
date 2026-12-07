@@ -8,6 +8,37 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Added
 
+- Director, props in the hand of a 2.5D rig: the grip is in the palm (new kit anchors `palm` /
+  `palmB`), not at the wrist, so the fist closes round the prop instead of the prop going through
+  the forearm. How a prop is carried now follows its kind: a flat two-sided one
+  (`kit.props.<kind>.back`: a phone, a card) faces its holder — the camera sees its back, tilted to
+  the face when held up; a long one (a bat, an umbrella: a `top` point far from the `grip`, or
+  `carry: "down"`) hangs down and forward from the hand and leans clear of the face when held up;
+  anything else (a cup, a bottle) is carried upright in front of the body on a raised forearm held
+  against the walk (`carry: "up"` forces it). A hung prop (`hang`) hangs from its `grip` point
+  (a bag by its handle) when no `hang.point` is given.
+- Director, hand in hand on 2.5D rigs: `hold` of people stands them side by side — the taller one
+  farther from the camera, half hidden by the nearer one, the hands joined between them — and the
+  row walks, runs and exits as one at the slowest one's pace, the farther ones stepping ahead first
+  when the direction reverses. `arms: "linked"` walks them arm in arm: the farther one bends the
+  arm, the nearer one's hand goes through it to the elbow (new kit anchors `elbow` / `elbowB`).
+  Flat rigs keep the hand chain along the picture.
+- Director, lying down on 2.5D rigs: `lie` / `sleep` sit down first where the hips will rest — on
+  the ground a squat with the feet planted, the legs then out along the floor; on a bed the legs
+  swing up onto it — and then lie back, the torso turning round the hips; `getUp` reverses it and
+  ends standing where they stood. (It was one rigid turn about the feet, like a falling plank.)
+
+### Changed
+
+- Director, sitting on 2.5D rigs: the hands rest on the thighs with the elbows bent by default;
+  `hands: "knees"` keeps the old pose (arms out to the knees). Getting up from furniture, each one
+  stands in front of their own seat (two on a sofa no longer slide to the same spot), and off a seat
+  seen from the side the legs are solved along the rise, so the feet stay on the floor.
+- Kit: a heavy look's roll under the jaw (the double chin) starts past `heavy` 0.3 and is narrower
+  than the jaw; as wide as the chin it read as a flat band between the head and the collar.
+- Director `check`: sitting down on the floor and lying back are not "walking backwards"; snoring
+  Zzz stop when the sleeper gets up.
+
 - Director, comedy cutting: `Staging.camera.cut: "hard"` makes every framing a straight cut to a
   locked-off shot (measured once at the cut: no drift while a line is spoken); a `camera` beat takes
   `cut` and `lock` for one shot, and the new `reaction` type cuts to a locked close-up for

@@ -135,7 +135,7 @@ function motionIssues(sc: ReturnType<typeof compileScene>, block: Block, kit: Ki
   for (const actor of sc.actors.filter((a) => cast.has(a.id))) {
     const height = kit.cast[actor.id]?.rig?.height ?? 300;
     const bones = actor.rig.bones.filter((b) => /^(arm|leg)[FB][12]$/.test(b.id));
-    let prev: { t: number; ang: Map<number, [number, number, number]>; x: number; op: number; props: Map<string, [number, number]>; det: number } | undefined;
+    let prev: { t: number; ang: Map<number, [number, number, number]>; x: number; y: number; op: number; props: Map<string, [number, number]>; det: number } | undefined;
     const held = sc.props.filter((p) => p.grabs.some((g) => g.actor === actor.id));
     // An actor on twos changes every n frames: compare its drawings (a step of whole drawings), or
     // every held frame would read as a stop and every change as twice the speed.
@@ -184,7 +184,15 @@ function motionIssues(sc: ReturnType<typeof compileScene>, block: Block, kit: Ki
           const faceLeft = pl[0] * pl[3] - pl[1] * pl[2] < 0 || pl[0] < 0;
           const mk = (actor.mounts ?? []).filter((k) => k.t <= t).pop();
           const carried = !!mk && (mk.on !== null || t <= mk.t + mk.blend + dt);
-          if (Math.abs(vx) > 60 && (vx > 0) === faceLeft && !carried) report("error", `back:${actor.id}:${Math.round(t)}`, t, `${actor.id} walks backwards (moving ${vx > 0 ? "right" : "left"} while facing ${faceLeft ? "left" : "right"})`);
+          // (Nor one sitting down on the floor or lying back: the body tilts, or both thighs are up.)
+          const thighsUp = !!r3 && ["legF1", "legB1"].every((id) => {
+            const b = actor.rig.bones.find((x) => x.id === id), i = b && r3.byIndex.get(b.index), a = b && ang.get(b.index);
+            if (i === undefined || !a) return false;
+            const B = r3.bones[i], v = [B.to[0] - B.from[0], B.to[1] - B.from[1], B.to[2] - B.from[2]], l = Math.hypot(...v) || 1;
+            return (a[0] * v[0] + a[1] * v[1] + a[2] * v[2]) / l < 0.7;
+          });
+          const settling = Math.abs(pl[1]) > 0.05 || thighsUp;
+          if (Math.abs(vx) > 60 && (vx > 0) === faceLeft && !carried && !settling) report("error", `back:${actor.id}:${Math.round(t)}`, t, `${actor.id} walks backwards (moving ${vx > 0 ? "right" : "left"} while facing ${faceLeft ? "left" : "right"})`);
           const head = pose.state.controls.head as unknown;
           if (Math.abs(vx) > 60 && typeof head === "string") report("warning", `look:${actor.id}:${Math.round(t)}`, t, `${actor.id} walks with the head turned (${head}): one looks where one goes`);
           // A limb going round.
@@ -216,7 +224,7 @@ function motionIssues(sc: ReturnType<typeof compileScene>, block: Block, kit: Ki
           }
         }
       }
-      prev = { t, ang, x: pl[4], op, props, det };
+      prev = { t, ang, x: pl[4], y: pl[5], op, props, det };
     }
     // A speaker who stays still.
     for (const l of speaking(actor.id)) {
