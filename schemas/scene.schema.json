@@ -2929,6 +2929,18 @@
                 "type": "number",
                 "exclusiveMinimum": 0
               },
+              "lock": {
+                "description": "A `frame` that does not track: the framing measured once — at the action (`true`) or that many seconds after it — and held still (a locked-off shot)",
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                ]
+              },
               "maxZoom": {
                 "type": "number",
                 "exclusiveMinimum": 0
@@ -3445,6 +3457,36 @@
             ],
             "additionalProperties": false,
             "description": "Changes the cartoon timing (frames per drawing) from `at`, for the scene or one actor"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Start time in seconds"
+              },
+              "actor": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "const": "freeze"
+              },
+              "duration": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Seconds the actor is held on the drawing it shows at `at`"
+              }
+            },
+            "required": [
+              "at",
+              "actor",
+              "action",
+              "duration"
+            ],
+            "additionalProperties": false,
+            "description": "Freezes an actor: one drawing held for `duration` — pose, place, face, blinks and whatever it holds stand still (a comic hold, a commercial's end pose) — then it moves again from where the scene is by then"
           },
           {
             "type": "object",

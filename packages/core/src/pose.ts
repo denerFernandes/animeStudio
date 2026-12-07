@@ -134,6 +134,7 @@ export function applyChannel(state: PoseState, ref: ChannelRef, value: Value | u
         case "spread":
           state.bspread[i] = blendNumber(state.bspread[i], value, w, mode, false);
           break;
+        // (`clipMix` is not a pose value: `evaluatePose` scales the clips' motion with it.)
       }
       return;
     }
@@ -506,7 +507,19 @@ export function evaluatePose(
   // set here (a `set parts.<id>.variant`: a blink closing the eyes over an emotion's eyes) is what
   // the scene asked for explicitly: the pose controls below do not take it back.
   const setVariants = new Set<number>();
+  // A bone's `clipMix` (a direct track, 1 by default) first: how much of the clips' motion the bone
+  // keeps — at 0 the clips do not move it at all (an arm held on a tray while the body walks), and
+  // the direct tracks below pose it alone.
   for (const tr of input.tracks ?? []) {
+    if (tr.ref.kind !== "bone" || tr.ref.prop !== "clipMix") continue;
+    const v = sampleTrack(tr.track, t);
+    if (typeof v !== "number" || v >= 1) continue;
+    const k = Math.max(0, v), i = tr.ref.index;
+    s.bx[i] *= k; s.by[i] *= k; s.brot[i] *= k; s.bsq[i] *= k; s.bturn[i] *= k; s.bspread[i] *= k;
+    s.bsx[i] = 1 + (s.bsx[i] - 1) * k; s.bsy[i] = 1 + (s.bsy[i] - 1) * k;
+  }
+  for (const tr of input.tracks ?? []) {
+    if (tr.ref.kind === "bone" && tr.ref.prop === "clipMix") continue;
     const v = sampleTrack(tr.track, t);
     applyChannel(s, tr.ref, v, 1, isLayeredChannel(tr.ref) ? "additive" : "override");
     if (tr.ref.kind === "part" && tr.ref.prop === "variant" && typeof v === "string") setVariants.add(tr.ref.index);

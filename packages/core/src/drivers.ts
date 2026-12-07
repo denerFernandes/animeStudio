@@ -108,6 +108,8 @@ function addTo(s: PoseState, ref: ChannelRef, delta: number): void {
   switch (ref.kind) {
     case "bone": {
       const i = ref.index;
+      // (`clipMix` is a direct track only: nothing to drive.)
+      if (ref.prop === "clipMix") return;
       const arr = { x: s.bx, y: s.by, rotation: s.brot, scaleX: s.bsx, scaleY: s.bsy, squash: s.bsq, rotationMix: s.brotMix, turn: s.bturn, spread: s.bspread }[ref.prop];
       arr[i] += delta;
       return;

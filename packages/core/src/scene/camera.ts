@@ -173,13 +173,17 @@ function segmentPose(scene: CompiledScene, k: number, t: number, base: CameraPos
       const fr = seg.frame;
       const w = rigWeight(fr.start, Infinity, fr.blend, t);
       // Framed over the targets' smooth motion, like a follow.
-      fr.samples ??= inSmoothTime(() =>
-        bakeFrame(fr, scene.duration, (tt) => {
+      fr.samples ??= inSmoothTime(() => {
+        const fitAt = (tt: number) => {
           const raw = targetsBox(scene, fr.targets, tt, fr.on === "face");
           const box: typeof raw = fr.band ? [raw[0], fr.band[0], raw[2], fr.band[1]] : raw;
           return Number.isFinite(box[0]) ? fitBox(box, scene.width, scene.height, fr.padding, fr.minZoom, fr.maxZoom) : null;
-        }),
-      );
+        };
+        // Locked off: the framing of one moment, held (the targets act inside a still picture).
+        if (fr.lock === undefined) return bakeFrame(fr, scene.duration, fitAt);
+        const still = fitAt(Math.min(scene.duration, fr.start + fr.lock));
+        return bakeFrame(fr, scene.duration, () => still);
+      });
       const prev = prevAt(t);
       const fit = sampleFrame(fr.samples, fr.start, t);
       if (!fit) return prev;

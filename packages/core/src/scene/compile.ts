@@ -231,7 +231,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
   const stretches: CompiledStretch[] = [];
   const smearSpans: NonNullable<CompiledScene["smearSpans"]> = [];
   /** `timing` actions: the scene's (actor undefined) and each actor's, in time order. */
-  const timings: { at: number; actor?: string; twos: number }[] = [];
+  const timings: { at: number; actor?: string; twos: number; hold?: number }[] = [];
   const script = (doc.script ?? []).map((a, i) => ({ a, i })).sort((x, y) => x.a.at - y.a.at || x.i - y.i);
 
   const audioEvent = (id: string, at: number, volume: number, path: string, extra: Omit<AudioClip, "start" | "volume"> & { kind: AudioEvent["kind"] }) => {
@@ -339,17 +339,21 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
     const frameOf = (at: number) => Math.round(at * doc.fps);
     const sceneAt = (fr: number) => {
       let v = animation.twos;
-      for (const k of timings) if (k.actor === undefined && frameOf(k.at) <= fr) v = k.twos;
+      for (const k of timings) if (k.actor === undefined && k.hold === undefined && frameOf(k.at) <= fr) v = k.twos;
       return v;
     };
     for (const actor of actors) {
-      const own = timings.filter((k) => k.actor === actor.id);
-      const frames = [...new Set([0, ...timings.filter((k) => k.actor === undefined || k.actor === actor.id).map((k) => frameOf(k.at))])].sort((x, y) => x - y);
+      const own = timings.filter((k) => k.actor === actor.id && k.hold === undefined);
+      // A `freeze` holds one drawing for its whole length: a span of that many frames per drawing.
+      const holds = timings.filter((k) => k.actor === actor.id && k.hold !== undefined).map((k) => [frameOf(k.at), frameOf(k.at) + Math.max(1, Math.round(k.hold! * doc.fps))] as const);
+      const frames = [...new Set([0, ...timings.filter((k) => k.actor === undefined || k.actor === actor.id).map((k) => frameOf(k.at)), ...holds.map((h) => h[1])])].sort((x, y) => x - y);
       const spans: TimingSpan[] = [];
       for (const fr of frames) {
         let v: number | undefined;
         for (const k of own) if (frameOf(k.at) <= fr) v = k.twos;
         v ??= actor.def.twos !== undefined ? framesPerDrawing(actor.def.twos, 1) : sceneAt(fr);
+        const held = holds.find((h) => h[0] <= fr && fr < h[1]);
+        if (held) v = held[1] - held[0];
         if (!spans.length || spans[spans.length - 1].twos !== v) spans.push({ frame: fr, twos: v });
       }
       actor.twos = spans[0].twos;

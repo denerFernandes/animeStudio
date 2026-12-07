@@ -59,7 +59,7 @@ export interface CompileContext {
   stretches: CompiledStretch[];
   smearSpans: NonNullable<CompiledScene["smearSpans"]>;
   /** `timing` actions: the scene's (actor undefined) and each actor's, in time order. */
-  timings: { at: number; actor?: string; twos: number }[];
+  timings: { at: number; actor?: string; twos: number; hold?: number }[];
   /** walkTo clips of 2.5D rigs, their speed matched to the view at the end (`drawnStride`). */
   walksIn3d: { actor: string; walk: ClipInstance; from: number; to: number }[];
   /** The time span of each actor's walks (`walkTo`), for the overlap warning. */

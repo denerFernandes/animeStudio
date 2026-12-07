@@ -107,7 +107,7 @@ export type RigPart =
       clip?: number;
     });
 
-export type BoneProp = "x" | "y" | "rotation" | "scaleX" | "scaleY" | "squash" | "rotationMix" | "turn" | "spread";
+export type BoneProp = "x" | "y" | "rotation" | "scaleX" | "scaleY" | "squash" | "rotationMix" | "turn" | "spread" | "clipMix";
 
 export type ChannelRef =
   | { kind: "bone"; index: number; prop: BoneProp }
@@ -257,7 +257,7 @@ export function composeWorld(b: RigBone, parentWorld: Mat | undefined, local: Ma
 // Channels
 // ---------------------------------------------------------------------------
 
-const BONE_PROPS: BoneProp[] = ["x", "y", "rotation", "scaleX", "scaleY", "squash", "rotationMix", "turn", "spread"];
+const BONE_PROPS: BoneProp[] = ["x", "y", "rotation", "scaleX", "scaleY", "squash", "rotationMix", "turn", "spread", "clipMix"];
 
 const known = (what: string, keys: Iterable<string>) => {
   const list = [...keys];

@@ -58,6 +58,7 @@ export function compileStageAction(ctx: CompileContext, a: ActionDef, path: stri
             lag: a.lag ?? 0.4,
             ...(a.band ? { band: a.band as [number, number] } : {}),
             ...(a.on ? { on: a.on } : {}),
+            ...(a.lock !== undefined && a.lock !== false ? { lock: a.lock === true ? 0 : a.lock } : {}),
           };
           cameraSegments.push({ kind: "frame", start: a.at, frame });
           if (a.duration !== undefined) cameraSegments.push({ kind: "hold", start: a.at + a.duration });
@@ -193,6 +194,10 @@ export function compileStageAction(ctx: CompileContext, a: ActionDef, path: stri
     case "timing":
       if (a.actor !== undefined) requireActor(ctx, a.actor, path);
       timings.push({ at: a.at, ...(a.actor !== undefined ? { actor: a.actor } : {}), twos: framesPerDrawing(a.twos, 1) });
+      return;
+    case "freeze":
+      requireActor(ctx, a.actor, path);
+      timings.push({ at: a.at, actor: a.actor, twos: 1, hold: a.duration });
       return;
     case "stretch": {
       const { rig } = requireActor(ctx, a.actor, path);

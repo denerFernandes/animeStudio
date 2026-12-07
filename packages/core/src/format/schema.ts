@@ -932,6 +932,7 @@ export const ActionSchema = z.discriminatedUnion("action", [
     padding: z.number().min(0).optional().describe("frame: margin around the targets in scene px (default 80)"),
     on: z.enum(["body", "face"]).optional().describe('frame: what to keep in shot — whole bodies (default) or faces (the posed "face" anchor, else "head": close-ups that follow a sitting or moving character)'),
     minZoom: z.number().positive().optional(),
+    lock: z.union([z.boolean(), z.number().min(0)]).optional().describe("A `frame` that does not track: the framing measured once — at the action (`true`) or that many seconds after it — and held still (a locked-off shot)"),
     maxZoom: z.number().positive().optional(),
     band: z
       .tuple([z.number(), z.number()])
@@ -1027,6 +1028,14 @@ export const ActionSchema = z.discriminatedUnion("action", [
       twos: Twos.describe("Frames per drawing from now on: 1 (ones: a sakuga beat), 2 (twos), 3 or 4 (a hold)"),
     })
     .describe("Changes the cartoon timing (frames per drawing) from `at`, for the scene or one actor"),
+  z
+    .strictObject({
+      ...At,
+      actor: z.string(),
+      action: z.literal("freeze"),
+      duration: z.number().positive().describe("Seconds the actor is held on the drawing it shows at `at`"),
+    })
+    .describe("Freezes an actor: one drawing held for `duration` — pose, place, face, blinks and whatever it holds stand still (a comic hold, a commercial's end pose) — then it moves again from where the scene is by then"),
   z
     .strictObject({
       ...At,

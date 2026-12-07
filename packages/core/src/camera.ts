@@ -56,6 +56,8 @@ export interface CameraFrame {
   on?: "body" | "face";
   /** Fixed vertical extent [top, bottom] of the framed box (horizontal framing only). */
   band?: [number, number];
+  /** Locked off: the framing measured once, this many seconds after `start`, and held (no tracking). */
+  lock?: number;
   /** Lazily baked smoothed framing [x, y, zoom] at 60 Hz. */
   samples?: Float64Array;
 }
