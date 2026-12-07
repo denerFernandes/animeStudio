@@ -391,6 +391,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       tongue: "#d8606a",
       stripe: look.stripe ?? top2,
       flush: mix(look.skin, "#e0584f", 0.32),
+      ...(look.noseColor ? { noseTint: look.noseColor } : {}),
       stubble: mix(look.skin, "#5b6577", 0.2),
       item: look.pocketItem?.color ?? "#f4f1ea",
       band: look.pocketItem?.band ?? "#c8282e",

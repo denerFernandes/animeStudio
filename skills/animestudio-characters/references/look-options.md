@@ -31,6 +31,7 @@ win. Colours are any CSS hex (`#333` works).
 | `jaw` | `round` `square` `pointy` `chubby` | |
 | `nose` | `button` (default) `round` `long` `wide` | |
 | `moustache` `goatee` `freckles` `wrinkles` `stubble` `flushed` | boolean | face details; a goatee does not follow the gape jaw |
+| `noseColor` | colour | the whole nose painted one colour: a clown's red ball (with `nose: "round"`), a drinker's red nose |
 | `lipstick` | colour | thicker coloured lips |
 | `eyeColor` | colour | the iris of anime eyes (`eyes: "anime"`; default brown) |
 | `hairLine` | boolean | a shaved line on the side of a `buzz` cut (asymmetric: adds the `side` control) |

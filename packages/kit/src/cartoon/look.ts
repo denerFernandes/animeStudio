@@ -83,6 +83,8 @@ export interface CartoonLook {
   earItem?: "pencil" | "cigarette";
   /** Rosy nose and cheeks (a cold, the sun, a drink). */
   flushed?: boolean;
+  /** The whole nose painted one colour (a clown's red ball with `nose: "round"`, a drinker's red nose). */
+  noseColor?: string;
   /** A shadow of beard on the jaw and upper lip. */
   stubble?: boolean;
   /** A bridal veil over the hair, down the back (its colour). */

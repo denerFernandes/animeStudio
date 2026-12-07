@@ -213,3 +213,16 @@ describe("modern style: hands by view, hats on hair", () => {
     expect(d.art.handB_openM).toBeUndefined();
   });
 });
+
+describe("noseColor", () => {
+  it("paints the whole nose one colour", async () => {
+    const { cartoonCharacter } = await import("../src");
+    const base = { name: "Bobo", build: "man", skin: "#f6e6da", hair: "afro", hairColor: "#e3402f", nose: "round", top: "shirt", topColor: "#f2c230", bottom: "pants", bottomColor: "#3f7fd8", shoes: "sneakers" } as const;
+    const clown = cartoonCharacter({ ...base, noseColor: "#e0262a" });
+    expect(clown.palette).toMatchObject({ noseTint: "#e0262a" });
+    expect(JSON.stringify(clown.art)).toContain("palette(noseTint)");
+    const plain = cartoonCharacter(base);
+    expect(plain.palette).not.toHaveProperty("noseTint");
+    expect(JSON.stringify(plain.art)).not.toContain("noseTint");
+  });
+});

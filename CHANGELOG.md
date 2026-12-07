@@ -16,6 +16,8 @@ change defaults and drawings; documents written for an earlier version keep vali
   blinks (a shutter) and emotions work unchanged, and `idle` pulses the bulbs. The pieces are
   exported for hand-written rigs: `robotTrim`, `robotPalette`, `ledEyePair`, `panel`, `piston`,
   `antennaArt`, `headPlate`, `rivet`.
+- `CartoonLook.noseColor`: the whole nose painted one colour (a clown's red ball with
+  `nose: "round"`, a drinker's red nose), in every view and style.
 - `birdCharacter`: a `bob` clip, the standing head-bob (the head thrusts forward and holds, then
   pulls back and holds).
 - `examples/robot-chicken`: Tinpeck, a robot chicken built with the trim, and its model sheet.

@@ -744,6 +744,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   // Face colours: a rosy nose and cheeks, a shadow of beard.
   const headColor = (p: V3): string => {
     const [x, yy, z] = p;
+    if (look.noseColor && nose(x, yy, z) < u * 0.02) return "noseTint";
     if (look.flushed && (nose(x, yy, z) < u * 0.02 || (z > 0 && Math.hypot(Math.abs(x) - u * 0.48, yy - (y.eye + u * 0.42)) < u * 0.17))) return "flush";
     // Stubble: the chin and jaw below the mouth and the upper lip — not the cheeks.
     if (look.stubble && z > -u * 0.1 && nose(x, yy, z) > u * 0.02 && (yy > y.mouth + u * 0.1 || (yy > y.nose + u * 0.16 && yy < y.mouth - u * 0.06 && Math.abs(x) < u * 0.34))) return "stubble";
