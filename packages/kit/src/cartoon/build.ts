@@ -15,6 +15,7 @@ import { type HeadView, bodyView, headView, SNUG } from "./piece";
 import { faceView } from "./face";
 import { ANIME_EMOTIONS, ANIME_GAPE, chibiControl, FACE_FX, FACE_FX_CONTROL, fxId, fxParts, IRIS, JAW_TURN, jawCones, SHOULDER_UNDER } from "./expressions";
 import { legsSolid, torsoOccluder } from "./solids";
+import { BACKPACK_BACK_VIEWS, BACKPACK_FRONT_VIEWS, backpackBodies } from "./backpack";
 import { gestures3d } from "./gestures";
 import { jawParts, withTurnaround } from "./turnaround";
 import { animeEyeBones, animeEyeParts, chibiEyes, withAnimeChibi } from "./animeEyes";
@@ -254,8 +255,24 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   // upper arm is behind the torso (`rig3d.chains`): the torso's own outline then covers where it goes
   // in — no sliver along the outline, no stump cut off by the torso's volume — and comes back to its
   // place, composited by depth, when it is not.
-  const armsBSolid = { id: "armsB", type: "solid", step: 2, bodies: [torsoOccluder(m, look), headOccluder, jawOccluder, ...legOccluders, ...armBodies("F").map(occluder), ...armBodies("B")] };
-  const armsSolid = { id: "arms", type: "solid", step: 2, bodies: [torsoOccluder(m, look), headOccluder, jawOccluder, ...legOccluders, ...armBodies("B").map(occluder), ...armBodies("F")] };
+  // Something on the back (`look.backpack`): it hides the arms behind it (seen from behind).
+  const pack = backpackBodies(m, look);
+  const packOccluders = pack?.occluder ?? [];
+  const armsBSolid = { id: "armsB", type: "solid", step: 2, bodies: [torsoOccluder(m, look), headOccluder, jawOccluder, ...legOccluders, ...packOccluders, ...armBodies("F").map(occluder), ...armBodies("B")] };
+  const armsSolid = { id: "arms", type: "solid", step: 2, bodies: [torsoOccluder(m, look), headOccluder, jawOccluder, ...legOccluders, ...packOccluders, ...armBodies("B").map(occluder), ...armBodies("F")] };
+  // The backpack's solids: from the front and the sides the box is behind the body — drawn first,
+  // under everything (the far arm, the hair, the torso, the near arm all over it); from behind it is
+  // drawn over the torso and the legs (`BACKPACK_BACK_VIEWS`), the arms hidden behind it by depth.
+  // The straps go over the torso wherever they are nearer than it.
+  const packSolids = pack
+    ? {
+        under: { id: "backpack", type: "solid", step: 2, visibleWhen: { part: "view", variant: [...BACKPACK_FRONT_VIEWS] }, bodies: pack.box },
+        over: [
+          { id: "backpackBack", type: "solid", step: 2, visibleWhen: { part: "view", variant: [...BACKPACK_BACK_VIEWS] }, bodies: pack.box },
+          { id: "backpackStraps", type: "solid", step: 2, bodies: [torsoOccluder(m, look), headOccluder, ...packOccluders, ...pack.straps] },
+        ],
+      }
+    : undefined;
   // A wristwatch: a band round a forearm, its own solid behind the same occluders as the arms (and
   // the arms themselves), one per wrist. The wearer keeps it on the same wrist whichever way they
   // face: the near arm facing right, the far arm facing left (the rig mirrored) — `sideSwitch`
@@ -265,7 +282,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         id: `watch${side}`, type: "solid", step: 2,
         visibleWhen: { part: "sideSwitch", variant: side === "F" ? "r" : "l" },
         bodies: [
-          torsoOccluder(m, look), headOccluder, jawOccluder, ...legOccluders, ...armBodies("B").map(occluder), ...armBodies("F").map(occluder),
+          torsoOccluder(m, look), headOccluder, jawOccluder, ...legOccluders, ...packOccluders, ...armBodies("B").map(occluder), ...armBodies("F").map(occluder),
           { fill: "palette(watch)", ...(m.shade ? { shade: "palette(watchShade)" } : {}), stroke: "palette(watchLine)", strokeWidth: lw(2.2), shapes: [{ from: { bone: `arm${side}2`, t: 0.8 }, to: { bone: `arm${side}2`, t: 0.88 }, r: r(b.arm[1] * 0.5 + 2.5) }] },
         ],
       }))
@@ -278,6 +295,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     // The face details' states (set by the emotions and the `faceFx` control; their drawings, one per
     // drawn angle, are shown by them).
     ...Object.entries(FACE_FX).map(([id, variants]) => ({ id, type: "switch", bone: "root", variants: Object.fromEntries(["off", ...variants].map((v) => [v, ""])), default: "off" })),
+    ...(packSolids ? [packSolids.under] : []),
     { id: "shadow", type: "rigid", bone: "ground", art: `<ellipse cx="4" cy="2" rx="${r(b.H * 1.6 + 20)}" ry="${r(8 + b.H * 0.08)}" fill="#000" opacity="0.18"/>` },
     ...(tail ? [{ id: "tailBack", type: "rigid", bone: "tail", art: "tailBack" }] : []),
     { id: "hairBack", type: "rigid", bone: "hair", art: "hairBack" },
@@ -287,6 +305,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     // (cel shaded, a knee over its shin, one thigh over the other), over the torso only where they
     // are nearer than it.
     legsSolid(m, look, j, anatomy.limbs.calf),
+    ...(packSolids?.over ?? []),
     { id: "earsBack", type: "rigid", bone: "head", art: "earsBack" },
     { id: "head", type: "rigid", bone: "head", art: "head" },
     // The jaw that drops with a gape (`gapeView`): skin over the rest chin, its new lower outline.
@@ -409,6 +428,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       veil: look.veil ?? "#ffffff",
       flower: look.boutonniere ?? "#e23d5a",
       cape: look.cape ?? "#c8282e",
+      ...(look.backpack ? { pack: look.backpack.color, packTrim: look.backpack.trim ?? shade(look.backpack.color, 0.55), packEmblem: look.backpack.emblem ?? look.backpack.color } : {}),
       // Anime eyes: the iris, darker at the top, lighter at the bottom, a deep pupil; the hair's shine.
       iris: look.eyeColor ?? "#7a4a2c",
       irisDark: shade(look.eyeColor ?? "#7a4a2c", 0.55),

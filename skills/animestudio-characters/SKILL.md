@@ -51,7 +51,7 @@ Required: `name`, `build`, `skin`, `hair`, `hairColor`, `top`, `topColor`, `bott
 - `jaw`: round square pointy chubby · `nose`: button round long wide
 - `top`: tee stripes polo shirt tank jersey blouse dress overalls jacket cardigan blazer · `top2` · `pattern`: stripes pinstripes checks polka (+ `stripe`, `stripeWidth`)
 - `bottom`: pants shorts bermuda skirt longSkirt · `shoes`: sneakers studded canvas flipflops dress heels sandals (+ `shoeColor`, `socks`)
-- accessories: `hat` (cap capBack flatCap top bowler cowboy, + `hatColor`), `glasses` (true | "sun"), `tie`, `sweater`, `necklace` {kind: pearls|chain}, `suspenders`, `watch`, `apron`, `pocketItem`, `earItem` (pencil|cigarette), `earrings`, `accent`, `cape`, `veil`, `boutonniere`
+- accessories: `hat` (cap capBack flatCap top bowler cowboy, + `hatColor`), `glasses` (true | "sun"), `tie`, `sweater`, `necklace` {kind: pearls|chain}, `suspenders`, `watch`, `apron`, `pocketItem`, `earItem` (pencil|cigarette), `earrings`, `accent`, `cape`, `veil`, `boutonniere`, `backpack` {shape: pack|box|coffin, color, trim?, emblem?}
 - face: `moustache` `goatee` `freckles` `wrinkles` `stubble` `flushed` `lipstick` `hairLine`
 
 Traps the types do not show:

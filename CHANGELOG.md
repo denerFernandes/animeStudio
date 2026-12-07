@@ -18,6 +18,13 @@ change defaults and drawings; documents written for an earlier version keep vali
   `antennaArt`, `headPlate`, `rivet`.
 - `CartoonLook.noseColor`: the whole nose painted one colour (a clown's red ball with
   `nose: "round"`, a drinker's red nose), in every view and style.
+- `CartoonLook.backpack` (`CartoonBackpack`: `{ shape?, color, trim?, emblem? }`): something worn
+  on the back — `pack` (a school backpack, the default), `box` (a courier's thermal delivery box)
+  or `coffin` (an upright hexagonal coffin, wider at the shoulders) — on two straps over the
+  shoulders, down the chest and round under the arms. Solids on the torso's bone: it follows every
+  pose, sticks out behind in profile, shows its edges and the straps from the front and the whole
+  box with its emblem (a cross, a plate, a pocket) from behind, the arms passing in front of it or
+  hidden behind it by depth. `cartoonInfo`'s measured `extent` grows with it; `depth` does not.
 - `birdCharacter`: a `bob` clip, the standing head-bob (the head thrusts forward and holds, then
   pulls back and holds).
 - `examples/robot-chicken`: Tinpeck, a robot chicken built with the trim, and its model sheet.

@@ -52,6 +52,7 @@ win. Colours are any CSS hex (`#333` works).
 | `suspenders` | colour | |
 | `tie` | colour | with `shirt` or `blazer` |
 | `cape` | colour | shoulders down the back to the knees |
+| `backpack` | `{ shape?, color, trim?, emblem? }` | worn on the back on two straps (`trim`, default a dark tone of `color`): `shape` `pack` (default, a school backpack; `emblem` colours its pocket), `box` (a courier's thermal delivery box, a lid band in `trim`; `emblem`: a square plate on its back), `coffin` (a hexagonal coffin standing upright, wider at the shoulders; `emblem`: a cross on its lid). Reads in every view: behind the back in profile, its edges and the straps from the front, the whole box from behind. `cartoonInfo`'s `extent` grows with it, `depth` does not (as a cape) |
 | `veil` | colour | bridal veil from the top of the head down the back |
 | `boutonniere` | colour | flower in the lapel (asymmetric) |
 | `pocketItem` | `{ color, band? }` | a small box sticking out of the shirt pocket (asymmetric) |

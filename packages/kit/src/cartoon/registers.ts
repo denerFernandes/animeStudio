@@ -40,7 +40,7 @@ const tone = (hex: string, k: number, dl = 0) => {
 };
 
 /** The palette keys of clothes, hair and props (not skin, eyes or the mouth). */
-const DRESS = ["hair", "hairDark", "hairLight", "top", "topDark", "top2", "top2Dark", "pocket", "bottom", "bottomDark", "shoes", "accent", "apron", "stripe", "hat", "hatDark", "lapel", "tie", "sweater", "strap", "cape", "brow", "item", "band", "veil", "flower"];
+const DRESS = ["hair", "hairDark", "hairLight", "top", "topDark", "top2", "top2Dark", "pocket", "bottom", "bottomDark", "shoes", "accent", "apron", "stripe", "hat", "hatDark", "lapel", "tie", "sweater", "strap", "cape", "brow", "item", "band", "veil", "flower", "pack", "packTrim", "packEmblem"];
 
 /**
  * A register's palette: `adventure` saturates the clothes and the hair (bright primaries) and

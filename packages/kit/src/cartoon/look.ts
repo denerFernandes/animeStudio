@@ -93,8 +93,26 @@ export interface CartoonLook {
   boutonniere?: string;
   /** A cape from the shoulders down the back to the knees (its colour). */
   cape?: string;
+  /**
+   * Something worn on the back, on two straps over the shoulders: `shape` `pack` (default: a school
+   * or hiking backpack, a pocket on its back), `box` (a courier's square thermal delivery box with a
+   * band round its lid) or `coffin` (a hexagonal coffin-shaped box standing upright, wider at the
+   * shoulders and tapering to the foot). `color` is the bag's, `trim` the straps' and the lid band's
+   * (default a dark tone of `color`), `emblem` the colour of what is on its back face — a cross on
+   * the coffin, a square plate on the box, the pocket of the pack (none on the coffin and the box
+   * when left out).
+   */
+  backpack?: CartoonBackpack;
   /** The iris colour (anime eyes: `style: "anime"`; default a warm brown). */
   eyeColor?: string;
+}
+
+/** Something worn on the back (`CartoonLook.backpack`). */
+export interface CartoonBackpack {
+  shape?: "pack" | "box" | "coffin";
+  color: string;
+  trim?: string;
+  emblem?: string;
 }
 
 /**
