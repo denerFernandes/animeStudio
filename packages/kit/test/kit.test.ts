@@ -54,7 +54,7 @@ describe("kit", () => {
   });
   it("draws hand shapes and shapes the hands in gestures", () => {
     const h = handShapes([20, -60], { r: 10, fill: "#fc9" });
-    expect(Object.keys(h)).toEqual(["open", "fist", "point", "grip"]);
+    expect(Object.keys(h)).toEqual(["open", "fist", "point", "grip", "cup"]);
     expect(h.point).toContain("rotate(90 20 -60)");
     const clips = characterClips({ walk: { a: 10, lift: 8, dur: 0.6, bob: 2, lean: 1, armSwing: 10 }, run: { a: 20, lift: 14, dur: 0.4, bob: 4, lean: 3, armSwing: 30 }, jump: 40, hands: true }) as Record<string, { tracks: Record<string, unknown[][]> }>;
     expect(clips.point.tracks["parts.handF.variant"][0][1]).toBe("point");

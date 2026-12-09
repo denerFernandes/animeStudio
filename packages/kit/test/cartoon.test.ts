@@ -152,17 +152,30 @@ describe("flat style", () => {
   const painted = cartoonCharacter(look, { style: "painted" }) as unknown as typeof flat;
   it("inks every line in one ink and one weight, with no cel shadow", () => {
     expect(new Set(Object.entries(flat.palette).filter(([k]) => k.endsWith("Line") || k === "ink").map(([, v]) => v))).toEqual(new Set(["#1b1b1b"]));
+    // (Lines: strokes in an ink. A stroke in a fill's own colour is paint — the forearm's skin over
+    // the heel of a hand, `wristF` / `wristB`.)
     const widths = new Set<string>();
-    for (const a of Object.values(flat.art)) for (const m of a.matchAll(/stroke-width="([\d.]+)"/g)) widths.add(m[1]);
+    for (const a of Object.values(flat.art))
+      for (const tag of a.match(/<[^>]+>/g) ?? []) {
+        const w = /stroke-width="([\d.]+)"/.exec(tag), ink = /stroke="palette\((\w+)\)"/.exec(tag);
+        if (w && !(ink && ink[1] !== "ink" && !ink[1].endsWith("Line"))) widths.add(w[1]);
+      }
     expect(widths).toEqual(new Set(["2.4"]));
     expect(Object.values(flat.art).join("")).not.toMatch(/palette\(\w+Shade\)/);
     expect(Object.values(painted.art).join("")).toMatch(/palette\(\w+Shade\)/);
     for (const p of flat.parts) if (p.bodies) for (const b of p.bodies) { expect(b.shade).toBeUndefined(); if (b.strokeWidth) expect(b.strokeWidth).toBe(2.4); }
   });
   it("draws tube arms (one width, the sleeve flush) and open hands at rest", () => {
-    const arms = flat.parts.find((p) => p.id === "arms")!.bodies!;
-    const radii = arms.filter((b) => b.fill && b.shapes.every((s) => s.r)).flatMap((b) => b.shapes.flatMap((s) => s.r!));
-    expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(1);
+    // The arm as it shows: the upper arm from the sleeve's hem down and the forearm, one width; the
+    // sleeve flush with it. (Under the sleeve the arm starts narrower, inside the shoulder: its
+    // first shape's first radius, never seen.)
+    const arms = flat.parts.find((p) => p.id === "arms")!.bodies!.filter((b) => b.fill && b.shapes.every((s) => s.r));
+    const skin = arms.filter((b) => b.fill === "palette(skin)"), sleeve = arms.filter((b) => b.fill === "palette(top)");
+    expect(skin).toHaveLength(2);
+    expect(sleeve).toHaveLength(1);
+    const radii = skin.flatMap((b, k) => b.shapes.flatMap((s, i) => (k === 0 && i === 0 ? [s.r![1]] : s.r!)));
+    expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(0.01);
+    for (const v of sleeve[0].shapes.flatMap((s) => s.r!)) expect(Math.abs(v - radii[0])).toBeLessThan(1);
     const tapered = painted.parts.find((p) => p.id === "arms")!.bodies!.filter((b) => b.fill).flatMap((b) => b.shapes.flatMap((s) => s.r ?? []));
     expect(Math.max(...tapered) - Math.min(...tapered)).toBeGreaterThan(4);
     for (const id of ["handF", "handB"]) expect(flat.parts.find((p) => p.id === id)!.default).toBe("open");
@@ -202,7 +215,7 @@ describe("modern style: hands by view, hats on hair", () => {
     expect(alt("handB").when).toEqual({ part: "view", variant: ["front", "half", "q24"] });
     expect(alt("handF").when).toEqual({ part: "view", variant: ["q158", "back"] });
     // (A holding hand keeps its grip's drawing.)
-    expect(Object.keys(alt("handB").variants).sort()).toEqual(["fist", "open", "point"]);
+    expect(Object.keys(alt("handB").variants).sort()).toEqual(["cup", "fist", "open", "point"]);
     expect(d.art.handB_openM).toContain("scale(1 -1)");
     expect(d.art.handB_open).not.toContain("scale(1 -1)");
     compileRig(d as never);
@@ -224,5 +237,82 @@ describe("noseColor", () => {
     const plain = cartoonCharacter(base);
     expect(plain.palette).not.toHaveProperty("noseTint");
     expect(JSON.stringify(plain.art)).not.toContain("noseTint");
+  });
+});
+
+describe("hands going on from the forearm, the neck under the head, a profile's eye", async () => {
+  const { model } = await import("../src/cartoon/model");
+  const { faceView } = await import("../src/cartoon/face");
+  const { styleOf } = await import("../src/cartoon/anatomy");
+  const look: CartoonLook = { name: "kid", build: "kid", skin: "#f6d3b5", hair: "bowl", hairColor: "#5a3a22", top: "tee", topColor: "#2d8f4e", bottom: "shorts", bottomColor: "#3a62b0", shoes: "sneakers" } as CartoonLook;
+  type Open = { bone: string; t: number; r: number; on?: { bone: string; at: [number, number] } };
+  type Doc = {
+    art: Record<string, string>;
+    parts: { id: string; type: string; variants?: Record<string, string>; bodies?: { fill?: string; open?: Open[]; shapes: { r?: [number, number] }[] }[] }[];
+    rig3d: { bones: Record<string, { from: [number, number, number]; to: [number, number, number] }> };
+  };
+  const doc = (style: string, l: CartoonLook = look) => cartoonCharacter(l, { style } as never) as unknown as Doc;
+  const opens = (d: Doc, id: string) => d.parts.find((p) => p.id === id)!.bodies!.flatMap((b) => b.open ?? []);
+
+  it("a bare forearm of one line with its hand is left open at the wrist, centred on the hand's heel", () => {
+    for (const style of ["flat", "modern", "anime"]) {
+      const d = doc(style);
+      for (const [part, side] of [["arms", "F"], ["armsB", "B"]] as const) {
+        const o = opens(d, part);
+        expect(o, `${style} ${part}`).toHaveLength(1);
+        expect(o[0].bone).toBe(`arm${side}2`);
+        expect(o[0].on!.bone).toBe(`hand${side}`);
+        // Only the end: about the forearm's end radius round the heel, far from the elbow.
+        const fore = d.parts.find((p) => p.id === part)!.bodies!.find((b) => b.open)!, rw = fore.shapes.at(-1)!.r![1];
+        expect(o[0].r).toBeGreaterThan(rw * 0.4);
+        expect(o[0].r).toBeLessThan(rw * 2);
+      }
+      // (The forearm's own skin over the heel of the hand: the wrist patch.)
+      expect(d.parts.filter((p) => /^wrist[FB]$/.test(p.id)).map((p) => p.id).sort()).toEqual(["wristB", "wristF"]);
+    }
+  });
+
+  it("a sleeve to the wrist ends in its cuff, closed; hands drawn piece by piece (tapered arms) sit on a closed forearm", () => {
+    for (const d of [doc("flat", { ...look, top: "jacket" } as CartoonLook), doc("painted")]) {
+      expect(opens(d, "arms")).toEqual([]);
+      expect(opens(d, "armsB")).toEqual([]);
+      expect(d.parts.some((p) => /^wrist[FB]$/.test(p.id))).toBe(false);
+    }
+  });
+
+  it("flat hands are one silhouette, as wide as the tube arm's end at least", () => {
+    const flat = doc("flat"), painted = doc("painted");
+    // One outline per hand drawing (the piece-by-piece hand strokes its palm and each finger).
+    const strokes = (d: Doc) => (d.art[d.parts.find((p) => p.id === "handF")!.variants!.open].match(/stroke="palette\(\w*[Ll]ine\w*|stroke="palette\(ink\)/g) ?? []).length;
+    expect(strokes(flat)).toBeLessThan(strokes(painted));
+    const o = opens(flat, "arms")[0], fore = flat.parts.find((p) => p.id === "arms")!.bodies!.find((b) => b.open)!;
+    expect(o.r).toBeGreaterThan(0);
+    expect(fore.shapes.at(-1)!.r![1]).toBeGreaterThan(4);
+  });
+
+  it("the neck stands in the middle of the shoulders, straight up under the head, in every style", () => {
+    for (const style of ["flat", "painted", "modern", "anime"]) {
+      const n = doc(style).rig3d.bones.neck;
+      expect(n.from[2], style).toBe(0);
+      expect(n.to[2], style).toBe(0);
+      expect(n.from[0]).toBe(0);
+    }
+    // Heavy: thicker across the shoulders only (a column as deep as wide read as a second jaw from the side).
+    const m = model({ ...look, build: "man", heavy: 1 } as CartoonLook), lean = model({ ...look, build: "man" } as CartoonLook);
+    expect(m.neckR).toBeGreaterThan(lean.neckR * 1.2);
+  });
+
+  it("a face fully side-on keeps its near eye in every style (drawn as from a little in front of the side)", () => {
+    for (const style of ["flat", "painted", "modern", "anime"]) {
+      const st = styleOf(style as never);
+      const f = faceView(model(look, false, cartoonAnatomy(look), st), look, { yaw: Math.PI / 2, pitch: 0 });
+      const open = Object.entries(f.eyeVariants).filter(([k]) => k.startsWith("open")).map(([, v]) => v).join("");
+      expect(open, style).toMatch(/<path/);
+      expect(open, style).not.toContain("NaN");
+    }
+    // Only the near one: a three-quarter face has both, so more drawing.
+    const st = styleOf("flat" as never), m = model(look, false, cartoonAnatomy(look), st);
+    const side = faceView(m, look, { yaw: Math.PI / 2, pitch: 0 }).eyeVariants.open, quarter = faceView(m, look, { yaw: Math.PI / 4, pitch: 0 }).eyeVariants.open;
+    expect((side.match(/<path/g) ?? []).length).toBeLessThan((quarter.match(/<path/g) ?? []).length);
   });
 });

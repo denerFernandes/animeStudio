@@ -217,7 +217,7 @@ export interface Gait {
    * 56–76°, the forearms rising to open hands about shoulder height, fluttering up and down twice a
    * cycle out of step with each other — never overhead, never across the chest, the crotch or the
    * face) or `sneak` (the cartoon sneak's: elbows out, the hands raised in front of the chest ahead
-   * of the shoulders, below the chin, the wrists bent down — "tiptoe fingers" — creeping up and down
+   * of the shoulders, below the chin, the hands hanging limp from the wrists — "tiptoe fingers" — creeping up and down
    * a little each step). `run`, `reach` and `sneak` are designed in 3D (see `flat`), so they read in
    * every view: seen from the front each hand stays on its own side of the body (the panic hands out
    * past the shoulders).
@@ -264,6 +264,13 @@ export interface Gait {
    * it down ahead. The hips rise as the knee does and settle as the foot lands.
    */
   creep?: boolean;
+  /**
+   * The creep's rock (degrees, default 0): the torso leans `rock` further in as the weight comes
+   * over the front foot and `rock` back — nearly upright — as the other foot reaches out ahead, once
+   * a step (the classic sneak: back as the foot feels for the floor, forward over it once it is
+   * down). The head counter-turns, a little late; the `sneak` arms go with it.
+   */
+  rock?: number;
 }
 
 /** Rounds a key time (four decimals: eighths of a short cycle stay exact enough). */
@@ -477,6 +484,8 @@ function runGait(g: Gait, arms: boolean): { duration: number; loop: boolean; str
 
 /** The part of the creep's cycle each foot is planted (over half: both feet down as the weight moves over). */
 const CREEP_PLANT = 0.55;
+/** The phase of the creep's cycle the torso leans furthest in (`Gait.rock`): the weight over the near foot, the far one lifted behind. */
+const CREEP_ROCK = 0.2;
 
 /**
  * The creep (`gait` with `creep`): a cartoon sneak, after the animators' key poses. Key poses of the
@@ -546,8 +555,13 @@ function creepGait(g: Gait, arms: boolean): { duration: number; loop: boolean; s
     "bones.footB.rotation": track((k) => k.rot, 0.5, false),
     // Lowest as the weight comes over the front foot, highest as the knee comes up.
     "bones.hips.y": osc(d, crouch + g.bob, crouch - g.bob, 2, 0.06),
-    "bones.body.rotation": osc(d, g.lean + slump + 2, g.lean + slump - 1, 2, 0.06),
-    "bones.head.rotation": osc(d, -0.8 * (g.lean + 2) - 0.35 * slump, -0.8 * (g.lean - 1) - 0.35 * slump, 2, 0.06 + lag),
+    // The torso rocks once a step (`rock`): furthest in at `CREEP_ROCK` (the weight over the front
+    // foot), furthest back a quarter of the cycle on (the other foot reaching out). The head keeps
+    // most of it out of the eyes' line, a little late.
+    "bones.body.rotation": g.rock ? osc(d, g.lean + slump + g.rock, g.lean + slump - g.rock, 2, CREEP_ROCK) : osc(d, g.lean + slump + 2, g.lean + slump - 1, 2, 0.06),
+    "bones.head.rotation": g.rock
+      ? osc(d, -0.8 * (g.lean + g.rock) - 0.35 * slump, -0.8 * (g.lean - g.rock) - 0.35 * slump, 2, CREEP_ROCK + lag)
+      : osc(d, -0.8 * (g.lean + 2) - 0.35 * slump, -0.8 * (g.lean - 1) - 0.35 * slump, 2, 0.06 + lag),
   };
   if (arms) Object.assign(t, gaitArms(g, beta));
   // The body's travel a cycle: the flat foot's speed × the cycle.
@@ -602,8 +616,15 @@ function sideDir(side: number, out: number): V3 {
   return [Math.sin(o), Math.cos(o) * Math.cos(a), -Math.cos(o) * Math.sin(a)];
 }
 
-/** The sneak's arms (degrees; see `gaitArms`): upper arm forward of hanging and out, elbow bend, forearm in, wrist bent. */
-const SNEAK_ARM = { fwd: 40, out: 22, elbow: 100, in: -30, wrist: -70 };
+/**
+ * The sneak's arms (degrees; see `gaitArms`), between two poses a step. `back`: the torso rocked
+ * back, the foot feeling for the floor — the elbows drawn back, the hands up before the chest.
+ * `in`: the torso over the front foot — the arms let forward and down a little, for balance. Each:
+ * the upper arm forward of hanging, the elbow's bend. `out` / `turn`: the upper arm out to its own
+ * side, the forearm turned in. `hang`: how limp the wrists are as the hands rise (they trail: the
+ * fingers hang) and as they are pushed down and forward (they trail up, less limp).
+ */
+const SNEAK_ARM = { back: { fwd: 12, elbow: 88 }, in: { fwd: 28, elbow: 66 }, out: 6, turn: -15, hang: [1, 0.55], lag: 0.04 };
 
 /** Keys of the `run` and `reach` arms: eight poses a cycle, solved from the design (see `gaitArms`). */
 const ARM_KEYS = 8;
@@ -653,7 +674,8 @@ function gaitArms(g: Gait, beta: number): Tracks {
     const cos = (w: number) => Math.cos(2 * Math.PI * w);
     const sin = (w: number) => Math.sin(2 * Math.PI * w);
     // One arm's pose at `w`, the phase of its own cycle (0: its forward extreme).
-    let pose: (w: number, k: number, far: boolean) => ArmPose;
+    // (`p`: the phase of the cycle the pose is keyed at.)
+    let pose: (w: number, k: number, far: boolean, p: number) => ArmPose;
     let farShift: number;
     if (style === "run") {
       // A runner's arms. The upper arm swings s forward and 0.9 s back, its elbow out (more as it
@@ -667,16 +689,25 @@ function gaitArms(g: Gait, beta: number): Tracks {
       };
       farShift = 0.5 + lag * 0.8;
     } else if (style === "sneak") {
-      // The sneak's hands, raised in front of the chest: each upper arm ~SNEAK_ARM.out° out to its
-      // own side (the elbows up and out) and forward of hanging in the picture (the torso's lean
-      // added back), the elbow bent sharply, the forearm rising forward and in to the hand at about
-      // chest height, ahead of the shoulder — short of the body's middle, below the chin — the
-      // wrist bent down (the "tiptoe fingers"). The hands creep up and down a little twice a cycle
-      // (a step's beat), the far one a quarter of a cycle (half a step) apart, a little lower.
-      const lean = g.lean + slump;
-      pose = (w, k, far) => {
-        const c2 = cos(2 * w), up = SNEAK_ARM.fwd - (far ? 4 : 0) + k * s * 0.5 * c2, elbow = SNEAK_ARM.elbow - k * 4 * c2;
-        return [sideDir(-lean - up, SNEAK_ARM.out), sideDir(-lean - up - elbow, SNEAK_ARM.in)];
+      // The sneak's hands, held in front of the chest, going with the torso's rock (`SNEAK_ARM`):
+      // each upper arm out to its own side (the elbows out) and forward of hanging in the picture
+      // (the torso's lean of the moment added back, so the arms' own path is what is designed),
+      // the elbow bent, the forearm reaching forward and in above level — the wrist ahead of the
+      // chest, short of the body's middle, well below the chin — and the hand hanging limp from it
+      // (the "tiptoe fingers": the hand's `hang`, so the fingers point down from every angle the
+      // rig is drawn from). Rocked back, the elbows are drawn back and the hands come up before the
+      // chest; over the front foot the arms are let forward and down. A forearm is never raised
+      // steeply: seen from the front it would stand on end, the hand on top of it with nowhere to
+      // hang. The arms follow the torso a little late (`lag`), the far one later and lower: never
+      // mirrored. With no rock they creep up and down a little twice a cycle.
+      const rock = g.rock ?? 0;
+      pose = (w, k, far, p) => {
+        // 1 over the front foot, 0 rocked back; the arm `SNEAK_ARM.lag` behind the torso.
+        const u = 0.5 + 0.5 * cos(2 * (p - CREEP_ROCK - SNEAK_ARM.lag * (far ? 2 : 1)));
+        const lean = g.lean + slump + rock * cos(2 * (p - CREEP_ROCK));
+        const B = SNEAK_ARM.back, I = SNEAK_ARM.in, m = rock ? u : 0.5 + 0.5 * k * (s / 40) * cos(2 * w);
+        const up = B.fwd + (I.fwd - B.fwd) * m - (far ? 4 : 0), elbow = B.elbow + (I.elbow - B.elbow) * m;
+        return [sideDir(-lean - up, SNEAK_ARM.out), sideDir(-lean - up - elbow, SNEAK_ARM.turn)];
       };
       farShift = 0.25 + lag * 0.8;
     } else {
@@ -700,7 +731,7 @@ function gaitArms(g: Gait, beta: number): Tracks {
       farShift = 0.25 + lag * 0.8;
     }
     const keysOf = (sh: number, k: number, far: boolean) => {
-      const aim = Array.from({ length: ARM_KEYS }, (_, i) => armAim(...pose(i / ARM_KEYS, k, far), far, !!g.flat));
+      const aim = Array.from({ length: ARM_KEYS }, (_, i) => armAim(...pose(i / ARM_KEYS, k, far, sh + i / ARM_KEYS), far, !!g.flat));
       return [0, 1, 2, 3].map((j) => loopKeys(d, aim.map((v, i) => [sh + i / ARM_KEYS, v[j]] as [number, number])));
     };
     for (const [side, keys] of [["F", keysOf(pf, 1, false)], ["B", keysOf(pf + farShift, 0.9, true)]] as const) {
@@ -710,8 +741,10 @@ function gaitArms(g: Gait, beta: number): Tracks {
       t[`bones.arm${side}1.spread`] = keys[1];
       t[`bones.arm${side}2.turn`] = keys[3];
     }
-    // The sneak's wrists bent down (its fingers hanging from the raised hands).
-    if (style === "sneak") for (const side of ["F", "B"]) t[`bones.hand${side}.rotation`] = osc(d, SNEAK_ARM.wrist, SNEAK_ARM.wrist - 8, 2, pf);
+    // The sneak's wrists limp: the hands hang from them (see `bones.<id>.hang`).
+    // They trail the arms: limpest as the hands come up (the torso rocking back), stiffer as they are
+    // pushed forward and down; the far one a little later.
+    if (style === "sneak") for (const [side, late] of [["F", 0.08], ["B", 0.12]] as const) t[`bones.hand${side}.hang`] = osc(d, SNEAK_ARM.hang[1], SNEAK_ARM.hang[0], 2, CREEP_ROCK + late);
   }
   return t;
 }
@@ -761,7 +794,7 @@ export function skirtRun(g: Gait, skirt: "short" | "long" | undefined): Gait {
  * Personality walks built from a character's walk and run (looping, with their own `stride`, so the
  * director's stride matching keeps the feet planted): `sneak` (a classic cartoon creep, `creep`:
  * crouched and leaning in, big slow steps set down toe first and rolled flat, the knee held high at
- * the top of each step, the hands raised in front of the chest with the wrists bent: `sneak` arms), `strut` (chest out, hips swaying, bouncing twice a step, fists pumping), `tired` (slumped,
+ * the top of each step, the hands held in front of the chest, hanging limp from the wrists: `sneak` arms), `strut` (chest out, hips swaying, bouncing twice a step, fists pumping), `tired` (slumped,
  * feet dragging, arms hanging), `march` (knees high, upright, fists pumping) and `scaredRun` (a panic
  * sprint: its own run cycle, not the run's — leaning hard in, crouched deep, the heels kicked high
  * behind and the knees pumping, long flights at a faster cadence (never under 0.3 s a cycle:
@@ -774,7 +807,7 @@ export function personalityGaits(walk: Gait, run: Gait, o: { leg?: number; foot?
   return {
     // (In a long skirt — one cloth to the ankles — shorter steps, half the knee lift, a shallower crouch.)
     sneak: w(o.skirt === "long" ? 1.2 : 1.9, 2, {
-      lift: r(walk.lift * 0.8), bob: r(walk.bob * 0.6), lean: walk.lean + 26, armSwing: r(walk.armSwing * 0.25), crouch: o.skirt === "long" ? 0.1 : 0.18, knee: o.skirt === "long" ? 0.5 : 1,
+      lift: r(walk.lift * 0.8), bob: r(walk.bob * 0.6), lean: walk.lean + 17, rock: 12, armSwing: r(walk.armSwing * 0.25), crouch: o.skirt === "long" ? 0.1 : 0.18, knee: o.skirt === "long" ? 0.5 : 1,
       creep: true, armStyle: "sneak", headLag: 0.08, ...(run.flat ? { flat: true } : {}),
     }),
     strut: w(1.1, 0.6, { bob: r(walk.bob * 0.8), armSwing: r(walk.armSwing * 1.2), slump: -4, sway: 6, armStyle: "pump", doubleBounce: true, headLag: 0.12 }),
@@ -809,6 +842,8 @@ export function handShapes(at: P, o: { r: number; fill: string; ink?: string; st
     fist: turn(`<rect x="${r(x - R * 0.9)}" y="${r(y - R * 0.95)}" width="${r(R * 1.9)}" height="${r(R * 1.9)}" rx="${r(R * 0.7)}" fill="${o.fill}" ${st}/>` + knuckles),
     point: turn(finger(R * 0.4, -R * 0.35, R * 1.5, -8) + `<rect x="${r(x - R * 0.9)}" y="${r(y - R * 0.8)}" width="${r(R * 1.8)}" height="${r(R * 1.7)}" rx="${r(R * 0.7)}" fill="${o.fill}" ${st}/>`),
     grip: turn(palm + `<path d="M${r(x + R * 0.2)} ${r(y - R)} q${r(R * 1.2)} ${r(R * 0.2)} ${r(R * 0.6)} ${r(R * 1.6)}" fill="none" ${st}/>`),
+    // Cupped: the fingers together, curling round from the knuckles towards the palm.
+    cup: turn(`<path d="M${r(x + R * 0.2)} ${r(y - R * 0.9)} Q${r(x + R * 1.9)} ${r(y - R * 0.9)} ${r(x + R * 1.9)} ${r(y + R * 0.2)} Q${r(x + R * 1.85)} ${r(y + R * 1.05)} ${r(x + R * 1.3)} ${r(y + R * 1.05)} Q${r(x + R * 1.2)} ${r(y + R * 0.5)} ${r(x + R * 0.3)} ${r(y + R * 0.8)} Z" fill="${o.fill}" ${st}/>` + palm),
   };
 }
 
@@ -846,12 +881,12 @@ export function characterClips(o: ClipOptions) {
       const c = gait(skirtRun({ leg: o.leg, foot: o.foot, ...o.run }, o.skirt));
       return { ...c, clear: true, tracks: { ...c.tracks, ...hand("fist", c.duration, true) } };
     })(),
-    // Personality walks (sneak, strut, tired, march, scaredRun) with their hands.
+    // Personality walks (sneak, strut, tired, march, scaredRun) with their hands (fists pumping; the sneak's cupped, limp ones).
     ...Object.fromEntries(
       Object.entries(personalityGaits(o.walk, o.run, o)).map(([name, g]) => {
         const c = gait(g);
         if (!B) for (const k of Object.keys(c.tracks)) if (/^bones\.(armB|handB)/.test(k)) delete c.tracks[k];
-        const shape = name === "strut" || name === "march" ? "fist" : "open";
+        const shape = name === "strut" || name === "march" ? "fist" : name === "sneak" ? "cup" : "open";
         return [name, { ...c, clear: true, tracks: { ...c.tracks, ...hand(shape, c.duration, true) } }];
       }),
     ),
@@ -1572,7 +1607,9 @@ function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; str
   type Pt = [number, number, boolean?];
   const draw = (pts: Pt[], inner = "") => {
     const body: Pt[] = [[-0.1, -ww, true], ...pts, [-0.1, ww, true]];
-    const stub = `<path d="M${P_(0.15, -ws)} L${P_(-0.6, -ws)} L${P_(-0.6, ws)} L${P_(0.15, ws)} Z" fill="${o.fill}"/>`;
+    // A disc on the wrist, so a bent wrist (a limp hand, a tipped glass) stays a round joint inside
+    // the forearm's end: a square stub would stick out of the arm as a cut-off corner.
+    const stub = `<circle cx="${r(x)}" cy="${r(y)}" r="${r(ws * R)}" fill="${o.fill}"/><path d="M${P_(0.15, -ws)} L${P_(0, -ws)} L${P_(0, ws)} L${P_(0.15, ws)} Z" fill="${o.fill}"/>`;
     // The outline open at the wrist: from one side of the forearm round the hand to the other.
     const d = smoothLoop(body, P_);
     // (Out of a sleeve, `cuff`: closed — the sleeve's edge is a line where the colour changes.)
@@ -1591,6 +1628,21 @@ function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; str
   const thumbLine = ` M${P_(0.36, -0.36)} Q${P_(0.62, -0.32)} ${P_(0.74, -0.14)}`;
   const pointPts: Pt[] = [[0.14, -0.4], [0.42, -0.54], [0.74, -0.54], [1.36, -0.5], [1.46, -0.42], [1.38, -0.31], [0.92, -0.28, true], [0.96, -0.02], [0.88, 0.3], [0.64, 0.46], [0.3, 0.44], [0.06, 0.34]];
   const gripPts: Pt[] = [[0.14, -0.42], [0.44, -0.56], [0.86, -0.52], [1.06, -0.3], [1.04, 0.08], [0.9, 0.42], [0.62, 0.56], [0.3, 0.5], [0.06, 0.36]];
+  // Cupped (a limp hand hanging from the wrist, a paw held up, a hand scooping). Reference: the
+  // classic cartoon sneak's hands, seen from the side — a pronated hand, its back to the outside:
+  // the back of the hand and the fingers one long line bending gently towards the palm (+y), the
+  // fingers together and stacked behind the nearest one (no lines between them: they are hidden),
+  // as thick at their end as at the knuckles and ending blunt and round (never tapering to a hooked point: that is a claw); the thumb a short round bump under the palm. The
+  // bend is slight (about 35°): the wrist does the hanging (`bones.<hand>.hang`), so a hooked hand
+  // on a bent wrist would curl back on the arm as a claw.
+  // (Drawn as the open hand with its fingers closed: the same thumb, the fingers one pad bent a
+  // little towards the palm, two short lines parting them at their end. At a hand's size — a dozen
+  // units, the line a fifth of it — a hooked or notched end reads as a claw or teeth.)
+  const cupPts: Pt[] = [
+    ...thumbOpen,
+    [0.9, -0.38], [1.14, -0.3], [1.32, -0.12], [1.4, 0.12], [1.34, 0.34], [1.16, 0.46], [0.9, 0.47], [0.6, 0.43], [0.18, 0.36],
+  ];
+  const cupLines = ` M${P_(1.37, 0.02)} L${P_(1.12, -0.02)} M${P_(1.34, 0.26)} L${P_(1.1, 0.2)}`;
   // (`mirror`: the other hand — the thumb on the other side of the fingers' axis.)
   const turn = (art: string) => `<g transform="rotate(${o.dir ?? 90} ${x} ${y})${o.mirror ? ` translate(0 ${r(2 * y)}) scale(1 -1)` : ""}">${art}</g>`;
   return {
@@ -1598,6 +1650,7 @@ function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; str
     fist: turn(draw(fistPts, thumbLine)),
     point: turn(draw(pointPts, thumbLine)),
     grip: turn(draw(gripPts, ` M${P_(0.36, -0.38)} Q${P_(0.7, -0.36)} ${P_(0.86, -0.12)}`)),
+    cup: turn(draw(cupPts, cupLines)),
   };
 }
 
@@ -1629,5 +1682,8 @@ export function cartoonHands(at: P, o: { r: number; fill: string; line?: string;
     fist: turn(one(palm + curled + thumb(0))),
     point: turn(one(finger(-0.36, 0.95) + palm + curled + thumb(10))),
     grip: turn(one(palm + `<path d="M${P_(0.3, -0.55)} Q${P_(1.05, -0.5)} ${P_(0.95, 0.15)} Q${P_(0.8, 0.6)} ${P_(0.3, 0.55)}" fill="${o.fill}" ${st}/>` + thumb(-15))),
+    // Cupped: the fingers together as one long curve from the knuckles round towards the palm.
+    cup: turn(one(palm + `<path d="M${P_(0.3, -0.55)} Q${P_(1.3, -0.5)} ${P_(1.34, 0.1)} Q${P_(1.3, 0.6)} ${P_(0.98, 0.62)} Q${P_(0.92, 0.3)} ${P_(0.3, 0.5)}" fill="${o.fill}" ${st}/>` + thumb(-8),
+      `<path d="M${P_(0.9, -0.22)} Q${P_(1.1, 0)} ${P_(1.08, 0.34)}" stroke="${ink}" stroke-width="${r(wd)}" stroke-linecap="round" fill="none"/>`)),
   };
 }

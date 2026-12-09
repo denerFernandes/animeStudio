@@ -124,7 +124,7 @@ describe("director golden outputs", () => {
         "scenes": {
           "bench": "e805621d80290584",
           "park": "3711c4c2126f5455",
-          "play": "cbb37f1da9c4b0ee",
+          "play": "cde7096cb28e7b45",
         },
         "sequence": "8e1e28d6fb88440f",
       }

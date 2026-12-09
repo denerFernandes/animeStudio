@@ -155,7 +155,7 @@ describe.each(builders)("personality walks (%s)", (_name, build, view) => {
     }
   });
 
-  it("the sneak: toe first and rolled flat about the ball, flat-footed, the knee high with a hold at the top, the hands raised in front of the chest", () => {
+  it("the sneak: toe first and rolled flat about the ball, flat-footed, the knee high with a hold at the top, the hands held in front of the chest", () => {
     const c = clips.sneak, d = c.duration, v = c.stride / d;
     for (const [s, p0] of [["F", 0], ["B", 0.5]] as const) {
       const rot = c.tracks[`bones.foot${s}.rotation`], y = c.tracks[`ik.foot${s}.y`];
@@ -170,13 +170,14 @@ describe.each(builders)("personality walks (%s)", (_name, build, view) => {
       expect(-top, s).toBeGreaterThan(0.2 * c.stride);
       for (const u of [0.45, 0.55, 0.65]) expect(at(y, d, ((p0 + 0.55 + u * 0.45) % 1) * d), `${s} hold ${u}`).toBeLessThan(0.85 * top);
     }
-    // The hands raised in front of the chest at every phase: above two thirds of the way up from
-    // the hips to the neck, below the neck (y down).
+    // The hands held in front of the chest at every phase, the forearms about level: the wrists
+    // above a fifth of the way up from the hips to the neck, below the neck (y down). (The far
+    // forearm dips a little under level at the low point of the bob: limp, not held up.)
     const b = (w: number[][], id: string) => w[rig.boneIndex.get(id)!];
     for (let k = 0; k < 8; k++) {
       const w = pose("sneak", (k / 8) * d), hip = b(w, "legF1")[5], neck = b(w, "head")[5];
       for (const h of ["handF", "handB"]) {
-        expect(b(w, h)[5], `${h} @${k}`).toBeLessThan(hip + (2 / 3) * (neck - hip));
+        expect(b(w, h)[5], `${h} @${k}`).toBeLessThan(hip + 0.2 * (neck - hip));
         expect(b(w, h)[5], `${h} @${k}`).toBeGreaterThan(neck);
       }
     }
@@ -223,10 +224,10 @@ describe.each(builders)("personality walks (%s)", (_name, build, view) => {
     }
   });
 
-  it("shapes the hands: fists for the run, strut and march, open for the others", () => {
+  it("shapes the hands: fists for the run, strut and march, cupped for the sneak, open for the others", () => {
     for (const name of ["run", ...WALKS]) {
       const c = clips[name];
-      const want = name === "run" || name === "strut" || name === "march" ? "fist" : "open";
+      const want = name === "run" || name === "strut" || name === "march" ? "fist" : name === "sneak" ? "cup" : "open";
       expect(c.tracks["parts.handF.variant"][0][1], name).toBe(want);
       expect(c.tracks["parts.handB.variant"][0][1], name).toBe(want);
     }
@@ -555,7 +556,7 @@ describe("gait options", () => {
 
   it("personalityGaits scales the walk and run", () => {
     const g = personalityGaits(base, { ...base, a: 40, dur: 0.4 }, { leg: 150, foot: 20 });
-    expect(g.sneak).toMatchObject({ dur: 2, crouch: 0.18, knee: 1, creep: true, armStyle: "sneak", lean: 28, a: 38 });
+    expect(g.sneak).toMatchObject({ dur: 2, crouch: 0.18, knee: 1, creep: true, armStyle: "sneak", lean: 19, rock: 12, a: 38 });
     expect(g.sneak.tiptoe).toBeUndefined();
     expect(g.strut).toMatchObject({ dur: 0.6, slump: -4, sway: 6, armStyle: "pump", doubleBounce: true, a: 22 });
     expect(g.tired).toMatchObject({ dur: 0.95, slump: 12, drag: 0.7, armStyle: "hang", bob: 1, a: 16 });

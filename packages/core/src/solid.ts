@@ -65,6 +65,18 @@ export interface SolidBody {
    * stays. Bodies of different materials (a sleeve's hem on the arm) keep their line.
    */
   join?: string[];
+  /**
+   * Where the outline is left open: no line within `r` (rig units, in the picture) of each point —
+   * the end of a limb another drawing goes on from (a hand out of a bare forearm). Closed, the end
+   * of the forearm is a line across the wrist wherever the hand is drawn under it (a hand behind
+   * the body, its arm in front of it). Only the end itself: where the body passes more than three
+   * times `r` in front of the point (a forearm pointing away, its elbow over its wrist), the line stays.
+   * `on`: a point of a 2D bone's drawing (setup space) the opening is centred on in the picture
+   * instead — the heel of that hand: it turns with a hand bent at the wrist, so the end keeps its
+   * line on the outside of the bend, where the hand leaves it bare, and opens further on the
+   * inside. (`at` still says how deep the end is.)
+   */
+  open?: { at: SolidPoint; r: number; on?: { bone: number; at: [number, number] } }[];
   shapes: SolidShape[];
 }
 
@@ -73,6 +85,9 @@ type ViewShape =
   | { kind: "cone"; a: V3; b: V3; ra: number; rb: number }
   | { kind: "box"; c: V3; m: number[]; h: V3; round: number }
   | { kind: "ellipsoid"; c: V3; m: number[]; h: V3 };
+
+/** How much nearer (rig units) a drawn body must be to take a cell from an earlier one of the same piece (`join`). */
+const JOIN_TIE = 0.75;
 
 /** Light from the upper left, in front (view space, y down, z towards the camera). */
 const LIGHT: V3 = (() => {
@@ -367,11 +382,11 @@ function viewMatrix(yaw: number, pitch: number): number[] {
   return [cy, 0, sy, -sy * sp, cp, cy * sp, -sy * cp, -sp, cy * cp];
 }
 
-function poseShapes(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): ViewShape[] {
-  const V = viewMatrix(f.yaw, f.pitch);
+/** Where a point of the skeleton is this frame (view space). */
+function placer(r3: CompiledRig3d, f: Rig3dFrame, V = viewMatrix(f.yaw, f.pitch)): (p: SolidPoint) => V3 {
   // (A scaled body — `Rig3dFrame.k` — scales the shapes' offsets and sizes.)
   const k = f.k ?? 1;
-  const place = (p: SolidPoint): V3 => {
+  return (p) => {
     const i = r3.byIndex.get(p.bone)!;
     const B = r3.bones[i];
     const rest: V3 = [((B.to[0] - B.from[0]) * p.t + p.at[0]) * k, ((B.to[1] - B.from[1]) * p.t + p.at[1]) * k, ((B.to[2] - B.from[2]) * p.t + p.at[2]) * k];
@@ -379,6 +394,25 @@ function poseShapes(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): ViewShap
     const q = mv(V, [f.pos[i][0] + w[0], f.pos[i][1] + w[1], f.pos[i][2] + w[2]]);
     return [q[0] + f.off[0], q[1] + f.off[1], q[2]];
   };
+}
+
+/** Where a point of a 2D bone's drawing (setup space) is in the picture this frame. */
+export type SolidAt2d = (bone: number, at: [number, number]) => [number, number];
+
+/** A body's open ends this frame (`SolidBody.open`): [x, y, depth, radius] in view space. */
+function poseOpen(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame, at2d?: SolidAt2d): number[][] {
+  if (!body.open?.length) return [];
+  const place = placer(r3, f);
+  return body.open.map((o) => {
+    const p = place(o.at), q = o.on && at2d ? at2d(o.on.bone, o.on.at) : p;
+    return [q[0], q[1], p[2], o.r * (f.k ?? 1)];
+  });
+}
+
+function poseShapes(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): ViewShape[] {
+  const V = viewMatrix(f.yaw, f.pitch);
+  const k = f.k ?? 1;
+  const place = placer(r3, f, V);
   return body.shapes.map((s): ViewShape => {
     if (s.kind === "cone") return { kind: "cone", a: place(s.from), b: place(s.to), ra: s.r[0] * k, rb: s.r[1] * k };
     // View space → box space: the transpose of (view · bone rotation).
@@ -406,10 +440,10 @@ const CACHE_SIZE = 256;
  * keys, so a frame is the same drawing whatever was drawn before it (`pose = f(doc, t)`; parallel
  * renders match byte for byte).
  */
-function cacheKey(bodies: SolidBody[], shapes: string[], step: number): string {
+function cacheKey(bodies: SolidBody[], shapes: string[], step: number, opens: number[][][]): string {
   const body = (b: SolidBody) => [b.fill ?? "", b.shade ?? "", b.stroke ?? "", b.strokeWidth, b.blend, b.seamless ? 1 : 0, b.over ?? 0, b.margin ?? 0, (b.join ?? []).join(",")].join("\u0001");
   const under = (b: SolidBody) => b.shapes.map((x) => (x.under ? 1 : 0)).join("");
-  return step + "|" + bodies.map((b, i) => body(b) + under(b) + "\u0002" + shapes[i]).join("/");
+  return step + "|" + bodies.map((b, i) => body(b) + under(b) + "\u0002" + shapes[i] + (opens[i].length ? "\u0002" + opens[i].map((o) => o.join(",")).join(";") : "")).join("/");
 }
 
 /** A posed shape at full precision, as a key. */
@@ -422,17 +456,18 @@ const shapeKey = (s: ViewShape): string => {
  * The paths drawing a solid for this frame (character space). Deterministic, and cached: a pose
  * held still (sitting through a dialogue) is drawn once.
  */
-export function drawSolid(bodies: SolidBody[], step: number, r3: CompiledRig3d, frame: Rig3dFrame): SolidPath[] {
+export function drawSolid(bodies: SolidBody[], step: number, r3: CompiledRig3d, frame: Rig3dFrame, at2d?: SolidAt2d): SolidPath[] {
   const posed = bodies.map((b) => poseShapes(b, r3, frame));
   const shapes = posed.map((ss) => ss.map(shapeKey).join(";"));
-  const key = cacheKey(bodies, shapes, step);
+  const opens = bodies.map((b) => poseOpen(b, r3, frame, at2d));
+  const key = cacheKey(bodies, shapes, step, opens);
   const hit = cache.get(key);
   if (hit) {
     cache.delete(key);
     cache.set(key, hit);
     return hit;
   }
-  const out = castSolid(bodies, posed, step, shapes);
+  const out = castSolid(bodies, posed, step, shapes, opens);
   cache.set(key, out);
   if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
   return out;
@@ -536,7 +571,7 @@ function maxFilter(src: Float32Array, w: number, h: number, r: number, horizonta
   return out;
 }
 
-function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shapes: string[]): SolidPath[] {
+function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shapes: string[], opens: number[][][]): SolidPath[] {
   const bounds = posed.map((ss) => {
     const b = ss.map(shapeBounds);
     return [Math.min(...b.map((q) => q[0])), Math.min(...b.map((q) => q[1])), Math.max(...b.map((q) => q[2])), Math.max(...b.map((q) => q[3])), Math.min(...b.map((q) => q[4])), Math.max(...b.map((q) => q[5]))];
@@ -730,39 +765,167 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
     back[di] = arr;
   });
   const pushed = new Map(drawn.map((k, di) => [k, back[di]]));
-  // The nearest body at each cell.
+  // Pieces: drawn bodies of one material (`join`) and one line are outlined together (see the
+  // joins below).
+  const inkOf = (k: number) => (bodies[k].stroke && bodies[k].strokeWidth > 0 ? `${bodies[k].stroke} ${bodies[k].strokeWidth}` : "");
+  const piece = new Int16Array(bodies.length).fill(-1);
+  for (const k of drawn) {
+    piece[k] = k;
+    const tags = bodies[k].join;
+    if (!tags?.length || !inkOf(k)) continue;
+    const m = drawn.find((o) => o < k && inkOf(o) === inkOf(k) && !!bodies[o].join?.some((t) => tags.includes(t)));
+    if (m !== undefined) piece[k] = piece[m];
+  }
+  // The nearest body at each cell. Two bodies of one piece (an upper arm and its forearm, round at
+  // the elbow they share) have the same surface where they meet: the first listed keeps a cell
+  // unless the other is nearer by `JOIN_TIE` — which of two equal depths is the nearest is noise.
   const nearest = new Int16Array(n).fill(-1);
   for (let c = 0; c < n; c++) {
-    let best = -Infinity;
+    let best = -Infinity, at = -1;
     for (let k = 0; k < bodies.length; k++) {
       if (!vals[k] || vals[k][c] >= 0) continue;
       const z = depths[k][c] - (pushed.get(k)?.[c] ?? 0);
-      if (z > best) { best = z; nearest[c] = k; }
+      if (z > best + (at >= 0 && piece[k] >= 0 && piece[k] === piece[at] ? JOIN_TIE : 0)) { best = z; at = k; }
     }
+    nearest[c] = at;
   }
-  // Joins: a point of body k's outline lies on an intersection with a body of its material when, just
-  // across it, that body is the nearest and k is right behind it (they cross there) — not where k's
-  // silhouette ends over it (k absent there) or passes clearly behind it.
+  // Joins: where a body's outline is left out against what is of its material (`join`).
+  //
+  // Against an occluder (a drawing the body continues: a sleeve out of the torso's drawing), where
+  // the body goes on right behind it — they cross there: what is across the outline, out along its
+  // normal, is the occluder, the nearest, with the body within `JOIN_DEPTH` behind it. Not where the
+  // body passes clearly behind it, nor where its own silhouette ends over it. Only the cells across
+  // the outline are looked at, so the missing line ends at the crossing itself.
+  //
+  // Bodies of one piece are outlined together: one outline round what is seen of them all (the
+  // piece's own field: inside where any of them is the nearest), cut against occluders as each of
+  // them is where it is the one at the outline — and, inside it, a line only where the edge of
+  // one passes over another: a forearm folded over the upper arm, a leg in front of the other.
+  // Each outlined alone, two bodies sharing a joint (the ball of an elbow, the seat two trouser
+  // legs come out of) have the same silhouette there, the cells along it now one's, now the
+  // other's: two outlines side by side, in fragments.
   const JOIN_DEPTH = Math.max(3, step * 2);
-  const joinTest = (k: number): ((x: number, y: number) => boolean) | undefined => {
+  const JOIN_THIN = Math.max(1, Math.round(4 / step)), JOIN_FOLD = Math.max(3, Math.round(8 / step));
+  const cellAt = (i: number, j: number) => (i < 0 || j < 0 || i >= g.w || j >= g.h ? -1 : j * g.w + i);
+  const clamped = (field: Float32Array) => (i: number, j: number) => field[Math.max(0, Math.min(g.h - 1, j)) * g.w + Math.max(0, Math.min(g.w - 1, i))];
+  /**
+   * The cell across a field's outline at a point of it (every such point lies on the edge between
+   * a cell inside and one that is not), and the step to it from the cell inside.
+   */
+  const edgeAt = (field: Float32Array, x: number, y: number): [number, number, number, number] | undefined => {
+    const fi = (x - g.x0) / step, fj = (y - g.y0) / step;
+    const inside = (i: number, j: number) => {
+      const c = cellAt(i, j);
+      return c >= 0 && field[c] < 0;
+    };
+    for (const row of [true, false]) {
+      const along = row ? fi : fj, at = row ? fj : fi, o = Math.round(at);
+      if (Math.abs(at - o) > 1e-6) continue;
+      for (const a of [Math.floor(along), Math.ceil(along) - 1]) {
+        const first = row ? inside(a, o) : inside(o, a), second = row ? inside(a + 1, o) : inside(o, a + 1);
+        if (first === second) continue;
+        const d = first ? 1 : -1, t = first ? a + 1 : a;
+        return row ? [t, o, d, 0] : [o, t, 0, d];
+      }
+    }
+    return undefined;
+  };
+  /** Whether body k's outline (of `field`) meets an occluder of its material at a point (or a joined body of another piece). */
+  const meetsTest = (k: number, field: Float32Array): ((x: number, y: number) => boolean) | undefined => {
     const tags = bodies[k].join;
     if (!tags?.length) return undefined;
-    const joined = bodies.map((x, i) => i !== k && !!vals[i] && !!x.join?.some((t) => tags.includes(t)));
+    const joined = bodies.map((x, i) => i !== k && piece[i] !== piece[k] && !!vals[i] && !!x.join?.some((t) => tags.includes(t)));
     if (!joined.some(Boolean)) return undefined;
-    const R = 2;
+    const crosses = (i: number, j: number): boolean => {
+      const c = cellAt(i, j);
+      if (c < 0) return false;
+      const o = nearest[c];
+      return o >= 0 && joined[o] && vals[k][c] < 0 && depths[o][c] - depths[k][c] < JOIN_DEPTH;
+    };
+    const fv = clamped(field);
     return (x, y) => {
-      const i0 = Math.round((x - g.x0) / step), j0 = Math.round((y - g.y0) / step);
-      for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
-        const i = i0 + di, j = j0 + dj;
-        if (i < 0 || j < 0 || i >= g.w || j >= g.h) continue;
-        const c = j * g.w + i, o = nearest[c];
-        if (o < 0 || o === k || !joined[o] || vals[k][c] >= 0) continue;
-        if (depths[o][c] - depths[k][c] < JOIN_DEPTH) return true;
+      const fi = (x - g.x0) / step, fj = (y - g.y0) / step, i0 = Math.round(fi), j0 = Math.round(fj);
+      let nx = fv(i0 + 1, j0) - fv(i0 - 1, j0), ny = fv(i0, j0 + 1) - fv(i0, j0 - 1);
+      const l = Math.hypot(nx, ny);
+      if (!l) return crosses(i0, j0);
+      nx /= l;
+      ny /= l;
+      for (const t of [0.6, 1.2, 2]) if (crosses(Math.round(fi + nx * t), Math.round(fj + ny * t))) return true;
+      return false;
+    };
+  };
+  /** Whether an occluder is right at a point of an outline (of `field`): a `seamless` body's line is left out there (the drawing it continues). */
+  const occluderTest = (field: Float32Array): ((x: number, y: number) => boolean) => {
+    const occ = bodies.map((x, i) => i).filter((i) => !bodies[i].fill && vals[i]);
+    const inOcc = (ii: number, jj: number) => ii >= 0 && jj >= 0 && ii < g.w && jj < g.h && occ.some((o) => vals[o][jj * g.w + ii] < 0);
+    const fv = clamped(field);
+    return (x, y) => {
+      const i = Math.round((x - g.x0) / step), j = Math.round((y - g.y0) / step);
+      // Right at an occluder (a couple of cells), or facing one: out along the outline's outward
+      // normal, the drawing it continues (a little larger than its occluder) is within a few
+      // cells. An edge running alongside the occluder's edge (a trouser leg's side under the
+      // torso's) faces away from it and keeps its line.
+      for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) if (inOcc(i + di, j + dj)) return true;
+      let nx = fv(i + 1, j) - fv(i - 1, j), ny = fv(i, j + 1) - fv(i, j - 1);
+      const l = Math.hypot(nx, ny);
+      if (!l) return false;
+      nx /= l;
+      ny /= l;
+      const M = Math.max(2, Math.round(10 / step));
+      for (let s = 1; s <= M; s++) if (inOcc(Math.round(i + nx * s), Math.round(j + ny * s))) return true;
+      return false;
+    };
+  };
+  /** Where body k's line is left out along an outline (of `field`): nowhere when undefined. */
+  const cutTest = (k: number, field: Float32Array): ((x: number, y: number) => boolean) | undefined => {
+    const meets = meetsTest(k, field), occ = bodies[k].seamless ? occluderTest(field) : undefined;
+    return meets && occ ? (x, y) => occ(x, y) || meets(x, y) : meets ?? occ;
+  };
+  /**
+   * The lines of body k inside its piece, along its outline (of `field`). `edge`: k's own edge (it
+   * is not across it) over another body of the piece. `clear`: that body goes on beyond for more
+   * than a line's width — where it ends right there the two edges are one line, the piece's. A
+   * line is drawn along an edge with `JOIN_FOLD` clear points at least, as far as the edge goes:
+   * to the outline it leaves, not for the crease of a joint alone or a sliver of the other body.
+   */
+  const foldTest = (k: number, field: Float32Array) => {
+    const over = (x: number, y: number, reach: number): boolean => {
+      const e = edgeAt(field, x, y);
+      if (!e) return false;
+      const [i, j, di, dj] = e, c = cellAt(i, j);
+      if (c < 0) return false;
+      const o = nearest[c];
+      if (o < 0 || o === k || piece[o] !== piece[k] || vals[k][c] < 0) return false;
+      for (let t = 1; t <= reach; t++) {
+        const q = cellAt(i + di * t, j + dj * t);
+        if (q < 0 || nearest[q] < 0 || piece[nearest[q]] !== piece[k]) return false;
       }
+      return true;
+    };
+    return { edge: (x: number, y: number) => over(x, y, 0), clear: (x: number, y: number) => over(x, y, JOIN_THIN) };
+  };
+  /**
+   * Whether a point of an outline (of `field`) is at an open end (`SolidBody.open`) of the body
+   * inside it there — one of `ks`, `of` the one at a cell. Nowhere when undefined.
+   */
+  const openTest = (field: Float32Array, ks: number[], of: (c: number) => number): ((x: number, y: number) => boolean) | undefined => {
+    const all = ks.flatMap((k) => opens[k]);
+    if (!all.length) return undefined;
+    return (x, y) => {
+      if (!all.some(([px, py, , pr]) => (x - px) ** 2 + (y - py) ** 2 <= pr * pr)) return false;
+      const e = edgeAt(field, x, y);
+      const c = e ? cellAt(e[0] - e[2], e[1] - e[3]) : -1;
+      const k = c >= 0 ? of(c) : -1;
+      if (k < 0) return false;
+      for (const [px, py, pz, pr] of opens[k]) if ((x - px) ** 2 + (y - py) ** 2 <= pr * pr && depths[k][c] <= pz + pr * 3) return true;
       return false;
     };
   };
   const fills: SolidPath[] = [], lines: SolidPath[] = [];
+  const line = (k: number, d: string) => {
+    const b = bodies[k];
+    if (d) lines.push({ d, attrs: { fill: "none", stroke: b.stroke!, "stroke-width": b.strokeWidth, "stroke-linejoin": "round", "stroke-linecap": "round", "fill-rule": "evenodd" } });
+  };
   for (const k of drawn) {
     // (Where body k is not the nearest, its field is outside: its inside values near there count.)
     const notK = new Uint8Array(n);
@@ -771,6 +934,38 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
   }
   for (const k of drawn) {
     const b = bodies[k], val = vals[k], f = sdfs[k];
+    const members = drawn.filter((m) => piece[m] === piece[k]);
+    if (members.length > 1 && members[0] === k) {
+      // The piece's field: a cell of one of its bodies' has that body's value; outside them all,
+      // the least of theirs (and outside too where something else is in front of them).
+      const whole = new Float32Array(n);
+      for (let c = 0; c < n; c++) {
+        const o = nearest[c];
+        if (o >= 0 && piece[o] === piece[k]) {
+          whole[c] = vals[o][c];
+          continue;
+        }
+        let v = Infinity;
+        for (const m of members) v = Math.min(v, vals[m][c]);
+        whole[c] = v < 0 ? 1 : v;
+      }
+      // (Of one colour, it is painted whole under its bodies: no gap between two of them where
+      // both are thin — the crease of a joint.)
+      if (members.every((m) => bodies[m].fill === b.fill)) {
+        const d = fieldPath(whole, g);
+        if (d) fills.push({ d, attrs: { fill: b.fill!, "fill-rule": "evenodd" } });
+      }
+      const cuts = new Map(members.map((m) => [m, cutTest(m, whole)]));
+      const ends = openTest(whole, members, (c) => nearest[c]);
+      const cut = (x: number, y: number): boolean => {
+        if (ends?.(x, y)) return true;
+        const e = edgeAt(whole, x, y);
+        const c = e ? cellAt(e[0] - e[2], e[1] - e[3]) : -1;
+        const test = c >= 0 ? cuts.get(nearest[c]) : undefined;
+        return !!test && test(x, y);
+      };
+      line(k, ends || [...cuts.values()].some(Boolean) ? fieldStroke(whole, g, (x, y) => !cut(x, y)) : fieldPath(whole, g));
+    }
     const field = new Float32Array(n);
     for (let c = 0; c < n; c++) field[c] = val[c] < 0 ? (nearest[c] === k ? val[c] : 1) : val[c];
     const outline = fieldPath(field, g);
@@ -790,34 +985,14 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
       const d = fieldPath(light, g, 6);
       if (d) fills.push({ d, attrs: { fill: b.shade, "fill-rule": "evenodd" } });
     }
-    if (b.stroke && b.strokeWidth > 0) {
-      let d = outline;
-      const meets = joinTest(k);
-      if (meets && !b.seamless) d = fieldStroke(field, g, (x, y) => !meets(x, y));
-      if (b.seamless) {
-        // Left out where an occluder is right there (the drawing it continues).
-        const occ = bodies.map((x, i) => i).filter((i) => !bodies[i].fill && vals[i]);
-        const inOcc = (ii: number, jj: number) => ii >= 0 && jj >= 0 && ii < g.w && jj < g.h && occ.some((o) => vals[o][jj * g.w + ii] < 0);
-        const fv = (ii: number, jj: number) => field[Math.max(0, Math.min(g.h - 1, jj)) * g.w + Math.max(0, Math.min(g.w - 1, ii))];
-        const at = (x: number, y: number) => {
-          const i = Math.round((x - g.x0) / step), j = Math.round((y - g.y0) / step);
-          // Right at an occluder (a couple of cells), or facing one: out along the outline's outward
-          // normal, the drawing it continues (a little larger than its occluder) is within a few
-          // cells. An edge running alongside the occluder's edge (a trouser leg's side under the
-          // torso's) faces away from it and keeps its line.
-          for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) if (inOcc(i + di, j + dj)) return true;
-          let nx = fv(i + 1, j) - fv(i - 1, j), ny = fv(i, j + 1) - fv(i, j - 1);
-          const l = Math.hypot(nx, ny);
-          if (!l) return false;
-          nx /= l;
-          ny /= l;
-          const M = Math.max(2, Math.round(10 / step));
-          for (let s = 1; s <= M; s++) if (inOcc(Math.round(i + nx * s), Math.round(j + ny * s))) return true;
-          return false;
-        };
-        d = fieldStroke(field, g, (x, y) => !at(x, y) && !(meets && meets(x, y)));
-      }
-      if (d) lines.push({ d, attrs: { fill: "none", stroke: b.stroke, "stroke-width": b.strokeWidth, "stroke-linejoin": "round", "stroke-linecap": "round", "fill-rule": "evenodd" } });
+    if (!inkOf(k)) continue;
+    const ends = openTest(field, [k], () => k);
+    if (members.length > 1) {
+      const fold = foldTest(k, field), occ = b.seamless ? occluderTest(field) : undefined;
+      line(k, fieldStroke(field, g, (x, y) => fold.edge(x, y) && !(occ && occ(x, y)) && !ends?.(x, y), fold.clear, JOIN_FOLD));
+    } else {
+      const cut = cutTest(k, field);
+      line(k, cut || ends ? fieldStroke(field, g, (x, y) => !cut?.(x, y) && !ends?.(x, y)) : outline);
     }
   }
   return [...fills, ...lines];

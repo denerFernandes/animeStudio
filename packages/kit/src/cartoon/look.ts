@@ -23,8 +23,8 @@ export interface CartoonLook {
   build: CartoonBuild;
   /**
    * Weight (0..1), all over the figure: a wider, deeper trunk whose belly sags over the waistband,
-   * love handles, fuller hips, thighs, calves and upper arms, fuller cheeks, a double chin and a
-   * thicker neck — 0.5 reads chubby, 1 fat. On a `female` look more of it goes to the hips, the
+   * love handles, fuller hips, thighs, calves and upper arms, fuller cheeks and a thicker
+   * neck — 0.5 reads chubby, 1 fat. On a `female` look more of it goes to the hips, the
    * thighs and the bust and less to the front of the belly. Combines with `limbs`.
    */
   heavy?: number;
@@ -124,7 +124,8 @@ export interface CartoonBackpack {
  * `painted` (the default before
  * 0.2) keeps the look's own proportions, lines in a dark tone of each colour, cel shadows, tapered
  * arms and fists. `flat` is a flat TV cartoon — one ink for every line, flat colours with no cel
- * shadow (the lighting's shading, if any, is the scene's). A partial `CartoonStyle` object refines
+ * shadow (the lighting's shading, if any, is the scene's), tube arms ending in one-silhouette hands
+ * welded into them (open at rest). A partial `CartoonStyle` object refines
  * `painted`.
  */
 export interface CartoonStyle {

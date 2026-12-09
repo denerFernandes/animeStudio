@@ -35,6 +35,16 @@ export interface CompiledRig3d {
   front?: number;
   back?: number;
   body: number[];
+  /**
+   * `rig3d.foreshorten`: bones drawn as a volume (a torso) whose drawing follows the projection
+   * (`PoseState.bfs`, `bfk`, `bfw`): shorter along the bone by its projected length over its rest
+   * pose's in the same view, and sheared and narrowed so that the plane of the bone and its joints
+   * stays where the pose puts it. `across`: that plane's second axis (body space at rest, a unit
+   * vector across the bone towards the farthest joint that starts on it), none when every joint is
+   * on the bone's line.
+   */
+  foreshorten: number[];
+  across: Map<number, V3>;
   /** IK chains (indices into `rig.ik`) solved in the side plane before projecting: the legs. */
   sideIk: number[];
   /** `keepOut` ellipsoids on 3D bones: the bone (rig index), the centre (offset from the bone's rest joint, body space at rest) and the radii. */
@@ -73,7 +83,7 @@ function sidePlaneChains(ik: RigIk[], bones: CompiledRig3d["bones"], byIndex: Ma
   return out;
 }
 
-export function compileRig3d(rig: Pick<Rig, "bones" | "boneIndex" | "partIndex"> & { ik?: RigIk[] }, def: { bones: Record<string, { from: V3; to: V3 }>; views: Record<string, number>; pitch?: number; chains?: { bones: string[]; parts: string[]; tip?: boolean; margin?: number; behind?: string; limb?: boolean }[]; front?: string; back?: string; body?: string[]; keepOut?: { bone: string; at: V3; radii: V3 }[]; torso?: { bone: string; at: V3; radii: V3 }[]; torsoGap?: number }): CompiledRig3d {
+export function compileRig3d(rig: Pick<Rig, "bones" | "boneIndex" | "partIndex"> & { ik?: RigIk[] }, def: { bones: Record<string, { from: V3; to: V3 }>; views: Record<string, number>; pitch?: number; chains?: { bones: string[]; parts: string[]; tip?: boolean; margin?: number; behind?: string; limb?: boolean }[]; front?: string; back?: string; body?: string[]; foreshorten?: string[]; keepOut?: { bone: string; at: V3; radii: V3 }[]; torso?: { bone: string; at: V3; radii: V3 }[]; torsoGap?: number }): CompiledRig3d {
   const listed = new Set(Object.keys(def.bones));
   const bones: CompiledRig3d["bones"] = [];
   const byIndex = new Map<number, number>();
@@ -111,6 +121,24 @@ export function compileRig3d(rig: Pick<Rig, "bones" | "boneIndex" | "partIndex">
     const b = bi(k.bone);
     return b !== undefined && byIndex.has(b) ? [{ bone: b, at: k.at, radii: k.radii }] : [];
   });
+  // Volumes: the plane of each one's joints — the bone and, across it, the farthest joint that
+  // starts on it (a torso's shoulders).
+  const foreshorten = (def.foreshorten ?? []).map(bi).filter((x): x is number => x !== undefined && byIndex.has(x));
+  const across = new Map<number, V3>();
+  for (const f of foreshorten) {
+    const B = bones[byIndex.get(f)!];
+    const ax = sub3(B.to, B.from), l2 = ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2];
+    if (l2 < 1e-9) continue;
+    let far = 1e-3, dir: V3 | undefined;
+    for (const c of bones) {
+      if (c.parent !== f) continue;
+      const d = sub3(c.from, B.from), t = (d[0] * ax[0] + d[1] * ax[1] + d[2] * ax[2]) / l2;
+      const o: V3 = [d[0] - ax[0] * t, d[1] - ax[1] * t, d[2] - ax[2] * t], l = Math.hypot(o[0], o[1], o[2]);
+      // (The first of two joints as far out on either side: a pair of shoulders gives one axis.)
+      if (l > far + 1e-6) { far = l; dir = [o[0] / l, o[1] / l, o[2] / l]; }
+    }
+    if (dir) across.set(f, dir);
+  }
   return {
     bones,
     byIndex,
@@ -120,6 +148,8 @@ export function compileRig3d(rig: Pick<Rig, "bones" | "boneIndex" | "partIndex">
     front: def.front ? rig.partIndex.get(def.front) : undefined,
     back: def.back ? rig.partIndex.get(def.back) : undefined,
     body: (def.body ?? ["body", "neck"]).map(bi).filter((x): x is number => x !== undefined),
+    foreshorten,
+    across,
     sideIk,
     keepOut,
     clear,
@@ -459,6 +489,7 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   if (r3.torso.length && r3.torsoGap) for (const cl of r3.clear) if (!held.has(cl.lower) && clearTorso(rig, r3, s, rot, pos, cl, yaw, pitch)) fk();
   const depth = new Map<number, number>(), tipDepth = new Map<number, number>(), tipView = new Map<number, V3>();
   const limbs = new Set(r3.chains.flatMap((c) => (c.limb === false ? [] : c.bones)));
+  const volumes = new Set(r3.foreshorten);
   // (The body scaled about the first joint: `K`.)
   const P0 = pos[0];
   const scaled = (q: V3): V3 => (K === 1 ? q : [P0[0] + (q[0] - P0[0]) * K, P0[1] + (q[1] - P0[1]) * K, P0[2] + (q[2] - P0[2]) * K]);
@@ -507,17 +538,54 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     const local = boneLocalMatrix(bone, s.bx[B.index], s.by[B.index], s.brot[B.index], s.bsx[B.index], s.bsy[B.index], 0);
     const cw = composeWorld(bone, pb, local, bone.rotation + s.brot[B.index]);
     const bm: Mat = [cw[0], cw[1], cw[2], cw[3], o[0], o[1]];
-    // Only limbs (the chains' bones) foreshorten: a torso or a head is a drawing of a volume, the
-    // same seen tilted (squashed, it would bare the scalp's edges under the hair). The squash is
-    // what brings the tip — the bone's length, stretched by its world scale along itself — to the
-    // projected length.
+    // Limbs (the chains' bones) foreshorten by a squash: it brings the tip — the bone's length,
+    // stretched by its world scale along itself — to the projected length. A head is a drawing of a
+    // volume, the same seen tilted (squashed, it would bare the scalp's edges under the hair). A
+    // torso (`rig3d.foreshorten`) is a drawing of a volume too, but a long one with joints near its
+    // end (the shoulders, the neck): leaning towards or away from the viewer it is drawn shorter
+    // along itself — by its projected length over its rest pose's in this view — and no wider, so
+    // the sleeves and the neck stay on the drawn shoulders instead of sinking into the chest.
     // (Bounded only against degenerate values: a limb seen end-on squashes to a tenth, a limb drawn
     // inside a strongly squashed parent may need to stretch many times to reach its projected length.)
     const stretch = Math.hypot(bm[0], bm[1]) || 1;
     const sq = rest > 1e-6 && limbs.has(B.index) ? clamp(len / (rest * stretch), 0.1, 20) : 1;
     s.bsq[B.index] = sq - 1;
+    let fs = 1, fk = 0, fw = 1;
+    if (volumes.has(B.index)) {
+      const ra = viewPoint(B.from, yaw, pitch), rt = viewPoint(B.to, yaw, pitch);
+      const rx = (rt[0] - ra[0]) * K, ry = (rt[1] - ra[1]) * K, restLen = Math.hypot(rx, ry);
+      if (restLen > 1e-6) fs = clamp(len / restLen, 0.1, 1.5);
+      if (Math.abs(fs - 1) < 1e-9) fs = 1;
+      // The plane of its joints (`across`: a torso's shoulders across its spine): where the pose
+      // puts that axis in the picture against where the rest pose does, along the bone and across
+      // it. A torso leaning forwards seen from three quarters keeps its shoulders level and shifts
+      // them over the hips — a shear —, one turning on its spine draws them closer together: turned
+      // as a whole with the spine's picture, the drawing would lift one shoulder and drop the other
+      // away from the joints the arms hang from. Faded out as the plane turns edge-on in the rest
+      // picture (a profile: its joints are on the bone's line whatever is done, and the drawing's
+      // outline there is the chest and the back, which the bone's own turn carries).
+      const ax = r3.across.get(B.index);
+      if (ax && restLen > 1e-6 && len > 1e-6) {
+        const c0 = viewPoint(ax, yaw, pitch), c1 = viewPoint(mv(rot[i], ax), yaw, pitch);
+        // (The bone's own axes in the picture: its drawing may be mirrored.)
+        const hand = bm[0] * bm[3] - bm[1] * bm[2] < 0 ? -1 : 1;
+        const u0x = rx / restLen, u0y = ry / restLen, u1x = dx / len, u1y = dy / len;
+        const p0 = c0[0] * u0x + c0[1] * u0y, q0 = hand * (-c0[0] * u0y + c0[1] * u0x);
+        const p1 = c1[0] * u1x + c1[1] * u1y, q1 = hand * (-c1[0] * u1y + c1[1] * u1x);
+        const e = clamp((Math.abs(q0) - 0.15) / 0.35, 0, 1), seen = e * e * (3 - 2 * e);
+        if (seen > 0) {
+          fw = 1 + seen * (clamp(q1 / q0, 0.6, 1.3) - 1);
+          fk = seen * clamp((p1 - fs * p0) / q0, -0.9, 0.9);
+          if (Math.abs(fw - 1) < 1e-9) fw = 1;
+          if (Math.abs(fk) < 1e-9) fk = 0;
+        }
+      }
+    }
+    s.bfs[B.index] = fs - 1;
+    s.bfk[B.index] = fk;
+    s.bfw[B.index] = fw - 1;
     basis.set(B.index, bm);
-    full.set(B.index, sq === 1 ? bm : multiply(bm, [sq, 0, 0, 1 / sq, 0, 0]));
+    full.set(B.index, sq === 1 && fs === 1 && fk === 0 && fw === 1 ? bm : multiply(bm, [sq * fs, 0, fk, fw / sq, 0, 0]));
   }
   return { depth, tipDepth, tipView, pos: posS, rot, yaw, pitch, off, sideIk, ik3d, face, ...(K === 1 ? {} : { k: K }) };
 }

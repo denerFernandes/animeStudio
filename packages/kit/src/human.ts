@@ -365,7 +365,7 @@ export function humanClassic(look: HumanLook): ToonDoc {
       { id: "legB", type: "hose", bones: ["legB1", "legB2"], width: [r(32 * b), 24], fill: "palette(pantsDark)", stroke: "palette(ink)", strokeWidth: SW },
       { id: "shoeB", type: "rigid", bone: "footB", art: "shoe", space: "bone" },
       { id: "armB", type: "hose", bones: ["armB1", "armB2"], width: [r(21 * b), 17], fill: sleeveFar, stroke: "palette(ink)", strokeWidth: SW },
-      { id: "handB", type: "switch", bone: "handB", variants: { open: "handB_open", fist: "handB_fist", point: "handB_point", grip: "handB_grip" }, default: "fist" },
+      { id: "handB", type: "switch", bone: "handB", variants: { open: "handB_open", fist: "handB_fist", point: "handB_point", grip: "handB_grip", cup: "handB_cup" }, default: "fist" },
       { id: "sleeveB", type: "rigid", bone: "armB1", art: "sleeveB" },
       ...extraParts,
       { id: "hairBack", type: "rigid", bone: "head", art: "hairBack" },
@@ -383,7 +383,7 @@ export function humanClassic(look: HumanLook): ToonDoc {
       { id: "hairFront", type: "rigid", bone: "head", art: "hairFront" },
       ...flowParts("front"),
       { id: "armF", type: "hose", bones: ["armF1", "armF2"], width: [r(21 * b), 17], fill: sleeve, stroke: "palette(ink)", strokeWidth: SW },
-      { id: "handF", type: "switch", bone: "handF", variants: { open: "handF_open", fist: "handF_fist", point: "handF_point", grip: "handF_grip" }, default: "fist" },
+      { id: "handF", type: "switch", bone: "handF", variants: { open: "handF_open", fist: "handF_fist", point: "handF_point", grip: "handF_grip", cup: "handF_cup" }, default: "fist" },
       { id: "sleeveF", type: "rigid", bone: "armF1", art: "sleeveF" },
     ],
     anchors: {

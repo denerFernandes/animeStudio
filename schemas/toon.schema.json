@@ -956,6 +956,81 @@
                       "type": "number",
                       "minimum": 0
                     },
+                    "open": {
+                      "description": "Where the outline is left open: the end of a limb another drawing goes on from (a hand out of a bare forearm) — closed, it is a line across the wrist wherever the hand is drawn under the arm. Where the body passes more than three times `r` in front of the point, its line stays",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bone": {
+                            "type": "string",
+                            "description": "A bone of the rig3d"
+                          },
+                          "t": {
+                            "description": "Along the 3D bone: 0 = its joint (default), 1 = its tip",
+                            "type": "number"
+                          },
+                          "at": {
+                            "description": "Offset [x, y, z] in body space (rest pose), turned with the bone",
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          "r": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "No outline within this far of the point in the picture (rig units)"
+                          },
+                          "on": {
+                            "description": "The opening is centred on this point of a 2D bone's drawing instead (the heel of the hand that goes on from the forearm): it turns with a hand bent at the wrist, the end keeping its line on the outside of the bend",
+                            "type": "object",
+                            "properties": {
+                              "bone": {
+                                "type": "string",
+                                "description": "A bone of the skeleton (2D)"
+                              },
+                              "at": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ],
+                                "items": false,
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "description": "A point of its drawing (setup space)"
+                              }
+                            },
+                            "required": [
+                              "bone",
+                              "at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "bone",
+                          "r"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "shapes": {
                       "minItems": 1,
                       "type": "array",
@@ -2869,6 +2944,13 @@
         },
         "body": {
           "description": "Bones whose depth is the body's (default body, neck)",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "foreshorten": {
+          "description": "Bones drawn as a volume (not limbs) whose drawing still shortens along the bone as the projection shortens it — a torso leaning towards the viewer — never widening: what hangs from it (the shoulders, the neck) stays on the drawing",
           "type": "array",
           "items": {
             "type": "string"

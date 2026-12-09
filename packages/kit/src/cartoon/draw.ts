@@ -44,7 +44,7 @@ export const BESIDE_VIEWS = [VIEWS.front, VIEWS.half, VIEWS.q24, VIEWS.profile, 
  * from the body, from behind the near hand's.
  */
 export const HAND_MIRROR: Record<"F" | "B", ViewKey[]> = { B: ["front", "half", "q24"], F: ["q158", "back"] };
-/** The yaw the near eye, the mouth and glasses of a fully side-on face with round eyes are drawn from (radians). */
+/** The yaw the near eye, the mouth and glasses of a fully side-on face are drawn from (radians). */
 export const PROFILE_EYE = deg(68);
 /** A wave's forearm: how far in towards the head it leans at most, and its swing out from there (degrees). */
 export const WAVE_IN = 12, WAVE_SWING = 44;

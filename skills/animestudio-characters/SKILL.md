@@ -71,7 +71,7 @@ Traps the types do not show:
   pupils, one thin even ink line, flat colours. Emotions here are subtle (brows and mouth): pair
   them with a gesture clip or an `fx` when they must read at a distance.
 - `"painted"`: the look's own proportions, lines in a dark tone of each colour, cel shadows, fists.
-- `"flat"`: one near-black ink, one line weight, no shadows, tube arms, open hands, bigger heads.
+- `"flat"`: one near-black ink, one line weight, no shadows, tube arms ending in one-silhouette hands (open at rest), bigger heads.
 - a `CartoonStyle` object `{ ink, shade, line, limbs, hands, eyes, posture, proportions, blush }`
   refining `painted` (e.g. `{ proportions: "cartoon", eyes: "big", blush: true }`).
 

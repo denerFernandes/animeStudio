@@ -13,6 +13,8 @@ export interface Model {
   /** Key heights. */
   y: { hip: number; waist: number; shoulder: number; torsoTop: number; neckTop: number; head: number; eye: number; brow: number; nose: number; mouth: number; ear: number; top: number };
   head: Sdf;
+  /** The head without its nose (what the eyes of a profile are drawn on). */
+  face: Sdf;
   /** The ellipsoids the head (cranium and face) is blended from: [centre, radii] — its occluder. */
   headParts: [V3, V3][];
   /** The nose's ellipsoids (on the face; part of `head`). */
@@ -69,8 +71,6 @@ export interface Model {
    * `cloth`: the half width and half depth of the thighs' tops it holds.
    */
   roll?: { slabs: { c: V3; half: V3; round: number }[]; bottom: number; cloth: [number, number] };
-  /** A heavy look's roll under the jaw (drawn with the head, under it): [centre, radii]. */
-  chinRoll?: [V3, V3];
   /** The thigh's radius at the hip, as the legs' solid draws it. */
   thigh: number;
   /** How `heavy` fills the figure out (`Girth`): the torso's sizes as drawn and the limbs' factors. */
@@ -210,14 +210,6 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   const cheek = (s: number) => hell([s * u * FAT_FACE.x, hy + u * FAT_FACE.y, u * FAT_FACE.z], [u * (FAT_FACE.r[0] + heavy * FAT_FACE.g[0]), u * (FAT_FACE.r[1] + heavy * FAT_FACE.g[1]), u * (FAT_FACE.r[2] + heavy * FAT_FACE.g[2])]);
   const lean = blend(u * 0.3, cranium, face);
   const skullFace = heavy > 0 ? blend(u * 0.22, lean, cheek(-1), cheek(1)) : lean;
-  // … and a soft roll under the jaw (a double chin): drawn under the head and over the collar
-  // (`headView`), it shows below the chin as a second curve from the front and fills the angle under
-  // the jaw from the side. (One of the head's ellipsoids: the head's occluder and keep-outs hold it.)
-  // It comes in past a light build and stays narrower than the jaw: as wide as the chin it read as a
-  // flat band between the head and the collar (a plate under the head), not as a chin.
-  const fat = Math.max(0, (heavy - 0.3) / 0.7);
-  const chinRoll: [V3, V3] | undefined = fat > 0 ? [[0, hy + u * (1 + fat * 0.05), u * 0.1], [u * (0.28 + fat * 0.2), u * (0.13 + fat * 0.13), u * (0.36 + fat * 0.16)]] : undefined;
-  if (chinRoll) headParts.push(chinRoll);
   // A nose with volume (it catches the light and casts a shadow), on the face.
   const zn = surfaceZ(skullFace, 0, y.nose) ?? u * 0.8;
   const noseKind = look.nose ?? "button";
@@ -581,12 +573,21 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   }
 
   // Neck and torso (the pelvis is part of it: the trousers' top).
-  const neckR = u * (look.build === "big" ? 0.5 : look.build === "man" ? 0.36 : 0.26) * (1 + heavy * 0.2 + heavy * 0.12) * (style.proportions === "bigHead" ? 0.85 : 1);
-  // (TV proportions: its base in the middle of the shoulders, inside the torso's top from every
-  // side — set back, its end showed as a square stub behind the chest in profile.)
-  const neckZ = natural(style) ? 0 : -b.D * 0.15;
+  // (Heavy: thicker across the shoulders and as deep as a lean one — as thick front to back, it
+  // stood from the side as a column nearly as wide as the jaw, not a neck under the head.)
+  const neckWide = 1 + heavy * 0.2 + heavy * 0.12;
+  const neckR = u * (look.build === "big" ? 0.5 : look.build === "man" ? 0.36 : 0.26) * neckWide * (style.proportions === "bigHead" ? 0.85 : 1);
+  // (Its base in the middle of the shoulders, inside the torso's top from every side — set back,
+  // its end showed as a square stub behind the chest in profile: a neck broken off the body.)
+  const neckZ = 0;
   // (… and straight up under the middle of the skull: leaning back to it, the head read as set back.)
-  const neck = capsule([0, torsoTop + 10, neckZ], [0, hy + u * 0.55, natural(style) ? 0 : -u * 0.12], neckR);
+  const neckFrom: V3 = [0, torsoTop + 10, neckZ], neckTo: V3 = [0, hy + u * 0.55, 0];
+  const neckRound = capsule(neckFrom, neckTo, neckR);
+  // (The same capsule, flattened front to back about its axis.)
+  const neck: Sdf = neckWide === 1 ? neckRound : (x, yy, z) => {
+    const zc = neckFrom[2] + (neckTo[2] - neckFrom[2]) * Math.max(0, Math.min(1, (yy - neckFrom[1]) / (neckTo[1] - neckFrom[1])));
+    return neckRound(x, yy, zc + (z - zc) * neckWide) / neckWide;
+  };
   // The shoulders: round caps the arms come out of (a blouse's puffed), or, with tube arms, flush
   // with the arm — no ball shoulders.
   const sh = style.limbs === "tube" ? b.arm[0] * 0.5 : look.top === "blouse" ? b.arm[0] * 1.05 : b.arm[0] * 0.75;
@@ -634,7 +635,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   const collar = natural(style) ? "top" : "topDark";
   const topKey = (p: V3): string => {
     const [x, yy, z] = p;
-    const nearNeck = Math.hypot(x, z - neckZ) < neckR + 6 && yy < torsoTop + T * 0.14;
+    const nearNeck = Math.hypot(x, (z - neckZ) * neckWide) < neckR + 6 && yy < torsoTop + T * 0.14;
     switch (look.top) {
       case "stripes":
         if (nearNeck) return collar;
@@ -753,7 +754,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     if (look.stubble && z > -u * 0.1 && nose(x, yy, z) > u * 0.02 && (yy > y.mouth + u * 0.1 || (yy > y.nose + u * 0.16 && yy < y.mouth - u * 0.06 && Math.abs(x) < u * 0.34))) return "stubble";
     return "skin";
   };
-  return { shade, sh, chest, belly, hipsZ, girth, chinRoll, roll, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
+  return { shade, sh, chest, belly, hipsZ, girth, roll, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, face: skullFace, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
 }
 
 /** How far above the shoulders' ends the shoulder line starts at the neck (anime proportions), as a fraction of the torso's length. */

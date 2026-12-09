@@ -20,7 +20,7 @@ import {
   dist,
   hashString,
 } from "./math";
-import { type ChannelRef, type Rig, type RigPart, type RigTrack, boneLocalMatrix, composeWorld, visemeVariant } from "./rig";
+import { type ChannelRef, type Rig, type RigBone, type RigPart, type RigTrack, boneLocalMatrix, composeWorld, visemeVariant } from "./rig";
 import { type FaceCarry, type Rig3dFrame, applyRig3d, rig3dDrawOrder } from "./pose3d";
 import { applyDrivers } from "./drivers";
 
@@ -32,11 +32,23 @@ export interface PoseState {
   bsx: Float64Array;
   bsy: Float64Array;
   bsq: Float64Array;
+  /**
+   * 3D rigs only, the drawing of a volume (`rig3d.foreshorten`), set by the projection every frame:
+   * how much shorter (< 0) it is along the bone (`bfs`), how far along the bone a unit across it
+   * goes (`bfk`, a shear) and how much narrower (< 0) it is across it (`bfw`). Together they carry
+   * the plane of the bone and its joints (a torso's spine and shoulders) from its rest picture to
+   * the pose's.
+   */
+  bfs: Float64Array;
+  bfk: Float64Array;
+  bfw: Float64Array;
   /** Multiplier of each bone's rotation offset and aim (1 = normal, 0 = held straight). */
   brotMix: Float64Array;
   /** 3D rigs only: turn around the vertical axis and spread sideways (degrees), see `rig3d`. */
   bturn: Float64Array;
   bspread: Float64Array;
+  /** How far each bone hangs from its joint under gravity (0: as posed, 1: limp), see `applyHang`. */
+  bhang: Float64Array;
   variant: (string | undefined)[];
   opacity: Float64Array;
   morph: Record<string, number>[];
@@ -62,9 +74,13 @@ export function createPoseState(rig: Rig): PoseState {
     bsx: new Float64Array(nb).fill(1),
     bsy: new Float64Array(nb).fill(1),
     bsq: new Float64Array(nb),
+    bfs: new Float64Array(nb),
+    bfk: new Float64Array(nb),
+    bfw: new Float64Array(nb),
     brotMix: new Float64Array(nb).fill(1),
     bturn: new Float64Array(nb),
     bspread: new Float64Array(nb),
+    bhang: new Float64Array(nb),
     variant: new Array(np).fill(undefined),
     opacity: new Float64Array(np).fill(1),
     morph: Array.from({ length: np }, () => ({})),
@@ -133,6 +149,9 @@ export function applyChannel(state: PoseState, ref: ChannelRef, value: Value | u
           break;
         case "spread":
           state.bspread[i] = blendNumber(state.bspread[i], value, w, mode, false);
+          break;
+        case "hang":
+          state.bhang[i] = blendNumber(state.bhang[i], value, w, mode, false);
           break;
         // (`clipMix` is not a pose value: `evaluatePose` scales the clips' motion with it.)
       }
@@ -262,10 +281,62 @@ export function computeWorld(rig: Rig, s: PoseState, out: Mat[] = []): Mat[] {
       m = [m[0], m[1], m[2], m[3], p[0], p[1]];
     }
     basis[i] = m;
-    const sq = 1 + Math.max(-0.9, s.bsq[i]);
-    out[i] = sq === 1 ? m : multiply(m, [sq, 0, 0, 1 / sq, 0, 0]);
+    const sq = 1 + Math.max(-0.9, s.bsq[i]), fs = 1 + Math.max(-0.9, s.bfs[i]), fk = s.bfk[i], fw = 1 + Math.max(-0.9, s.bfw[i]);
+    out[i] = sq === 1 && fs === 1 && fk === 0 && fw === 1 ? m : multiply(m, [sq * fs, 0, fk, fw / sq, 0, 0]);
   }
   return out;
+}
+
+/** The most a hanging bone bends at its joint (degrees): a limp wrist folds about a right angle, no further. */
+const HANG_MAX = 95;
+/** Within this many degrees of pointing straight up, a hanging bone's bend fades out (it could fall either way). */
+const HANG_UP = 10;
+
+/**
+ * `bones.<id>.hang`: bones that hang from their joint under gravity (a limp wrist, a drooping ear) —
+ * each is turned in the picture from where the pose points it towards straight down (character
+ * space, +y), the shorter way, by `hang` (0..1) of the angle, at most `HANG_MAX`°. It is done on the
+ * posed and projected skeleton, so a hand hangs down from every angle a 2.5D rig is drawn from
+ * (a wrist keyed with `rotation` bends one way in the picture whatever the view). A bone pointing
+ * without a length (a hand) hangs as the continuation of its parent. A bone pointing
+ * nearly straight up could fall either way: its bend fades to nothing there, so it never flips.
+ * The world matrices are kept up to date. Returns whether a bone moved.
+ */
+function applyHang(rig: Rig, s: PoseState, world: Mat[]): boolean {
+  let moved = false;
+  // The signed angle from a bone's drawn direction to straight down (picture: y down), −180..180.
+  const toDown = (b: RigBone): number => {
+    // The direction as drawn: the bone's own axis; a bone without a length (a hand at the end of a
+    // forearm) continues its parent — the parent's rest direction, carried by the bone's matrix.
+    let v: Vec2 = [1, 0];
+    if (b.length <= 0 && b.parent >= 0) {
+      const p = rig.bones[b.parent].setupWorld;
+      v = [b.setupWorldInv[0] * p[0] + b.setupWorldInv[2] * p[1], b.setupWorldInv[1] * p[0] + b.setupWorldInv[3] * p[1]];
+    }
+    const m = world[b.index];
+    const d = 90 - (Math.atan2(m[1] * v[0] + m[3] * v[1], m[0] * v[0] + m[2] * v[1]) * 180) / Math.PI;
+    return d - 360 * Math.round(d / 360);
+  };
+  for (const b of rig.bones) {
+    const h = clamp(s.bhang[b.index], 0, 1);
+    if (h <= 0) continue;
+    const d = toDown(b);
+    const up = clamp((180 - Math.abs(d)) / HANG_UP, 0, 1);
+    const turn = clamp(d, -HANG_MAX, HANG_MAX) * h * up * up * (3 - 2 * up);
+    if (Math.abs(turn) < 1e-6) continue;
+    // Turned in the picture: which way the bone's own rotation goes there depends on the mirroring
+    // above it (a flipped parent, a projected limb), so the turn is checked and taken the other way
+    // when it led away from down.
+    const rest = s.brot[b.index];
+    s.brot[b.index] = rest + turn;
+    computeWorld(rig, s, world);
+    if (Math.abs(toDown(b)) > Math.abs(d)) {
+      s.brot[b.index] = rest - turn;
+      computeWorld(rig, s, world);
+    }
+    moved = true;
+  }
+  return moved;
 }
 
 /** Rotates bone `i` so that its world rotation changes by `deltaDeg`. */
@@ -515,7 +586,7 @@ export function evaluatePose(
     const v = sampleTrack(tr.track, t);
     if (typeof v !== "number" || v >= 1) continue;
     const k = Math.max(0, v), i = tr.ref.index;
-    s.bx[i] *= k; s.by[i] *= k; s.brot[i] *= k; s.bsq[i] *= k; s.bturn[i] *= k; s.bspread[i] *= k;
+    s.bx[i] *= k; s.by[i] *= k; s.brot[i] *= k; s.bsq[i] *= k; s.bturn[i] *= k; s.bspread[i] *= k; s.bhang[i] *= k;
     s.bsx[i] = 1 + (s.bsx[i] - 1) * k; s.bsy[i] = 1 + (s.bsy[i] - 1) * k;
   }
   for (const tr of input.tracks ?? []) {
@@ -625,6 +696,8 @@ export function evaluatePose(
     frame3d = applyRig3d(rig, rig.rig3d, s, world, input.ikTarget, input.ikOffset, faceExempt, input.face);
     computeWorld(rig, s, world);
   }
+  // 6c. Hanging bones (`hang`): turned towards straight down in the picture.
+  applyHang(rig, s, world);
 
   // 7. IK.
   rig.ik.forEach((k, i) => {

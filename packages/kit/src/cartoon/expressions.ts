@@ -86,6 +86,13 @@ export const GAPE_FULL = 2;
  * small mound at the bottom; no teeth). Weight 2 opens twice as far (a scream), still inside the face.
  */
 export const ANIME_GAPE = { drop: 0.08, width: 0.38, height: 0.72, tongue: 0.6 };
+/**
+ * Weight of the gape the `gape` emotion draws on a cartoon face: a shocked, wide-open mouth that
+ * stays inside the face (the chin drops a little, the head keeps its shape). The big gape (weight 1:
+ * the jaw dropped to swallow something, the lower head stretched with it) and the unhinged one
+ * (`GAPE_FULL`) are asked of the `jaw` control or the mouth's `gape` shape.
+ */
+export const EMOTION_GAPE = 0.5;
 /** Degrees the 3D `jaw` bone turns a weight of gape (its occluder follows the drawn jaw down). */
 export const JAW_TURN = 36;
 /**

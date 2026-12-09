@@ -96,7 +96,7 @@ angles). Every clip, emotion and view name used here exists on them; check other
   `lookAt` → emotion → body (a gesture, a `view` turn, a step back).
 - `fx` punctuates: `surprise`, `exclaim`, `question`, `sweat`, `anger`, `stars`, `dust`
   (`anchor: "origin"`), `sparkle`, `hearts`, `gloom`, `lightbulb`, `burst`, `impactFrame`…
-- Big mouth (yawn, scream, swallow): emotion `gape`, or `pose` control `jaw` value `{ gape: 2 }`;
+- Big mouth (yawn, scream, swallow): emotion `gape` (a shocked open mouth, inside the face), or for the big ones the `pose` control `jaw` value `{ gape: 1 }` / `{ gape: 2 }`;
   keep `say` off while unhinged.
 
 ## Knock-downs: `fall` and `getUp`

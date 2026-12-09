@@ -114,27 +114,33 @@ const area = (pts: P2[]) => {
 
 /**
  * Open outline pieces of a field (grid units → model units), keeping only the stretches where `keep`
- * holds at the point (a line left out where a shape meets another drawing).
+ * holds at the point (a line left out where a shape meets another drawing). With `core`, only the
+ * stretches with at least `min` points where `core` holds too: a line that runs on where it is
+ * faint, to where it ends, but is not drawn for a faint stretch alone.
  */
-export function fieldStroke(val: ArrayLike<number>, g: Grid, keep: (x: number, y: number) => boolean): string {
+export function fieldStroke(val: ArrayLike<number>, g: Grid, keep: (x: number, y: number) => boolean, core?: (x: number, y: number) => boolean, min = 1): string {
   let d = "";
   for (const loop of contours(val, g.w, g.h)) {
     const pts = loop.map(([i, j]) => [g.x0 + i * g.step, g.y0 + j * g.step] as P2);
     const ok = pts.map(([x, y]) => keep(x, y));
+    const strong = core ? pts.map(([x, y], i) => ok[i] && core(x, y)) : undefined;
     if (ok.every(Boolean)) {
-      d += " " + curvePath(pts, g.step, true);
+      if (!strong || strong.filter(Boolean).length >= min) d += " " + curvePath(pts, g.step, true);
       continue;
     }
     const start = ok.indexOf(false);
-    let run: P2[] = [];
+    let run: P2[] = [], cores = 0;
     const flush = () => {
-      if (run.length > 3) d += " " + curvePath(run, g.step, false);
+      if (run.length > 3 && (!strong || cores >= min)) d += " " + curvePath(run, g.step, false);
       run = [];
+      cores = 0;
     };
     for (let s = 1; s <= pts.length; s++) {
       const i = (start + s) % pts.length;
-      if (ok[i]) run.push(pts[i]);
-      else flush();
+      if (ok[i]) {
+        run.push(pts[i]);
+        if (strong?.[i]) cores++;
+      } else flush();
     }
     flush();
   }

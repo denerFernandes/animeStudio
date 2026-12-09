@@ -142,7 +142,7 @@ function renderPart(rig: Rig, pose: EvaluatedPose, part: RigPart, keyPrefix: str
     }
     case "solid": {
       if (!rig.rig3d || !pose.frame3d) return null;
-      const paths = drawSolid(part.bodies, part.step, rig.rig3d, pose.frame3d);
+      const paths = drawSolid(part.bodies, part.step, rig.rig3d, pose.frame3d, (b, at) => apply(multiply(world[b], rig.bones[b].setupWorldInv), at));
       if (!paths.length) return null;
       return { kind: "group", key, opacity: op, children: paths.map((p, i) => ({ kind: "path", key: `${key}.${i}`, d: p.d, attrs: p.attrs })) };
     }

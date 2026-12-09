@@ -6,8 +6,25 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-09
+
 ### Added
 
+- Core: `bones.<id>.hang` (0..1) — a bone that hangs from its joint under gravity: turned in the
+  picture towards straight down by that share of the angle, at most 95°, on the posed and projected
+  skeleton, so a limp hand hangs down from every angle a 2.5D rig is drawn from.
+- Core, `solid` parts: bodies of one material and ink (`join`, the same `stroke` and
+  `strokeWidth`) are one piece — outlined together with one line round them all and painted whole
+  underneath, a line inside the piece only where one body folds over another (a forearm over its
+  upper arm): no notch or stray line at a bent elbow. `SolidBody.open` (`{ bone, t, at?, r, on? }`)
+  leaves the outline open at the end of a limb another drawing goes on from; `on` centres the
+  opening on a point of a 2D bone's drawing (a hand's heel), so it turns with a bent wrist.
+  `drawSolid` takes `at2d` (`SolidAt2d`) for it; `fieldStroke` takes `core` and `min`.
+- Core: `rig3d.foreshorten` — bones drawn as a volume (a torso) whose drawing still shortens along
+  the bone as the projection shortens it, so the shoulders and the neck stay on a torso leaning
+  towards the viewer.
+- Kit: `Gait.rock` — the creep's torso rocks once a step (back as the foot reaches out, in over the
+  front foot); `EMOTION_GAPE` (0.5), the weight of the gape the `gape` emotion draws.
 - Director, props in the hand of a 2.5D rig: the grip is in the palm (new kit anchors `palm` /
   `palmB`), not at the wrist, so the fist closes round the prop instead of the prop going through
   the forearm. How a prop is carried now follows its kind: a flat two-sided one
@@ -27,18 +44,6 @@ change defaults and drawings; documents written for an earlier version keep vali
   the ground a squat with the feet planted, the legs then out along the floor; on a bed the legs
   swing up onto it — and then lie back, the torso turning round the hips; `getUp` reverses it and
   ends standing where they stood. (It was one rigid turn about the feet, like a falling plank.)
-
-### Changed
-
-- Director, sitting on 2.5D rigs: the hands rest on the thighs with the elbows bent by default;
-  `hands: "knees"` keeps the old pose (arms out to the knees). Getting up from furniture, each one
-  stands in front of their own seat (two on a sofa no longer slide to the same spot), and off a seat
-  seen from the side the legs are solved along the rise, so the feet stay on the floor.
-- Kit: a heavy look's roll under the jaw (the double chin) starts past `heavy` 0.3 and is narrower
-  than the jaw; as wide as the chin it read as a flat band between the head and the collar.
-- Director `check`: sitting down on the floor and lying back are not "walking backwards"; snoring
-  Zzz stop when the sleeper gets up.
-
 - Director, comedy cutting: `Staging.camera.cut: "hard"` makes every framing a straight cut to a
   locked-off shot (measured once at the cut: no drift while a line is spoken); a `camera` beat takes
   `cut` and `lock` for one shot, and the new `reaction` type cuts to a locked close-up for
@@ -53,7 +58,6 @@ change defaults and drawings; documents written for an earlier version keep vali
   `Music.embed` (the bed as a looping, ducking `sound` of every block), so `toon video` renders the
   whole mix; the `sound` beat's `volume` scales a kit sound's own volume.
 - Director `check`: a character walking through another on the same ground line is an error.
-
 - Robot trim for the kit's non-human characters: `birdCharacter` and `blobCharacter` take
   `robot` (`true` or a `RobotTrim`: `metal`, `led`, `eyes`, `antenna`, `plates`, `pistons`). A robot
   bird gets LED eyes, an antenna with a glowing bulb on a spring, a bolted plate on the back of its
@@ -79,6 +83,41 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Changed
 
+- Kit, the `sneak` walk redrawn after the classic cartoon sneak: the torso rocks (nearly upright as
+  the foot feels for the floor, leaning in over it once it is down), the arms go with it — elbows
+  drawn back and hands up before the chest, then let forward and down — and the hands hang limp
+  from the wrists (`hang`), trailing the arms. It was a fixed lean with the wrists keyed at −70°,
+  which bent the hands the wrong way in most views and showed the cut end of the wrist.
+- Kit: the silhouette hands' wrist is a round joint (a disc inside the forearm's end), so a bent
+  wrist no longer shows a square stub.
+- Kit: the `gape` emotion of a cartoon face opens the mouth at `EMOTION_GAPE` (half the big gape):
+  a shocked open mouth inside the face. The jaw dropped to swallow something whole (weight 1) and
+  unhinged (2) stay on the `jaw` control and the mouth's `gape` shape. Anime faces are unchanged.
+- Director, sitting on 2.5D rigs: the hands rest on the thighs with the elbows bent by default;
+  `hands: "knees"` keeps the old pose (arms out to the knees). Getting up from furniture, each one
+  stands in front of their own seat (two on a sofa no longer slide to the same spot), and off a seat
+  seen from the side the legs are solved along the rise, so the feet stay on the floor.
+- Kit: a heavy look has no roll under the jaw (the double chin) any more — it read as a band
+  between the head and the collar, a ring round the neck from the side. The weight shows in the
+  face as fuller cheeks and a neck thicker across the shoulders only (as deep as a lean one: as
+  thick front to back it stood from the side as a column nearly as wide as the jaw).
+- Kit: the neck of every style stands in the middle of the shoulders, straight up under the middle
+  of the skull, and runs down into the torso's top. In the `flat` and `painted` styles it was set
+  back and leaning, and in profile its end showed as a square stub behind the chest — a neck broken
+  off the body.
+- Kit: hands go on from the forearm on every arm of one line. A bare forearm's outline is left
+  open round the hand's heel (`SolidBody.open`), so a hand drawn under its own arm (the far hand,
+  a hand behind the body) no longer sits under the arm's round end with a line across the wrist.
+  The `flat` style's hands are now the one-silhouette hands of the TV styles (three fingers and a
+  thumb, welded into the tube arm and at least as wide as it), with the wrist patch and the
+  mirrored drawings by view; they were palm-and-fingers pieces centred on the wrist.
+- Kit: a face fully side-on keeps its near eye, brow and mouth in every style (drawn as from
+  `PROFILE_EYE`, 68°). Only round and anime eyes did: a `flat` or `painted` profile had no eye.
+- Kit, arms of the TV styles: the shoulder is a cap inside the torso's outline under the sleeve,
+  the upper arm and the forearm are one piece (see the solids above), and the arm's drawing follows
+  the torso as it leans (`rig3d.foreshorten`).
+- Director `check`: sitting down on the floor and lying back are not "walking backwards"; snoring
+  Zzz stop when the sleeper gets up.
 - `cartoonCharacter` (TV-cartoon styles): the mouth reads turned towards a profile. In `profile`
   and the angles from `q24` to `side` it keeps 0.8 of its front width (`CARTOON_MOUTH_TURNED`; the
   near corner moves out over the cheek, the far end at the front of the face; it was a dot about
@@ -619,7 +658,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/denerFernandes/animeStudio/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/denerFernandes/animeStudio/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/denerFernandes/animeStudio/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/denerFernandes/animeStudio/compare/v0.5.0...v0.5.1

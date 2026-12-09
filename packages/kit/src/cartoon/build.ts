@@ -13,8 +13,8 @@ import { registerEmotions, registerOf, registerPalette, registerTones, teethStro
 import { headKeepOut, model, torsoKeepOut } from "./model";
 import { type HeadView, bodyView, headView, SNUG } from "./piece";
 import { faceView } from "./face";
-import { ANIME_EMOTIONS, ANIME_GAPE, chibiControl, FACE_FX, FACE_FX_CONTROL, fxId, fxParts, IRIS, JAW_TURN, jawCones, SHOULDER_UNDER } from "./expressions";
-import { legsSolid, torsoOccluder } from "./solids";
+import { ANIME_EMOTIONS, ANIME_GAPE, chibiControl, FACE_FX, FACE_FX_CONTROL, fxId, fxParts, IRIS, EMOTION_GAPE, JAW_TURN, jawCones, SHOULDER_UNDER } from "./expressions";
+import { SHOULDER_IN, legsSolid, shoulderEnd, torsoOccluder } from "./solids";
 import { BACKPACK_BACK_VIEWS, BACKPACK_FRONT_VIEWS, backpackBodies } from "./backpack";
 import { gestures3d } from "./gestures";
 import { jawParts, withTurnaround } from "./turnaround";
@@ -148,17 +148,33 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   const elbowR = r((b.arm[0] + b.arm[1]) * 0.25 * G.arm[1]);
   const elbow0 = (b.arm[0] + b.arm[1]) * 0.25;
   const [shoulderR, wristR] = tv ? [r(b.arm[0] * 0.5 * G.arm[0]), r(b.arm[1] * 0.5 * G.arm[2])] : tube ? [r(elbow0 * G.arm[0]), r(elbow0 * G.arm[2])] : [r(b.arm[0] * 0.5 * G.arm[0]), r(b.arm[1] * 0.5 * G.arm[2])];
-  // TV proportions: hands drawn as one silhouette with the forearm (no line across the wrist), turned
-  // along the forearm at rest.
-  const handOpts = (side: "F" | "B") => tv ? { wrist: wristR, cuff: longSleeves, dir: r((Math.atan2(j[`hand${side}`][1] - j[`elbow${side}`][1], j[`hand${side}`][0] - j[`elbow${side}`][0]) * 180) / Math.PI) } : {};
+  // Arms of one line (TV proportions, tube arms): hands drawn as one silhouette with the forearm (no
+  // line across the wrist), turned along the forearm at rest. (Outlined piece by piece on its own —
+  // a palm, four fingers — a hand at the end of a tube arm was a glove stuck on it: under the arm's
+  // round end, or over it with a line across the wrist.)
+  const weld = tv || tube;
+  // (A tube arm of one width is thicker at the wrist than a TV arm: its hand as wide as it at
+  // least — narrower than the arm it ends, a hand is a stub on it.)
+  const handR = (side: "F" | "B") => Math.max(b.hand, tv ? 0 : wristR * 1.9) * (side === "F" ? 1.2 : 1.16);
+  const handOpts = (side: "F" | "B") => weld ? { wrist: wristR, cuff: longSleeves, dir: r((Math.atan2(j[`hand${side}`][1] - j[`elbow${side}`][1], j[`hand${side}`][0] - j[`elbow${side}`][0]) * 180) / Math.PI) } : {};
   // (Both hands in the skin's own colour, as the arms they end: a darker far hand reads as a glove.)
-  const handArt = (side: "F" | "B", mirror = false) => cartoonHands(j[`hand${side}`], { r: b.hand * (side === "F" ? 1.2 : 1.16), fill: "palette(skin)", line: "palette(skinLine)", stroke: lw(2.2), detail: lw(2.2 * 0.7), merged: style.limbs === "tube" && style.proportions === "cartoon", ...handOpts(side), ...(mirror ? { mirror } : {}) });
+  const handArt = (side: "F" | "B", mirror = false) => cartoonHands(j[`hand${side}`], { r: handR(side), fill: "palette(skin)", line: "palette(skinLine)", stroke: lw(2.2), detail: lw(2.2 * 0.7), merged: style.limbs === "tube" && style.proportions === "cartoon", ...handOpts(side), ...(mirror ? { mirror } : {}) });
+  // The forearm's skin over the heel of the hand (welded hands, bare wrists): a hand bent at the
+  // wrist (a limp hand, a wave, a tipped glass) lies over the end of its own forearm there, and its
+  // outline would show as a line inside the arm. In the forearm's frame, so it follows the bend.
+  const wristArt = (side: "F" | "B") => {
+    const [hx, hy] = j[`hand${side}`], [ex, ey] = j[`elbow${side}`], l = Math.hypot(hx - ex, hy - ey) || 1;
+    const rw = Math.max(0.5, wristR - lw(2.2) * 0.5), back = Math.min(l * 0.3, b.hand * 0.6);
+    return `<path d="M${r(hx + ((ex - hx) / l) * back)} ${r(hy + ((ey - hy) / l) * back)} L${r(hx)} ${r(hy)}" stroke="palette(skin)" stroke-width="${r(rw * 2)}" stroke-linecap="round" fill="none"/>`;
+  };
+  const wristPatch = weld && !longSleeves;
   const art: Record<string, string> = {
+    ...(wristPatch ? { wristF: wristArt("F"), wristB: wristArt("B") } : {}),
     ...Object.fromEntries(Object.entries(handArt("F")).map(([k, v]) => [`handF_${k}`, v])),
     ...Object.fromEntries(Object.entries(handArt("B")).map(([k, v]) => [`handB_${k}`, v])),
     // TV proportions: each hand also drawn as the other one (its thumb across the fingers), for the
     // angles it is seen from its other side (`HAND_MIRROR`).
-    ...(tv ? Object.fromEntries((["F", "B"] as const).flatMap((side) => Object.entries(handArt(side, true)).filter(([k]) => k !== "grip").map(([k, v]) => [`hand${side}_${k}M`, v]))) : {}),
+    ...(weld ? Object.fromEntries((["F", "B"] as const).flatMap((side) => Object.entries(handArt(side, true)).filter(([k]) => k !== "grip").map(([k, v]) => [`hand${side}_${k}M`, v]))) : {}),
   };
 
   // Asymmetric details: a second drawing of the hair and the torso, mirrored on the body, shown when
@@ -213,14 +229,53 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     // keeps its depth, so an elbow raised in front of the chest (a hand bringing something to the
     // mouth, under a dropped jaw) is drawn over the chin, not hidden behind it.
     const mid = r((rs + elbow) / 2);
+    // The shoulder the arm comes out of: the end of the torso's own shoulders (the round corner of
+    // its drawing, `shoulderEnd`), a point of the body, not of the arm. What covers the top of the
+    // arm — a short sleeve, or the arm itself — starts as that sphere, a hair inside the torso's
+    // volume: the corner stays the torso's own drawing, whole, and the limb's outline leaves it
+    // where the two volumes cross, on the corner's line — however the arm turns, from any side.
+    // (Started at the arm's joint, lower and further in, and wider than the corner, it covered half
+    // of the corner's line and came out beside it: a thin stretch, a step, a tick.)
+    const end = shoulderEnd(m, side === "F" ? -1 : 1), cap = end.point, capR = r(end.r - SHOULDER_IN);
+    // Under a short sleeve the arm starts inside it, past the armpit: a sleeve hangs from the
+    // shoulder's corner, the arm from its joint a little lower — its top would show under the
+    // sleeve of a raised arm.
+    const hem = 0.42, hemR = r(tv ? (rs + elbow) / 2 + 1.6 : Math.max(elbow, mid) + 0.8);
+    const armR = (t: number) => rs + (mid - rs) * (t / SHOULDER_UNDER);
+    const gap = Math.hypot(Math.abs(cap.at[0]) - sx, m.y.shoulder - shY);
+    const inAt = hem * 0.7, inR = r(Math.min(armR(inAt), capR + (hemR - capR) * 0.7 - gap * 0.3 - 0.4));
+    const upper = shortSleeves && (tv || tube)
+      ? [{ from: pt(up, inAt), to: pt(up, hem), r: [inR, r(armR(hem))], under: true }, { from: pt(up, hem), to: pt(up, SHOULDER_UNDER), r: [r(armR(hem)), mid], under: true }]
+      : tv || tube
+        ? [{ from: cap, to: pt(up, hem), r: [capR, r(armR(hem))], under: true }, { from: pt(up), to: pt(up, SHOULDER_UNDER), r: [rs, mid], under: true }]
+        : [{ from: pt(up), to: pt(up, SHOULDER_UNDER), r: [rs, mid], under: true }];
+    // The upper arm and the forearm are two bodies of one material (`join`): one piece at the elbow
+    // — no line where they meet, round at the elbow they share — and two where
+    // the arm folds over itself: a forearm brought up in front of the upper arm (hands held before
+    // the chest, seen from the front) keeps its outline over it. As one body the fold had no line
+    // at all: a single wide shape with the hand stuck on its side.
+    const arm = key(longSleeves ? "top2" : "skin");
+    // A bare forearm's round end has no line where its hand goes on from it (`open`): the hand's
+    // own outline starts there, on the forearm's. Closed, it was a line across the wrist wherever
+    // the hand is drawn under its arm — a hand behind the body's drawing (swung back in a walk,
+    // the far one from the side), its arm in front of it: a hand behind the arm, apart from it.
+    // (Open across the hand's width at the wrist — `silhouetteHands` — the round corners left;
+    // centred on the heel of the hand, `on`, so it turns with a bent wrist: the end's line stays
+    // on the outside of the bend, where the hand leaves it bare. A little less than the hand's
+    // width: the outline is cut at a point of the grid, up to a step — a third of the corner —
+    // early, and a line stopping short of the hand's is a break in the silhouette, one going a
+    // hair into its heel is not seen.)
+    const [hx, hy] = j[`hand${side}`], [ex, ey] = j[`elbow${side}`], l2 = Math.hypot(hx - ex, hy - ey) || 1;
+    const foreLen = Math.hypot(...j3[`hand${side}`].map((v, i) => v - j3[`elbow${side}`][i])) || 1;
+    const across = Math.min(0.4 * handR(side), rw) * 0.7, heel = 0.35 * handR(side);
+    const open = wristPatch
+      ? { open: [{ ...pt(lo, 0.96), r: r(Math.hypot(Math.sqrt(rw * rw - across * across) - 0.04 * foreLen - heel, across)), on: { bone: `hand${side}`, at: [r(hx + ((hx - ex) / l2) * heel), r(hy + ((hy - ey) / l2) * heel)] } }] }
+      : {};
     const bodies: Record<string, unknown>[] = [
-      { ...key(longSleeves ? "top2" : "skin"), blend: 3, shapes: [
-        { from: pt(up), to: pt(up, SHOULDER_UNDER), r: [rs, mid], under: true },
-        { from: pt(up, SHOULDER_UNDER), to: pt(up, 1), r: [mid, elbow] },
-        { from: pt(lo), to: pt(lo, 0.96), r: [elbow, rw] },
-      ] },
+      { ...arm, blend: 3, shapes: [...upper, { from: pt(up, SHOULDER_UNDER), to: pt(up, 1), r: [mid, elbow] }] },
+      { ...arm, ...open, shapes: [{ from: pt(lo), to: pt(lo, 0.96), r: [elbow, rw] }] },
     ];
-    if (shortSleeves) bodies.push({ ...key("top"), shapes: [{ from: pt(up, -0.04), to: pt(up, 0.42), r: tv ? [r(rs + 1.2), r((rs + elbow) / 2 + 1.6)] : tube ? [r(Math.max(elbow, rs) + 0.8), r(Math.max(elbow, mid) + 0.8)] : [r(b.arm[0] * 0.5 * G.arm[0] + 5), r(b.arm[0] * 0.5 * G.arm[0] + 6)], under: true }] });
+    if (shortSleeves) bodies.push({ ...key("top"), shapes: [tv || tube ? { from: cap, to: pt(up, hem), r: [capR, hemR], under: true } : { from: pt(up, -0.04), to: pt(up, hem), r: [r(b.arm[0] * 0.5 * G.arm[0] + 5), r(b.arm[0] * 0.5 * G.arm[0] + 6)], under: true }] });
     return bodies;
   };
   /** A body as an occluder: its shapes hide what is behind them, drawing nothing. */
@@ -246,6 +301,8 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   // (An anime chin barely drops — `ANIME_GAPE.drop` against the cartoon gape's 0.45 head radius a
   // weight — and its occluder with it.)
   const jawTurn = style.eyes === "anime" ? r(JAW_TURN * (ANIME_GAPE.drop / 0.45)) : JAW_TURN;
+  // (An anime gape at weight 1 is already a small mouth inside the face.)
+  const emotionGape = style.eyes === "anime" ? 1 : EMOTION_GAPE;
   const jawFrom: V3 = [0, m.y.mouth, -u * 0.5], jawTo: V3 = [0, m.y.head + u * anatomy.face.chinY - u * 0.2, u * 0.55];
   const jawOccluder = { over: r(u * 4), shapes: jawCones(m, jawTo, grow) };
   // The legs, the hips and a skirt hide the arms too (a hand behind the skirt).
@@ -334,11 +391,11 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     armsSolid,
     ...watchSolids,
     ...(["B", "F"] as const).map((side) => ({
-      id: `hand${side}`, type: "switch", bone: `hand${side}`, variants: { open: `hand${side}_open`, fist: `hand${side}_fist`, point: `hand${side}_point`, grip: `hand${side}_grip` }, default: style.hands,
+      id: `hand${side}`, type: "switch", bone: `hand${side}`, variants: { open: `hand${side}_open`, fist: `hand${side}_fist`, point: `hand${side}_point`, grip: `hand${side}_grip`, cup: `hand${side}_cup` }, default: style.hands,
       // The thumbs towards the body from the front and from behind: the hand on the far side of the
       // picture there is drawn as its mirror image (a hand holding something keeps its grip's drawing).
-      ...(tv ? { alt: [{ when: { part: "view", variant: [...HAND_MIRROR[side]] }, variants: { open: `hand${side}_openM`, fist: `hand${side}_fistM`, point: `hand${side}_pointM` } }] } : {}),
-    })),
+      ...(weld ? { alt: [{ when: { part: "view", variant: [...HAND_MIRROR[side]] }, variants: { open: `hand${side}_openM`, fist: `hand${side}_fistM`, point: `hand${side}_pointM`, cup: `hand${side}_cupM` } }] } : {}),
+    })).flatMap((p, i) => (wristPatch ? [p, { id: `wrist${"BF"[i]}`, type: "rigid", bone: `wrist${"BF"[i]}`, art: `wrist${"BF"[i]}` }] : [p])),
   ];
 
   // Secondary motion, as in hand-drawn animation: the body jiggles, forearms and the head drag a
@@ -369,6 +426,8 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     ...(eyeSides ? animeEyeBones(views) : []),
     ...(["ear", "earB", "mouth", "eye", "top"] as const).map((k) => ({ id: `${k}Pt`, parent: "head", from: [r(headPoints.profile[k][0]), r(headPoints.profile[k][1])] })),
     ...limbBones({ ...j, toeF: 30 * b.shoe, toeB: 30 * b.shoe }),
+    // (The wrists: the forearms' ends as drawn, turned with them and never stretched — see `wristArt`.)
+    ...(wristPatch ? (["F", "B"] as const).map((side) => ({ id: `wrist${side}`, parent: `arm${side}2`, from: j[`hand${side}`], inheritScale: false })) : []),
   ] as { id: string; from?: P; to?: P; parent?: string }[];
   const top2 = look.top2 ?? shade(look.topColor, 0.75);
   const doc = {
@@ -479,14 +538,20 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       views: Object.fromEntries((Object.keys(VIEWS) as ViewKey[]).map((v) => [v, r((VIEWS[v] * 180) / Math.PI)])),
       pitch: opts.pitch ?? 0,
       chains: [
-        // The hands (drawings) by the depth of their forearm.
-        { bones: ["armF2"], parts: ["handF"], tip: true, margin: 6, behind: "arms" },
-        { bones: ["armB2"], parts: ["handB"], tip: true, margin: 6, behind: "arms" },
         // The far arm's drawing, by its upper arm: behind the body's drawing while clearly behind.
+        // (Listed before the hands: chains brought in front of the body are drawn in this order,
+        // and a hand is drawn over its own arm — after it, the end of the forearm closed over the
+        // wrist as a line across the hand whenever both came forward: a crouch, a reach.)
         { bones: ["armB1"], parts: ["armsB"], margin: 2, limb: false },
+        // The hands (drawings) by the depth of their forearm.
+        { bones: ["armF2"], parts: ["handF", "wristF"], tip: true, margin: 6, behind: "arms" },
+        { bones: ["armB2"], parts: ["handB", "wristB"], tip: true, margin: 6, behind: "arms" },
       ].map((c) => ({ ...c, parts: c.parts.filter((id) => parts.some((p) => p.id === id)) })),
       front: "handB",
       back: "shadow",
+      // The torso's drawing shortens when it leans towards or away from the viewer (never wider):
+      // the sleeves and the neck stay on its shoulders.
+      foreshorten: ["body"],
       // The torso as drawn (its occluder's ellipsoids) and the arm's half width: a far arm never lies
       // along the torso's outline in the picture (the torso clearance).
       torso: ((torsoOccluder(m, look).shapes as { from?: { at: number[] }; ellipsoid?: number[] }[]) ?? []).filter((x) => x.ellipsoid).map((x) => ({ bone: "body", at: x.from!.at, radii: x.ellipsoid! })),
@@ -523,7 +588,9 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         annoyed: { "parts.eyes.variant": "half", "parts.mouth.morph.frown": 0.5, "parts.brows.morph.cross": 0.6, "bones.head.rotation": 3 },
         // The cartoon gape (swallow whole, scream, a big yawn): the jaw dropped, eyes wide, brows up.
         // Weighted past 1 (`{ gape: 2 }`) the jaw unhinges.
-        gape: { "parts.eyes.variant": "wide", "parts.mouth.morph.gape": 1, "bones.jaw.rotation": jawTurn, "parts.brows.morph.up": 1, "bones.head.rotation": -4 },
+        // (The emotion is a face: the mouth open wide inside it, `EMOTION_GAPE` of the big gape — the
+        // jaw that swallows something whole is the `jaw` control's.)
+        gape: { "parts.eyes.variant": "wide", "parts.mouth.morph.gape": emotionGape, "bones.jaw.rotation": r(jawTurn * emotionGape), "parts.brows.morph.up": 1, "bones.head.rotation": -4 },
         // (A register's own: adventure's grin and shout, film's open laugh.)
         ...registerEmotions(style),
       }),

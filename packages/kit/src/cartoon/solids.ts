@@ -12,10 +12,27 @@ import { type Model } from "./model";
  * The torso as an occluder of a solid: the same ellipsoids as its drawing (`model`), a hair smaller,
  * its hips ending at the drawing's cut — so a limb behind it is hidden right to the drawing's edge.
  */
+/**
+ * The end of the torso's shoulders on one side (`side`: −1 the front arm's, 1 the back arm's): the
+ * centre of the round corner of its drawing (the yoke's end, `model.ts`), as a point of the `body`
+ * bone, and the radius of the occluder's there. What comes out of the shoulder (a sleeve, an arm)
+ * starts on this sphere, a hair inside it: the corner is the torso's own drawing, and the limb's
+ * outline leaves it where the two cross — on the corner's line, in every pose and from any side.
+ */
+export function shoulderEnd(m: Model, side: 1 | -1): { point: { bone: string; at: V3 }; r: number } {
+  const { b } = m;
+  return { point: { bone: "body", at: [r(side * (b.S - m.sh * 0.6 + m.girth.shoulder)), r(m.y.shoulder + b.L), 0] }, r: r(m.sh * OCCLUDER) };
+}
+
+/** The torso's occluder against its drawing: a hair smaller. */
+const OCCLUDER = 0.98;
+/** How far inside the shoulder's sphere (`shoulderEnd`) what comes out of it starts, rig units. */
+export const SHOULDER_IN = 0.3;
+
 export function torsoOccluder(m: Model, look: CartoonLook): Record<string, unknown> {
   const { b } = m;
   const heavy = look.heavy ?? 0;
-  const T = b.T, L = b.L, k = 0.98;
+  const T = b.T, L = b.L, k = OCCLUDER;
   const { W, H } = m.girth, G = m.girth;
   const sh = m.sh;
   const at = (y: number, z = 0) => ({ bone: "body", at: [0, r(y + L), r(z)] });
@@ -31,7 +48,7 @@ export function torsoOccluder(m: Model, look: CartoonLook): Record<string, unkno
       ell(-L - T * 0.68, G.chest.z, G.chest.r),
       ell(G.belly.y, G.belly.z, G.belly.r),
       ell(-L + 5 - hipR, b.D * (m.hipsZ[0] - G.seat * 0.5), [Math.max(W * 0.98, H * 0.95), hipR, b.D * (m.hipsZ[1] + G.seat)]),
-      { from: { bone: "body", at: [r(-b.S + sh * 0.6 - G.shoulder), r(m.y.shoulder + L), 0] }, to: { bone: "body", at: [r(b.S - sh * 0.6 + G.shoulder), r(m.y.shoulder + L), 0] }, r: r(sh * k) },
+      { from: shoulderEnd(m, -1).point, to: shoulderEnd(m, 1).point, r: shoulderEnd(m, 1).r },
       // (Heavy: the roll over the waistband — the drawing's own.)
       ...(m.roll ? m.roll.slabs.map((s) => ({ from: at(s.c[1], s.c[2]), box: s.half.map((v) => r(v * k)), round: r(s.round * k) })) : []),
     ],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type ToonDoc, compileRig, evaluatePose, makeTrack, parsePath, renderCharacter, resolveChannel, validateToon } from "@anime-studio/core";
-import { type CartoonAnatomy, type CartoonLook, GAPE_FULL, cartoonAnatomy, cartoonCharacter } from "../src";
+import { type CartoonAnatomy, type CartoonLook, EMOTION_GAPE, GAPE_FULL, cartoonAnatomy, cartoonCharacter } from "../src";
 
 // The cartoon gape: the mouth opened to swallow something whole (`morph.gape`: 1 a big gape, 2 the
 // jaw unhinged), the lower head following it.
@@ -117,8 +117,7 @@ describe("cartoon gape", () => {
 
       it("unhinges at 2: the mouth as wide as the head, the chin a head radius lower, the outline following", () => {
         for (const [view, s] of [["front", "F"], ["half", "H"], ["profile", ""]] as const) {
-          // (The head's own outline: the heavy man draws his double chin under it first — a fill and a line.)
-          const head = [...(doc.art![`head${s}`] as string).matchAll(/d="([^"]+)"/g)].map((d) => bbox(sample(d[1])))[name === "man" ? 2 : 0];
+          const head = [...(doc.art![`head${s}`] as string).matchAll(/d="([^"]+)"/g)].map((d) => bbox(sample(d[1])))[0];
           const mouth = bbox(morphAt(partOf(doc, `mouth${s}`)!, { gape: GAPE_FULL }));
           expect(mouth.w, `${view} mouth width`).toBeGreaterThanOrEqual((view === "profile" ? 0.75 : 0.9) * head.w);
           const line = partOf(doc, `jawLine${s}`)!;
@@ -165,7 +164,7 @@ describe("cartoon gape", () => {
         const rig = compileRig(doc);
         const weight = (pose: ReturnType<typeof evaluatePose>, id: string) => pose.state.morph[rig.partIndex.get(id)!]?.gape ?? 0;
         const emotion = evaluatePose(rig, { controls: { emotion: "gape" } } as never);
-        for (const id of ["mouth", "teeth", "tongue", "jaw", "jawLine", "mouthF", "teethF", "tongueF", "jawF", "mouth~", "jawH~"]) expect(weight(emotion, id), id).toBe(1);
+        for (const id of ["mouth", "teeth", "tongue", "jaw", "jawLine", "mouthF", "teethF", "tongueF", "jawF", "mouth~", "jawH~"]) expect(weight(emotion, id), id).toBe(EMOTION_GAPE);
         expect(emotion.state.variant[rig.partIndex.get("eyes")!]).toBe("wide");
         const unhinged = evaluatePose(rig, { controls: { jaw: { gape: 2 } } } as never);
         for (const id of ["mouth", "teeth", "tongue", "jaw", "jawLine", "mouthH", "jawLineF"]) expect(weight(unhinged, id), id).toBe(2);

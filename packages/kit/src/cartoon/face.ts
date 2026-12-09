@@ -46,12 +46,15 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   const s = onSurface(m.head, vw);
   const { x: ex, rx, ry } = m.eye;
   const ey = m.y.eye;
-  // Round eyes, fully side-on: the classic cartoon profile keeps its near eye — it, its brow, the
-  // mouth, a moustache and glasses are drawn as from a little in front of the side (`PROFILE_EYE`),
-  // where they are still on the face, not left out as slivers on its edge.
-  const cheat = (m.style.eyes === "round" || m.style.eyes === "anime") && theta > 1.45 && theta < 1.62;
+  // Fully side-on: the classic cartoon profile keeps its near eye — it, its brow, the mouth, a
+  // moustache and glasses are drawn as from a little in front of the side (`PROFILE_EYE`), where
+  // they are still on the face, not left out as slivers on its edge. (Every style: with the eyes
+  // where they are from the side — past the face's edge — a profile had no eye at all.)
+  const cheat = theta > 1.45 && theta < 1.62;
   const fvw: View = cheat ? { ...vw, yaw: PROFILE_EYE } : vw;
-  const se = cheat ? onSurface(m.head, fvw) : s;
+  // (Eyes that reach the nose — wide, oval, big — on the face without it: on the nose's slope the
+  // eye's inner corner stood out towards the profile's edge as a point.)
+  const se = cheat ? onSurface(m.style.eyes === "round" || m.style.eyes === "anime" ? m.head : m.face, fvw) : s;
   const ring = (cx: number, cy: number, ax: number, ay: number, lift = 0, n = 28) =>
     Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2;

@@ -107,7 +107,7 @@ export type RigPart =
       clip?: number;
     });
 
-export type BoneProp = "x" | "y" | "rotation" | "scaleX" | "scaleY" | "squash" | "rotationMix" | "turn" | "spread" | "clipMix";
+export type BoneProp = "x" | "y" | "rotation" | "scaleX" | "scaleY" | "squash" | "rotationMix" | "turn" | "spread" | "hang" | "clipMix";
 
 export type ChannelRef =
   | { kind: "bone"; index: number; prop: BoneProp }
@@ -257,7 +257,7 @@ export function composeWorld(b: RigBone, parentWorld: Mat | undefined, local: Ma
 // Channels
 // ---------------------------------------------------------------------------
 
-const BONE_PROPS: BoneProp[] = ["x", "y", "rotation", "scaleX", "scaleY", "squash", "rotationMix", "turn", "spread", "clipMix"];
+const BONE_PROPS: BoneProp[] = ["x", "y", "rotation", "scaleX", "scaleY", "squash", "rotationMix", "turn", "spread", "hang", "clipMix"];
 
 const known = (what: string, keys: Iterable<string>) => {
   const list = [...keys];
@@ -561,6 +561,7 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
           ...(bd.over ? { over: bd.over } : {}),
           ...(bd.margin ? { margin: bd.margin } : {}),
           ...(bd.join?.length ? { join: bd.join } : {}),
+          ...(bd.open?.length ? { open: bd.open.map((o) => ({ at: pt(o), r: o.r, ...(o.on ? { on: { bone: boneRef(o.on.bone, path), at: o.on.at as [number, number] } } : {}) })) } : {}),
           shapes: bd.shapes.map((sh): SolidShape => {
             const u = sh.under ? { under: true } : {};
             if (sh.box) return { kind: "box", at: pt(sh.from), size: sh.box, round: Math.min(sh.round ?? 0, ...sh.box), ...u };

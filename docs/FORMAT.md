@@ -193,7 +193,20 @@ larger than its occluder), kept where the edge runs alongside the occluder's edg
 side under the torso's). `join` (tags, e.g. the material's palette key) leaves out the outline where
 the body meets another body sharing a tag at nearly the same depth — a sleeve out of a shirt, a
 trouser leg out of the seat, one cloth with no seam; an occluder's `join` names the materials of the
-drawing it stands for. A body without a `fill`
+drawing it stands for. Drawn bodies that share a `join` tag and an ink (the same `stroke` and
+`strokeWidth`) are one **piece**: they are outlined together, one line round what is seen of them
+all (an upper arm and its forearm: no line and no notch at the elbow, however it bends), and painted
+whole underneath when they share a `fill` too, so no hairline shows between them. Inside a piece a
+line is drawn only where one of its bodies folds over another that goes on beyond it (a forearm
+brought back over its upper arm, a leg in front of the other): the fold's edge. `open` (points on
+the 3D bones like a shape's — `{ bone, t, at? }` — each with a radius `r`) leaves the outline open
+within `r` of each point in the picture: the end of a limb another drawing goes on from (a hand out
+of a bare forearm), which closed is a line across the wrist wherever the hand is drawn under its
+arm. Only the end itself: where the body passes more than three times `r` in front of the point (a
+forearm pointing away, its elbow over its wrist), the line stays. With `on` (`{ bone, at: [x, y] }`:
+a point of a 2D bone's drawing, in setup space) the opening is centred on that point as posed
+instead — the heel of the hand, so it turns with a hand bent at the wrist (the end keeps its line on
+the outside of the bend and opens further on the inside); `at` still says how deep the end is. A body without a `fill`
 is an **occluder**: it hides the bodies behind it and draws nothing, so what was drawn before the
 solid shows through. Put the solid after a flat drawing of the torso with an occluder roughly inside
 it (a little smaller: a larger one would cut holes): the legs are drawn over the torso only where
@@ -303,7 +316,10 @@ it about the body's sideways axis (the plane of a side view: what a clip authore
 (+ swings a hanging limb towards −x: to the viewer's left in the front view) — and projected with the yaw of the
 current `view` (`views`, degrees: 0 faces the camera) and `pitch`; the 2D bones are set to match
 (place, direction, and for the chains' bones — limbs — foreshortening as a squash; a torso or a
-head is a drawing of a volume and is never squashed; the bones' 2D scales — rest, channels, a scaled
+head is a drawing of a volume and is never squashed, except the bones listed in `foreshorten` —
+volumes whose drawing still shortens along the bone as the projection shortens it, never widening:
+a torso leaning towards the viewer, so what hangs from it (the shoulders, the neck) stays on the
+drawing; the bones' 2D scales — rest, channels, a scaled
 parent — are composed as in the 2D pipeline, so a scaled rig projects where its 3D skeleton says). A scaled parent of the 3D skeleton (the root's `scaleX` / `scaleY`: the kit's chibi swap) scales the 3D body uniformly, by the square root of the parent's world scale determinant: the pose is solved at rest size (leg IK measured in the parent's units, so planted feet stay on the ground) and scaled about the first 3D bone's joint before the projection, and `solid` parts scale their shapes — offsets, radii, sizes — with it (`Rig3dFrame.k`). A bone that does not inherit its parent's
 rotation (`inheritRotation: false`: a foot staying level) turns with the body, not its parent. Leg IK (feet planted while walking) is solved in the
 side plane first — forward and height from the chain's `ik.<id>.x` / `.y`, folding the way `ik.<id>.bend` says, the
@@ -617,6 +633,7 @@ are renamed or deleted.
 | `bones.<id>.clipMix` | how much of the clips' motion the bone keeps (1 by default; a direct track only — a scene's `set`): at 0 the clips do not move it at all and the direct tracks pose it alone (an arm held under a tray while the walk clip swings the other) |
 | `bones.<id>.rotationMix` | multiplier of the bone's rotation offset and aim (rest 1; e.g. `-0.85` in a pose keeps a head nearly straight) |
 | `bones.<id>.turn`, `bones.<id>.spread` | 2.5D rigs (`rig3d`) only: degrees about the vertical axis (+ turns the front towards +x) and about the forward axis (+ swings a hanging limb towards −x: to the viewer's left in the front view); `rotation` is about the body's sideways axis (+ swings a hanging limb backwards) |
+| `bones.<id>.hang` | 0..1: the bone hangs from its joint under gravity — turned in the picture from where the pose points it towards straight down (character space), the shorter way, by this share of the angle and at most 95° (a limp wrist folds about a right angle). Done on the posed, projected skeleton, so a hand hangs down from every angle a 2.5D rig is drawn from (a wrist keyed with `rotation` bends one way in the picture whatever the view). A bone without a length (a hand at the end of a forearm) hangs as the continuation of its parent. Within 10° of pointing straight up the bend fades out (it could fall either way), so it never flips |
 | `bones.<id>.squash` | volume-preserving, relative to the bone: `> 0` stretches along the bone (`×(1+v)`) and thins it (`÷(1+v)`), `< 0` squashes. **Local:** it deforms the bone's own art and moves where children attach, but never scales or shears children |
 | `parts.<id>.variant` | variant name (switch) |
 | `parts.<id>.opacity` | 0..1 multiplier; pose values multiply and never go below 0 (`-1` or `0` hides, and two controls hiding the same part keep it hidden) |
@@ -645,6 +662,7 @@ are renamed or deleted.
 5. Behaviors.
 6. Rotation limits, forward kinematics. 2.5D rigs: the 3D pose, leg IK in the side plane, reaches of
    3D limbs in 3D, the face clearance, the projection (2.6b).
+6c. Hanging bones (`bones.<id>.hang`): turned towards straight down in the picture.
 7. IK (the legs and the held limbs a 2.5D rig already placed are skipped), `aim` controls.
 7c. Drivers (2.11c), on the solved pose.
 8. Baked physics (springs, jiggles); the drivers run again on the moved bones.

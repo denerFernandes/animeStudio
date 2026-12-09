@@ -184,6 +184,18 @@ export const SolidPartSchema = z.strictObject({
         over: z.number().min(0).optional().describe("An occluder drawn over the shapes marked `under` by this much (rig units), whatever their depth: a cartoon head over its shoulders; other shapes keep their true depth"),
         join: z.array(z.string()).optional().describe("Materials this body flows into: no outline where its surface meets a body (or occluder) sharing one of them at the same depth — a limb growing out of the torso, a thigh out of the hips, with no seam — while one passing in front of the other is still outlined"),
         margin: z.number().min(0).optional().describe("An occluder: also hides what is behind it this far (rig units) past its edge in the picture (the drawing it stands for is a little larger than its volume: no sliver of a far limb along its outline)"),
+        open: z
+          .array(
+            SolidPointSchema.extend({
+              r: z.number().positive().describe("No outline within this far of the point in the picture (rig units)"),
+              on: z
+                .strictObject({ bone: z.string().describe("A bone of the skeleton (2D)"), at: Vec2Schema.describe("A point of its drawing (setup space)") })
+                .optional()
+                .describe("The opening is centred on this point of a 2D bone's drawing instead (the heel of the hand that goes on from the forearm): it turns with a hand bent at the wrist, the end keeping its line on the outside of the bend"),
+            }),
+          )
+          .optional()
+          .describe("Where the outline is left open: the end of a limb another drawing goes on from (a hand out of a bare forearm) — closed, it is a line across the wrist wherever the hand is drawn under the arm. Where the body passes more than three times `r` in front of the point, its line stays"),
         shapes: z.array(SolidShapeSchema).min(1),
       }),
     )
@@ -441,6 +453,10 @@ export const ToonSchema = z.strictObject({
       front: z.string().optional().describe("Part before which a limb nearer than the body is drawn"),
       back: z.string().optional().describe("Part after which a limb farther than the body is drawn"),
       body: z.array(z.string()).optional().describe("Bones whose depth is the body's (default body, neck)"),
+      foreshorten: z
+        .array(z.string())
+        .optional()
+        .describe("Bones drawn as a volume (not limbs) whose drawing still shortens along the bone as the projection shortens it — a torso leaning towards the viewer — never widening: what hangs from it (the shoulders, the neck) stays on the drawing"),
       keepOut: z
         .array(z.strictObject({ bone: z.string(), at: z.tuple([z.number(), z.number(), z.number()]), radii: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]) }))
         .optional()
