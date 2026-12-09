@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type ToonDoc, compileRig, evaluatePose, makeTrack, parsePath, renderCharacter, resolveChannel, validateToon } from "@anime-studio/core";
-import { type CartoonAnatomy, type CartoonLook, EMOTION_GAPE, GAPE_FULL, cartoonAnatomy, cartoonCharacter } from "../src";
+import { type CartoonAnatomy, type CartoonLook, EMOTION_GAPE, GAPE_FULL, SHOCK_MOUTH, cartoonAnatomy, cartoonCharacter } from "../src";
 
 // The cartoon gape: the mouth opened to swallow something whole (`morph.gape`: 1 a big gape, 2 the
 // jaw unhinged), the lower head following it.
@@ -257,4 +257,11 @@ describe("the gape emotion is a shocked face", () => {
       });
     }
   }
+});
+
+describe("the shocked mouth's measures", () => {
+  it("are exported with the other gape constants (the documented API)", () => {
+    expect(SHOCK_MOUTH.width).toBeGreaterThan(0);
+    expect(SHOCK_MOUTH.height).toBeGreaterThan(SHOCK_MOUTH.width);
+  });
 });

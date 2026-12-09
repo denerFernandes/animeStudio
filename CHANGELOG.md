@@ -6,6 +6,11 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Fixed
+
+- **Kit, `SHOCK_MOUTH` is exported**: 0.6.1 documented the shocked mouth's measures but did not
+  export them from `@anime-studio/kit`.
+
 ## [0.6.1] — 2026-12-09
 
 ### Added
