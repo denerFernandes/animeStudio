@@ -65,8 +65,11 @@ describe("sound", () => {
     const bed = (id: string) => (out.scenes[id].script as Act[]).find((x) => x.action === "sound" && x.audio === "bed.mp3")!;
     expect(bed("x")).toMatchObject({ loop: true, volume: 0.2 });
     expect(bed("x").duck).toBeCloseTo(0.5, 5);
-    // The second block picks the bed up where the first one left it.
-    expect(bed("y").from).toBeCloseTo(out.scenes.x.duration, 1);
+    // The first block plays it to the cut, and the second one's shot (which starts a lead into its
+    // scene) picks it up exactly there.
+    expect(bed("x").at + bed("x").duration!).toBeCloseTo(out.scenes.x.duration, 3);
+    const shotY = out.sequence.shots.find((sh) => sh.scene === "y")!;
+    expect(bed("y").from! + (shotY.from ?? 0)).toBeCloseTo(out.scenes.x.duration, 3);
     expect(direct({ ...s, music: [{ src: "bed.mp3" }] }, lines, kit).scenes.x.script!.some((x) => (x as Act).audio === "bed.mp3")).toBe(false);
   });
 });

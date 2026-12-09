@@ -160,8 +160,12 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
   swinging limbs drawn as multiples), arcs (a reaching hand travels along an arc) and line boil
   (outlines that wobble every two frames, like pencil) — `animation` in the scene; in the director,
   anticipation and settle (`animation.anticipation`: leans into walks, landing squashes, limb
-  overshoots), life (`animation.life`: blinks on head turns, saccades, head nods on stressed words),
+  overshoots), life (`animation.life`: blinks on head turns, saccades, head nods on stressed words —
+  blinks and eye darts keep their rhythm across cuts, on the film's clock, with or without dialogue),
   arcs on IK moves (`animation.arcs`) and takes / double takes (`take`).
+- **Readable lettering**: text in the art of a rig or a prop reads the right way round when the
+  drawing is mirrored — a bus driving left keeps its route number, a character facing left the
+  words on their sign.
 - **Anime timing and compositing**: timing keyed inside a shot (ones for the action, threes for a
   hold), held keys for pose-to-pose motion, afterimages trailing a dash, squash and stretch or smears
   at chosen moments, silhouette / inverted / posterized impact frames, looping and sliding

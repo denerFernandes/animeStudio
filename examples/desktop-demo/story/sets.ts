@@ -14,7 +14,7 @@
  * Scale: the cast stands at scale 0.55 (about 177 px to the metre) on the near pavement, feet at
  * y = 930. The far side is about 0.38 of that (a wide street): shop doors 150 px, storeys 200 px.
  */
-import type { SetDef } from "@anime-studio/director";
+import type { SetDef, SetLayer } from "@anime-studio/director";
 import { INK } from "./rigs";
 
 export const W = 1920, H = 1080;
@@ -23,8 +23,9 @@ export const FAR_BASE = 640; // the buildings' base line, the far pavement's bac
 export const KERB = 884; // the near kerb (the road's near edge)
 const NEAR_LANE = 874, FAR_LANE = 742;
 
-/** A layer of a set with the depth it is drawn at among the actors (`z`; the director puts every layer at -10). */
-export type Layer = { id: string; name: string; art: string; parallax: number; z?: number };
+/** A layer of a set (the director's, with the name the desktop app shows): `z` is where it is drawn among the actors. */
+export type Layer = SetLayer & { name: string; parallax: number };
+const setLayers = (layers: Layer[]): SetLayer[] => layers.map(({ name: _name, ...l }) => l);
 
 // ── Small drawing helpers ────────────────────────────────────────────────────────────────────
 const ln = (w = 3) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"`;
@@ -239,7 +240,7 @@ export function avenueSet(): CitySet {
         cafe: { x: 420 }, corner: { x: 3600 },
         nearLane: { x: 960, y: NEAR_LANE }, farLane: { x: 960, y: FAR_LANE },
       },
-      layers: layers.map(({ id, art, parallax }) => ({ id, art, parallax })),
+      layers: setLayers(layers),
     },
   };
 }
@@ -283,7 +284,7 @@ export function stopSet(): CitySet {
         { id: "bus", character: "bus", mark: "busStop", flip: true, z: 1, clip: "away" },
         { id: "wc", character: "wc", mark: "wc", z: 1.8 },
       ],
-      layers: layers.map(({ id, art, parallax }) => ({ id, art, parallax })),
+      layers: setLayers(layers),
     },
   };
 }

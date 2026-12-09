@@ -163,8 +163,13 @@ describe("cartoon gape", () => {
       it("is driven by the emotion, the jaw control (weighted) and the mouth control", () => {
         const rig = compileRig(doc);
         const weight = (pose: ReturnType<typeof evaluatePose>, id: string) => pose.state.morph[rig.partIndex.get(id)!]?.gape ?? 0;
+        // The emotion: the shocked mouth (its own shape) on a jaw dropped a little.
         const emotion = evaluatePose(rig, { controls: { emotion: "gape" } } as never);
-        for (const id of ["mouth", "teeth", "tongue", "jaw", "jawLine", "mouthF", "teethF", "tongueF", "jawF", "mouth~", "jawH~"]) expect(weight(emotion, id), id).toBe(EMOTION_GAPE);
+        for (const id of ["jaw", "jawLine", "jawF", "jawLineF", "jawH~"]) expect(weight(emotion, id), id).toBe(EMOTION_GAPE);
+        for (const id of ["mouth", "teeth", "tongue", "mouthF", "teethF", "tongueF", "mouth~"]) {
+          expect(weight(emotion, id), id).toBe(0);
+          expect((emotion.state.morph[rig.partIndex.get(id)!] as Record<string, number>).shock, id).toBe(1);
+        }
         expect(emotion.state.variant[rig.partIndex.get("eyes")!]).toBe("wide");
         const unhinged = evaluatePose(rig, { controls: { jaw: { gape: 2 } } } as never);
         for (const id of ["mouth", "teeth", "tongue", "jaw", "jawLine", "mouthH", "jawLineF"]) expect(weight(unhinged, id), id).toBe(2);
@@ -196,5 +201,60 @@ describe("cartoon gape", () => {
         }
       });
     });
+  }
+});
+
+// The `gape` emotion is a shocked face: its mouth is the shock mouth (`morph.shock`) — a tall O
+// inside the face, the jaw dropped a little under it — never the wide, flat-topped mouth with a row
+// of teeth, which reads as a laugh.
+describe("the gape emotion is a shocked face", () => {
+  const leo: CartoonLook = { name: "leo", build: "man", tall: 1.1, skin: "#f2d2b6", hair: "sidePart", hairColor: "#4a2e1c", top: "blazer", topColor: "#d8453b", bottom: "pants", bottomColor: "#2f3a5c", shoes: "dress", nose: "long" };
+  for (const style of ["modern", "painted", "flat"] as const) {
+    for (const [who, look] of [["leo", leo], ["man", man]] as const) {
+      describe(`${style} ${who}`, () => {
+        const doc = cartoonCharacter(look, { style });
+        const rig = compileRig(doc), u = unit(doc);
+        const posed = (weight: number) => {
+          const pose = evaluatePose(rig, { controls: { emotion: { gape: weight } } } as never);
+          return { pose, at: (id: string) => morphAt(partOf(doc, id)!, (pose.state.morph[rig.partIndex.get(id)!] ?? {}) as Record<string, number>) };
+        };
+
+        it("opens a tall O in every view: no wider than a closed mouth could be, no corner turned up, no teeth", () => {
+          const { pose, at } = posed(1);
+          expect(pose.state.variant[rig.partIndex.get("eyes")!]).toBe("wide");
+          for (const [view, s] of FACE_VIEWS) {
+            const pts = at(`mouth${s}`), open = bbox(pts);
+            expect(open.h, `${view} taller than wide`).toBeGreaterThan(open.w);
+            expect(open.h, `${view} open`).toBeGreaterThan(u * 0.28);
+            expect(open.w, `${view} not spread`).toBeLessThan(u * 0.5);
+            // The top lip arches over the corners (the path runs corner, top lip, corner, lower edge).
+            const seg = pts.length / 2, top = pts[Math.floor(seg / 2)][1];
+            expect(pts[0][1], `${view} left corner`).toBeGreaterThan(top + open.h * 0.2);
+            expect(pts[seg - 1][1], `${view} right corner`).toBeGreaterThan(top + open.h * 0.2);
+            // No row of teeth: nothing of them is drawn.
+            const teeth = bbox(at(`teeth${s}`));
+            expect(Math.max(teeth.w, teeth.h), `${view} teeth`).toBeLessThan(0.5);
+            // Under the nose.
+            const nose = partOf(doc, `over${s}`)?.art ?? "";
+            const nostrils = [...nose.matchAll(/<ellipse cx="[-\d.]+" cy="([-\d.]+)" rx="[-\d.]+" ry="([-\d.]+)"/g)].map((m) => Number(m[1]) + Number(m[2]));
+            if (nostrils.length) expect(open.y0, `${view} below the nose`).toBeGreaterThan(Math.max(...nostrils));
+          }
+        });
+
+        it("stays inside the face, on a jaw dropped a little (all the way in from the rest mouth)", () => {
+          for (const weight of [0.5, 1]) {
+            const { pose, at } = posed(weight);
+            for (const [view, s] of FACE_VIEWS) {
+              const jawWeight = (pose.state.morph[rig.partIndex.get(`jawLine${s}`)!] as Record<string, number> | undefined)?.gape ?? 0;
+              expect(jawWeight, `${view} jaw`).toBeCloseTo(EMOTION_GAPE * weight, 5);
+              const open = bbox(at(`mouth${s}`)), jaw = bbox(at(`jawLine${s}`));
+              expect(open.y1, `${view} ${weight} chin under the mouth`).toBeLessThan(jaw.y1 - u * 0.08);
+              expect(open.x0, `${view} ${weight} left`).toBeGreaterThan(jaw.x0);
+              expect(open.x1, `${view} ${weight} right`).toBeLessThan(jaw.x1);
+            }
+          }
+        });
+      });
+    }
   }
 });

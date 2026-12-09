@@ -5,6 +5,7 @@
  "height": 1080,
  "fps": 60,
  "duration": 3.95,
+ "clock": 21.55,
  "background": "#cdeaf8",
  "characters": {
   "leo": "../characters/leo.toon.json",
@@ -470,12 +471,30 @@
    "target": null
   },
   {
+   "at": 0.691,
+   "actor": "gus",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": -2,
+   "duration": 0.03,
+   "ease": "sineOut"
+  },
+  {
    "at": 0.75,
    "actor": "leo",
    "action": "set",
    "channel": "parts.eyes.variant",
    "value": "closed",
    "duration": 0
+  },
+  {
+   "at": 0.811,
+   "actor": "gus",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 0,
+   "duration": 0.03,
+   "ease": "sineIn"
   },
   {
    "at": 0.85,
@@ -517,7 +536,7 @@
    "actor": "leo",
    "action": "pose",
    "control": "emotion",
-   "value": "scared",
+   "value": "gape",
    "duration": 0.35
   },
   {
@@ -575,6 +594,33 @@
    "duration": 0
   },
   {
+   "at": 2.1,
+   "actor": "gus",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": -2,
+   "duration": 0.03,
+   "ease": "sineOut"
+  },
+  {
+   "at": 2.214,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 2,
+   "duration": 0.03,
+   "ease": "sineOut"
+  },
+  {
+   "at": 2.22,
+   "actor": "gus",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 0,
+   "duration": 0.03,
+   "ease": "sineIn"
+  },
+  {
    "at": 2.25,
    "actor": "leo",
    "action": "pose",
@@ -587,6 +633,15 @@
    "action": "fx",
    "type": "sweat",
    "actor": "leo"
+  },
+  {
+   "at": 2.334,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 0,
+   "duration": 0.03,
+   "ease": "sineIn"
   },
   {
    "at": 2.75,
@@ -874,24 +929,6 @@
    "ease": "backOut"
   },
   {
-   "at": 2.928,
-   "actor": "gus",
-   "action": "set",
-   "channel": "bones.pupils.x",
-   "value": -2,
-   "duration": 0.03,
-   "ease": "sineOut"
-  },
-  {
-   "at": 3.048,
-   "actor": "gus",
-   "action": "set",
-   "channel": "bones.pupils.x",
-   "value": 0,
-   "duration": 0.03,
-   "ease": "sineIn"
-  },
-  {
    "at": 3.05,
    "actor": "leo",
    "action": "set",
@@ -906,24 +943,6 @@
    "channel": "ik.footB.mix",
    "value": 1,
    "duration": 0.3
-  },
-  {
-   "at": 3.386,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.pupils.x",
-   "value": -2,
-   "duration": 0.03,
-   "ease": "sineOut"
-  },
-  {
-   "at": 3.506,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.pupils.x",
-   "value": 0,
-   "duration": 0.03,
-   "ease": "sineIn"
   }
  ],
  "audio": {

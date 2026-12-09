@@ -160,7 +160,7 @@ export const STAGING: Staging = {
         sfx(3, 0.35, "flush", 1),
         { ...at(3, 1.1), do: "fixture", id: "wc", value: "vacant" },
         sfx(3, 1.15, "latch", 0.9),
-        { ...at(3, 1.25), do: "fixture", id: "wc", value: "visit" },
+        { ...at(3, 1.25), do: "fixture", id: "wc", value: "open" },
         sfx(3, 1.3, "creak", 0.7),
         { ...at(3, 2.4), do: "fx", type: "sparkle", who: "gus" },
         // She steps into the doorway as the shot ends; the next block is without her (inside).
@@ -178,15 +178,15 @@ export const STAGING: Staging = {
         { id: "gus", at: "aside", facing: "right", emotion: "happy" },
       ],
       props: [{ id: "coffee", kind: "coffee", heldBy: "leo" }],
-      // A medium on him seated, pushed in to a close-up on the "oh no" (the take, then `scared`:
-      // worried brows and wide eyes; `gape` was tried and its open mouth read as a laugh here).
+      // A medium on him seated, pushed in to a close-up on the "oh no" (the take, then `gape`: eyes
+      // wide, brows up, the mouth a shocked O).
       camera: { type: "medium", who: "leo" },
       beats: [
         { ...at(4, -0.25), do: "sit", who: "leo", on: "benchR" },
         sfx(4, 0, "traffic", 0.4),
         { ...at(4, 0.05), do: "take", who: "leo", target: "wc", double: true },
         sfx(4, 0.1, "boing", 0.7),
-        { ...at(4, 0.62), do: "emotion", who: "leo", value: "scared" },
+        { ...at(4, 0.62), do: "emotion", who: "leo", value: "gape" },
         { ...at(4, 0.6), do: "camera", type: "push-in", who: "leo", to: "close", duration: 0.9 },
         sfx(4, 0.7, "latch", 0.9),
         { ...at(4, 1.6), do: "camera", type: "wide", cut: true, lock: true },

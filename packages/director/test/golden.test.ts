@@ -122,9 +122,9 @@ describe("director golden outputs", () => {
         "check": "2b3ee7bb1f252410",
         "rest": "33b8bf0cadda09c4",
         "scenes": {
-          "bench": "e805621d80290584",
-          "park": "3711c4c2126f5455",
-          "play": "cde7096cb28e7b45",
+          "bench": "911c846aaf0438da",
+          "park": "ccf75bed98637856",
+          "play": "3df0ee8fbcfdf279",
         },
         "sequence": "8e1e28d6fb88440f",
       }

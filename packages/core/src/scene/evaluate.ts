@@ -7,7 +7,7 @@ import { isEffect } from "../fxlib";
 import { keyLight, lightingAt, overlayMarkup, projectLights, shadingMarkup } from "../lighting";
 import { apply, invert, type Mat, multiply, type Vec2 } from "../math";
 import type { EvaluatedPose } from "../pose";
-import { nodeToString, renderCharacter, type RenderFrame, type RenderNode } from "../render";
+import { nodeToString, readableNodes, renderCharacter, type RenderFrame, type RenderNode } from "../render";
 import { namespaceIds } from "../rig";
 import { sanitizeSvg } from "../sanitize";
 import { particleNodes } from "../sceneParticles";
@@ -411,7 +411,9 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
     height: scene.height,
     background: scene.background,
     defs: scene.defs + boilDefs + lookDefs.join(""),
-    nodes: items.map((i) => i.node),
+    // (Lettering reads the right way round on a drawing shown mirrored: a rig or a prop facing the
+    // other way.)
+    nodes: readableNodes(items.map((i) => i.node)),
   };
 }
 

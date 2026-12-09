@@ -67,6 +67,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
       def,
       rig,
       seed: typeof def.seed === "string" ? hashString(def.seed) : (def.seed ?? hashString(def.id)),
+      clock: doc.clock ?? 0,
       twos: framesPerDrawing(def.twos, animation.twos),
       holds: clamp(def.holds ?? animation.holds, 0, 1),
       ...(compileLook(def) ? { composite: compileLook(def) } : {}),

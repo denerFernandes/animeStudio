@@ -12,7 +12,7 @@ version with `toon describe <file>.toon.json` — that output is the authority.
 | `head` | pose | any drawn angle, or a mirrored one: `~half` `~q24` `~profile` `~q50` `~q64` `~q77` `~side` `~q112` `~away` `~q158` (looks the other way); `null` follows the body's `view` |
 | `emotion` | pose | `neutral` `sleep` `happy` `joy` `surprised` `sad` `smug` `scared` `angry` `dead` `determined` `calm` `excited` `annoyed` `gape`, the anime emotions `dizzy` `teary` `crying` `flustered` `embarrassed` `starry` `blank` `wince` `fuming` `nervous` — or a weight blend `{ "happy": 0.5, "surprised": 0.5 }` |
 | `jaw` | pose | `shut`, `gape`; weighted `{ "gape": 1 }` (big) to `{ "gape": 2 }` (unhinged, `GAPE_FULL`) |
-| `mouth` | viseme | `A` `B` `C` `D` `E` `F` `G` `H` `X`, plus `gape` / `{ "gape": w }` (morphs only) — driven by `say` |
+| `mouth` | viseme | `A` `B` `C` `D` `E` `F` `G` `H` `X`, plus `gape` / `{ "gape": w }` and `shock` (the shocked O of the `gape` emotion; cartoon faces) (morphs only) — driven by `say` |
 | `faceFx` | pose | `none` `blush` `sweat` `vein` `teary` (tears welling) `tears` (streaming) `crying` (both): a face detail over any emotion |
 | `proportions` | pose | `normal`, `chibi` (about 2.6 heads tall: half the body, a bigger head, feet on the ground; anime faces also get chibi eyes, about a quarter of the head); swap with a pose `duration` of 0.2–0.3 s |
 | `look` | aim | `[x, y]`, an actor or prop id, or `null` — driven by `lookAt` |
@@ -65,7 +65,9 @@ Returns `RigInfo`: `height` (as drawn at rest in `profile`, hair and hats includ
 ## Gape (swallowing, screaming, yawning big)
 
 `{ "action": "pose", "control": "jaw", "value": { "gape": 2 } }`, then `"shut"` (0.1 s closes
-cleanly); or `emotion: "gape"`. Visemes add on top up to gape ≈ 1; keep `say` off while unhinged.
+cleanly). Visemes add on top up to gape ≈ 1; keep `say` off while unhinged. The **emotion**
+`gape` is a shocked face, not a big mouth: eyes wide, brows up, the mouth a tall O inside the face
+(the mouth's `shock` shape: no teeth, no corner turned up) on a jaw dropped a little.
 On an anime face (`style: "anime"`, every register) the gape is the shocked mouth, not the cartoon
 one: a small soft trapezoid inside the face, wider than tall, no teeth, the chin barely dropping
 (the wide eyes carry the shock); `{ "gape": 2 }` opens it twice as far, still inside the face.

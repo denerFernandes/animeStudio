@@ -1,7 +1,7 @@
 /**
  * Face effects and expressions: blush, tears, sweat and veins, the chibi switch, anime emotions, and the gape (the jaw dropped to swallow something).
  */
-import { parsePath } from "@anime-studio/core";
+import { parsePath, pathPoints, pathToString, withPoints } from "@anime-studio/core";
 import { type P, gapeMouth, morphTowards } from "../rig";
 import { type P2, type V3, type View, cast, gridFor, smoothstep } from "../volume";
 import { r } from "./draw";
@@ -87,12 +87,21 @@ export const GAPE_FULL = 2;
  */
 export const ANIME_GAPE = { drop: 0.08, width: 0.38, height: 0.72, tongue: 0.6 };
 /**
- * Weight of the gape the `gape` emotion draws on a cartoon face: a shocked, wide-open mouth that
- * stays inside the face (the chin drops a little, the head keeps its shape). The big gape (weight 1:
- * the jaw dropped to swallow something, the lower head stretched with it) and the unhinged one
+ * Weight of the gape the `gape` emotion drops the jaw of a cartoon face by, under its shocked mouth
+ * (`SHOCK_MOUTH`): the chin a little lower, the head keeping its shape. The big gape (weight 1: the
+ * jaw dropped to swallow something, the lower head stretched with it) and the unhinged one
  * (`GAPE_FULL`) are asked of the `jaw` control or the mouth's `gape` shape.
  */
 export const EMOTION_GAPE = 0.5;
+/**
+ * The shocked mouth of a cartoon face — the mouth's `shock` shape, which the `gape` emotion draws —
+ * in head radii: a tall O (`width` across, `height` tall at the most), its corners `corner` of the
+ * way down so the top lip arches over them (no corner turned up and no flat top lip: nothing of a
+ * smile or a laugh), no teeth, a small `tongue` (its size against the gape's), the round lower edge
+ * `chin` above the chin the emotion drops (`EMOTION_GAPE`). It is whole at weight 1 (a morph is
+ * linear: past 1 the corners go on closing in — the big mouths are the `jaw` control's).
+ */
+export const SHOCK_MOUTH = { width: 0.36, height: 0.46, corner: 0.42, chin: 0.2, tongue: 0.7 };
 /** Degrees the 3D `jaw` bone turns a weight of gape (its occluder follows the drawn jaw down). */
 export const JAW_TURN = 36;
 /**
@@ -155,9 +164,12 @@ export function jawCones(m: Model, to: V3, grow: number) {
  * The mouth's top lip stays clear of the nose (`touchesNose`, the face's rule: lowered until it
  * is); below, the mouth goes past the rest chin by design — the jaw drops with it.
  *
- * An anime face (`at.corners`: its mouth's corners at rest) draws the shock mouth instead, at
- * weight 1 (`ANIME_GAPE`): small, wider than tall, inside the face, no teeth and no jaw shadow, the
- * chin barely lower.
+ * An anime face draws the shock mouth instead, at weight 1 (`ANIME_GAPE`): small, wider than tall,
+ * inside the face, no teeth and no jaw shadow, the chin barely lower. (`at.corners`: the mouth's
+ * corners at rest — a turned face keeps its short far side.)
+ *
+ * `shock` (every other face): the mouth, teeth and tongue of the shocked mouth (`SHOCK_MOUTH`), the
+ * `shock` shape of each — whole at weight 1, with the jaw dropped by `EMOTION_GAPE` of the gape.
  */
 export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth: string; teeth: string; tongue: string; corners?: [P2, P2] }, touchesNose: (p: P2) => boolean) {
   const u = m.b.u;
@@ -266,19 +278,24 @@ export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth:
   // the chin. No teeth; a small tongue.
   const opts: { out: number; teeth: number; tongue?: number } = { out: (rr[0] - l[0]) * 0.07, teeth: u * 0.13 };
   const tall = () => Math.min(u * ANIME_GAPE.width * ANIME_GAPE.height, (rr[0] - l[0]) * 0.9);
-  if (anime) {
-    const [L, R] = at.corners!, W = u * ANIME_GAPE.width, k = W / Math.max(1, R[0] - L[0]), y = at.mid[1];
+  /**
+   * The corners of a mouth `W` wide and `H` tall that opens down from the line `y`, inside the face:
+   * the rest mouth's corners moved out from its middle, clear of the face's outline all the way down.
+   */
+  const cornersInside = (W: number, H: number, y: number): [P, P] => {
+    const [L, R] = at.corners!, k = W / Math.max(1, R[0] - L[0]);
+    let a: P, c: P;
     if (R[0] - L[0] > u * 0.05) {
       // The face's own span at a height (the run of its inside nearest the mouth's middle).
       const span = (yy: number): [number, number] => {
-        let best: [number, number] = [at.mid[0], at.mid[0]], gap = Infinity, a: number | undefined;
+        let best: [number, number] = [at.mid[0], at.mid[0]], gap = Infinity, a0: number | undefined;
         for (let x = xmin - u * 0.1; x <= xmax + u * 0.2; x += u / 60) {
           const inside = x <= xmax + u * 0.1 && field(x, yy) < 0;
-          if (inside && a === undefined) a = x;
-          if (!inside && a !== undefined) {
-            const d = at.mid[0] < a ? a - at.mid[0] : at.mid[0] > x ? at.mid[0] - x : 0;
-            if (d < gap) { gap = d; best = [a, x]; }
-            a = undefined;
+          if (inside && a0 === undefined) a0 = x;
+          if (!inside && a0 !== undefined) {
+            const d = at.mid[0] < a0 ? a0 - at.mid[0] : at.mid[0] > x ? at.mid[0] - x : 0;
+            if (d < gap) { gap = d; best = [a0, x]; }
+            a0 = undefined;
           }
         }
         return best;
@@ -287,27 +304,32 @@ export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth:
       let lo = -Infinity, hi = Infinity;
       for (const h of [0, 0.4, 0.8]) {
         // (The round lower edge is narrower than the top lip: a seventh of the width in on each side.)
-        const [a, b2] = span(y + W * ANIME_GAPE.height * h), pad = u * (0.1 - h * 0.05) - (h > 0.5 ? W * 0.15 : 0);
-        lo = Math.max(lo, a + pad);
-        hi = Math.min(hi, b2 - pad);
+        const [s0, s1] = span(y + H * h), pad = u * (0.1 - h * 0.05) - (h > 0.5 ? W * 0.15 : 0);
+        lo = Math.max(lo, s0 + pad);
+        hi = Math.min(hi, s1 - pad);
       }
       const lx = at.mid[0] + (L[0] - at.mid[0]) * k, rx = at.mid[0] + (R[0] - at.mid[0]) * k;
-      l = [Math.max(lx, lo), y];
-      rr = [Math.min(rx, hi), y];
+      a = [Math.max(lx, lo), y];
+      c = [Math.min(rx, hi), y];
       // (What one side loses to the outline the other takes half of.)
-      const lost = (W - (rr[0] - l[0])) / 2;
-      if (lost > 0) { l = [Math.max(lx - lost, lo), y]; rr = [Math.min(rx + lost, hi), y]; }
-      if (rr[0] - l[0] < W * 0.5) l = [Math.max(rr[0] - W * 0.5, lo), y];
-      if (rr[0] - l[0] < W * 0.5) rr = [Math.min(l[0] + W * 0.5, hi), y];
+      const lost = (W - (c[0] - a[0])) / 2;
+      if (lost > 0) { a = [Math.max(lx - lost, lo), y]; c = [Math.min(rx + lost, hi), y]; }
+      if (c[0] - a[0] < W * 0.5) a = [Math.max(c[0] - W * 0.5, lo), y];
+      if (c[0] - a[0] < W * 0.5) c = [Math.min(a[0] + W * 0.5, hi), y];
     } else {
       // (A side view: the mouth opens from the face's outline in, half as wide.)
       const dir = at.mid[0] >= 0 ? 1 : -1;
       let x = Math.max(L[0] * dir, R[0] * dir) * dir;
       for (let i = 0; i < 60 && field(x + dir * u * 0.04, y) < 0; i++) x += (dir * u) / 60;
       for (let i = 0; i < 60 && field(x + dir * u * 0.04, y) >= 0; i++) x -= (dir * u) / 60;
-      l = [Math.min(x, x - dir * W * 0.5), y];
-      rr = [Math.max(x, x - dir * W * 0.5), y];
+      a = [Math.min(x, x - dir * W * 0.5), y];
+      c = [Math.max(x, x - dir * W * 0.5), y];
     }
+    return [a, c];
+  };
+  if (anime) {
+    const W = u * ANIME_GAPE.width, y = at.mid[1];
+    [l, rr] = cornersInside(W, W * ANIME_GAPE.height, y);
     opts.out = -(rr[0] - l[0]) * 0.04;
     opts.tongue = ANIME_GAPE.tongue;
     bottom = Math.min(y + tall(), Yj + b - u * 0.12);
@@ -333,11 +355,37 @@ export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth:
     if (anime) { l = [l[0], l[1] + u * 0.015]; rr = [rr[0], rr[1] + u * 0.015]; bottom = Math.min(l[1] + tall(), Yj + b - u * 0.12); }
     made = gapeMouth(l, rr, top, bottom, opts);
   }
+  // The shocked mouth (`SHOCK_MOUTH`, the `gape` emotion's): a tall O under the nose, its corners
+  // part of the way down (the top lip arched over them), the round lower edge a chin's thickness
+  // above the chin as the emotion drops it.
+  let shock: { mouth: string; teeth: string; tongue: string } | undefined;
+  if (!anime && at.corners) {
+    const S = SHOCK_MOUTH, W = u * S.width, y = at.mid[1];
+    const build = (sTop: number) => {
+      const [a, c] = cornersInside(W, u * S.height, sTop), mx = (a[0] + c[0]) / 2;
+      // The chin under the mouth: where it is at rest, and how far the emotion drops it.
+      const under = B.map((_, j) => j).filter((j) => B[j][1] > y);
+      const i = under.reduce((best, j) => (Math.abs(B[j][0] - mx) < Math.abs(B[best][0] - mx) ? j : best), under[0] ?? N / 2);
+      const chin = B[i][1], fall = ((U[i][1] - chin) / full) * EMOTION_GAPE;
+      const sBottom = Math.min(sTop + u * S.height, chin + fall - u * S.chin);
+      const yc = sTop + (sBottom - sTop) * S.corner;
+      return { ...gapeMouth([a[0], yc], [c[0], yc], sTop, sBottom, { out: (c[0] - a[0]) * 0.1, tongue: S.tongue }), mx, sTop };
+    };
+    let sTop = y - u * 0.05, o = build(sTop);
+    for (let i = 0; i < 30 && sample(o.mouth).some(touchesNose); i++) o = build((sTop += u * 0.015));
+    // (No teeth: every point of theirs on the top lip's middle — nothing drawn, the same commands.)
+    const teeth = parsePath(at.teeth);
+    shock = {
+      mouth: morphTowards(at.mouth, o.mouth, 1),
+      teeth: pathToString(withPoints(teeth, pathPoints(teeth).map((): [number, number] => [r(o.mx), r(o.sTop + 1)]))),
+      tongue: morphTowards(at.tongue, o.tongue, 1),
+    };
+  }
   return {
     mouth: morphTowards(at.mouth, made.mouth, full),
     // (The anime gape shows no teeth: a dark inside.)
     teeth: anime ? at.teeth : morphTowards(at.teeth, made.teeth, full),
     tongue: morphTowards(at.tongue, made.tongue, full),
-    jaw, jawShade, jawLine, clear,
+    jaw, jawShade, jawLine, clear, shock,
   };
 }

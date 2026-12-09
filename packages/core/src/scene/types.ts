@@ -26,6 +26,8 @@ export interface CompiledActor {
   def: ActorDef;
   rig: Rig;
   seed: number;
+  /** The scene's `clock`: what its time 0 is on the film's clock (the behaviours run on that clock). */
+  clock: number;
   /** Frames per drawing (1 = smooth, 2 = on twos…): the actor's own `twos`, else the scene's. */
   twos: number;
   /**

@@ -144,11 +144,11 @@
     1
    ],
    [
-    4.75,
+    5,
     1
    ],
    [
-    4.751,
+    5.001,
     0
    ]
   ],
@@ -166,11 +166,11 @@
     1
    ],
    [
-    4.75,
+    5,
     1
    ],
    [
-    4.751,
+    5.001,
     0
    ]
   ],
@@ -188,11 +188,11 @@
     1
    ],
    [
-    4.75,
+    5,
     1
    ],
    [
-    4.751,
+    5.001,
     0
    ]
   ]
@@ -472,7 +472,7 @@
    "ease": "linear"
   },
   {
-   "at": 4.75,
+   "at": 5,
    "actor": "leo",
    "action": "pose",
    "control": "view",
@@ -480,7 +480,7 @@
    "duration": 0
   },
   {
-   "at": 4.75,
+   "at": 5,
    "actor": "leo",
    "action": "pose",
    "control": "view",
@@ -488,7 +488,7 @@
    "duration": 0
   },
   {
-   "at": 4.75,
+   "at": 5,
    "actor": "leo",
    "action": "pose",
    "control": "head",
@@ -496,7 +496,7 @@
    "duration": 0
   },
   {
-   "at": 4.75,
+   "at": 5,
    "actor": "leo",
    "action": "set",
    "channel": "rotation",
@@ -505,7 +505,7 @@
    "ease": "sineInOut"
   },
   {
-   "at": 4.75,
+   "at": 5,
    "actor": "leo",
    "action": "set",
    "channel": "rotation",

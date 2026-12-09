@@ -37,8 +37,13 @@ export class Timeline {
     const lead = b.transition === "crossfade" ? Math.max(LEAD, CROSSFADE) : LEAD;
     return b.from <= 0 ? 0 : Math.max(0, this.start(b.from) - lead);
   }
+  /**
+   * Where a block's scene ends: on the first line after it — where the cut to the next block is —
+   * so the scene runs to the last frame its shot shows (a walk, a fixture's clip, a music bed and
+   * every sound go on to the cut; nothing freezes or drops out a lead before it).
+   */
   blockEnd(b: Block) {
-    return b.to >= this.lines.length ? this.end : this.start(b.to) - LEAD;
+    return b.to >= this.lines.length ? this.end : this.start(b.to);
   }
 }
 

@@ -298,6 +298,14 @@ export interface SetLayer {
   id: string;
   art: string;
   parallax?: number;
+  /**
+   * Where the layer is drawn among the actors (default -10: behind everyone). The cast stands at 2,
+   * props at 3 (4 in a hand), furniture and block vehicles at 1.9, a vehicle driving by at 1 (the
+   * near lane) or 0.3 (the far one), a fixture at its own `z` (default 0): a bus shelter the cast
+   * stands in front of and the traffic passes behind is `z: 1.5`, a lamp post or a railing in front
+   * of everyone `z: 6`.
+   */
+  z?: number;
   moods?: string[];
 }
 

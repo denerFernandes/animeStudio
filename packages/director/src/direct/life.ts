@@ -1,6 +1,7 @@
 /**
  * Life: blinks, saccades, accents and reactions (takes).
  */
+import { BLINK_DEFAULTS, behaviorSeed, blinkTimes } from "@anime-studio/core";
 import type { BlockScene } from "./scene";
 import { hash01, r3, norm } from "./shared";
 import { closest } from "./vocabulary";
@@ -98,13 +99,42 @@ export function blinks(this: BlockScene) {
       this.set(actor, `parts.${eyes.part}.variant`, null, t1);
       this.blinkLog.push({ actor, t0, t1 });
     }
+    this.oneBlink(actor);
+  }
+}
+
+/** How close to a staged blink (s) the rig's own blink is left out: the two would read as a flutter. */
+const BLINK_APART = 0.6;
+
+/**
+ * A staged blink is the only one around it: the blinks the rig makes by itself (its `blink`
+ * behaviour, on the episode's clock — the scene's `clock`) that fall within `BLINK_APART` of a
+ * blink staged on a turn are left out, whole (the behaviour is muted from a frame before such a
+ * blink to a frame after it), so a look never gets a double blink.
+ */
+export function oneBlink(this: BlockScene, actor: string) {
+  const staged = this.blinkLog.filter((b) => b.actor === actor);
+  if (!staged.length) return;
+  const doc = this.kit.characters[this.characterOf(actor)] as { behaviors?: { type: string; id: string; interval?: [number, number]; duration?: number }[] } | undefined;
+  const frame = 1 / (this.kit.fps ?? 30);
+  for (const b of doc?.behaviors ?? []) {
+    if (b.type !== "blink") continue;
+    const duration = b.duration ?? BLINK_DEFAULTS.duration;
+    // (The scene seeds an actor by its id.)
+    for (const t of blinkTimes(behaviorSeed(actor, b.id), b.interval ?? BLINK_DEFAULTS.interval, duration, this.t1)) {
+      if (t + duration < this.t0 || !staged.some((s) => t < s.t1 + BLINK_APART && t + duration > s.t0 - BLINK_APART)) continue;
+      this.set(actor, `behaviors.${b.id}.mix`, 0, Math.max(this.t0, t - frame));
+      this.set(actor, `behaviors.${b.id}.mix`, 1, t + duration + frame);
+    }
   }
 }
 
 /**
  * Listening or idle (not speaking, not walking), the gaze darts now and then: the pupils jump a
- * little sideways (±2 px × life) for 0.12 s and back, every 1.4–2.6 s (seeded by the actor and
- * the line: the same in every render). On the pupils bone, so the gaze keeps tracking its target.
+ * little sideways (±2 px × life) for 0.12 s and back, every 1.4–2.6 s. The moments are on the
+ * episode's clock, seeded by the actor alone: the same in every render, and the same however the
+ * episode is cut into blocks and whatever its lines are (a wordless film darts like a spoken one).
+ * On the pupils bone, so the gaze keeps tracking its target.
  */
 export function saccades(this: BlockScene) {
   const life = this.life;
@@ -114,16 +144,17 @@ export function saccades(this: BlockScene) {
     if (!this.hasBone(actor, "pupils")) continue;
     const speaking = lines.filter((l) => this.speakerOf(l).includes(actor));
     let k = 0;
-    for (let t = this.t0 + 0.4; ; ) {
-      const line = this.time.lines.filter((l) => l.s <= t).pop()?.i ?? this.block.from;
-      t += 1.4 + 1.2 * hash01(`${actor}|${line}|${k++}`);
+    for (let t = 0.4; ; ) {
+      t += 1.4 + 1.2 * hash01(`${actor}|${k++}`);
       if (t + 0.2 > this.t1) break;
+      // (Not in this block yet; and none in the lead before a block's first line.)
+      if (t < this.t0 + 0.3) continue;
       const a = t, b = t + 0.17;
       if (speaking.some((l) => l.s - 0.2 < b && l.e + 0.1 > a)) continue;
       if (this.walks.some((w) => w.actor === actor && w.t0 - 0.3 < b && w.t1 > a)) continue;
       if (this.still(actor, a) || this.inTake(actor, a, b) || this.blinkLog.some((x) => x.actor === actor && x.t0 < b && x.t1 > a)) continue;
       const base = Number(this.setBefore(actor, "bones.pupils.x", a) ?? 0) || 0;
-      const side = hash01(`${actor}|${line}|${k}|side`) < 0.5 ? -1 : 1;
+      const side = hash01(`${actor}|${k}|side`) < 0.5 ? -1 : 1;
       this.set(actor, "bones.pupils.x", r3(base + side * 2 * life), a, 0.03, "sineOut");
       this.set(actor, "bones.pupils.x", base, a + 0.12, 0.03, "sineIn");
     }

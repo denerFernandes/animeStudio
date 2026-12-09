@@ -105,7 +105,7 @@ export class BlockScene {
   photoSpots = new Map<string, { x: number; y: number; w: number; h: number }>();
   /** Hung props carried: by whom, in which hand, from when to when (and the arm kept busy meanwhile). */
   carries: { actor: string; prop: string; side: "F" | "B"; t0: number; t1: number; busy: { actor: string; side: string; t0: number; t1: number } }[] = [];
-  /** The clip each fixture last played by a `fixture` beat (it holds its end until the next one). */
+  /** The clip each fixture last played by a `fixture` beat (held on its last pose under the next ones). */
   fixtureClips = new Map<string, Action>();
   /** The light mood now (and when it last changed): layers, lights and fixtures follow it. */
   mood = "day";

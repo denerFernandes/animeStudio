@@ -175,22 +175,6 @@ export function directFilm(o: { strict?: boolean; quiet?: boolean } = {}): Built
   if (errors.length) throw new Error(`direct: ${errors.map((i) => `${i.where}: ${i.message}`).join("\n")}`);
   const setOf = Object.fromEntries(SETS.map((s) => [s.id, s]));
   const scenes = Object.fromEntries(SHOTS.map((sh) => [sh.id, projectScene(sh.id, directed.scenes[sh.id], setOf[sh.set])]));
-  // The director ends a block's scene where the next one starts, its lead included (0.25 s before
-  // the next line), but runs its shot on to the next line: the last 0.25 s of every shot would hold
-  // a frozen frame, and what plays "to the end of the block" (the music bed, a fixture's clip) would
-  // stop 0.25 s before the cut (the bed dropping out, the parked bus vanishing). The scenes are made
-  // as long as their shots, and those plays and sounds carried on to the new end (everything in a
-  // scene is timed, so it just goes on); reported as a director gap.
-  for (const s of directed.sequence.shots) {
-    const doc = scenes[s.scene];
-    const need = Math.round(((s.from ?? 0) + (s.duration ?? 0)) * 1000) / 1000;
-    if (doc.duration >= need) continue;
-    const end = doc.duration;
-    for (const a of doc.script as { action: string; at: number; duration?: number }[]) {
-      if ((a.action === "play" || a.action === "sound") && a.duration !== undefined && Math.abs(a.at + a.duration - end) < 0.002) a.duration = Math.round((need - a.at) * 1000) / 1000;
-    }
-    doc.duration = need;
-  }
   const sequence: SequenceDoc = { ...directed.sequence, scenes: Object.fromEntries(SHOTS.map((sh) => [sh.id, `../scenes/${sh.id}.scene.json`])) };
   return { characters, kit, scenes, sequence };
 }

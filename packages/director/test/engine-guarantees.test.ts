@@ -164,9 +164,12 @@ describe("3. fixtures that open and close", () => {
     const plays = script.filter((x) => x.action === "play" && x.actor === "g" && x.clip !== "loop");
     expect(plays.map((p) => p.clip)).toEqual(["open", "close"]);
     expect(plays.every((p) => p.loop === false && p.layer === 1)).toBe(true);
-    // The opening holds until the closing comes in (a short cross-fade); the closing until the block ends.
-    expect(plays[0].at + plays[0].duration!).toBeCloseTo(plays[1].at + 0.15, 2);
-    expect(plays[1].at + plays[1].duration!).toBeCloseTo(out.scenes.x.duration, 2);
+    // Each holds its last pose to the end of the block; the closing fades in over the held opening
+    // (the scene applies a layer's clips in the order they start), so the leaf goes from open to
+    // closed and never through its rest pose.
+    for (const p of plays) expect(p.at + p.duration!).toBeCloseTo(out.scenes.x.duration, 2);
+    expect(plays[0].fadeOut).toBe(0);
+    expect(plays[1]).toMatchObject({ fadeIn: 0.15, fadeOut: 0 });
     expect(script.some((x) => x.actor === "g" && x.channel === "parts.light.variant" && x.value === "on")).toBe(true);
     compilesWhenValid(out.scenes.x, k);
   });

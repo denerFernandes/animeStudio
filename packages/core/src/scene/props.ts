@@ -9,7 +9,7 @@ import { surfaceY } from "../surface";
 import { actorPose, anchorPosition, anchorTurn, baking, resolvingAim } from "./actorPose";
 import { cameraAt } from "./camera";
 import { transitionCenter } from "./drawing";
-import { actorPlacement, drawnAt, inSmoothTime, type Placement, placementMatrix, resolvingMount, samplePlacement } from "./placement";
+import { actorPlacement, actorPlacementState, drawnAt, inSmoothTime, type Placement, placementMatrix, resolvingMount, samplePlacement } from "./placement";
 import type { CompiledActor, CompiledProp, CompiledScene, Grab } from "./types";
 
 /** Hung props whose swing is being baked (the prop's place needed meanwhile hangs straight). */
@@ -151,7 +151,7 @@ export function carryHold(scene: CompiledScene, prop: CompiledProp, grab: Grab, 
   const hit = cached?.find((e) => e.t === t && e.m.every((v, i) => v === m[i]));
   if (hit) return hit.hold;
   const rig = actor.rig;
-  const free = evaluatePose(rig, { time: drawnAt(scene, actor, t), clips: actor.clips, tracks: actor.tracks, seed: actor.seed });
+  const free = evaluatePose(rig, { time: drawnAt(scene, actor, t), clips: actor.clips, tracks: actor.tracks, seed: actor.seed, clock: actor.clock });
   const at = (an: string): { anchor: Vec2; wrist: Vec2 } => {
     const a = rig.anchors[an];
     const w = free.world[a.bone];
@@ -365,6 +365,12 @@ function keptPlacement(scene: CompiledScene, prop: CompiledProp, grab: Grab): Pl
 function ownPlacement(scene: CompiledScene, prop: CompiledProp, t: number, poses?: Map<string, EvaluatedPose>): Placement {
   const base = samplePlacement(prop.placement, prop.def, t);
   const grab = prop.grabs.find((g) => t >= g.start && t < g.end);
+  // Held, it is as visible as the hand that holds it: it fades with its holder, and is not drawn
+  // while its holder is not (someone waiting out of sight to come in, their things in their hands).
+  if (grab) {
+    const holder = scene.actors.find((a) => a.id === grab.actor);
+    if (holder) base.opacity *= Math.min(1, Math.max(0, actorPlacementState(holder, t).opacity));
+  }
   if (!grab) {
     // Let go with `keep` (and not grabbed since): where the hand left it.
     const kept = prop.grabs.filter((g) => g.keep && g.end <= t).sort((x, y) => y.end - x.end)[0];

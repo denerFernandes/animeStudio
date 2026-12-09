@@ -586,11 +586,16 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         calm: { "parts.eyes.variant": "closed", "parts.brows.morph.cross": 0.3 },
         excited: { "parts.eyes.variant": "shine", "parts.mouth.morph.grin": 0.9, "parts.brows.morph.up": 0.8, "bones.head.rotation": -6 },
         annoyed: { "parts.eyes.variant": "half", "parts.mouth.morph.frown": 0.5, "parts.brows.morph.cross": 0.6, "bones.head.rotation": 3 },
-        // The cartoon gape (swallow whole, scream, a big yawn): the jaw dropped, eyes wide, brows up.
-        // Weighted past 1 (`{ gape: 2 }`) the jaw unhinges.
-        // (The emotion is a face: the mouth open wide inside it, `EMOTION_GAPE` of the big gape — the
-        // jaw that swallows something whole is the `jaw` control's.)
-        gape: { "parts.eyes.variant": "wide", "parts.mouth.morph.gape": emotionGape, "bones.jaw.rotation": r(jawTurn * emotionGape), "parts.brows.morph.up": 1, "bones.head.rotation": -4 },
+        // A shocked face: eyes wide, brows up, the mouth a tall O inside the face (`SHOCK_MOUTH`: no
+        // teeth, no corner turned up — a wide mouth with a row of teeth reads as a laugh) on a jaw
+        // dropped a little (`EMOTION_GAPE` of the big gape). An anime face draws its own shock mouth
+        // as the gape (`ANIME_GAPE`).
+        // (The jaw that swallows something whole, a scream, a big yawn: the `jaw` control's.)
+        gape: {
+          "parts.eyes.variant": "wide",
+          ...(style.eyes === "anime" ? { "parts.mouth.morph.gape": emotionGape } : { "parts.mouth.morph.shock": 1, "parts.jaw.morph.gape": emotionGape }),
+          "bones.jaw.rotation": r(jawTurn * emotionGape), "parts.brows.morph.up": 1, "bones.head.rotation": -4,
+        },
         // (A register's own: adventure's grin and shout, film's open laugh.)
         ...registerEmotions(style),
       }),

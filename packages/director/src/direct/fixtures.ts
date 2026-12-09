@@ -8,20 +8,22 @@ import { closest } from "./vocabulary";
 
 /**
  * Changes a set fixture: a clip of its rig named like the value (`open`, `close`, `slide`…) plays
- * once from that moment and holds its last pose until the next clip of that fixture (or the end of
- * the block); any other value sets its channel (a traffic light's `red`).
+ * once from that moment and holds its last pose to the end of the block; a later clip of that
+ * fixture takes over what it moves from where the earlier ones left it (a short blend: `close` from
+ * the open door, `depart` from where `arrive` stopped — never through the rig's rest pose or the
+ * fixture's looping `clip`), and whatever it does not move stays as it was (the doors stay open
+ * while the lights flash). Any other value sets the fixture's channel (a traffic light's `red`).
  */
 export function fixture(this: BlockScene, id: string, value: unknown, at: number) {
   const f = this.setDef.fixtures?.find((x) => x.id === id);
   if (!f) return this.issue("error", `unknown fixture "${id}"${closest(id, (this.setDef.fixtures ?? []).map((x) => x.id))}`);
   const clips = (this.kit.characters[f.character]?.clips ?? {}) as Record<string, unknown>;
   if (typeof value === "string" && clips[value]) {
-    const t = this.t(at), fade = 0.15;
-    // The clip before it ends as this one comes in (a short cross-fade from its held end pose).
-    const prev = this.fixtureClips.get(f.id);
-    if (prev) Object.assign(prev, { duration: r3(Math.max(0.05, t + fade - prev.at)), fadeOut: fade });
-    // (A long instance: the scene holds a clip played once on its last pose while it lasts.)
-    const play: Action = { at: t, actor: f.id, action: "play", clip: value, loop: false, duration: r3(Math.max(0.1, this.t1 - this.t0 - t)), fadeIn: prev ? fade : 0.05, fadeOut: 0, layer: 1 };
+    const t = this.t(at);
+    // (A long instance: the scene holds a clip played once on its last pose while it lasts. The
+    // clips before it are still held under it — the scene applies a layer's clips in the order they
+    // start — so this one fades in over their pose, not over the default one.)
+    const play: Action = { at: t, actor: f.id, action: "play", clip: value, loop: false, duration: r3(Math.max(0.1, this.t1 - this.t0 - t)), fadeIn: this.fixtureClips.has(f.id) ? 0.15 : 0.05, fadeOut: 0, layer: 1 };
     this.push(play);
     this.fixtureClips.set(f.id, play);
     return;

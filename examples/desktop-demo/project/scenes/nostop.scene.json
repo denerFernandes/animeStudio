@@ -5,6 +5,7 @@
  "height": 1080,
  "fps": 60,
  "duration": 7.75,
+ "clock": 10.75,
  "background": "#cdeaf8",
  "characters": {
   "leo": "../characters/leo.toon.json",
@@ -358,6 +359,15 @@
    "ease": "linear"
   },
   {
+   "at": 1.048,
+   "actor": "ida",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": -2,
+   "duration": 0.03,
+   "ease": "sineOut"
+  },
+  {
    "at": 1.15,
    "actor": "leo",
    "action": "pose",
@@ -366,16 +376,25 @@
    "duration": 0.35
   },
   {
-   "at": 2.122,
+   "at": 1.168,
+   "actor": "ida",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 0,
+   "duration": 0.03,
+   "ease": "sineIn"
+  },
+  {
+   "at": 2.289,
    "actor": "leo",
    "action": "set",
    "channel": "bones.pupils.x",
-   "value": -2,
+   "value": 2,
    "duration": 0.03,
    "ease": "sineOut"
   },
   {
-   "at": 2.242,
+   "at": 2.409,
    "actor": "leo",
    "action": "set",
    "channel": "bones.pupils.x",
@@ -424,15 +443,6 @@
    "ease": "sineOut"
   },
   {
-   "at": 2.854,
-   "actor": "ida",
-   "action": "set",
-   "channel": "bones.pupils.x",
-   "value": 2,
-   "duration": 0.03,
-   "ease": "sineOut"
-  },
-  {
    "at": 2.95,
    "actor": "leo",
    "action": "set",
@@ -477,15 +487,6 @@
    "value": -4,
    "duration": 0.08,
    "ease": "easeOut"
-  },
-  {
-   "at": 2.974,
-   "actor": "ida",
-   "action": "set",
-   "channel": "bones.pupils.x",
-   "value": 0,
-   "duration": 0.03,
-   "ease": "sineIn"
   },
   {
    "at": 3.15,
@@ -579,6 +580,15 @@
    "duration": 0.35
   },
   {
+   "at": 3.643,
+   "actor": "ida",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": -2,
+   "duration": 0.03,
+   "ease": "sineOut"
+  },
+  {
    "at": 3.68,
    "actor": "leo",
    "action": "set",
@@ -595,16 +605,25 @@
    "duration": 0
   },
   {
-   "at": 3.84,
+   "at": 3.763,
+   "actor": "ida",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 0,
+   "duration": 0.03,
+   "ease": "sineIn"
+  },
+  {
+   "at": 3.82,
    "actor": "leo",
    "action": "set",
    "channel": "bones.pupils.x",
-   "value": 2,
+   "value": -2,
    "duration": 0.03,
    "ease": "sineOut"
   },
   {
-   "at": 3.96,
+   "at": 3.94,
    "actor": "leo",
    "action": "set",
    "channel": "bones.pupils.x",
@@ -1010,6 +1029,14 @@
    "duration": 0
   },
   {
+   "at": 4.835,
+   "actor": "leo",
+   "action": "set",
+   "channel": "behaviors.blink.mix",
+   "value": 0,
+   "duration": 0
+  },
+  {
    "at": 4.85,
    "actor": "leo",
    "action": "pose",
@@ -1037,6 +1064,14 @@
    "action": "set",
    "channel": "parts.eyes.variant",
    "value": null,
+   "duration": 0
+  },
+  {
+   "at": 4.988,
+   "actor": "leo",
+   "action": "set",
+   "channel": "behaviors.blink.mix",
+   "value": 1,
    "duration": 0
   },
   {
@@ -1095,15 +1130,6 @@
    "control": "emotion",
    "value": "annoyed",
    "duration": 0.35
-  },
-  {
-   "at": 5.552,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.pupils.x",
-   "value": 2,
-   "duration": 0.03,
-   "ease": "sineOut"
   },
   {
    "at": 5.65,
@@ -1293,8 +1319,17 @@
    "ease": "easeOut"
   },
   {
-   "at": 5.672,
-   "actor": "leo",
+   "at": 6.232,
+   "actor": "ida",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": -2,
+   "duration": 0.03,
+   "ease": "sineOut"
+  },
+  {
+   "at": 6.352,
+   "actor": "ida",
    "action": "set",
    "channel": "bones.pupils.x",
    "value": 0,
@@ -1302,11 +1337,11 @@
    "ease": "sineIn"
   },
   {
-   "at": 7.26,
+   "at": 7.256,
    "actor": "leo",
    "action": "set",
    "channel": "bones.pupils.x",
-   "value": 2,
+   "value": -2,
    "duration": 0.03,
    "ease": "sineOut"
   },
@@ -1371,7 +1406,7 @@
    "volume": 0.9
   },
   {
-   "at": 7.38,
+   "at": 7.376,
    "actor": "leo",
    "action": "set",
    "channel": "bones.pupils.x",
@@ -1435,40 +1470,6 @@
   },
   {
    "at": 7.5,
-   "action": "release",
-   "actor": "leo",
-   "prop": "coffee"
-  },
-  {
-   "at": 7.5,
-   "action": "grab",
-   "actor": "leo",
-   "prop": "coffee",
-   "anchor": "handB",
-   "fit": [
-    {
-     "point": [
-      10,
-      -33
-     ],
-     "anchor": "mouth"
-    },
-    {
-     "point": [
-      0,
-      26
-     ],
-     "dir": [
-      0,
-      -0.616,
-      0.788
-     ],
-     "view": "head"
-    }
-   ]
-  },
-  {
-   "at": 7.5,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.rotation",
@@ -1522,7 +1523,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.6,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.rotation",
@@ -1531,7 +1532,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.6,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.spread",
@@ -1540,7 +1541,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.6,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.turn",
@@ -1549,7 +1550,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.6,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.rotation",
@@ -1558,7 +1559,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.6,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.turn",
@@ -1567,7 +1568,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.6,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.spread",
@@ -1576,7 +1577,49 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.6,
+   "actor": "leo",
+   "action": "set",
+   "channel": "parts.handB.variant",
+   "value": "grip",
+   "duration": 0
+  },
+  {
+   "at": 7.7,
+   "action": "release",
+   "actor": "leo",
+   "prop": "coffee"
+  },
+  {
+   "at": 7.7,
+   "action": "grab",
+   "actor": "leo",
+   "prop": "coffee",
+   "anchor": "handB",
+   "fit": [
+    {
+     "point": [
+      10,
+      -33
+     ],
+     "anchor": "mouth"
+    },
+    {
+     "point": [
+      0,
+      26
+     ],
+     "dir": [
+      0,
+      -0.616,
+      0.788
+     ],
+     "view": "head"
+    }
+   ]
+  },
+  {
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.rotation",
@@ -1585,7 +1628,7 @@
    "ease": "easeIn"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.spread",
@@ -1594,7 +1637,7 @@
    "ease": "easeIn"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.turn",
@@ -1603,7 +1646,7 @@
    "ease": "easeIn"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.rotation",
@@ -1612,7 +1655,7 @@
    "ease": "easeIn"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.turn",
@@ -1621,7 +1664,7 @@
    "ease": "easeIn"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.spread",
@@ -1630,7 +1673,7 @@
    "ease": "easeIn"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.rotation",
@@ -1639,7 +1682,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.spread",
@@ -1648,7 +1691,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.turn",
@@ -1657,7 +1700,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.rotation",
@@ -1666,7 +1709,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.turn",
@@ -1675,7 +1718,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.spread",
@@ -1684,7 +1727,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.rotation",
@@ -1693,7 +1736,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.spread",
@@ -1702,7 +1745,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.turn",
@@ -1711,7 +1754,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.rotation",
@@ -1720,7 +1763,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.turn",
@@ -1729,7 +1772,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.spread",
@@ -1738,7 +1781,7 @@
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.rotation",
@@ -1747,7 +1790,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.spread",
@@ -1756,7 +1799,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.turn",
@@ -1765,7 +1808,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.rotation",
@@ -1774,7 +1817,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.turn",
@@ -1783,7 +1826,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.spread",
@@ -1792,7 +1835,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB1.clipMix",
@@ -1801,7 +1844,7 @@
    "ease": "sineInOut"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armB2.clipMix",
@@ -1810,21 +1853,13 @@
    "ease": "sineInOut"
   },
   {
-   "at": 7.5,
-   "actor": "leo",
-   "action": "set",
-   "channel": "parts.handB.variant",
-   "value": "grip",
-   "duration": 0
-  },
-  {
-   "at": 7.5,
+   "at": 7.75,
    "action": "release",
    "actor": "leo",
    "prop": "coffee"
   },
   {
-   "at": 7.5,
+   "at": 7.75,
    "action": "grab",
    "actor": "leo",
    "prop": "coffee",

@@ -465,7 +465,28 @@ function solveFabrik(rig: Rig, s: PoseState, world: Mat[], chain: number[], targ
 // Behaviors
 // ---------------------------------------------------------------------------
 
-/** Is a blink happening at time t? Blinks are scheduled from a seeded random sequence. */
+/** The seed a behaviour runs on: its character's seed (a scene actor's `seed`, by default its id) and its own id. */
+export function behaviorSeed(seed: number | string, id: string): number {
+  return ((typeof seed === "string" ? hashString(seed) : seed) ^ hashString(id)) >>> 0;
+}
+
+/**
+ * When the blinks scheduled from a seed begin, up to `until` (seconds on the behaviour's clock): a
+ * seeded random sequence, the same in every render. Each lasts `duration`.
+ */
+export function blinkTimes(seed: number, interval: [number, number], duration: number, until: number): number[] {
+  const rand = seededRandom(seed);
+  const out: number[] = [];
+  let at = lerp(interval[0], interval[1], rand()) * 0.5;
+  // (Each step at least a millisecond: a zero or negative interval never stalls the loop.)
+  while (at <= until) {
+    out.push(at);
+    at += Math.max(1e-3, duration + lerp(interval[0], interval[1], rand()));
+  }
+  return out;
+}
+
+/** Is a blink happening at time t? Blinks are scheduled from a seeded random sequence (`blinkTimes`). */
 export function isBlinking(seed: number, interval: [number, number], duration: number, t: number): boolean {
   const rand = seededRandom(seed);
   let at = lerp(interval[0], interval[1], rand()) * 0.5;
@@ -498,6 +519,12 @@ export interface CharacterInput {
   /** Direct tracks (absolute time). */
   tracks?: RigTrack[];
   seed?: number | string;
+  /**
+   * What time 0 is on the clock the behaviours run on (seconds, default 0): blinks, breathing and
+   * sway are taken at `time + clock`, so a film cut into several scenes (each from its own time 0)
+   * keeps them going across its cuts.
+   */
+  clock?: number;
   /**
    * Resolved aim targets per aim control (character space), overriding the control channel.
    * `weight` fades the aim in/out for smooth target changes.
@@ -649,20 +676,21 @@ export function evaluatePose(
     if (part?.type === "switch" && v in part.variants) s.variant[index!] = v;
   }
 
-  // 5. Behaviors.
+  // 5. Behaviors, on their own clock (the film's, when the scene is a part of one).
+  const bt = t + (input.clock ?? 0);
   rig.behaviors.forEach((b, k) => {
     const mix = s.behaviorMix[k];
     if (mix <= 0) return;
-    const bseed = (seed ^ hashString(b.id)) >>> 0;
+    const bseed = behaviorSeed(seed, b.id);
     if (b.type === "blink") {
       const part = rig.parts[b.part];
       const current = s.variant[b.part] ?? (part.type === "switch" ? part.default : undefined);
-      if (current === b.open && mix >= 0.5 && isBlinking(bseed, b.interval, b.duration, t)) s.variant[b.part] = b.closed;
+      if (current === b.open && mix >= 0.5 && isBlinking(bseed, b.interval, b.duration, bt)) s.variant[b.part] = b.closed;
     } else if (b.type === "breathe") {
-      s.bsq[b.bone] += b.amount * Math.sin((2 * Math.PI * t) / b.period) * mix;
+      s.bsq[b.bone] += b.amount * Math.sin((2 * Math.PI * bt) / b.period) * mix;
     } else if (b.type === "sway") {
       const phase = (bseed % 1000) / 1000;
-      s.brot[b.bone] += b.angle * mix * (0.7 * Math.sin(2 * Math.PI * (t / b.period + phase)) + 0.3 * noise1(bseed, t / b.period * 2));
+      s.brot[b.bone] += b.angle * mix * (0.7 * Math.sin(2 * Math.PI * (bt / b.period + phase)) + 0.3 * noise1(bseed, bt / b.period * 2));
     }
   });
 

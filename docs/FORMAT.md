@@ -102,6 +102,14 @@ attributes, `href` / `xlink:href` / `src` links other than a local `#id` or an e
 Everything else — gradients, patterns, filters, clip paths and masks, `<use href="#…">`, text,
 `<style>` — is kept exactly as written. Embed images as `data:image/…` URLs.
 
+**Lettering stays readable.** A drawing shown mirrored — an actor with `flip` or walking the
+other way, a prop turned round with the hand that holds it, anything scaled by a negative x — has
+every `<text>` of its art turned back about its own anchor (its `x`), inside its own `transform`:
+the words read the right way round, in the place and with the lean the mirrored text would have.
+A text that started at its anchor ends there (`text-anchor` start ↔ end; `middle` stays): give a
+text its `text-anchor` on the element itself. `<text data-mirror="keep">` is left mirrored (a sign
+seen from behind); lettering drawn as paths is a drawing like any other, and mirrors.
+
 ### 2.4 `skeleton`
 
 An array of bones. Parents must be declared before children. Bones without `parent` are roots.
@@ -502,7 +510,10 @@ Procedural, seeded, deterministic motion layered on top of everything else.
 | `sway` | `id`, `bone`, `angle` (degrees, 2), `period` (s, 4) |
 
 `blink` only closes the eyes when the part currently shows the `open` variant.
-Each behavior has a `behaviors.<id>.mix` channel (default 1).
+Each behavior has a `behaviors.<id>.mix` channel (default 1). Behaviours are seeded by the
+character's `seed` and their own `id`, and run on the scene's `clock` (3: a film's clock, when the
+scene is a shot of one); `blinkTimes(behaviorSeed(seed, id), interval, duration, until)` lists
+when a blink closes the eyes.
 
 ### 2.11 `clips`
 
@@ -706,6 +717,10 @@ are renamed or deleted.
 - `world`: physics settings for rigid bodies (`gravity` px/s², `ground` y, optional `walls`) and
   walkable `surfaces` (see 3.6).
 - `animation`: cartoon timing — characters drawn on twos, moving holds, smears, arcs and line boil (see 3.8; keyed with `timing` actions).
+- `clock`: what the scene's time 0 is on the clock of the film it is a part of (seconds, default
+  0). The characters' behaviours (2.10: blinks, breathing, sway) run on that clock, so a
+  character keeps its rhythm from one shot of a sequence to the next instead of starting it
+  again at every cut. The director writes it for every block.
 
 ### 3.0 Lighting
 
@@ -761,6 +776,10 @@ All three share placement fields: `x`, `y`, `rotation`, `scale` (number or `[sx,
 | Prop | `id`, `art`, `back?` (its other side, drawn as seen from behind: shown while a `fit` with `face` turns the front away), `body?`, `ground?` (3.6), `cord?` |
 
 All three also take `blend`, `filter`, `clip` and `mask`: how the item is composited (3.10).
+
+A prop in a hand (`grab`) is as visible as its holder: its own `opacity` is multiplied by the
+holder's, so it fades in and out with them and is not drawn while they are not (someone waiting
+out of the picture to come in, their things in their hands).
 
 `cord`: a cord or string drawn every frame from the prop (`point`, its art's coordinates) to `to` —
 a scene point `[x, y]`, `{ actor, anchor }`, `{ prop, point? }` or `"up"` (straight up out of the

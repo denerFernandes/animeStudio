@@ -136,6 +136,8 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
       for (const s of ["", ...suffixes]) {
         // (The gape drops the jaw too.)
         if (k.startsWith("parts.mouth.morph.")) for (const part of ["mouth", "teeth", "tongue", ...(k === "parts.mouth.morph.gape" ? jaws : [])]) if (part !== "mouth" || s) pose[k.replace("parts.mouth.", `parts.${part}${s}.`)] = v;
+        // (The jaw dropped on its own, under a mouth of another shape: all of its parts.)
+        if (k === "parts.jaw.morph.gape") for (const part of jaws) if (part !== "jaw" || s) pose[`parts.${part}${s}.morph.gape`] = v;
         if (k.startsWith("parts.brows.morph.") && s) pose[k.replace("parts.brows.", `parts.brows${s}.`)] = v;
       }
     }

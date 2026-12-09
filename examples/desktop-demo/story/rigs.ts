@@ -64,7 +64,7 @@ function busBody(): string {
     // Windscreen and the destination sign.
     `<path d="M808 ${winY - 52} L${BW - 52} ${winY - 52} Q${BW - 12} ${winY + 30} ${BW - 8} ${winY + winH + 6} L808 ${winY + winH + 6} Z" fill="#9fd4ec" ${s()}/>`,
     `<path d="M830 ${winY + winH - 10} L860 ${winY - 30}" stroke="#e6f6fd" stroke-width="12" stroke-linecap="round" opacity="0.8"/>`,
-    // Route 88 (the sign reads the same mirrored, on a bus driving left).
+    // Route 88 (lettering stays readable on a bus driving left: the engine turns it back).
     `<rect x="640" y="${top + 14}" width="140" height="50" rx="8" fill="#1d1b22" ${s()}/>`,
     `<text x="710" y="${top + 52}" text-anchor="middle" font-family="Avenir Next, Helvetica Neue, Arial" font-weight="800" font-size="38" fill="#ffb02e">88</text>`,
     // Number on the back, a mirror, the lights, the bumper.
@@ -121,8 +121,8 @@ export function busRig(): ToonDoc {
       drive: { duration: 1, loop: true, stride: Math.round(2 * Math.PI * BUS.wheel), tracks: { "bones.wheelR.rotation": [[0, 0], [1, DRIVE_TURN, "linear"]], "bones.wheelF.rotation": [[0, 0], [1, DRIVE_TURN, "linear"]], "bones.body.y": [[0, 0], [0.5, -2], [1, 0]] } },
       // As a fixture: out of the picture behind itself until it arrives.
       away: { duration: 1, loop: true, tracks: { "bones.body.x": [[0, -AWAY], [1, -AWAY]] } },
-      // Each visit to the stop is one clip (a fixture beat cross-fades from the clip before it, and
-      // the body would blend towards `away` in between): pulls in, brakes, opens its doors, waits.
+      // A visit to the stop is a clip per block (a block is a scene of its own: its first clip
+      // starts from the set's `away`): pulls in, brakes, opens its doors, waits.
       arrive: {
         duration: OPEN_AT + 0.6,
         tracks: {
@@ -189,12 +189,6 @@ export function carRig(): ToonDoc {
 // ── The portable toilet ──────────────────────────────────────────────────────────────────────
 export const WC = { width: 200, height: 430, doorX0: -78, doorX1: 78 };
 
-/** How long a visit clip lasts: the door shuts at its end. */
-export const VISIT = 2.8;
-type Keys = Record<string, (number | string)[][]>;
-/** Two track sets one after the other (the second shifted by `at`). */
-const merge = (a: Keys, b: Keys, at: number): Keys =>
-  Object.fromEntries(Object.keys(a).map((k) => [k, [...a[k], ...b[k].map(([t, ...rest]) => [(t as number) + at, ...rest])]]));
 
 export function wcRig(): ToonDoc {
   const top = -WC.height;
@@ -238,8 +232,10 @@ export function wcRig(): ToonDoc {
       { id: "light", type: "switch", bone: "door", default: "occupied", variants: { occupied: slot("#d8392f", "OCCUPIED"), vacant: slot("#3fa34d", "VACANT") } },
     ],
     clips: {
-      // One visit (a fixture beat plays one clip): the door opens, stays open, closes again.
-      visit: { duration: VISIT, tracks: merge(open(0.5), close(0.45), VISIT - 0.45) },
+      // The door swings open and stays open; `close` shuts it again (a fixture's clips follow one
+      // another: each is held until the next takes over).
+      open: { duration: 0.5, tracks: open(0.5) },
+      close: { duration: 0.45, tracks: close(0.45) },
     },
   } as unknown as ToonDoc;
 }

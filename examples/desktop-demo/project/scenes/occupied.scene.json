@@ -5,6 +5,7 @@
  "height": 1080,
  "fps": 60,
  "duration": 3.55,
+ "clock": 18.25,
  "background": "#cdeaf8",
  "characters": {
   "leo": "../characters/leo.toon.json",
@@ -530,6 +531,24 @@
    "volume": 1
   },
   {
+   "at": 0.655,
+   "actor": "ida",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 2,
+   "duration": 0.03,
+   "ease": "sineOut"
+  },
+  {
+   "at": 0.775,
+   "actor": "ida",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 0,
+   "duration": 0.03,
+   "ease": "sineIn"
+  },
+  {
    "at": 1.35,
    "actor": "wc",
    "action": "set",
@@ -547,7 +566,7 @@
    "at": 1.5,
    "actor": "wc",
    "action": "play",
-   "clip": "visit",
+   "clip": "open",
    "loop": false,
    "duration": 2.05,
    "fadeIn": 0.05,
@@ -568,6 +587,15 @@
    "value": -3,
    "duration": 0.18,
    "ease": "sineInOut"
+  },
+  {
+   "at": 1.671,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 2,
+   "duration": 0.03,
+   "ease": "sineOut"
   },
   {
    "at": 1.75,
@@ -601,16 +629,7 @@
    "ease": "sineInOut"
   },
   {
-   "at": 2.204,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.pupils.x",
-   "value": 2,
-   "duration": 0.03,
-   "ease": "sineOut"
-  },
-  {
-   "at": 2.324,
+   "at": 1.791,
    "actor": "leo",
    "action": "set",
    "channel": "bones.pupils.x",
@@ -674,7 +693,7 @@
    "ease": "sineInOut"
   },
   {
-   "at": 3.3,
+   "at": 3.386,
    "actor": "gus",
    "action": "set",
    "channel": "rotation",
@@ -683,7 +702,7 @@
    "ease": "sineInOut"
   },
   {
-   "at": 3.3,
+   "at": 3.55,
    "actor": "ida",
    "action": "set",
    "channel": "rotation",
@@ -692,7 +711,7 @@
    "ease": "sineInOut"
   },
   {
-   "at": 3.3,
+   "at": 3.55,
    "actor": "ida",
    "action": "set",
    "channel": "rotation",

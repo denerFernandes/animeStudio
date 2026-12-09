@@ -167,6 +167,9 @@ export type RigControl =
     }
   | { type: "pose"; name: string; poses: Record<string, { ref: ChannelRef; value: Value }[]>; override?: boolean };
 
+/** What a `blink` behaviour is when its rig does not say: seconds between blinks `[min, max]`, seconds closed. */
+export const BLINK_DEFAULTS: { interval: [number, number]; duration: number } = { interval: [2, 5], duration: 0.15 };
+
 export type RigBehavior =
   | { type: "blink"; id: string; part: number; open: string; closed: string; interval: [number, number]; duration: number }
   | { type: "breathe"; id: string; bone: number; amount: number; period: number }
@@ -679,8 +682,8 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
           part: part.index,
           open: def.open,
           closed: def.closed,
-          interval: def.interval ?? [2, 5],
-          duration: def.duration ?? 0.15,
+          interval: def.interval ?? BLINK_DEFAULTS.interval,
+          duration: def.duration ?? BLINK_DEFAULTS.duration,
         };
       }
       case "breathe":

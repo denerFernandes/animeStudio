@@ -110,10 +110,14 @@ export function build(this: BlockScene): SceneDoc {
     height: this.kit.height ?? 1080,
     fps: this.kit.fps ?? 30,
     duration: r3(this.t1 - this.t0),
+    // Where the scene is on the episode's clock: the cast's blinks, breathing and sway go on across
+    // the cuts between blocks instead of starting again in every scene.
+    ...(this.t0 > 0 ? { clock: r3(this.t0) } : {}),
     background: this.setDef.background ?? "#bfe6ff",
     characters: Object.fromEntries([...usedChars].map((c) => [c, c])),
     camera: this.cam,
-    layers: layers.map((l) => ({ id: l.id, art: l.art, parallax: l.parallax ?? 1, z: -10 })),
+    // (Behind everyone unless the set says where among the actors a layer is drawn.)
+    layers: layers.map((l) => ({ id: l.id, art: l.art, parallax: l.parallax ?? 1, z: l.z ?? -10 })),
     actors: this.actors,
     props: this.props,
     tracks: this.tracks,

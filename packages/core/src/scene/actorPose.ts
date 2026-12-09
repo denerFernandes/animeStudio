@@ -58,7 +58,7 @@ function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, c
     time: t,
     clips: actor.clips,
     tracks: actor.tracks,
-    seed: actor.seed,
+    seed: actor.seed, clock: actor.clock,
     aim,
     ikOffset,
     // A rig with a `side` control keeps its asymmetric details (a breast pocket, a wristwatch) on the

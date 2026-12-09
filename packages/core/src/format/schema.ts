@@ -1100,6 +1100,10 @@ export const SceneSchema = z.strictObject({
   height: z.number().int().positive(),
   fps: z.number().positive(),
   duration: z.number().positive(),
+  clock: z
+    .number()
+    .optional()
+    .describe("What the scene's time 0 is on the clock of the film it is a part of (seconds, default 0): the characters' behaviours (blinks, breathing, sway) run on that clock, so a film cut into several scenes keeps them going across its cuts instead of starting them again in every scene"),
   background: z.string().optional(),
   characters: z.record(z.string(), z.string()).describe("Character id → path/URL of a .toon.json"),
   audio: z.record(z.string(), z.string()).optional(),

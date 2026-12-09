@@ -236,6 +236,61 @@ const attrString = (attrs: Record<string, string | number | undefined>) =>
     .map(([k, v]) => ` ${k}="${escapeAttr(typeof v === "number" ? formatNumber(v) : v!)}"`)
     .join("");
 
+const READABLE = new Map<string, string>();
+const MIRROR_BACK = (x: number) => `translate(${formatNumber(2 * x)} 0) scale(-1 1)`;
+const SWAP: Record<string, string> = { start: "end", end: "start" };
+
+/**
+ * A drawing's markup with its lettering turned back, for a drawing that is shown mirrored (a rig or
+ * a prop facing the other way): every `<text>` is mirrored again about its own anchor (its `x`),
+ * inside its own `transform`, and a text that started at its anchor now ends there (`text-anchor`
+ * start ↔ end; `middle` stays) — so the words read the right way round, in the place and with the
+ * lean the mirrored text would have. The anchor is read from the element itself (the `text-anchor`
+ * attribute or its `style`; `start` when it has none). A `<text data-mirror="keep">` is left
+ * mirrored (a sign seen from behind). The scene does this for every mirrored drawing it shows
+ * (`readableNodes`).
+ */
+export function readableText(markup: string): string {
+  if (!markup.includes("<text")) return markup;
+  const cached = READABLE.get(markup);
+  if (cached !== undefined) return cached;
+  const out = markup.replace(/<text\b([^>]*?)(\/?)>/g, (all: string, attrs: string, close: string) => {
+    if (/\sdata-mirror\s*=\s*["']keep["']/.test(attrs)) return all;
+    const x = parseFloat(/\sx\s*=\s*["']\s*(-?[\d.]+)/.exec(attrs)?.[1] ?? "0") || 0;
+    let a = attrs, anchored = false;
+    a = a.replace(/(\stext-anchor\s*=\s*["'])(start|middle|end)(["'])/, (_m, pre: string, v: string, post: string) => { anchored = true; return `${pre}${SWAP[v] ?? v}${post}`; });
+    if (!anchored) a = a.replace(/(\sstyle\s*=\s*["'][^"']*?text-anchor\s*:\s*)(start|middle|end)/, (_m, pre: string, v: string) => { anchored = true; return `${pre}${SWAP[v] ?? v}`; });
+    if (!anchored) a += ` text-anchor="end"`;
+    let turned = false;
+    a = a.replace(/(\stransform\s*=\s*)(["'])([^"']*)\2/, (_m, pre: string, q: string, v: string) => { turned = true; return `${pre}${q}${v} ${MIRROR_BACK(x)}${q}`; });
+    if (!turned) a += ` transform="${MIRROR_BACK(x)}"`;
+    return `<text${a}${close}>`;
+  });
+  if (READABLE.size > 2000) READABLE.clear();
+  READABLE.set(markup, out);
+  return out;
+}
+
+/**
+ * `nodes` with the lettering of every mirrored drawing turned back (`readableText`): a markup node
+ * whose transform, through the groups it is in, mirrors it. `mirrored`: whether what the nodes are
+ * drawn in is mirrored already. Nodes with nothing to turn are returned as they are.
+ */
+export function readableNodes(nodes: RenderNode[], mirrored = false): RenderNode[] {
+  let out: RenderNode[] | undefined;
+  nodes.forEach((n, i) => {
+    if (n.kind === "path") return;
+    const flip = n.transform ? (n.transform[0] * n.transform[3] - n.transform[1] * n.transform[2] < 0) !== mirrored : mirrored;
+    let next: RenderNode = n;
+    if (n.kind === "group") {
+      const children = readableNodes(n.children, flip);
+      if (children !== n.children) next = { ...n, children };
+    } else if (flip && n.markup.includes("<text")) next = { ...n, markup: readableText(n.markup) };
+    if (next !== n) (out ??= [...nodes])[i] = next;
+  });
+  return out ?? nodes;
+}
+
 export function nodeToString(node: RenderNode): string {
   const common = {
     transform: "transform" in node && node.transform && !isIdentity(node.transform) ? matToString(node.transform) : undefined,

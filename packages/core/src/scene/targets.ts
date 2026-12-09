@@ -154,7 +154,7 @@ export function reachTargets(scene: CompiledScene, actor: CompiledActor, t: numb
       const prop = scene.props.find((p) => p.id === tg.prop);
       if (!prop) return null;
       const own = prop.grabs.some((g) => g.actor === actor.id && t >= g.start && t < g.end);
-      const poses = own ? new Map([[actor.id, evaluatePose(actor.rig, { time: t, clips: actor.clips, tracks: actor.tracks, seed: actor.seed })]]) : undefined;
+      const poses = own ? new Map([[actor.id, evaluatePose(actor.rig, { time: t, clips: actor.clips, tracks: actor.tracks, seed: actor.seed, clock: actor.clock })]]) : undefined;
       const pl = propPlacement(scene, prop, t, poses);
       return apply(placementMatrix(pl), tg.point);
     }
@@ -180,7 +180,7 @@ export function reachTargets(scene: CompiledScene, actor: CompiledActor, t: numb
     let own: Vec2 | undefined, root: Vec2 | undefined;
     const ownTarget = (): Vec2 => {
       if (!own) {
-        const fp = (freePose ??= free?.pose() ?? evaluatePose(actor.rig, { time: t, clips: actor.clips, tracks: actor.tracks, seed: actor.seed }));
+        const fp = (freePose ??= free?.pose() ?? evaluatePose(actor.rig, { time: t, clips: actor.clips, tracks: actor.tracks, seed: actor.seed, clock: actor.clock }));
         const extra = free?.ikOffset?.[chain];
         own = [ik.restTarget[0] + fp.state.ikX[ci] + (extra?.[0] ?? 0), ik.restTarget[1] + fp.state.ikY[ci] + (extra?.[1] ?? 0)];
         const m = fp.world[ik.bones[0]];

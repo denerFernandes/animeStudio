@@ -630,8 +630,14 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
       }
     }
   }
-  const gape = gapeView(m, vw, { mid: se.point(0, my), nose: se.point(0, m.y.nose)[1], mouth: mouth.base, teeth: inside.teeth.base, tongue: inside.tongue.base, ...(anime ? { corners: [L, R] as [P2, P2] } : {}) }, (p) => noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap));
+  const gape = gapeView(m, vw, { mid: se.point(0, my), nose: se.point(0, m.y.nose)[1], mouth: mouth.base, teeth: inside.teeth.base, tongue: inside.tongue.base, corners: [L, R] as [P2, P2] }, (p) => noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap));
   (mouth.shapes as Record<string, string>).gape = gape.mouth;
+  // The shocked mouth (the `gape` emotion's on a cartoon face: `SHOCK_MOUTH`).
+  if (gape.shock) {
+    (mouth.shapes as Record<string, string>).shock = gape.shock.mouth;
+    (inside.teeth.shapes as Record<string, string>).shock = gape.shock.teeth;
+    (inside.tongue.shapes as Record<string, string>).shock = gape.shock.tongue;
+  }
   // (A register's teeth: adventure's grin all teeth with tooth lines, film's laugh none.)
   const regTeeth = registerTeeth(m.style, inside.teeth, L as P, R as P, open, style, gape.teeth);
   inside.teeth = regTeeth.teeth as typeof inside.teeth;

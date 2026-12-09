@@ -5,6 +5,7 @@
  "height": 1080,
  "fps": 60,
  "duration": 4.75,
+ "clock": 25.25,
  "background": "#cdeaf8",
  "characters": {
   "leo": "../characters/leo.toon.json",
@@ -260,6 +261,14 @@
    "duck": 1
   },
   {
+   "at": 0,
+   "actor": "leo",
+   "action": "set",
+   "channel": "behaviors.blink.mix",
+   "value": 0,
+   "duration": 0
+  },
+  {
    "at": 0.07,
    "actor": "leo",
    "action": "set",
@@ -267,6 +276,14 @@
    "value": -3,
    "duration": 0.18,
    "ease": "sineInOut"
+  },
+  {
+   "at": 0.075,
+   "actor": "leo",
+   "action": "set",
+   "channel": "behaviors.blink.mix",
+   "value": 1,
+   "duration": 0
   },
   {
    "at": 0.2,
@@ -474,6 +491,15 @@
    "duration": 0
   },
   {
+   "at": 1.797,
+   "actor": "gus",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": -2,
+   "duration": 0.03,
+   "ease": "sineOut"
+  },
+  {
    "at": 1.8,
    "action": "fx",
    "type": "sweat",
@@ -489,21 +515,21 @@
    "ease": "sineInOut"
   },
   {
+   "at": 1.917,
+   "actor": "gus",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 0,
+   "duration": 0.03,
+   "ease": "sineIn"
+  },
+  {
    "at": 2.233,
    "actor": "leo",
    "action": "set",
    "channel": "parts.eyes.variant",
    "value": "closed",
    "duration": 0
-  },
-  {
-   "at": 2.246,
-   "actor": "gus",
-   "action": "set",
-   "channel": "bones.pupils.x",
-   "value": -2,
-   "duration": 0.03,
-   "ease": "sineOut"
   },
   {
    "at": 2.25,
@@ -520,16 +546,7 @@
    "duration": 0
   },
   {
-   "at": 2.366,
-   "actor": "gus",
-   "action": "set",
-   "channel": "bones.pupils.x",
-   "value": 0,
-   "duration": 0.03,
-   "ease": "sineIn"
-  },
-  {
-   "at": 2.652,
+   "at": 2.377,
    "actor": "leo",
    "action": "set",
    "channel": "bones.pupils.x",
@@ -538,7 +555,7 @@
    "ease": "sineOut"
   },
   {
-   "at": 2.772,
+   "at": 2.497,
    "actor": "leo",
    "action": "set",
    "channel": "bones.pupils.x",
@@ -567,6 +584,24 @@
    "volume": 0.9
   },
   {
+   "at": 3.507,
+   "actor": "gus",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 2,
+   "duration": 0.03,
+   "ease": "sineOut"
+  },
+  {
+   "at": 3.627,
+   "actor": "gus",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 0,
+   "duration": 0.03,
+   "ease": "sineIn"
+  },
+  {
    "at": 3.633,
    "actor": "leo",
    "action": "set",
@@ -589,13 +624,20 @@
    "duration": 0
   },
   {
-   "at": 4.087,
-   "actor": "gus",
+   "at": 3.921,
+   "actor": "leo",
    "action": "set",
-   "channel": "bones.pupils.x",
-   "value": -2,
-   "duration": 0.03,
-   "ease": "sineOut"
+   "channel": "behaviors.blink.mix",
+   "value": 0,
+   "duration": 0
+  },
+  {
+   "at": 4.074,
+   "actor": "leo",
+   "action": "set",
+   "channel": "behaviors.blink.mix",
+   "value": 1,
+   "duration": 0
   },
   {
    "at": 4.133,
@@ -620,8 +662,17 @@
    "duration": 0
   },
   {
-   "at": 4.207,
-   "actor": "gus",
+   "at": 4.315,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 2,
+   "duration": 0.03,
+   "ease": "sineOut"
+  },
+  {
+   "at": 4.435,
+   "actor": "leo",
    "action": "set",
    "channel": "bones.pupils.x",
    "value": 0,

@@ -156,9 +156,12 @@ the eyes for 3 frames from a frame before the turn (on twos, two drawings: `max(
 twos)`), then lets them go (`set … null`): the emotion's eyes come back by themselves. Changes
 less than 0.35 s apart are one turn (one blink). The eyes are the switch part the rig's `blink`
 behaviour closes (else a part `eyes`), when it has a `closed` variant; no blink while asleep or
-dead (`sleep` / `dead` emotion), hidden, or during a `take`. **Saccades**: listening or idle (not
-speaking, not walking), the gaze darts every 1.4–2.6 s (seeded by the character and the line: the
-same in every render): the `pupils` bone moves ±2 px × `life` sideways for 0.12 s and back — on top
+dead (`sleep` / `dead` emotion), hidden, or during a `take`. The rig's own blinks (its `blink`
+behaviour) run on the film's clock too — each scene carries its `clock`, so they do not start
+again at every cut — and one that would fall within 0.6 s of a turn's blink is left out: never
+two blinks in a row. **Saccades**: listening or idle (not
+speaking, not walking), the gaze darts every 1.4–2.6 s (seeded by the character, on the film's clock: the
+same in every render, and the same rhythm in a wordless staging as under dialogue): the `pupils` bone moves ±2 px × `life` sideways for 0.12 s and back — on top
 of the `look` control, which keeps tracking its target (rigs without a `pupils` bone get none).
 **Head accents**: on each spoken line with word timings the head nods on the stressed words — the
 longest word of each clause (clauses end at `, . ! ? … ; :`) and the last word — +3° × `life` over
@@ -254,7 +257,7 @@ how it looks comes from the kind (`kit.props.<kind>.cord`: `length`, `coils`, `r
 | `exit` | `who`, `to` (`left`/`right`), `run?` | Leaves the frame, at the cast's walk (or run) speed |
 | `face` | `who`, `direction` | Turns around (with `animation.life` the eyes blink on the turn). A rig drawn at in-between angles turns through them towards the camera (or away from it, seen from behind), flips while symmetric and turns back — a hand-drawn turn instead of a flip |
 | `look` | `who`, `target` (id, prop, mark, `null`) | Gaze (with `animation.life` a new target makes the eyes blink) |
-| `emotion` | `who`, `value` | Emotion pose (every `cartoonCharacter` has `gape`: jaw dropped, eyes wide, brows up — a weighted value `{ gape: 2 }` unhinges the jaw; do not stack a `say` on it) |
+| `emotion` | `who`, `value` | Emotion pose (every `cartoonCharacter` has `gape`, a shocked face: eyes wide, brows up, the mouth a tall O inside the face on a jaw dropped a little — no teeth, no corner turned up; the jaw that drops to swallow something, a scream or a big yawn is the rig's `jaw` control, `{ gape: 1 }` to `{ gape: 2 }`; do not stack a `say` on it) |
 | `wear` | `who`, `wear` (`{ control: pose }`), or `control` + `value` | Changes outfit/accessories instantly (takes the backpack off on arriving home…). The starting wardrobe of a block goes in its cast entry: `"wear": { "outfit": "swim" }`. Every block starts from the rig's defaults plus its own `wear` |
 | `gesture` | `who`, `clip`, `until?` | A clip (looped until `until`, else once). From the front, `facepalm`, `despair`, `think`, `cover`, `excited` and `shout` are hand positions on the posed face (IK), and the hands come back where they were (on a table…) afterwards |
 | `hands` | `who`, `on` (a fixture or furniture with a `top` anchor) | Forearms on the table: both hands on its top |
@@ -283,7 +286,7 @@ how it looks comes from the kind (`kit.props.<kind>.cord`: `length`, `coils`, `r
 | `roll` | `prop`, `to`, `until` | Rolls with small bounces; reaches the far ground if `to` is there |
 | `dribble` | `who`, `prop`, `until` | Bounces the prop in sync with the hand of the `dribble` clip |
 | `vehicle` | `kind`, `lane` (`near`/`far`), `color`, `dir?` | Drives through and leaves (invisible before and after); ids are `<kind><n>`. Lanes are the set marks `nearLane` / `farLane` (their `y`), else just above the near ground, and for the far lane the far ground (`ground.far`, smaller by `depthScale`) |
-| `fixture` | `id`, `value` | Changes a fixture. When its rig has a clip named `value` (`open`, `close`, `slide`…) the clip plays once from that moment and holds its last pose until the next clip of that fixture (a short cross-fade into it) or the end of the block; any other value sets its channel (traffic light `red`/`green`) |
+| `fixture` | `id`, `value` | Changes a fixture. When its rig has a clip named `value` (`open`, `close`, `slide`…) the clip plays once from that moment and holds its last pose to the end of the block. A later clip of that fixture goes on from there: it takes over what it animates over 0.15 s, straight from the held pose (never through the set's looping `clip`), and what it does not animate stays as the earlier clip left it — `open`, then `close`; `arrive`, then `doors`; any other value sets its channel (traffic light `red`/`green`) |
 | `press` | `who`, `at` (a fixture id, `"<fixture>.<anchor>"`, a furniture id or a prop id), `value?`, `hand?` (`"F"` / `"B"`), `until?` | Presses something (a doorbell, a lift button, an intercom, a switch): reaches the anchor named (`"bell.high"`), else its `press`, else `button`, else `top` anchor (else the top of its drawing); a prop's `grip` (else first) point. **The hand** is a free one once they face the point: the near one, else the far one — a hand is not free when it holds a prop (a hung one too), holds someone's hand, or a beat moves that arm within 0.6 s before to 0.5 s after the beat; a 2.5D rig that turns round to face the point keeps its props in the same hand (the other side of the drawing) and the hand is chosen after that swap; both taken: the near one presses (a warning); `hand` overrides. A hung prop in the other hand keeps hanging. **Where they stand** comes from the cast's rig: the shoulder (`rig.shoulder` at their scale, over the ground) ends a horizontal `d` from the point with `hypot(d, Δy) ≤ 0.9 × armLength`, i.e. `d = min(√((0.9·L)² − Δy²), 0.7·L)`, on the side they come from; already within that reach, they do not walk, they only turn to it; a point higher than the arm reaches even straight up: they stand close (`d = 0.25 × L`) and reach up as far as they can (a warning). The approach walk faces the way they go and turns to the point on arrival; 2.5D rigs reach in 3D (the fist stays on the forearm). The hand pushes in (0.12 s), holds (0.1 s, or until `until`), comes back (0.2 s) and lets go, the arm back to rest. The press lands on the beat's moment (the hand on its way before it; after the walk when there is no time). With `value`, the fixture beat fires at the press (a doorbell lighting up). An unknown target or anchor is an error (with the closest match) |
 | `camera` | `type` (`wide`, `group`, `medium` (from the top of the heads to just below the knees of the seated, or the thighs of the standing — use it after the `sit`), `two-shot`, `close`, `crash`, `whip`, `follow`, `reveal`, `reaction`), `who?`, `mark?`, `cut?`, `lock?` | Camera rig from that moment. `reaction` is a reaction shot: a hard cut to a locked close-up of `who` for `duration` (default 1.5 s), then a hard cut back to the shot before it. `cut: true` cuts into the shot without a blend and `lock` locks it off (see Hard cuts). `close` and `two-shot` frame the faces (the posed `face` anchor, else `head`: they follow someone sitting or leaning); `crash` snaps in on a face with a jolt and focus lines; `whip` swings fast to a face with speed lines (both then keep the face framed smoothly, not shaking with the head). `follow` of an object (a prop, a vehicle, a fixture) frames it with the cast (`close`, `two-shot`… on a prop frame the prop); `reveal` pans towards a mark without losing the cast. With nobody present, a shot with a `mark` stays on the mark (`medium`, `close`… tighter on it; `push-in` / `pull-out` glide there over `until`). `push-in` moves slowly in from the current framing to `to` (default `medium`, or `close`) on `who`, `pull-out` slowly out from a close-up to `to` (default `wide`), both over `until` (or `duration`, default 4 s); `shake` jolts the camera (`amount`, `duration`) |
 | `light` | `mood` (`morning`, `day`, `afternoon`, `evening`, `night`) or `channel` + `value`, `until?` | Lighting change; fixtures that show the time of day follow it |
@@ -308,6 +311,14 @@ those moods (a night sky with the moon and stars, a sunset), cross-fading with t
 set's `lighting.lights` with `moods` is lit only then (street lamps at night, the sun by day); and
 time-of-day fixtures change (below). A block starts in `Block.mood`, else `SetDef.mood`, else `day`
 (a light beat right at its start counts as its mood, without a transition).
+
+### Set layers in depth
+
+A set's `layers` are `{ id, art, parallax?, z? }`, drawn in their order behind everything (`z`
+default −10). A layer with a `z` takes its place among what the director puts on the stage — the
+cast at 2, props at 3 (4 in a hand), furniture and a block's vehicles at 1.9, a drive-by vehicle at
+1 (near lane) or 0.3 (far lane), a fixture at its own `z` (default 0): a shelter's glass at 2.5 in
+front of who waits under it, a road at 0.2 under the far lane's traffic and over the skyline.
 
 ### Set fixtures
 
@@ -429,7 +440,8 @@ A cut (`cuts: [{ line, word?, until?, transition? … }]`) shows a window of an 
 Use them for cold opens, recaps and songs.
 
 A block's shot starts on its first line (its lead before that line is inside the scene, not on
-screen early: cuts land on the beat); the first live block starts the episode (an insert never
+screen early: cuts land on the beat) and its scene runs to the cut — the first line of the next
+block: a walk, a fixture's clip, a music bed and every sound go on to the shot's last frame; the first live block starts the episode (an insert never
 does, wherever it sorts). A cut starts at its moment (one near a block's first line is
 on it: no sliver of the live action before it) and comes back to the live action with a straight cut, or with
 `transitionOut`; its `transition` is the way in only (a replay flashes back by default). Between live
