@@ -1,14 +1,14 @@
 {
   "name": "animestudio",
   "private": true,
-  "version": "0.5.3",
+  "version": "0.6.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "tsx scripts/build.ts",
     "test": "vitest run",
     "bench": "tsx scripts/bench.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/editor/tsconfig.json --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit",
     "schemas": "tsx packages/cli/src/bin.ts schema --out schemas",
     "examples": "tsx examples/build.ts",
     "promo": "tsx examples/promo/render.ts video",

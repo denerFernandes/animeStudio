@@ -1,4 +1,9 @@
-# animeStudio
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo.svg" alt="animeStudio" width="460">
+  </picture>
+</h1>
 
 <p align="center">
   <a href="https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml"><img src="https://github.com/denerFernandes/animeStudio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -38,6 +43,28 @@ reference of every package, the agent skills and a gallery of runnable examples.
   <sub>▶ <a href="https://youtu.be/uuXYDwaCGdM">Watch "Out of Line" on YouTube</a> (3 min): a doodle girl chases her dog through the worlds of the engine, and every world redraws her in its own style. Animals, every build, runs, sneaks, falls, held props, physics, rain, fire and magic; dialogue in voices and speech balloons, lip synced from the voices' timings; voices, score and sound effects generated with ElevenLabs (<a href="examples/story-0.5/eleven.ts">eleven.ts</a>, cached; the synthesized score in <code>sound.ts</code> is the offline fallback). Everything else is made with animeStudio (<a href="examples/story-0.5">source</a>, <a href="examples/story-0.5/animestudio-story.mp4">mp4</a>, <code>pnpm story:0.5</code>).</sub>
 </p>
 
+## What's new in 0.6
+
+- **animeStudio Desktop**: a visual editor for whole productions — cast, character rigs, sets,
+  scenes, episodes and video export — as a native app for macOS, Windows and Linux.
+  [Download it](#download) or see [below](#animestudio-desktop).
+- **Comedy staging in the director**: `camera.cut: "hard"` makes every framing a straight cut to a
+  locked-off shot, with a `reaction` shot and a `freeze` beat for the hold before a punchline;
+  `Line.audio` and `Music.embed` write the whole mix into the scenes, so `toon video` renders it.
+- **Props in the hand, by kind**: a held prop sits in the palm (new `palm` / `elbow` anchors) and
+  is carried the way its kind is — a phone facing its holder, a bat hanging from the fist, a cup
+  upright on a raised forearm, a tray level on one hand, a wheeled suitcase pulled along the floor.
+- **People together**: hand in hand and arm in arm side by side on 2.5D rigs, walking as one row;
+  lying down and getting up in two moves (sit, then lie back); seated hands resting on the thighs.
+- **Cleaner drawing in every style**: an arm is one piece from the shoulder to the wrist with the
+  hand going on from the forearm (no line across the wrist, whichever is drawn on top), the neck
+  stands straight up under the head, a profile keeps its near eye, and the `sneak` walk is the
+  classic cartoon sneak with limp hands (`bones.<id>.hang`).
+- **More looks**: `backpack` (a pack, a courier's box, a coffin), `noseColor`, a `robot` trim for
+  birds and blobs, and a mouth that reads turned towards a profile.
+
+See the [changelog](CHANGELOG.md) for everything.
+
 ## What's new in 0.5
 
 <p align="center"><img src="docs/images/animals-0.5.1.jpg" alt="The ten animal species redrawn in 0.5.1: dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse and dragon" width="720"></p>
@@ -45,7 +72,7 @@ reference of every package, the agent skills and a gallery of runnable examples.
 - **Speech balloons and heavy characters (0.5.2, 0.5.3)**: a `speech` fx (`say`, `think`, `shout`) and
   `say` with `bubble` put dialogue in comic balloons sized from their letters — the short film
   above shows each line in one while its voice plays. `heavy` on a `CartoonLook` is now weight all over the
-  figure in every view (trunk, hips, limbs, cheeks, double chin), and anime faces are flat skin
+  figure in every view (trunk, hips, limbs, cheeks), and anime faces are flat skin
   with sloped shoulders and fuller arms.
 - **Animals redrawn (0.5.1)**: every `animalCharacter` species is built like a real quadruped —
   ribcage, pelvis and head masses, legs that bend the right way, a head of its own per species —
@@ -219,11 +246,59 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
 | [`packages/lottie`](packages/lottie) | Characters and scenes → Lottie (bodymovin) JSON |
 | [`packages/cli`](packages/cli) | `toon` command line |
 | [`apps/editor`](apps/editor) | Visual editor: rig bones, edit parts, animate clips on a keyframe timeline and curves, pose library, scene dopesheet ([guide](docs/EDITOR.md)) |
+| [`apps/desktop`](apps/desktop) | animeStudio Desktop: a Tauri app over whole projects — cast, character editor, sets, scenes, sequences, video export, archives ([guide](docs/DESKTOP.md)) |
 | [`apps/playground`](apps/playground) | Live preview: clips, emotions, say, look-at, skeleton overlay |
 | [`apps/video`](apps/video) | Remotion project rendering the examples |
 | [`examples`](examples) | "Pip" character (authored in code), the "hello" scene and the [feature promo](examples/promo) |
 | [`schemas`](schemas) | Generated JSON Schemas |
 | [`docs`](docs) | Format specification and guides |
+
+## animeStudio Desktop
+
+animeStudio Desktop is a visual editor for whole productions (Tauri 2: macOS, Windows, Linux): a
+project folder holding the cast, the sets, the scenes and the episodes, edited with the same
+engine that renders them.
+
+- **Cast**: build characters from a look (cartoon, anime, animals, birds, blobs, living props),
+  randomize, restyle and rebuild the rig, or import a `toon.json`; preview every clip.
+- **Character**: the rig editor — bones, parts, clips on a keyframe timeline with curves, onion
+  skin, a pose library.
+- **Sets**: reusable locations from templates, layers and props placed on the stage, a parallax
+  preview.
+- **Scenes**: actors, props and the camera placed on the stage; the actions on a timeline (walks,
+  lines with lip sync, look-ats, emotions, camera moves), played live.
+- **Sequence**: episodes cut from the scenes — trim, split, duplicate, transitions.
+- **Export**: MP4, WebM, MOV, GIF or PNG frames with the audio mixed in (video needs
+  [ffmpeg](https://ffmpeg.org/download.html) on the machine), and the whole project as one
+  `.animestudio` archive to back up, move or share.
+- Undo per document, autosave, project-wide validation, a command palette (`Ctrl/Cmd+K`), light
+  and dark themes. Every document is a plain engine file the CLI and Remotion use directly.
+
+### Download
+
+Get the installer for your system from the
+**[latest release](https://github.com/denerFernandes/animeStudio/releases/latest)**:
+
+| System | File |
+|---|---|
+| macOS, Apple silicon (M1 and later) | `animeStudio_<version>_aarch64.dmg` |
+| macOS, Intel | `animeStudio_<version>_x64.dmg` |
+| Windows 10/11, 64-bit | `animeStudio_<version>_x64-setup.exe` (or the `.msi`) |
+| Linux, x86-64 | `animeStudio_<version>_amd64.AppImage`, `.deb` or `.rpm` |
+
+The builds are not signed with an Apple or Microsoft certificate, so the system warns the first
+time:
+
+- **macOS**: drag animeStudio to Applications, then right-click it and choose **Open** (on macOS 15
+  and later: **System Settings → Privacy & Security → Open Anyway**). If macOS says the app "is
+  damaged", run `xattr -dr com.apple.quarantine /Applications/animeStudio.app`.
+- **Windows**: on "Windows protected your PC", click **More info**, then **Run anyway**.
+- **Linux**: `chmod +x animeStudio_*_amd64.AppImage` and run it (some distributions need
+  `libfuse2`), or install the `.deb` / `.rpm`.
+
+From source: `pnpm --dir apps/desktop tauri:dev` (needs [Rust](https://rustup.rs)), or
+`pnpm --dir apps/desktop dev` for the same UI in a browser (files in memory, the sample project
+included). See the [guide](docs/DESKTOP.md).
 
 ## Install
 
@@ -457,6 +532,7 @@ into `site/`.
 - [Authoring guide for AI agents](docs/AI_GUIDE.md)
 - [Director: staging whole episodes](docs/DIRECTOR.md)
 - [Editor guide](docs/EDITOR.md)
+- [animeStudio Desktop](docs/DESKTOP.md)
 - [Architecture & roadmap](PLAN.md)
 - [Changelog](CHANGELOG.md)
 

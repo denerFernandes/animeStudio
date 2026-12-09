@@ -10,6 +10,26 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Added
 
+- **animeStudio Desktop** (`apps/desktop`, Tauri 2): a visual editor for whole productions on
+  macOS, Windows and Linux. A project is a folder of plain engine documents (cast, sets, scenes,
+  sequences, audio, assets); the workspaces are Project (dashboard, project-wide validation), Cast
+  (characters from a look — cartoon, anime, animals, birds, blobs, living props — randomize,
+  rebuild, import), Character (the rig editor), Sets (templates, layers and props on a stage,
+  parallax preview), Scenes (stage and action timeline), Sequence (shots, trims, splits,
+  transitions) and Export (MP4, WebM, MOV, GIF through the machine's ffmpeg, or PNG frames, with
+  the audio mix; a render queue). Undo per document, autosave, `.animestudio` project archives, a
+  command palette, light and dark themes. Installers are built for every release by
+  `.github/workflows/desktop-release.yml` and attached to it; they are not signed. Guide:
+  [docs/DESKTOP.md](docs/DESKTOP.md); demo: `examples/desktop-demo`.
+- A logo: the play button that came alive — a play triangle with a cartoon's eyes, its earlier
+  frames ghosted behind it (onion skin), on a sunset tile — with a hand-drawn geometric wordmark
+  (`docs/images/logo.svg`, `logo-dark.svg`); it is the desktop app's icon on every platform
+  (`apps/desktop/icon/animestudio.svg`, a small-size drawing for 16–32 px).
+- Editor, scenes: a stage with direct manipulation — a Place tool (select, drag, scale, flip and
+  nudge actors, props and layers; each drag one undo step) and a Camera tool (a world view with the
+  camera's frame to drag and zoom, **Key camera** writing a move at the playhead), 16:9 / 9:16 /
+  safe-area guides, block durations dragged on the timeline, and rigid bodies simulated while
+  scrubbing (`@anime-studio/rigid` loaded on demand).
 - Core: `bones.<id>.hang` (0..1) — a bone that hangs from its joint under gravity: turned in the
   picture towards straight down by that share of the angle, at most 95°, on the posed and projected
   skeleton, so a limp hand hangs down from every angle a 2.5D rig is drawn from.
@@ -112,7 +132,8 @@ change defaults and drawings; documents written for an earlier version keep vali
   thumb, welded into the tube arm and at least as wide as it), with the wrist patch and the
   mirrored drawings by view; they were palm-and-fingers pieces centred on the wrist.
 - Kit: a face fully side-on keeps its near eye, brow and mouth in every style (drawn as from
-  `PROFILE_EYE`, 68°). Only round and anime eyes did: a `flat` or `painted` profile had no eye.
+  `PROFILE_EYE`, 68°, now exported). Only round and anime eyes did: a `flat` or `painted` profile
+  had no eye.
 - Kit, arms of the TV styles: the shoulder is a cap inside the torso's outline under the sleeve,
   the upper arm and the forearm are one piece (see the solids above), and the arm's drawing follows
   the torso as it leans (`rig3d.foreshorten`).
