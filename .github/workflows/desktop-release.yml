@@ -76,7 +76,12 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft $prerelease \
               --title "animeStudio $TAG" \
               --notes "Desktop installers for macOS, Windows and Linux are attached below. They are unsigned: see the README (Desktop app — download) for the first run."
-            id=$(find)
+            # The list can lag behind a release that has just been created: ask again for a minute.
+            for _ in 1 2 3 4 5 6 7 8 9 10; do
+              id=$(find)
+              [ -n "$id" ] && break
+              sleep 6
+            done
           fi
           [ -n "$id" ] || { echo "::error::no release found or created for $TAG"; exit 1; }
           echo "id=$id" >> "$GITHUB_OUTPUT"
