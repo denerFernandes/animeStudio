@@ -1,6 +1,6 @@
 {
   "name": "@anime-studio/import-psd",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Turns a layered PSD (Photoshop, Krita, GIMP, Photopea) or OpenRaster (.ora) drawing into an animeStudio character document.",
   "keywords": [
     "animation",

@@ -1,6 +1,6 @@
 {
   "name": "@anime-studio/kit",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Ready-made cartoon characters for animeStudio: cartoonCharacter from a short description, with walks, runs, gestures, emotions and knock-downs.",
   "keywords": [
     "animation",

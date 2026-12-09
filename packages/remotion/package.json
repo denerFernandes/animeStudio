@@ -1,6 +1,6 @@
 {
   "name": "@anime-studio/remotion",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Remotion adapter for animeStudio: render animeStudio scenes and sequences as videos.",
   "keywords": [
     "animation",
