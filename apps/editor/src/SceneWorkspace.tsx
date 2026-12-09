@@ -93,7 +93,8 @@ export function SceneWorkspace(props: SceneWorkspaceProps) {
   const errors = useMemo(() => new Set(validation.issues.filter((i) => i.severity === "error").flatMap((i) => issueActions(i.path))), [validation]);
   const lastGood = useRef<CompiledScene | null>(null);
   const compiled = useMemo(() => {
-    if (missingFiles(doc, files).some((m) => m.startsWith("character"))) return { scene: null, error: "Load the scene's characters to see it (Add files…)." };
+    // While the parent is still reading the scene's files nothing is missing yet: say nothing.
+    if (missingFiles(doc, files).some((m) => m.startsWith("character"))) return { scene: null, error: loading ? null : "Load the scene's characters to see it (Add files…)." };
     try {
       const scene = compileScene(doc, assets);
       lastGood.current = scene;
@@ -109,7 +110,7 @@ export function SceneWorkspace(props: SceneWorkspaceProps) {
       }
       return { scene: lastGood.current, error };
     }
-  }, [doc, assets, files, errors]);
+  }, [doc, assets, files, errors, loading]);
   const rigid = useRigidBake(compiled.scene);
   const real = rigid.scene;
 
@@ -421,7 +422,8 @@ export function SceneWorkspace(props: SceneWorkspaceProps) {
               <h3>Files</h3>
             </header>
             <div className="list">
-              {missingRefs(doc, files).map((m) =>
+              {loading ? <div className="item hint">Loading…</div> : null}
+              {(loading ? [] : missingRefs(doc, files)).map((m) =>
                 onResolveMissing ? (
                   <button key={`${m.kind}:${m.id}`} className="item error fix" title="Find or pick this file" onClick={() => onResolveMissing(m)}>
                     missing {m.kind === "lipsync" ? "lip sync" : m.kind} {m.id} ({m.path}) · Fix…
@@ -437,7 +439,7 @@ export function SceneWorkspace(props: SceneWorkspaceProps) {
                   {p}
                 </div>
               ))}
-              {!missing.length && !files.problems.length ? <div className="item hint">All referenced files loaded.</div> : null}
+              {!loading && !missing.length && !files.problems.length ? <div className="item hint">All referenced files loaded.</div> : null}
             </div>
           </section>
         </div>
@@ -493,6 +495,8 @@ export function SceneWorkspace(props: SceneWorkspaceProps) {
           <div className="stage-hint">
             {compiled.error || frameError ? (
               <span className="error">{compiled.error ?? frameError}</span>
+            ) : loading && !compiled.scene ? (
+              "Loading the scene's files…"
             ) : state.playing ? (
               "Space pauses"
             ) : tool === "camera" ? (

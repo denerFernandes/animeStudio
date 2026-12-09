@@ -1,0 +1,19 @@
+{
+  "voice": { "id": "hpp4J3VqNfWAUOO0d1Us", "name": "Bella - Professional, Bright, Warm" },
+  "model": "eleven_v4_turbo",
+  "language": "en",
+  "seed": 11,
+  "settings": { "stability": 0.55, "similarity_boost": 0.8, "style": 0.15, "use_speaker_boost": true, "speed": 1 },
+  "lines": {
+    "title": "This is animeStudio Desktop: a free, open source studio for cartoon animation.",
+    "project": "A project keeps a whole production together: the cast, the sets, the scenes and the episode.",
+    "cast": "Design a character from a look: body, face, hair, clothes. Every one comes rigged and ready to act.",
+    "character": "Open its rig to pose the bones, set keys and refine its clips.",
+    "sets": "Build the world in layers with depth, so the camera gets real parallax.",
+    "scenes": "Stage a scene by hand. Place the actors, lay actions on the timeline, and press play.",
+    "sequence": "Cut the scenes into an episode.",
+    "export": "Then render it to video in one click.",
+    "film": "Here is the short this project makes.",
+    "end": "animeStudio. Free and open source, for macOS, Windows and Linux."
+  }
+}

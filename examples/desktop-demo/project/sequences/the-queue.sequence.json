@@ -1,0 +1,53 @@
+{
+ "format": "toon-sequence",
+ "version": 1,
+ "width": 1920,
+ "height": 1080,
+ "fps": 60,
+ "scenes": {
+  "late": "../scenes/late.scene.json",
+  "queue": "../scenes/queue.scene.json",
+  "nostop": "../scenes/nostop.scene.json",
+  "occupied": "../scenes/occupied.scene.json",
+  "ohno": "../scenes/ohno.scene.json",
+  "torn": "../scenes/torn.scene.json",
+  "left": "../scenes/left.scene.json"
+ },
+ "shots": [
+  {
+   "scene": "late",
+   "from": 0,
+   "duration": 5
+  },
+  {
+   "scene": "queue",
+   "from": 0.25,
+   "duration": 6
+  },
+  {
+   "scene": "nostop",
+   "from": 0.25,
+   "duration": 7.5
+  },
+  {
+   "scene": "occupied",
+   "from": 0.25,
+   "duration": 3.3
+  },
+  {
+   "scene": "ohno",
+   "from": 0.25,
+   "duration": 3.7
+  },
+  {
+   "scene": "torn",
+   "from": 0.25,
+   "duration": 4.5
+  },
+  {
+   "scene": "left",
+   "from": 0.25,
+   "duration": 6
+  }
+ ]
+}

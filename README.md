@@ -255,6 +255,14 @@ The full list is in the [changelog](CHANGELOG.md); 0.2's highlights are in
 
 ## animeStudio Desktop
 
+<p align="center">
+  <a href="examples/desktop-demo/animestudio-desktop.mp4">
+    <img src="examples/desktop-demo/poster.jpg" alt="animeStudio Desktop demo — click to play (2 min)" width="820">
+  </a>
+  <br>
+  <sub>▶ <a href="examples/desktop-demo/animestudio-desktop.mp4">Watch the demo</a> — two minutes through the app with "The Queue", a city short made in it; the app's own UI, recorded with a script (<a href="examples/desktop-demo">source</a>)</sub>
+</p>
+
 animeStudio Desktop is a visual editor for whole productions (Tauri 2: macOS, Windows, Linux): a
 project folder holding the cast, the sets, the scenes and the episodes, edited with the same
 engine that renders them.
