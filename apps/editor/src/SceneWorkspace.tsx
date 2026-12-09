@@ -1,66 +1,87 @@
-import { type CompiledScene, type RenderFrame, type SceneDoc, compileScene, evaluateScene, validateScene } from "@anime-studio/core";
+import { type CompiledScene, type RenderFrame, type SceneDoc, type ValidationResult, cameraAt, compileScene, evaluateScene, validateScene } from "@anime-studio/core";
 import { ToonFrame } from "@anime-studio/react";
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import helloJson from "../../../examples/scenes/hello.scene.json";
+import { type ReactNode, type Ref, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ActionInspector } from "./ActionInspector";
-import { type SceneFiles, emptyFiles, loadSceneFiles, missingFiles, sharedAudioContext, sourceFromFiles, sourceFromUrls } from "./scene-assets";
+import { type DocumentHistory, type WorkspaceShortcuts, useDocumentBinding } from "./binding";
+import { dialogs } from "./dialogs";
+import { useRigidBake } from "./rigid-preview";
+import { type MissingRef, type SceneFiles, missingFiles, missingRefs, sharedAudioContext } from "./scene-assets";
 import { deleteActions, duplicateAction, issueActions } from "./scene-model";
-import { initialSceneState, loadSceneAutosave, saveSceneAutosave, sceneReducer } from "./scene-store";
+import { initialSceneState, sceneReducer } from "./scene-store";
 import { SceneTimeline } from "./SceneTimeline";
-
-const hello = helloJson as unknown as SceneDoc;
-
-// The bundled example's files, by file name (the scene refers to them by relative path).
-const exampleUrls: Record<string, string> = Object.fromEntries(
-  Object.entries({
-    ...import.meta.glob("../../../examples/scenes/audio/*", { eager: true, query: "?url", import: "default" }),
-    ...import.meta.glob("../../../examples/characters/*.toon.json", { eager: true, query: "?url", import: "default" }),
-  }).map(([path, url]) => [path.split("/").pop()!, url as string]),
-);
+import { type StageGuides, StageOverlay, type StageTool, governedFraming } from "./StageOverlay";
+import { type Framing, type StageItem, actorActionCount, cameraGovernor, flipItem, framingRect, keyCamera, moveItem, nudgeStep, removeActor, sameItem, worldFraming, worldViewDoc } from "./stage-model";
 
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
 
-function boot() {
-  const saved = loadSceneAutosave();
-  if (saved && validateScene(saved.doc).ok) return initialSceneState(saved.doc, saved.fileName);
-  return initialSceneState(hello, "hello.scene.json");
+export interface SceneWorkspaceProps {
+  /** The scene being edited. */
+  doc: SceneDoc;
+  /** Shown at the right of the toolbar. */
+  fileName: string;
+  /** The characters, lip sync and audio the scene refers to, loaded by the parent (`loadSceneFiles`). */
+  files: SceneFiles;
+  /** The parent is loading files (shown next to the file name). */
+  loading?: boolean;
+  /** Every change of the document, with the drag gesture that made it. */
+  onChange(doc: SceneDoc, gesture: string | null): void;
+  /** Ctrl/Cmd+S (when `shortcuts` is `"all"`), with the scene's validation against the loaded characters. */
+  onSave?(doc: SceneDoc, validation: ValidationResult<SceneDoc>): void;
+  /** The parent's undo history for this document; without it the workspace keeps its own. */
+  history?: DocumentHistory;
+  /** Items at the left of the toolbar (the browser editor's brand, switcher and file buttons). */
+  toolbar?: ReactNode;
+  /** Files dropped on the workspace. */
+  onDropFiles?(files: File[]): void;
+  /** Default `"all"`. */
+  shortcuts?: WorkspaceShortcuts;
+  /** Shows "+" on the Actors list (an app that knows the cast picks who to add). */
+  onAddActor?(): void;
+  /** Missing files in the Files list become buttons that call this (an app that can find or pick the file). */
+  onResolveMissing?(ref: MissingRef): void;
+  /** Commands an embedding app can run (its command palette). */
+  apiRef?: Ref<SceneWorkspaceApi>;
+}
+
+/** What an embedding app can do to the workspace from outside (palette commands). */
+export interface SceneWorkspaceApi {
+  /** Writes a `camera` move at the playhead from the current framing (and switches to the camera tool). */
+  keyCamera(): void;
+  setTool(tool: StageTool): void;
+  toggleGuide(guide: keyof StageGuides): void;
+  /** Flips the actor, prop or layer selected on the stage. */
+  flipSelected(): void;
+}
+
+const GUIDES_KEY = "animestudio.editor.scene.guides";
+function loadGuides(): StageGuides {
+  try {
+    return { wide: false, tall: false, safe: false, ...(JSON.parse(localStorage.getItem(GUIDES_KEY) ?? "{}") as Partial<StageGuides>) };
+  } catch {
+    return { wide: false, tall: false, safe: false };
+  }
 }
 
 /**
- * The scene workspace: open a `*.scene.json` with its characters, lip sync and audio files, see it
- * played by the engine, and edit its script on the dopesheet. The scene is compiled with
- * `compileScene` and every frame drawn with `evaluateScene` — the renderer's own pipeline — except
- * rigid bodies (`@anime-studio/rigid` is not loaded here: dynamic props stay where their tracks put
- * them).
+ * The scene workspace: a `*.scene.json` played by the engine, its script edited on the dopesheet,
+ * its actors, props, layers and camera placed on the stage. The scene is compiled with
+ * `compileScene`, its rigid bodies baked by `@anime-studio/rigid` (loaded on demand), and every
+ * frame drawn with `evaluateScene` — the renderer's own pipeline. The document and its files come
+ * from the parent.
  */
-export function SceneWorkspace({ switcher }: { switcher: ReactNode }) {
-  const [state, dispatch] = useReducer(sceneReducer, undefined, boot);
-  const [files, setFiles] = useState<SceneFiles>(emptyFiles);
-  const [loading, setLoading] = useState(false);
+export function SceneWorkspace(props: SceneWorkspaceProps) {
+  const { files, fileName, toolbar, loading = false, shortcuts = "all", onAddActor, onResolveMissing } = props;
+  const [state, rawDispatch] = useReducer(sceneReducer, undefined, () => initialSceneState(props.doc, fileName));
+  const binding = useDocumentBinding({ state, dispatch: rawDispatch, doc: props.doc, fileName, onChange: props.onChange, history: props.history });
+  const { dispatch } = binding;
   const stateRef = useRef(state);
   stateRef.current = state;
-  const sceneInput = useRef<HTMLInputElement>(null);
-  const filesInput = useRef<HTMLInputElement>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  const bindingRef = useRef(binding);
+  bindingRef.current = binding;
   const { doc } = state;
-
-  // The bundled example loads its files by itself; other scenes ask for them (Open… / Add files…).
-  const loadExample = async (d: SceneDoc, current = emptyFiles()) => {
-    setLoading(true);
-    try {
-      setFiles(await loadSceneFiles(d, sourceFromUrls(exampleUrls), current));
-    } finally {
-      setLoading(false);
-    }
-  };
-  useEffect(() => {
-    void loadExample(stateRef.current.doc);
-  }, []);
-
-  useEffect(() => {
-    const id = setTimeout(() => saveSceneAutosave(doc, state.fileName), 400);
-    return () => clearTimeout(id);
-  }, [doc, state.fileName]);
 
   // Validate, then compile (keeping the last good scene while the script is broken; with none yet,
   // the scene without its failing actions).
@@ -89,11 +110,43 @@ export function SceneWorkspace({ switcher }: { switcher: ReactNode }) {
       return { scene: lastGood.current, error };
     }
   }, [doc, assets, files, errors]);
+  const rigid = useRigidBake(compiled.scene);
+  const real = rigid.scene;
+
+  // The stage: tools, guides, and the world view the camera tool draws (the scene seen from
+  // outside its camera, framed to show the camera's frame).
+  const [tool, setToolState] = useState<StageTool>("select");
+  const [guides, setGuides] = useState<StageGuides>(loadGuides);
+  const [world, setWorld] = useState<Framing | null>(null);
+  const fitWorld = () => {
+    const s = stateRef.current;
+    const f = governedFraming(s.doc, real, cameraGovernor(s.doc, s.time), s.time);
+    const rects = [framingRect(s.doc, f)];
+    if (real) {
+      const c = cameraAt(real, Math.min(s.time, real.duration));
+      rects.push(framingRect(s.doc, c));
+    }
+    setWorld(worldFraming(s.doc, rects, 0.12));
+  };
+  const setTool = (next: StageTool) => {
+    setToolState(next);
+    if (next === "camera") fitWorld();
+  };
+  const worldCompiled = useMemo(() => {
+    if (tool !== "camera" || !world || !compiled.scene) return null;
+    try {
+      return compileScene(worldViewDoc(doc, world), assets);
+    } catch {
+      return null;
+    }
+  }, [tool, world, doc, assets, compiled.scene]);
+  const worldRigid = useRigidBake(worldCompiled);
+  const shown = tool === "camera" && worldRigid.scene ? worldRigid.scene : real;
 
   // Playback: real time; frames that take longer to draw are skipped. Audio plays along.
   useEffect(() => {
     if (!state.playing) return;
-    const scene = compiled.scene;
+    const scene = real;
     let raf = 0;
     let last = performance.now();
     let t = stateRef.current.time >= doc.duration - 1e-3 ? 0 : stateRef.current.time;
@@ -144,27 +197,97 @@ export function SceneWorkspace({ switcher }: { switcher: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.playing, compiled.scene]);
 
+  // Stage commands (keys and the embedding app's palette).
+  const keyCameraHere = () => {
+    const s = stateRef.current;
+    const scene = realRef.current;
+    const c = scene ? cameraAt(scene, Math.min(s.time, scene.duration)) : { x: s.doc.width / 2, y: s.doc.height / 2, zoom: 1 };
+    const r = keyCamera(s.doc, s.time, { x: c.x, y: c.y, zoom: c.zoom });
+    dispatch({ type: "edit", doc: r.doc, select: [r.index] });
+    dispatch({ type: "select", selection: [r.index], row: "camera" });
+    if (toolRef.current !== "camera") setTool("camera");
+  };
+  const toggleGuide = (g: keyof StageGuides) =>
+    setGuides((cur) => {
+      const next = { ...cur, [g]: !cur[g] };
+      try {
+        localStorage.setItem(GUIDES_KEY, JSON.stringify(next));
+      } catch {
+        // Best-effort, like every UI preference.
+      }
+      return next;
+    });
+  const flipSelected = () => {
+    const s = stateRef.current;
+    if (s.item) dispatch({ type: "edit", doc: flipItem(s.doc, s.item) });
+  };
+  const realRef = useRef(real);
+  realRef.current = real;
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
+  const stageCommands = useRef({ keyCameraHere, setTool, toggleGuide, flipSelected });
+  stageCommands.current = { keyCameraHere, setTool, toggleGuide, flipSelected };
+  useImperativeHandle(
+    props.apiRef,
+    () => ({
+      keyCamera: () => stageCommands.current.keyCameraHere(),
+      setTool: (t) => stageCommands.current.setTool(t),
+      toggleGuide: (g) => stageCommands.current.toggleGuide(g),
+      flipSelected: () => stageCommands.current.flipSelected(),
+    }),
+    [],
+  );
+
+  const removeActorAsk = async (id: string) => {
+    const n = actorActionCount(stateRef.current.doc, id);
+    if (!(await dialogs.confirm(`Remove the actor "${id}"${n ? ` and its ${n} script action${n === 1 ? "" : "s"}` : ""}?`))) return;
+    const s = stateRef.current;
+    dispatch({ type: "edit", doc: removeActor(s.doc, id), select: [] });
+  };
+
   // Keyboard.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const s = stateRef.current;
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        dispatch({ type: e.shiftKey ? "redo" : "undo" });
-        return;
-      }
-      if (mod && e.key.toLowerCase() === "y") {
-        e.preventDefault();
-        dispatch({ type: "redo" });
-        return;
-      }
-      if (mod && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        save();
-        return;
+      if (shortcuts === "all") {
+        if (mod && e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          if (e.shiftKey) bindingRef.current.redo();
+          else bindingRef.current.undo();
+          return;
+        }
+        if (mod && e.key.toLowerCase() === "y") {
+          e.preventDefault();
+          bindingRef.current.redo();
+          return;
+        }
+        if (mod && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          propsRef.current.onSave?.(s.doc, validationRef.current);
+          return;
+        }
       }
       if (isTyping(e.target)) return;
+      const cmd = stageCommands.current;
+      if (!mod && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === "v") return void (e.preventDefault(), cmd.setTool("select"));
+        if (k === "c") return void (e.preventDefault(), cmd.setTool("camera"));
+        if (k === "k") return void (e.preventDefault(), cmd.keyCameraHere());
+        if (k === "h" && s.item) return void (e.preventDefault(), cmd.flipSelected());
+      }
+      if (e.key === "Escape" && s.item) return void (e.preventDefault(), dispatch({ type: "item", item: null }));
+      // Arrows nudge the stage selection (Shift: 10 px) while nothing on the dopesheet is selected.
+      if (s.item && !s.playing && !s.selection.length && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+        e.preventDefault();
+        const step = nudgeStep(e.shiftKey);
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        dispatch({ type: "edit", doc: moveItem(s.doc, s.item, dx, dy, { free: true }), gesture: `nudge-${s.item.kind}-${s.item.id}` });
+        return;
+      }
       if (mod && e.key.toLowerCase() === "d" && s.selection.length === 1) {
         e.preventDefault();
         const r = duplicateAction(s.doc, s.selection[0], s.time);
@@ -180,50 +303,7 @@ export function SceneWorkspace({ switcher }: { switcher: ReactNode }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const save = () => {
-    const s = stateRef.current;
-    // The same check the panel shows: the schema and script, against the loaded characters.
-    const schema = validationRef.current;
-    if (!schema.ok && !confirm(`The scene has errors:\n${schema.issues.filter((i) => i.severity === "error").slice(0, 8).map((i) => `${i.path}: ${i.message}`).join("\n")}\n\nSave anyway?`)) return;
-    const blob = new Blob([JSON.stringify(s.doc, null, 2) + "\n"], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = s.fileName.endsWith(".scene.json") ? s.fileName : "scene.scene.json";
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-
-  const open = async (list: File[]) => {
-    const sceneFile = list.find((f) => f.name.endsWith(".scene.json")) ?? list.find((f) => f.name.endsWith(".json") && !f.name.endsWith(".toon.json") && !f.name.endsWith(".cues.json"));
-    if (!sceneFile) return alert("Pick a .scene.json (with its .toon.json, .cues.json and audio files).");
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(await sceneFile.text());
-    } catch (e) {
-      return alert((e as Error).message);
-    }
-    const r = validateScene(parsed);
-    if (!r.ok) return alert(`Invalid scene:\n${r.issues.map((i) => `${i.path}: ${i.message}`).join("\n")}`);
-    dispatch({ type: "load", doc: r.value, fileName: sceneFile.name });
-    setLoading(true);
-    try {
-      setFiles(await loadSceneFiles(r.value, sourceFromFiles(list)));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const addFiles = async (list: File[]) => {
-    setLoading(true);
-    try {
-      setFiles(await loadSceneFiles(doc, sourceFromFiles(list), files));
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [dispatch, shortcuts]);
 
   // Preview size: the stage, keeping the scene's aspect ratio.
   const stage = useRef<HTMLDivElement>(null);
@@ -236,52 +316,42 @@ export function SceneWorkspace({ switcher }: { switcher: ReactNode }) {
     return () => ro.disconnect();
   }, []);
   const aspect = doc.width / doc.height;
-  const fw = Math.max(1, Math.min(box.w - 24, (box.h - 34) * aspect));
+  const fw = Math.max(1, Math.min(box.w - 24, (box.h - 80) * aspect));
   let frame: RenderFrame | null = null;
   let frameError: string | null = null;
-  if (compiled.scene) {
+  if (shown) {
     try {
-      frame = evaluateScene(compiled.scene, Math.min(state.time, compiled.scene.duration));
+      frame = evaluateScene(shown, Math.min(state.time, shown.duration));
     } catch (e) {
       frameError = (e as Error).message;
     }
   }
 
+  const isItem = (kind: StageItem["kind"], id: string) => sameItem(state.item, { kind, id });
+  const selectItem = (item: StageItem) => dispatch({ type: "item", item });
+
   return (
-    <div className="editor" onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), void open([...e.dataTransfer.files]))}>
+    <div
+      className="editor"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        if (!props.onDropFiles) return;
+        e.preventDefault();
+        props.onDropFiles([...e.dataTransfer.files]);
+      }}
+    >
       <header className="toolbar">
-        <strong className="brand">animeStudio</strong>
-        {switcher}
-        <span className="sep" />
-        <button onClick={() => sceneInput.current?.click()} title="Open a .scene.json together with its characters, cues and audio files">
-          Open…
-        </button>
-        <button onClick={() => filesInput.current?.click()} title="Add characters, cues or audio files the scene refers to">
-          Add files…
-        </button>
-        <button onClick={save} title="Download the .scene.json (Ctrl/Cmd+S)">
-          Save
-        </button>
-        <button
-          onClick={() => {
-            dispatch({ type: "load", doc: hello, fileName: "hello.scene.json" });
-            void loadExample(hello);
-          }}
-        >
-          Example: Hello
-        </button>
-        <input ref={sceneInput} type="file" multiple accept=".json,.wav,.mp3,.ogg,audio/*,application/json" hidden onChange={(e) => (void open([...(e.target.files ?? [])]), (e.target.value = ""))} />
-        <input ref={filesInput} type="file" multiple accept=".json,.wav,.mp3,.ogg,audio/*,application/json" hidden onChange={(e) => (void addFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />
-        <span className="sep" />
-        <button onClick={() => dispatch({ type: "undo" })} disabled={!state.past.length} title="Undo (Ctrl/Cmd+Z)">
+        {toolbar}
+        {toolbar ? <span className="sep" /> : null}
+        <button onClick={binding.undo} disabled={!binding.canUndo} title="Undo (Ctrl/Cmd+Z)" aria-label="Undo">
           ↶
         </button>
-        <button onClick={() => dispatch({ type: "redo" })} disabled={!state.future.length} title="Redo (Shift+Ctrl/Cmd+Z)">
+        <button onClick={binding.redo} disabled={!binding.canRedo} title="Redo (Shift+Ctrl/Cmd+Z)" aria-label="Redo">
           ↷
         </button>
         <span className="spacer" />
         <span className="file">
-          {state.fileName}
+          {fileName}
           {loading ? " · loading…" : ""}
         </span>
       </header>
@@ -291,13 +361,33 @@ export function SceneWorkspace({ switcher }: { switcher: ReactNode }) {
           <section>
             <header>
               <h3>Actors</h3>
+              {onAddActor ? (
+                <div className="buttons">
+                  <button onClick={onAddActor} title="Add an actor">
+                    + Add
+                  </button>
+                </div>
+              ) : null}
             </header>
             <div className="list">
               {(doc.actors ?? []).map((a) => (
-                <div key={a.id} className={state.row === `actor:${a.id}` ? "item selected" : "item"} onClick={() => dispatch({ type: "row", row: `actor:${a.id}` })}>
-                  {a.id} <span className="badge">{a.character}</span>
+                <div
+                  key={a.id}
+                  className={state.row === `actor:${a.id}` || isItem("actor", a.id) ? "item selected" : "item"}
+                  onClick={() => (dispatch({ type: "row", row: `actor:${a.id}` }), selectItem({ kind: "actor", id: a.id }))}
+                >
+                  <span className="item-name">{a.id}</span> <span className="badge">{a.character}</span>
+                  <button
+                    className="icon row-remove"
+                    title={`Remove ${a.id} (and its script actions)`}
+                    aria-label={`Remove ${a.id}`}
+                    onClick={(e) => (e.stopPropagation(), void removeActorAsk(a.id))}
+                  >
+                    ×
+                  </button>
                 </div>
               ))}
+              {!(doc.actors ?? []).length ? <div className="item hint">{onAddActor ? "No actors: + Add puts one on the ground." : "none"}</div> : null}
             </div>
           </section>
           <section>
@@ -306,8 +396,8 @@ export function SceneWorkspace({ switcher }: { switcher: ReactNode }) {
             </header>
             <div className="list">
               {(doc.props ?? []).map((p) => (
-                <div key={p.id} className="item">
-                  {p.id} {p.body ? <span className="badge">{p.body.type}</span> : null}
+                <div key={p.id} className={isItem("prop", p.id) ? "item selected" : "item"} onClick={() => selectItem({ kind: "prop", id: p.id })}>
+                  <span className="item-name">{p.id}</span> {p.body ? <span className="badge">{p.body.type}</span> : null}
                 </div>
               ))}
               {!(doc.props ?? []).length ? <div className="item hint">none</div> : null}
@@ -319,10 +409,11 @@ export function SceneWorkspace({ switcher }: { switcher: ReactNode }) {
             </header>
             <div className="list">
               {(doc.layers ?? []).map((l) => (
-                <div key={l.id} className="item">
-                  {l.id} <span className="badge">z {l.z ?? 0}</span>
+                <div key={l.id} className={isItem("layer", l.id) ? "item selected" : "item"} onClick={() => selectItem({ kind: "layer", id: l.id })}>
+                  <span className="item-name">{l.id}</span> <span className="badge">z {l.z ?? 0}</span>
                 </div>
               ))}
+              {!(doc.layers ?? []).length ? <div className="item hint">none</div> : null}
             </div>
           </section>
           <section>
@@ -330,11 +421,17 @@ export function SceneWorkspace({ switcher }: { switcher: ReactNode }) {
               <h3>Files</h3>
             </header>
             <div className="list">
-              {missing.map((m) => (
-                <div key={m} className="item error" title="Use Add files… to load it">
-                  missing {m}
-                </div>
-              ))}
+              {missingRefs(doc, files).map((m) =>
+                onResolveMissing ? (
+                  <button key={`${m.kind}:${m.id}`} className="item error fix" title="Find or pick this file" onClick={() => onResolveMissing(m)}>
+                    missing {m.kind === "lipsync" ? "lip sync" : m.kind} {m.id} ({m.path}) · Fix…
+                  </button>
+                ) : (
+                  <div key={`${m.kind}:${m.id}`} className="item error" title="Use Add files… to load it">
+                    missing {m.kind === "lipsync" ? "lip sync" : m.kind} {m.id} ({m.path})
+                  </div>
+                ),
+              )}
               {files.problems.map((p) => (
                 <div key={p} className="item error">
                   {p}
@@ -348,13 +445,63 @@ export function SceneWorkspace({ switcher }: { switcher: ReactNode }) {
 
       <main className="center">
         <div className="stage scene-stage" ref={stage}>
+          <div className="stage-tools" role="toolbar" aria-label="Stage">
+            <div className="segmented">
+              <button className={tool === "select" ? "on" : ""} aria-pressed={tool === "select"} onClick={() => setTool("select")} title="Select and place actors, props and layers (V)">
+                Place
+              </button>
+              <button className={tool === "camera" ? "on" : ""} aria-pressed={tool === "camera"} onClick={() => setTool("camera")} title="Frame the camera: drag its frame, its corner zooms (C)">
+                Camera
+              </button>
+            </div>
+            <button onClick={keyCameraHere} title="Key camera here: a camera move at the playhead from the current framing (K)">
+              Key camera
+            </button>
+            {tool === "camera" ? (
+              <button onClick={fitWorld} title="Fit the world view around the camera's frame">
+                Fit
+              </button>
+            ) : null}
+            <span className="sep" />
+            <button className={guides.wide ? "on" : ""} aria-pressed={guides.wide} onClick={() => toggleGuide("wide")} title="Show the 16:9 area">
+              16:9
+            </button>
+            <button className={guides.tall ? "on" : ""} aria-pressed={guides.tall} onClick={() => toggleGuide("tall")} title="Show the 9:16 area">
+              9:16
+            </button>
+            <button className={guides.safe ? "on" : ""} aria-pressed={guides.safe} onClick={() => toggleGuide("safe")} title="Show the action-safe and title-safe margins">
+              Safe
+            </button>
+            {state.item ? (
+              <>
+                <span className="sep" />
+                <span className="stage-item">
+                  {state.item.kind} <strong>{state.item.id}</strong>
+                </span>
+                <button onClick={flipSelected} title="Flip horizontally (H)">
+                  Flip
+                </button>
+              </>
+            ) : null}
+          </div>
           {frame ? (
             <div className="scene-frame" style={{ width: fw }}>
               <ToonFrame frame={frame} width={fw} />
+              <StageOverlay state={state} dispatch={dispatch} frame={frame} shown={shown} real={real} tool={tool} guides={guides} />
             </div>
           ) : null}
           <div className="stage-hint">
-            {compiled.error || frameError ? <span className="error">{compiled.error ?? frameError}</span> : "Preview: the engine's frames · Space plays · ←/→ step a frame · rigid bodies are not simulated here"}
+            {compiled.error || frameError ? (
+              <span className="error">{compiled.error ?? frameError}</span>
+            ) : state.playing ? (
+              "Space pauses"
+            ) : tool === "camera" ? (
+              "World view: drag the camera's frame to move it, its corner to zoom · K keys a camera move at the playhead · V back to placing"
+            ) : (
+              "Click to select · drag to place (actors keep to the ground; Alt moves freely) · corner handle scales · arrows nudge · H flips · Space plays"
+            )}
+            {rigid.baking || worldRigid.baking ? <span> · simulating rigid bodies…</span> : null}
+            {rigid.error ? <span className="error"> · rigid bodies: {rigid.error}</span> : null}
           </div>
         </div>
         <SceneTimeline state={state} dispatch={dispatch} files={files} errors={errors} />

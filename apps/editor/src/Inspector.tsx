@@ -1,3 +1,4 @@
+import { dialogs } from "./dialogs";
 import { type BoneDef, type Ease, EASING_NAMES, type PartDef, type ToonDoc, type Value, validateToon } from "@anime-studio/core";
 import { type Dispatch, type ReactNode, useEffect, useMemo, useState } from "react";
 import { moveKey, removeKey, renameBone, setKey, setKeyEase, trackKeys, updateBone, updatePart } from "./doc";
@@ -86,7 +87,7 @@ function BoneInspector({ doc, id, dispatch }: { doc: ToonDoc; id: string; dispat
             try {
               dispatch({ type: "edit", doc: renameBone(doc, id, v.trim()), select: { kind: "bone", id: v.trim() } });
             } catch (e) {
-              alert((e as Error).message);
+              void dialogs.alert((e as Error).message);
             }
           }}
         />

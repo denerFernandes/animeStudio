@@ -1,48 +1,13 @@
-:root {
-  --bg: #f3f4f8;
-  --panel: #ffffff;
-  --panel-2: #f8f8fb;
-  --ink: #22212a;
-  --muted: #6d6a7c;
-  --line: #e1e0ea;
-  --accent: #e4473b;
-  --select: #ff8a00;
-  --bone: #2f7fe0;
-  --key: #6b5cff;
-  --error: #c62828;
-  --warn: #b26a00;
-  --stage: #eef1f6;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 13px;
-  color: var(--ink);
-  background: var(--bg);
-}
+/*
+ * The editor's components. Every rule is scoped under `.editor` (the root of both workspaces) so an
+ * app embedding them keeps its own styles; the colours are the variables of `theme.css` (the
+ * browser editor) or of the embedding app (the desktop app maps them onto its own tokens).
+ */
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15141a;
-    --panel: #1e1d25;
-    --panel-2: #24232c;
-    --ink: #ecebf3;
-    --muted: #a3a0b3;
-    --line: #34323f;
-    --stage: #2a2933;
-  }
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  overflow: hidden;
-}
-
-button,
-select,
-input,
-textarea {
+.editor button,
+.editor select,
+.editor input,
+.editor textarea {
   font: inherit;
   color: var(--ink);
   background: var(--panel-2);
@@ -51,29 +16,29 @@ textarea {
   padding: 4px 8px;
 }
 
-button {
+.editor button {
   cursor: pointer;
 }
 
-button:disabled {
+.editor button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-button.primary {
+.editor button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
 }
 
-button.icon {
+.editor button.icon {
   border: none;
   background: none;
   padding: 0 4px;
   color: var(--muted);
 }
 
-.mono {
+.editor .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
 }
@@ -85,7 +50,7 @@ button.icon {
   height: 100vh;
 }
 
-.toolbar {
+.editor .toolbar {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
@@ -95,69 +60,69 @@ button.icon {
   border-bottom: 1px solid var(--line);
 }
 
-.brand {
+.editor .brand {
   margin-right: 8px;
 }
 
-.sep {
+.editor .sep {
   width: 1px;
   height: 22px;
   background: var(--line);
   margin: 0 4px;
 }
 
-.spacer {
+.editor .spacer {
   flex: 1;
 }
 
-.file {
+.editor .file {
   color: var(--muted);
 }
 
-.segmented {
+.editor .segmented {
   display: flex;
 }
 
-.segmented button {
+.editor .segmented button {
   border-radius: 0;
 }
 
-.segmented button:first-child {
+.editor .segmented button:first-child {
   border-radius: 6px 0 0 6px;
 }
 
-.segmented button:last-child {
+.editor .segmented button:last-child {
   border-radius: 0 6px 6px 0;
   border-left: none;
 }
 
-.segmented button.on {
+.editor .segmented button.on {
   background: var(--ink);
   color: var(--panel);
 }
 
-.check {
+.editor .check {
   display: flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
 }
 
-aside {
+.editor aside {
   background: var(--panel);
   overflow-y: auto;
   min-height: 0;
 }
 
-.left {
+.editor .left {
   border-right: 1px solid var(--line);
 }
 
-.right {
+.editor .right {
   border-left: 1px solid var(--line);
 }
 
-.center {
+.editor .center {
   display: grid;
   grid-template-rows: 1fr minmax(180px, 34%);
   grid-template-columns: minmax(0, 1fr);
@@ -165,13 +130,13 @@ aside {
   min-height: 0;
 }
 
-.stage {
+.editor .stage {
   position: relative;
   min-height: 0;
   background: var(--stage);
 }
 
-.viewport {
+.editor .viewport {
   width: 100%;
   height: 100%;
   display: block;
@@ -179,73 +144,73 @@ aside {
   user-select: none;
 }
 
-.viewport .ground {
+.editor .viewport .ground {
   stroke: var(--muted);
   opacity: 0.4;
 }
 
-.viewport .origin {
+.editor .viewport .origin {
   stroke: var(--accent);
   fill: none;
 }
 
-.viewport .onion {
+.editor .viewport .onion {
   opacity: 0.22;
   pointer-events: none;
 }
 
-.viewport .onion-0 {
+.editor .viewport .onion-0 {
   filter: hue-rotate(180deg);
 }
 
-.viewport .part {
+.editor .viewport .part {
   cursor: pointer;
 }
 
-.viewport .selected-part {
+.editor .viewport .selected-part {
   filter: drop-shadow(0 0 3px var(--select)) drop-shadow(0 0 1px var(--select));
 }
 
-.viewport .bone-line {
+.editor .viewport .bone-line {
   stroke: var(--bone);
   stroke-linecap: round;
   opacity: 0.8;
   pointer-events: none;
 }
 
-.viewport .hit {
+.editor .viewport .hit {
   stroke: transparent;
   cursor: grab;
 }
 
-.viewport .joint {
+.editor .viewport .joint {
   fill: #fff;
   stroke: var(--bone);
   cursor: grab;
 }
 
-.viewport .tip {
+.editor .viewport .tip {
   fill: var(--bone);
   stroke: #fff;
   cursor: crosshair;
 }
 
-.viewport .bone.selected .bone-line {
+.editor .viewport .bone.selected .bone-line {
   stroke: var(--select);
   opacity: 1;
 }
 
-.viewport .bone.selected .joint {
+.editor .viewport .bone.selected .joint {
   stroke: var(--select);
 }
 
-.viewport .ik-handle {
+.editor .viewport .ik-handle {
   fill: rgb(255 138 0 / 0.25);
   stroke: var(--select);
   cursor: move;
 }
 
-.stage-hint {
+.editor .stage-hint {
   position: absolute;
   left: 10px;
   bottom: 8px;
@@ -254,25 +219,25 @@ aside {
   pointer-events: none;
 }
 
-.error {
+.editor .error {
   color: var(--error);
   font-size: 12px;
 }
 
 /* Outliner */
-.outliner section {
+.editor .outliner section {
   border-bottom: 1px solid var(--line);
 }
 
-.outliner header {
+.editor .outliner header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 8px 10px 4px;
 }
 
-.outliner h3,
-.inspector h3 {
+.editor .outliner h3,
+.editor .inspector h3 {
   margin: 0;
   font-size: 12px;
   text-transform: uppercase;
@@ -280,21 +245,21 @@ aside {
   color: var(--muted);
 }
 
-.outliner .buttons {
+.editor .outliner .buttons {
   display: flex;
   gap: 4px;
 }
 
-.outliner .buttons button {
+.editor .outliner .buttons button {
   padding: 2px 6px;
   font-size: 12px;
 }
 
-.list {
+.editor .list {
   padding: 4px 0 8px;
 }
 
-.item {
+.editor .item {
   padding: 3px 10px;
   cursor: pointer;
   white-space: nowrap;
@@ -302,21 +267,21 @@ aside {
   text-overflow: ellipsis;
 }
 
-.item:hover {
+.editor .item:hover {
   background: var(--panel-2);
 }
 
-.item.selected {
+.editor .item.selected {
   background: color-mix(in srgb, var(--select) 18%, transparent);
 }
 
-.glyph {
+.editor .glyph {
   color: var(--muted);
   display: inline-block;
   width: 10px;
 }
 
-.badge {
+.editor .badge {
   font-size: 10px;
   padding: 1px 5px;
   border-radius: 8px;
@@ -326,90 +291,90 @@ aside {
 }
 
 /* Inspector */
-.inspector {
+.editor .inspector {
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.field {
+.editor .field {
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
 }
 
-.field > span {
+.editor .field > span {
   font-size: 11px;
   color: var(--muted);
 }
 
-.field input,
-.field select,
-.field textarea {
+.editor .field input,
+.editor .field select,
+.editor .field textarea {
   width: 100%;
 }
 
-.grid2 {
+.editor .grid2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
 
-.palette {
+.editor .palette {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 4px;
 }
 
-.palette label {
+.editor .palette label {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
 }
 
-.palette input[type="color"] {
+.editor .palette input[type="color"] {
   width: 28px;
   height: 22px;
   padding: 0;
 }
 
-.hint {
+.editor .hint {
   margin: 0;
   font-size: 11px;
   color: var(--muted);
 }
 
-.validation {
+.editor .validation {
   margin-top: 8px;
   border-top: 1px solid var(--line);
   padding-top: 8px;
   font-size: 12px;
 }
 
-.validation h4 {
+.editor .validation h4 {
   margin: 0 0 4px;
   font-size: 11px;
   color: var(--muted);
   text-transform: uppercase;
 }
 
-.validation.ok span {
+.editor .validation.ok span {
   color: #2e7d32;
 }
 
-.validation .error {
+.editor .validation .error {
   color: var(--error);
 }
 
-.validation .warning {
+.editor .validation .warning {
   color: var(--warn);
 }
 
 /* Timeline */
-.timeline {
+.editor .timeline {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -417,7 +382,7 @@ aside {
   border-top: 1px solid var(--line);
 }
 
-.timeline-header {
+.editor .timeline-header {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -426,18 +391,18 @@ aside {
   flex-wrap: wrap;
 }
 
-.timeline-header label {
+.editor .timeline-header label {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.timeline-header .time {
+.editor .timeline-header .time {
   font-variant-numeric: tabular-nums;
   min-width: 110px;
 }
 
-.timeline-body {
+.editor .timeline-body {
   position: relative;
   overflow-y: auto;
   flex: 1;
@@ -445,7 +410,7 @@ aside {
   padding-right: 16px;
 }
 
-.ruler {
+.editor .ruler {
   position: sticky;
   top: 0;
   height: 22px;
@@ -455,12 +420,12 @@ aside {
   cursor: ew-resize;
 }
 
-.ruler-lane {
+.editor .ruler-lane {
   position: relative;
   height: 100%;
 }
 
-.tick {
+.editor .tick {
   position: absolute;
   top: 12px;
   height: 10px;
@@ -471,20 +436,20 @@ aside {
   line-height: 0;
 }
 
-.tick.major {
+.editor .tick.major {
   top: 4px;
   height: 18px;
   border-left-color: var(--muted);
   line-height: 10px;
 }
 
-.row {
+.editor .row {
   display: flex;
   height: 24px;
   border-bottom: 1px solid var(--line);
 }
 
-.row-label {
+.editor .row-label {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -494,7 +459,7 @@ aside {
   overflow: hidden;
 }
 
-.row-label .channel {
+.editor .row-label .channel {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -503,30 +468,30 @@ aside {
   font-size: 11px;
 }
 
-.row-label .value {
+.editor .row-label .value {
   color: var(--muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
-.row-label select {
+.editor .row-label select {
   width: 100%;
   padding: 1px 4px;
 }
 
-.lane {
+.editor .lane {
   position: relative;
   flex: none;
 }
 
-.hint-lane {
+.editor .hint-lane {
   color: var(--muted);
   font-size: 11px;
   line-height: 24px;
   padding-left: 8px;
 }
 
-.key {
+.editor .key {
   position: absolute;
   top: 6px;
   width: 11px;
@@ -538,12 +503,12 @@ aside {
   cursor: ew-resize;
 }
 
-.key.selected {
+.editor .key.selected {
   background: var(--select);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--select) 40%, transparent);
 }
 
-.playhead {
+.editor .playhead {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -554,18 +519,18 @@ aside {
   z-index: 3;
 }
 
-.empty {
+.editor .empty {
   padding: 16px;
   color: var(--muted);
 }
 
 /* Curve editor */
-.curves {
+.editor .curves {
   display: flex;
   align-items: flex-start;
 }
 
-.curves-side {
+.editor .curves-side {
   flex: none;
   display: flex;
   flex-direction: column;
@@ -575,15 +540,15 @@ aside {
   align-self: stretch;
 }
 
-.curves-side select {
+.editor .curves-side select {
   width: 100%;
 }
 
-.segmented.small button {
+.editor .segmented.small button {
   padding: 1px 10px;
 }
 
-.curve-plot {
+.editor .curve-plot {
   flex: none;
   display: block;
   background: var(--panel-2);
@@ -591,48 +556,48 @@ aside {
   touch-action: none;
 }
 
-.curve-plot .grid {
+.editor .curve-plot .grid {
   stroke: var(--line);
   stroke-width: 1;
 }
 
-.curve-plot .grid.major {
+.editor .curve-plot .grid.major {
   stroke: color-mix(in srgb, var(--muted) 45%, transparent);
 }
 
-.curve-plot .grid.zero {
+.editor .curve-plot .grid.zero {
   stroke: var(--muted);
   stroke-dasharray: 3 3;
 }
 
-.curve-plot .axis {
+.editor .curve-plot .axis {
   fill: var(--muted);
   font-size: 10px;
 }
 
-.curve-plot .curve {
+.editor .curve-plot .curve {
   fill: none;
   stroke: var(--key);
   stroke-width: 2;
 }
 
-.curve-plot .curve-key {
+.editor .curve-plot .curve-key {
   fill: var(--key);
   stroke: #fff;
   stroke-width: 1;
   cursor: move;
 }
 
-.curve-plot .curve-key.selected {
+.editor .curve-plot .curve-key.selected {
   fill: var(--select);
 }
 
-.curve-plot .handles line {
+.editor .curve-plot .handles line {
   stroke: var(--select);
   stroke-width: 1;
 }
 
-.curve-plot .handles circle {
+.editor .curve-plot .handles circle {
   fill: #fff;
   stroke: var(--select);
   stroke-width: 2;
@@ -640,14 +605,14 @@ aside {
 }
 
 /* Pose library */
-.poses .pose {
+.editor .poses .pose {
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 2px 10px;
 }
 
-.poses .pose .name {
+.editor .poses .pose .name {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -655,39 +620,39 @@ aside {
   cursor: pointer;
 }
 
-.poses .pose .name:hover {
+.editor .poses .pose .name:hover {
   text-decoration: underline;
 }
 
-.poses .note {
+.editor .poses .note {
   padding: 2px 10px 8px;
   font-size: 11px;
   color: var(--muted);
 }
 
 /* Scene workspace */
-.scene-stage {
+.editor .scene-stage {
   display: flex;
   align-items: center;
   justify-content: center;
   padding-bottom: 24px;
 }
 
-.scene-frame {
+.editor .scene-frame {
   box-shadow: 0 1px 6px rgb(0 0 0 / 0.18);
   background: #fff;
 }
 
-.scene-timeline .timeline-body {
+.editor .scene-timeline .timeline-body {
   overflow: auto;
 }
 
-.scene-content {
+.editor .scene-content {
   position: relative;
   min-height: 100%;
 }
 
-.scene-timeline .ruler {
+.editor .scene-timeline .ruler {
   box-sizing: content-box;
   position: sticky;
   top: 0;
@@ -695,25 +660,25 @@ aside {
   background: var(--panel);
 }
 
-.scene-row {
+.editor .scene-row {
   height: 30px;
 }
 
-.scene-row .row-label {
+.editor .scene-row .row-label {
   align-items: flex-start;
   padding-top: 5px;
 }
 
-.scene-row .row-label .channel {
+.editor .scene-row .row-label .channel {
   flex: 1;
   min-width: 0;
 }
 
-.scene-row.current .row-label {
+.editor .scene-row.current .row-label {
   background: color-mix(in srgb, var(--select) 12%, transparent);
 }
 
-.scene-row .row-label {
+.editor .scene-row .row-label {
   position: sticky;
   left: 0;
   z-index: 1;
@@ -721,13 +686,13 @@ aside {
   cursor: pointer;
 }
 
-.scene-row .add-action {
+.editor .scene-row .add-action {
   width: 34px;
   flex: none;
   padding: 0 2px;
 }
 
-.row-kind {
+.editor .row-kind {
   margin-top: 5px;
   width: 8px;
   height: 8px;
@@ -736,23 +701,23 @@ aside {
   background: var(--muted);
 }
 
-.row-kind.camera {
+.editor .row-kind.camera {
   background: #2e9e6a;
 }
 
-.row-kind.actor {
+.editor .row-kind.actor {
   background: var(--key);
 }
 
-.row-kind.prop {
+.editor .row-kind.prop {
   background: #b07a2a;
 }
 
-.row-kind.audio {
+.editor .row-kind.audio {
   background: #1f8fbf;
 }
 
-.block {
+.editor .block {
   position: absolute;
   top: 4px;
   height: 22px;
@@ -766,92 +731,287 @@ aside {
   line-height: 20px;
 }
 
-.block.instant {
+.editor .block.instant {
   border-left-width: 3px;
 }
 
-.block .block-label {
+.editor .block .block-label {
   position: relative;
   padding: 0 5px;
   pointer-events: none;
 }
 
-.block .wave {
+.editor .block .wave {
   position: absolute;
   left: 0;
   top: 0;
   pointer-events: none;
 }
 
-.block .block-label {
+.editor .block .block-label {
   text-shadow: 0 0 2px var(--panel), 0 0 2px var(--panel);
 }
 
-.block .wave path {
+.editor .block .wave path {
   fill: color-mix(in srgb, #1f8fbf 45%, transparent);
 }
 
-.scene-row.camera .block {
+.editor .scene-row.camera .block {
   background: color-mix(in srgb, #2e9e6a 20%, var(--panel));
   border-color: color-mix(in srgb, #2e9e6a 60%, transparent);
 }
 
-.scene-row.audio .block,
-.block.say {
+.editor .scene-row.audio .block,
+.editor .block.say {
   background: color-mix(in srgb, #1f8fbf 14%, var(--panel));
   border-color: color-mix(in srgb, #1f8fbf 55%, transparent);
 }
 
-.scene-row.prop .block {
+.editor .scene-row.prop .block {
   background: color-mix(in srgb, #b07a2a 20%, var(--panel));
   border-color: color-mix(in srgb, #b07a2a 60%, transparent);
 }
 
-.block.selected {
+.editor .block.selected {
   border-color: var(--select);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--select) 45%, transparent);
   z-index: 1;
 }
 
-.block.invalid {
+.editor .block.invalid {
   border-color: var(--error);
   box-shadow: 0 0 0 1px var(--error);
 }
 
-.inspector details summary {
+.editor .inspector details summary {
   cursor: pointer;
   color: var(--muted);
   font-size: 12px;
 }
 
-.inspector details textarea {
+.editor .inspector details textarea {
   width: 100%;
 }
 
-.inspector .field > span .icon {
+.editor .inspector .field > span .icon {
   float: right;
 }
 
-.add-field,
-.buttons-row {
+.editor .add-field,
+.editor .buttons-row {
   display: flex;
   gap: 6px;
 }
 
-.add-field input {
+.editor .add-field input {
   flex: 1;
   min-width: 0;
 }
 
-.validation .clickable {
+.editor .validation .clickable {
   cursor: pointer;
 }
 
-.validation .clickable:hover {
+.editor .validation .clickable:hover {
   text-decoration: underline;
 }
 
-.item.error {
+.editor .item.error {
   color: var(--error);
   white-space: normal;
+}
+
+/* Scene stage: tools, overlay, guides */
+.editor .scene-stage {
+  padding-top: 40px;
+}
+
+.editor .scene-frame {
+  position: relative;
+}
+
+.editor .stage-tools {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 2;
+  font-size: 12px;
+}
+
+.editor .stage-tools > button.on {
+  background: color-mix(in srgb, var(--select) 18%, var(--panel));
+  border-color: color-mix(in srgb, var(--select) 60%, transparent);
+}
+
+.editor .stage-tools .stage-item {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editor .stage-tools .stage-item strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.editor .stage-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  pointer-events: none;
+}
+
+.editor .stage-overlay.active {
+  pointer-events: auto;
+  cursor: default;
+}
+
+.editor .stage-overlay.active.tool-camera {
+  cursor: move;
+}
+
+.editor .stage-overlay rect {
+  vector-effect: non-scaling-stroke;
+}
+
+.editor .stage-hover {
+  stroke: color-mix(in srgb, var(--select) 55%, transparent);
+  stroke-dasharray: 4 3;
+}
+
+.editor .stage-selection rect {
+  stroke: var(--select);
+  stroke-width: 1.5;
+}
+
+.editor .stage-overlay .stage-handle {
+  fill: var(--panel);
+  stroke: var(--select);
+  stroke-width: 1.5;
+  cursor: nwse-resize;
+}
+
+.editor .stage-camera > rect:not(.stage-handle):not(.stage-camera-shade) {
+  stroke: #2e9e6a;
+  stroke-width: 2;
+}
+
+.editor .stage-camera .stage-camera-shade {
+  fill: rgb(46 158 106 / 0.06);
+}
+
+.editor .stage-camera.rig > rect:not(.stage-camera-shade) {
+  stroke-dasharray: 6 4;
+}
+
+.editor .stage-camera text {
+  fill: #8fe3b8;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  paint-order: stroke;
+  stroke: rgb(0 0 0 / 0.55);
+  stroke-width: 3px;
+  dominant-baseline: auto;
+}
+
+.editor .stage-camera .stage-handle {
+  stroke: #2e9e6a;
+}
+
+.editor .stage-camera-actual {
+  stroke: rgb(255 255 255 / 0.65);
+  stroke-dasharray: 3 3;
+}
+
+.editor .stage-guides rect {
+  stroke: rgb(255 255 255 / 0.7);
+  stroke-dasharray: 6 4;
+}
+
+.editor .stage-guides .guide-safe rect {
+  stroke: rgb(255 214 102 / 0.75);
+}
+
+.editor .stage-guides .guide-safe.title rect {
+  stroke-dasharray: 2 4;
+}
+
+.editor .stage-guides text {
+  fill: rgb(255 255 255 / 0.85);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Outliner rows of the scene workspace */
+.editor .outliner .item {
+  position: relative;
+}
+
+.editor .outliner .item .row-remove {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 5px;
+  line-height: 16px;
+  height: 18px;
+  opacity: 0;
+}
+
+.editor .outliner .item:hover .row-remove,
+.editor .outliner .item .row-remove:focus-visible {
+  opacity: 1;
+}
+
+.editor .outliner button.item.fix {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.editor .outliner button.item.fix:hover {
+  text-decoration: underline;
+}
+
+/* Dopesheet: block resize handle */
+.editor .block .block-resize {
+  position: absolute;
+  top: 0;
+  right: -1px;
+  width: 7px;
+  height: 100%;
+  cursor: ew-resize;
+  border-radius: 0 5px 5px 0;
+}
+
+.editor .block .block-resize:hover,
+.editor .block.selected .block-resize {
+  background: color-mix(in srgb, var(--select) 35%, transparent);
+}
+
+.editor .inspector .grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.editor .inspector h4 {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.editor .inspector .item-title {
+  margin: 4px 0 8px;
 }

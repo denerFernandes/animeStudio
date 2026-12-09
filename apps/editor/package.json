@@ -1,9 +1,25 @@
 {
   "name": "@anime-studio/editor",
   "private": true,
-  "version": "0.5.3",
+  "version": "0.6.0",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    "./CharacterWorkspace": "./src/CharacterWorkspace.tsx",
+    "./SceneWorkspace": "./src/SceneWorkspace.tsx",
+    "./binding": "./src/binding.ts",
+    "./dialogs": "./src/dialogs.ts",
+    "./doc": "./src/doc.ts",
+    "./store": "./src/store.ts",
+    "./scene-model": "./src/scene-model.ts",
+    "./scene-store": "./src/scene-store.ts",
+    "./scene-assets": "./src/scene-assets.ts",
+    "./curves": "./src/curves.ts",
+    "./poses": "./src/poses.ts",
+    "./preview": "./src/preview.ts",
+    "./style.css": "./src/style.css",
+    "./theme.css": "./src/theme.css"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build"
@@ -11,6 +27,7 @@
   "dependencies": {
     "@anime-studio/core": "workspace:*",
     "@anime-studio/react": "workspace:*",
+    "@anime-studio/rigid": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

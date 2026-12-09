@@ -1,0 +1,79 @@
+{
+  "format": "animestudio-project",
+  "version": 1,
+  "name": "Puddle Park",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "cast": [
+    {
+      "id": "pip",
+      "name": "Pip",
+      "file": "characters/pip.toon.json",
+      "role": "lead",
+      "notes": "A frog in a raincoat. Talks to everyone.",
+      "tags": [
+        "frog",
+        "kid"
+      ]
+    },
+    {
+      "id": "pom",
+      "name": "Pom",
+      "file": "characters/pom.toon.json",
+      "role": "supporting",
+      "notes": "A round critter with a lot of squash and stretch.",
+      "tags": [
+        "critter"
+      ]
+    },
+    {
+      "id": "gloop",
+      "name": "Gloop",
+      "file": "characters/gloop.toon.json",
+      "role": "supporting",
+      "notes": "A jelly visitor; still a kit look.",
+      "tags": [
+        "monster"
+      ],
+      "source": {
+        "builder": "blob",
+        "look": {
+          "name": "gloop",
+          "color": "#7FB8E6",
+          "color2": "#D6ECFA",
+          "antennae": true,
+          "spots": "#5C9BD1"
+        }
+      }
+    }
+  ],
+  "sets": [
+    {
+      "id": "park",
+      "name": "Park",
+      "file": "sets/park.set.json"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "s01",
+      "name": "Hello",
+      "file": "scenes/s01.scene.json",
+      "set": "park"
+    },
+    {
+      "id": "s02",
+      "name": "Gloop meets Pom",
+      "file": "scenes/s02.scene.json",
+      "set": "park"
+    }
+  ],
+  "sequences": [
+    {
+      "id": "ep01",
+      "name": "Episode 1",
+      "file": "sequences/ep01.sequence.json"
+    }
+  ]
+}

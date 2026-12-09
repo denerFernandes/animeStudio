@@ -384,13 +384,13 @@ const youtube = readme.replace(/<a href="https:\/\/(?:youtu\.be\/|www\.youtube\.
   `<iframe class="as-youtube" src="https://www.youtube-nocookie.com/embed/${id}" title="${alt}" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`,
 );
 const playable = youtube.replace(/<a href="[^"]*">\s*<img src="(examples\/[^"]+)\/poster\.jpg" alt="([^"]*)"[^>]*>\s*<\/a>/g, (m, dir: string, alt: string) => {
-  const video = ["whats-new.mp4", "animestudio-promo-0.4.mp4", "animestudio-promo.mp4"].map((f) => `${dir}/${f}`).find((v) => existsSync(join(root, v)));
+  const video = ["whats-new.mp4", "animestudio-promo-0.4.mp4", "animestudio-promo.mp4", "animestudio-desktop.mp4"].map((f) => `${dir}/${f}`).find((v) => existsSync(join(root, v)));
   if (!video) return m;
   videos.add(video);
   posters.add(`${dir}/poster.jpg`);
   return `<video controls preload="none" playsinline poster="https://as-video.invalid/${dir}/poster.jpg" width="720" title="${alt}"><source src="https://as-video.invalid/${video}" type="video/mp4"></video>`;
 });
-stageDocument("README.md", playable.replace(/^# animeStudio\n+/, ""), images);
+stageDocument("README.md", playable.replace(/^(# animeStudio|<h1 align="center">[\s\S]*?<\/h1>)\n+/, ""), images);
 for (const p of pages) {
   const content = p.src === "gallery.md" ? gallery(images) : readFileSync(join(root, p.src), "utf8");
   stageDocument(p.src, content, images, p);

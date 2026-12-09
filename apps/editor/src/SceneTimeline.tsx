@@ -1,7 +1,7 @@
 import type { SceneDoc } from "@anime-studio/core";
 import { type Dispatch, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
 import { PEAKS_PER_SECOND, type SceneFiles } from "./scene-assets";
-import { type TimelineAssets, actionDuration, actionLabel, actionTemplate, actionsForRow, addAction, blockAudio, packLanes, shiftActions, snapTime, timelineRows } from "./scene-model";
+import { type TimelineAssets, actionDuration, actionLabel, actionTemplate, actionsForRow, addAction, blockAudio, canResize, packLanes, resizeAction, shiftActions, snapTime, timelineRows } from "./scene-model";
 import type { SceneAction, SceneState } from "./scene-store";
 
 const LABEL = 150;
@@ -52,7 +52,7 @@ export function SceneTimeline({
   const body = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [zoom, setZoom] = useState(1);
-  const drag = useRef<{ startX: number; startDoc: SceneDoc; indices: number[]; gesture: string; moved: boolean } | null>(null);
+  const drag = useRef<{ startX: number; startDoc: SceneDoc; indices: number[]; gesture: string; moved: boolean; resize?: { index: number; from: number } } | null>(null);
 
   useLayoutEffect(() => {
     const el = body.current;
@@ -90,13 +90,21 @@ export function SceneTimeline({
     dispatch({ type: "select", selection, row });
     drag.current = { startX: e.clientX, startDoc: doc, indices: selection, gesture: `move-${Date.now()}`, moved: false };
   };
+  // The right edge of a block with a duration resizes it (sets `duration`, snapped to frames).
+  const onResizeDown = (e: PointerEvent, index: number, row: string, from: number) => {
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dispatch({ type: "select", selection: [index], row });
+    drag.current = { startX: e.clientX, startDoc: doc, indices: [index], gesture: `resize-${Date.now()}`, moved: false, resize: { index, from } };
+  };
   const onBlockMove = (e: PointerEvent) => {
     const d = drag.current;
     if (!d) return;
     const dt = (e.clientX - d.startX) / pxPerSec;
     if (!d.moved && Math.abs(e.clientX - d.startX) < 3) return;
     d.moved = true;
-    dispatch({ type: "edit", doc: shiftActions(d.startDoc, d.indices, dt), gesture: d.gesture });
+    if (d.resize) dispatch({ type: "edit", doc: resizeAction(d.startDoc, d.resize.index, d.resize.from + dt), gesture: d.gesture });
+    else dispatch({ type: "edit", doc: shiftActions(d.startDoc, d.indices, dt), gesture: d.gesture });
   };
   const onBlockUp = () => {
     if (drag.current?.moved) dispatch({ type: "endGesture" });
@@ -131,7 +139,7 @@ export function SceneTimeline({
           <input type="range" min={1} max={8} step={0.25} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
         </label>
         <span className="spacer" />
-        <span className="hint">Drag blocks to retime · Shift-click to select several · Delete removes · Ctrl/Cmd+D duplicates</span>
+        <span className="hint">Drag blocks to retime, their right edge to set the duration · Shift-click to select several · Delete removes · Ctrl/Cmd+D duplicates</span>
       </div>
       <div className="timeline-body" ref={body} onPointerMove={onBlockMove} onPointerUp={onBlockUp}>
         <div className="scene-content" style={{ width: LABEL + laneWidth }}>
@@ -199,6 +207,13 @@ export function SceneTimeline({
                     >
                       {loaded ? <Waveform peaks={loaded.peaks} offset={audio!.offset} duration={dur} width={w} height={22} /> : null}
                       <span className="block-label">{actionLabel(a)}</span>
+                      {canResize(a) && w >= 14 ? (
+                        <span
+                          className="block-resize"
+                          title={`Drag to set the duration (${dur.toFixed(2)} s)`}
+                          onPointerDown={(e) => onResizeDown(e, i, row.id, dur)}
+                        />
+                      ) : null}
                     </div>
                   );
                 })}

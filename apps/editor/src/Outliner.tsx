@@ -1,3 +1,4 @@
+import { dialogs } from "./dialogs";
 import { type Rig, apply } from "@anime-studio/core";
 import type { Dispatch, ReactElement } from "react";
 import { addBone, deleteBone, deletePart, movePart } from "./doc";
@@ -39,7 +40,7 @@ export function Outliner({ state, dispatch, rig }: { state: EditorState; dispatc
   const removeBone = () => {
     if (!selectedBone) return;
     const next = deleteBone(doc, selectedBone);
-    if (next === doc) return alert("Root bones cannot be deleted.");
+    if (next === doc) return void dialogs.alert("Root bones cannot be deleted.");
     dispatch({ type: "edit", doc: next, select: { kind: "none" } });
   };
 

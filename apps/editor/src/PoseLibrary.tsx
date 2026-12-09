@@ -1,3 +1,4 @@
+import { dialogs } from "./dialogs";
 import type { Rig, Value } from "@anime-studio/core";
 import { type Dispatch, useEffect, useRef, useState } from "react";
 import { type Pose, applyPose, boneSubtree, capturePose, loadPoseLibrary, parsePoseLibrary, savePoseLibrary } from "./poses";
@@ -38,11 +39,11 @@ export function PoseLibrary({ state, dispatch, rig }: { state: EditorState; disp
   useEffect(() => savePoseLibrary(poses), [poses]);
   const canKey = !!state.clip && state.mode === "animate";
 
-  const save = () => {
+  const save = async () => {
     if (!state.clip) return;
     const channels = capturePose(state.doc, state.clip, state.time, state.selection.kind === "bone" ? boneSubtree(state.doc, state.selection.id) : undefined);
     if (!Object.keys(channels).length) return setNote("Nothing to save: the clip has no tracks.");
-    const name = prompt("Pose name", `${state.clip} ${state.time.toFixed(2)}s`);
+    const name = await dialogs.prompt("Pose name", `${state.clip} ${state.time.toFixed(2)}s`);
     if (!name) return;
     setPoses((ps) => [...ps.filter((p) => p.name !== name), { name, character: state.doc.name, channels }]);
     setNote(`Saved "${name}" (${Object.keys(channels).length} channels).`);

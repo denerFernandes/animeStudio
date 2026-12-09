@@ -1,3 +1,4 @@
+import { dialogs } from "./dialogs";
 import { type Rig, type Value, defaultChannelValue, resolveChannel } from "@anime-studio/core";
 import { type Dispatch, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
 import { CurveEditor } from "./CurveEditor";
@@ -138,8 +139,8 @@ export function Timeline({ state, dispatch, rig }: { state: EditorState; dispatc
               <button onClick={() => setRenaming(clip)}>Rename</button>
             )}
             <button
-              onClick={() => {
-                if (confirm(`Delete clip "${clip}"?`)) dispatch({ type: "edit", doc: deleteClip(doc, clip) });
+              onClick={async () => {
+                if (await dialogs.confirm(`Delete clip "${clip}"?`)) dispatch({ type: "edit", doc: deleteClip(doc, clip) });
               }}
             >
               Delete

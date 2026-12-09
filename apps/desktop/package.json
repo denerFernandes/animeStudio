@@ -1,0 +1,41 @@
+{
+  "name": "@anime-studio/desktop",
+  "private": true,
+  "version": "0.6.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "sample": "tsx scripts/sample.ts",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  },
+  "dependencies": {
+    "@anime-studio/core": "workspace:*",
+    "@anime-studio/editor": "workspace:*",
+    "@anime-studio/import-psd": "workspace:*",
+    "@anime-studio/import-svg": "workspace:*",
+    "@anime-studio/kit": "workspace:*",
+    "@anime-studio/react": "workspace:*",
+    "@anime-studio/rigid": "workspace:*",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "fflate": "^0.8.4",
+    "lucide-react": "^1.89.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright-core": "^1.65.2",
+    "vite": "^8.4.1"
+  }
+}

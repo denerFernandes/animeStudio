@@ -393,3 +393,27 @@ export function matchAssetFiles(paths: Record<string, string> | undefined, fileN
   }
   return out;
 }
+
+/** Actions whose length is their `duration` field (resizable on the dopesheet). */
+export const DURATION_ACTIONS = new Set([
+  "play", "set", "pose", "walkTo", "fall", "getUp", "mount", "reach", "say", "camera", "transition", "fx", "shake", "sound", "afterimage", "freeze", "stretch", "smear", "scroll", "light",
+]);
+
+/** Whether an action's block can be resized to set its `duration`. */
+export const canResize = (a: ActionDef | undefined): boolean => !!a && DURATION_ACTIONS.has(a.action);
+
+/**
+ * Sets action `index`'s `duration` (resizing its block): snapped to the scene's frames, at least
+ * one frame. A `camera` move and the actions taking `min(0)` keep their own minimum of a frame too,
+ * so a drag never turns a move into a cut by accident.
+ */
+export function resizeAction(doc: SceneDoc, index: number, duration: number): SceneDoc {
+  const a = doc.script?.[index];
+  if (!a || !canResize(a)) return doc;
+  const fps = doc.fps || 30;
+  const d = r3(Math.max(1, Math.round(duration * fps)) / fps);
+  if ((a as { duration?: number }).duration === d) return doc;
+  return withScript(doc, (s) => {
+    s[index] = { ...s[index], duration: d } as ActionDef;
+  });
+}

@@ -27,7 +27,8 @@ export function sharedAudioContext(): AudioContext {
   return audioContext;
 }
 
-async function decodeAudio(bytes: ArrayBuffer): Promise<LoadedAudio> {
+/** Decodes an audio file (wav, mp3, ogg…) with Web Audio, with its waveform peaks. */
+export async function decodeAudio(bytes: ArrayBuffer): Promise<LoadedAudio> {
   const buffer = await sharedAudioContext().decodeAudioData(bytes);
   const data = buffer.getChannelData(0);
   return { buffer, peaks: waveformPeaks(data, Math.max(1, Math.ceil(buffer.duration * PEAKS_PER_SECOND))) };
@@ -92,5 +93,73 @@ export function missingFiles(doc: SceneDoc, files: SceneFiles): string[] {
   for (const [id, p] of Object.entries(doc.characters ?? {})) if (!files.characters[id]) miss.push(`character ${id} (${p})`);
   for (const [id, p] of Object.entries(doc.lipsync ?? {})) if (!files.lipsync[id]) miss.push(`lip sync ${id} (${p})`);
   for (const [id, p] of Object.entries(doc.audio ?? {})) if (!files.audio[id]) miss.push(`audio ${id} (${p})`);
+  return miss;
+}
+
+/**
+ * Reads a scene's referenced files by id and path (as written in the scene), for apps that know
+ * where they live (the desktop app reads them from the project folder). Each method returns the
+ * content, or `undefined` when the file is not there (it stays in {@link missingFiles}); a thrown
+ * error is reported in `problems`.
+ */
+export interface SceneFileReader {
+  /** The character document (parsed JSON); validated here. */
+  character(id: string, path: string): Promise<unknown | undefined>;
+  /** The lip sync cues (parsed JSON). */
+  lipsync(id: string, path: string): Promise<unknown | undefined>;
+  /** The audio file's bytes, or already decoded audio (a cache). */
+  audio(id: string, path: string): Promise<ArrayBuffer | LoadedAudio | undefined>;
+}
+
+/** Loads every file a scene references through a {@link SceneFileReader}. */
+export async function loadSceneAssets(doc: SceneDoc, reader: SceneFileReader): Promise<SceneFiles> {
+  const out = emptyFiles();
+  const fail = (path: string, e: unknown) => out.problems.push(`${path}: ${e instanceof Error ? e.message : String(e)}`);
+  await Promise.all([
+    ...Object.entries(doc.characters ?? {}).map(async ([id, path]) => {
+      try {
+        const raw = await reader.character(id, path);
+        if (raw === undefined) return;
+        const r = validateToon(raw);
+        if (r.ok) out.characters[id] = r.value;
+        else out.problems.push(`${path}: ${r.issues.find((i) => i.severity === "error")?.message ?? "invalid character"}`);
+      } catch (e) {
+        fail(path, e);
+      }
+    }),
+    ...Object.entries(doc.lipsync ?? {}).map(async ([id, path]) => {
+      try {
+        const raw = await reader.lipsync(id, path);
+        if (raw !== undefined) out.lipsync[id] = raw as LipsyncDoc;
+      } catch (e) {
+        fail(path, e);
+      }
+    }),
+    ...Object.entries(doc.audio ?? {}).map(async ([id, path]) => {
+      try {
+        const raw = await reader.audio(id, path);
+        if (raw === undefined) return;
+        out.audio[id] = raw instanceof ArrayBuffer ? await decodeAudio(raw) : raw;
+      } catch (e) {
+        fail(path, new Error(`cannot load audio (${e instanceof Error ? e.message : String(e)})`));
+      }
+    }),
+  ]);
+  return out;
+}
+
+/** A missing reference of a scene: what kind, its id and the path written in the scene. */
+export interface MissingRef {
+  kind: "character" | "lipsync" | "audio";
+  id: string;
+  path: string;
+}
+
+/** The references a scene makes that are not loaded, structured (see {@link missingFiles}). */
+export function missingRefs(doc: SceneDoc, files: SceneFiles): MissingRef[] {
+  const miss: MissingRef[] = [];
+  for (const [id, path] of Object.entries(doc.characters ?? {})) if (!files.characters[id]) miss.push({ kind: "character", id, path });
+  for (const [id, path] of Object.entries(doc.lipsync ?? {})) if (!files.lipsync[id]) miss.push({ kind: "lipsync", id, path });
+  for (const [id, path] of Object.entries(doc.audio ?? {})) if (!files.audio[id]) miss.push({ kind: "audio", id, path });
   return miss;
 }

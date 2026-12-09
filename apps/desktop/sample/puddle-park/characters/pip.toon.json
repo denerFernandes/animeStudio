@@ -1,0 +1,1274 @@
+{
+  "format": "toon",
+  "version": 1,
+  "name": "pip",
+  "meta": {
+    "description": "Original frog character in a raincoat, flat cut-out style, facing right."
+  },
+  "palette": {
+    "skin": "#8FD16A",
+    "skinShade": "#76BC55",
+    "outline": "#3F7D3B",
+    "cheek": "#F59AA8",
+    "leaf": "#4FA046",
+    "leafShade": "#3E8A38",
+    "dress": "#FFC93C",
+    "dressShade": "#D99A1E",
+    "button": "#2E7BC4",
+    "shoe": "#2E7BC4",
+    "ink": "#2E2B36",
+    "mouth": "#7A2E3A",
+    "white": "#FFFFFF"
+  },
+  "art": {
+    "head": "<g fill=\"palette(outline)\" stroke=\"palette(outline)\" stroke-width=\"6\" stroke-linejoin=\"round\"><ellipse cx=\"16\" cy=\"-256\" rx=\"72\" ry=\"46\"/><circle cx=\"22\" cy=\"-296\" r=\"21\"/><circle cx=\"58\" cy=\"-290\" r=\"19\"/></g><g fill=\"palette(skin)\"><ellipse cx=\"16\" cy=\"-256\" rx=\"72\" ry=\"46\"/><circle cx=\"22\" cy=\"-296\" r=\"21\"/><circle cx=\"58\" cy=\"-290\" r=\"19\"/></g><ellipse cx=\"76\" cy=\"-266\" rx=\"2.6\" ry=\"3.6\" fill=\"palette(outline)\"/><ellipse cx=\"84\" cy=\"-262\" rx=\"2.6\" ry=\"3.6\" fill=\"palette(outline)\"/>",
+    "cheek": "<ellipse cx=\"-4\" cy=\"-244\" rx=\"13\" ry=\"9\" fill=\"palette(cheek)\" opacity=\"0.8\"/>",
+    "eyesOpen": "<g fill=\"palette(outline)\" stroke=\"palette(outline)\" stroke-width=\"4\" stroke-linejoin=\"round\"><circle cx=\"23\" cy=\"-298\" r=\"13\"/><circle cx=\"59\" cy=\"-292\" r=\"12\"/></g><g fill=\"palette(white)\"><circle cx=\"23\" cy=\"-298\" r=\"13\"/><circle cx=\"59\" cy=\"-292\" r=\"12\"/></g>",
+    "eyesClosed": "<g fill=\"none\" stroke=\"palette(ink)\" stroke-width=\"3.5\" stroke-linecap=\"round\"><path d=\"M12 -296 Q23 -290 34 -296\"/><path d=\"M48 -290 Q59 -284 70 -290\"/></g>",
+    "eyesHappy": "<g fill=\"none\" stroke=\"palette(ink)\" stroke-width=\"3.5\" stroke-linecap=\"round\"><path d=\"M12 -294 Q23 -306 34 -294\"/><path d=\"M48 -288 Q59 -300 70 -288\"/></g>",
+    "eyesSad": "<g fill=\"palette(outline)\" stroke=\"palette(outline)\" stroke-width=\"4\" stroke-linejoin=\"round\"><circle cx=\"23\" cy=\"-298\" r=\"13\"/><circle cx=\"59\" cy=\"-292\" r=\"12\"/></g><g fill=\"palette(white)\"><circle cx=\"23\" cy=\"-298\" r=\"13\"/><circle cx=\"59\" cy=\"-292\" r=\"12\"/></g><g fill=\"none\" stroke=\"palette(ink)\" stroke-width=\"3\" stroke-linecap=\"round\"><path d=\"M10 -318 L30 -322\"/><path d=\"M50 -316 L70 -308\"/></g>",
+    "pupils": "<g fill=\"palette(ink)\"><circle cx=\"26\" cy=\"-297\" r=\"5.5\"/><circle cx=\"61\" cy=\"-291\" r=\"5\"/></g>",
+    "earFar": "<g fill=\"palette(outline)\" stroke=\"palette(outline)\" stroke-width=\"5\" stroke-linejoin=\"round\"><path d=\"M-3.56 -309.48 Q-16.61 -345.13 -26 -342 Q-35.39 -338.87 -24.44 -302.52 Z\"/></g><g fill=\"palette(leafShade)\"><path d=\"M-3.56 -309.48 Q-16.61 -345.13 -26 -342 Q-35.39 -338.87 -24.44 -302.52 Z\"/></g>",
+    "earNear": "<g fill=\"palette(outline)\" stroke=\"palette(outline)\" stroke-width=\"5\" stroke-linejoin=\"round\"><path d=\"M23.99 -310.6 Q20.79 -350.54 10 -350 Q-0.79 -349.46 0.01 -309.4 Z\"/></g><g fill=\"palette(leaf)\"><path d=\"M23.99 -310.6 Q20.79 -350.54 10 -350 Q-0.79 -349.46 0.01 -309.4 Z\"/></g>",
+    "dress": "<path d=\"M-30 -194 Q0 -202 30 -194 L74 -88 Q78 -76 64 -74 L-64 -74 Q-78 -76 -74 -88 Z\" fill=\"palette(dress)\" stroke=\"palette(dressShade)\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M-34 -192 Q0 -170 34 -192 Q20 -200 0 -201 Q-20 -200 -34 -192 Z\" fill=\"palette(dressShade)\"/><path d=\"M14 -178 L22 -76\" stroke=\"palette(dressShade)\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"30\" cy=\"-152\" r=\"6\" fill=\"palette(button)\"/><circle cx=\"35\" cy=\"-118\" r=\"6\" fill=\"palette(button)\"/>",
+    "handNear": "<g fill=\"palette(outline)\" stroke=\"palette(outline)\" stroke-width=\"5\" stroke-linejoin=\"round\"><circle cx=\"62\" cy=\"-92\" r=\"8\"/></g><g fill=\"palette(skin)\"><circle cx=\"62\" cy=\"-92\" r=\"8\"/></g>",
+    "handFar": "<g fill=\"palette(outline)\" stroke=\"palette(outline)\" stroke-width=\"5\" stroke-linejoin=\"round\"><circle cx=\"-76\" cy=\"-112\" r=\"8\"/></g><g fill=\"palette(skinShade)\"><circle cx=\"-76\" cy=\"-112\" r=\"8\"/></g>",
+    "shoeNear": "<path d=\"M10 -2 L10 -30 Q10 -34 14 -34 L30 -34 Q34 -34 34 -30 L34 -16 Q48 -14 48 -4 Q48 2 30 2 L14 2 Q10 2 10 -2 Z\" fill=\"palette(shoe)\"/>",
+    "shoeFar": "<path d=\"M-30 -2 L-30 -30 Q-30 -34 -26 -34 L-10 -34 Q-6 -34 -6 -30 L-6 -16 Q8 -14 8 -4 Q8 2 -10 2 L-26 2 Q-30 2 -30 -2 Z\" fill=\"palette(shoe)\" opacity=\"0.85\"/>"
+  },
+  "skeleton": [
+    {
+      "id": "root"
+    },
+    {
+      "id": "hips",
+      "parent": "root",
+      "from": [
+        0,
+        -86
+      ],
+      "to": [
+        0,
+        -96
+      ],
+      "mass": 3
+    },
+    {
+      "id": "body",
+      "parent": "hips",
+      "from": [
+        0,
+        -86
+      ],
+      "to": [
+        0,
+        -196
+      ],
+      "mass": 3
+    },
+    {
+      "id": "head",
+      "parent": "body",
+      "from": [
+        0,
+        -196
+      ],
+      "to": [
+        0,
+        -250
+      ],
+      "mass": 2,
+      "limits": {
+        "rotation": [
+          -35,
+          35
+        ]
+      }
+    },
+    {
+      "id": "pupils",
+      "parent": "head",
+      "from": [
+        40,
+        -283
+      ]
+    },
+    {
+      "id": "earFar",
+      "parent": "head",
+      "from": [
+        -14,
+        -306
+      ],
+      "to": [
+        -26,
+        -342
+      ],
+      "mass": 0.4
+    },
+    {
+      "id": "earNear",
+      "parent": "head",
+      "from": [
+        12,
+        -310
+      ],
+      "to": [
+        10,
+        -350
+      ],
+      "mass": 0.4
+    },
+    {
+      "id": "armNear1",
+      "parent": "body",
+      "from": [
+        16,
+        -172
+      ],
+      "to": [
+        44,
+        -132
+      ],
+      "mass": 0.6
+    },
+    {
+      "id": "armNear2",
+      "parent": "armNear1",
+      "from": [
+        44,
+        -132
+      ],
+      "to": [
+        62,
+        -92
+      ],
+      "mass": 0.4
+    },
+    {
+      "id": "armFar1",
+      "parent": "body",
+      "from": [
+        -16,
+        -172
+      ],
+      "to": [
+        -46,
+        -140
+      ],
+      "mass": 0.6
+    },
+    {
+      "id": "armFar2",
+      "parent": "armFar1",
+      "from": [
+        -46,
+        -140
+      ],
+      "to": [
+        -76,
+        -112
+      ],
+      "mass": 0.4
+    },
+    {
+      "id": "legNear1",
+      "parent": "hips",
+      "from": [
+        16,
+        -84
+      ],
+      "to": [
+        27,
+        -46
+      ],
+      "mass": 1
+    },
+    {
+      "id": "legNear2",
+      "parent": "legNear1",
+      "from": [
+        27,
+        -46
+      ],
+      "to": [
+        20,
+        -6
+      ],
+      "mass": 0.8
+    },
+    {
+      "id": "legFar1",
+      "parent": "hips",
+      "from": [
+        -16,
+        -84
+      ],
+      "to": [
+        -9,
+        -46
+      ],
+      "mass": 1
+    },
+    {
+      "id": "legFar2",
+      "parent": "legFar1",
+      "from": [
+        -9,
+        -46
+      ],
+      "to": [
+        -20,
+        -6
+      ],
+      "mass": 0.8
+    },
+    {
+      "id": "toeNear",
+      "parent": "legNear2",
+      "from": [
+        20,
+        -6
+      ],
+      "to": [
+        40,
+        -6
+      ],
+      "inheritRotation": false
+    },
+    {
+      "id": "toeFar",
+      "parent": "legFar2",
+      "from": [
+        -20,
+        -6
+      ],
+      "to": [
+        0,
+        -6
+      ],
+      "inheritRotation": false
+    },
+    {
+      "id": "tail1",
+      "parent": "body",
+      "from": [
+        -68,
+        -112
+      ],
+      "to": [
+        -82,
+        -120
+      ],
+      "mass": 0.2
+    },
+    {
+      "id": "tail2",
+      "parent": "tail1",
+      "from": [
+        -82,
+        -120
+      ],
+      "to": [
+        -92,
+        -110
+      ],
+      "mass": 0.2
+    },
+    {
+      "id": "tail3",
+      "parent": "tail2",
+      "from": [
+        -92,
+        -110
+      ],
+      "to": [
+        -84,
+        -102
+      ],
+      "mass": 0.2
+    }
+  ],
+  "parts": [
+    {
+      "id": "earFar",
+      "type": "rigid",
+      "bone": "earFar",
+      "art": "earFar"
+    },
+    {
+      "id": "armFar",
+      "fill": "palette(skinShade)",
+      "stroke": "palette(outline)",
+      "strokeWidth": 2.5,
+      "type": "hose",
+      "bones": [
+        "armFar1",
+        "armFar2"
+      ],
+      "width": [
+        11,
+        9
+      ]
+    },
+    {
+      "id": "handFar",
+      "type": "rigid",
+      "bone": "armFar2",
+      "art": "handFar"
+    },
+    {
+      "id": "legFar",
+      "fill": "palette(skinShade)",
+      "stroke": "palette(outline)",
+      "strokeWidth": 2.5,
+      "type": "hose",
+      "bones": [
+        "legFar1",
+        "legFar2"
+      ],
+      "width": [
+        13,
+        11
+      ]
+    },
+    {
+      "id": "shoeFar",
+      "type": "rigid",
+      "bone": "toeFar",
+      "art": "shoeFar"
+    },
+    {
+      "id": "legNear",
+      "fill": "palette(skin)",
+      "stroke": "palette(outline)",
+      "strokeWidth": 2.5,
+      "type": "hose",
+      "bones": [
+        "legNear1",
+        "legNear2"
+      ],
+      "width": [
+        13,
+        11
+      ]
+    },
+    {
+      "id": "shoeNear",
+      "type": "rigid",
+      "bone": "toeNear",
+      "art": "shoeNear"
+    },
+    {
+      "id": "tail",
+      "fill": "palette(dressShade)",
+      "stroke": "palette(dressShade)",
+      "strokeWidth": 2,
+      "type": "hose",
+      "bones": [
+        "tail1",
+        "tail2",
+        "tail3"
+      ],
+      "width": [
+        7,
+        4
+      ]
+    },
+    {
+      "id": "dress",
+      "type": "rigid",
+      "bone": "body",
+      "art": "dress"
+    },
+    {
+      "id": "earNear",
+      "type": "rigid",
+      "bone": "earNear",
+      "art": "earNear"
+    },
+    {
+      "id": "head",
+      "type": "rigid",
+      "bone": "head",
+      "art": "head"
+    },
+    {
+      "id": "cheek",
+      "type": "rigid",
+      "bone": "head",
+      "art": "cheek"
+    },
+    {
+      "id": "eyes",
+      "type": "switch",
+      "bone": "head",
+      "variants": {
+        "open": "eyesOpen",
+        "closed": "eyesClosed",
+        "happy": "eyesHappy",
+        "sad": "eyesSad"
+      },
+      "default": "open"
+    },
+    {
+      "id": "pupils",
+      "visibleWhen": {
+        "part": "eyes",
+        "variant": [
+          "open",
+          "sad"
+        ]
+      },
+      "type": "rigid",
+      "bone": "pupils",
+      "art": "pupils"
+    },
+    {
+      "id": "mouth",
+      "fill": "palette(mouth)",
+      "type": "morph",
+      "bone": "head",
+      "base": "M11.5 -246C11.5 -244.31 22.9 -237.47 40 -237.47C57.1 -237.47 68.5 -244.31 68.5 -246C62.8 -246.51 54.25 -240.84 40 -240.84C25.75 -240.84 17.2 -246.51 11.5 -246Z",
+      "shapes": {
+        "A": "M15.3 -243.6C15.3 -242.92 25.18 -238.99 40 -238.99C54.82 -238.99 64.7 -242.92 64.7 -243.6C59.76 -243.8 52.35 -240.34 40 -240.34C27.65 -240.34 20.24 -243.8 15.3 -243.6Z",
+        "B": "M13.4 -243.6C13.4 -238.87 24.04 -232.91 40 -232.91C55.96 -232.91 66.6 -238.87 66.6 -243.6C61.28 -245.02 53.3 -242.36 40 -242.36C26.7 -242.36 18.72 -245.02 13.4 -243.6Z",
+        "C": "M11.5 -242.4C11.5 -233.62 22.9 -226.84 40 -226.84C57.1 -226.84 68.5 -233.62 68.5 -242.4C62.8 -245.03 54.25 -244.39 40 -244.39C25.75 -244.39 17.2 -245.03 11.5 -242.4Z",
+        "D": "M7.7 -241.2C7.7 -227.02 20.62 -218.74 40 -218.74C59.38 -218.74 72.3 -227.02 72.3 -241.2C65.84 -245.45 56.15 -247.09 40 -247.09C23.85 -247.09 14.16 -245.45 7.7 -241.2Z",
+        "E": "M19.1 -240C19.1 -229.87 27.46 -224.81 40 -224.81C52.54 -224.81 60.9 -229.87 60.9 -240C56.72 -243.04 50.45 -245.06 40 -245.06C29.55 -245.06 23.28 -243.04 19.1 -240Z",
+        "F": "M26.7 -240C26.7 -233.92 32.02 -230.89 40 -230.89C47.98 -230.89 53.3 -233.92 53.3 -240C50.64 -241.82 46.65 -243.04 40 -243.04C33.35 -243.04 29.36 -241.82 26.7 -240Z",
+        "G": "M15.3 -242.4C15.3 -239.02 25.18 -234.94 40 -234.94C54.82 -234.94 64.7 -239.02 64.7 -242.4C59.76 -243.41 52.35 -241.69 40 -241.69C27.65 -241.69 20.24 -243.41 15.3 -242.4Z",
+        "H": "M13.4 -242.4C13.4 -234.3 24.04 -227.85 40 -227.85C55.96 -227.85 66.6 -234.3 66.6 -242.4C61.28 -244.83 53.3 -244.05 40 -244.05C26.7 -244.05 18.72 -244.83 13.4 -242.4Z",
+        "smile": "M3.9 -250.8C3.9 -244.73 18.34 -230.89 40 -230.89C61.66 -230.89 76.1 -244.73 76.1 -250.8C68.88 -252.62 58.05 -243.04 40 -243.04C21.95 -243.04 11.12 -252.62 3.9 -250.8Z",
+        "frown": "M15.3 -232.8C15.3 -230.77 25.18 -236.96 40 -236.96C54.82 -236.96 64.7 -230.77 64.7 -232.8C59.76 -233.41 52.35 -241.01 40 -241.01C27.65 -241.01 20.24 -233.41 15.3 -232.8Z"
+      }
+    },
+    {
+      "id": "armNear",
+      "fill": "palette(skin)",
+      "stroke": "palette(outline)",
+      "strokeWidth": 2.5,
+      "type": "hose",
+      "bones": [
+        "armNear1",
+        "armNear2"
+      ],
+      "width": [
+        11,
+        9
+      ]
+    },
+    {
+      "id": "handNear",
+      "type": "rigid",
+      "bone": "armNear2",
+      "art": "handNear"
+    }
+  ],
+  "anchors": {
+    "head": {
+      "bone": "head",
+      "at": [
+        40,
+        -262
+      ]
+    },
+    "handNear": {
+      "bone": "armNear2",
+      "at": [
+        62,
+        -92
+      ]
+    },
+    "handFar": {
+      "bone": "armFar2",
+      "at": [
+        -76,
+        -112
+      ]
+    }
+  },
+  "ik": [
+    {
+      "id": "footNear",
+      "bones": [
+        "legNear1",
+        "legNear2"
+      ],
+      "bend": 1
+    },
+    {
+      "id": "footFar",
+      "bones": [
+        "legFar1",
+        "legFar2"
+      ],
+      "bend": 1
+    }
+  ],
+  "physics": [
+    {
+      "type": "spring",
+      "bones": [
+        "earNear"
+      ],
+      "stiffness": 0.42,
+      "damping": 0.22,
+      "gravity": [
+        0,
+        300
+      ]
+    },
+    {
+      "type": "spring",
+      "bones": [
+        "earFar"
+      ],
+      "stiffness": 0.4,
+      "damping": 0.22,
+      "gravity": [
+        0,
+        300
+      ]
+    },
+    {
+      "type": "spring",
+      "bones": [
+        "tail1",
+        "tail2",
+        "tail3"
+      ],
+      "stiffness": 0.35,
+      "damping": 0.18
+    }
+  ],
+  "colliders": [
+    {
+      "bone": "body",
+      "radius": 46
+    },
+    {
+      "bone": "head",
+      "radius": 50
+    },
+    {
+      "bone": "legNear2",
+      "radius": 9
+    },
+    {
+      "bone": "legFar2",
+      "radius": 9
+    }
+  ],
+  "controls": {
+    "mouth": {
+      "type": "viseme",
+      "part": "mouth"
+    },
+    "look": {
+      "type": "aim",
+      "targets": [
+        {
+          "bone": "head",
+          "weight": 0.45,
+          "forward": 90,
+          "maxAngle": 18
+        },
+        {
+          "bone": "pupils",
+          "mode": "translate",
+          "radius": 4.5
+        }
+      ]
+    },
+    "emotion": {
+      "type": "pose",
+      "poses": {
+        "happy": {
+          "parts.eyes.variant": "happy",
+          "parts.mouth.morph.smile": 0.9,
+          "bones.head.rotation": -4,
+          "bones.earNear.rotation": -6
+        },
+        "sad": {
+          "parts.eyes.variant": "sad",
+          "parts.mouth.morph.frown": 1,
+          "bones.head.rotation": 9,
+          "bones.earNear.rotation": 22,
+          "bones.earFar.rotation": 18,
+          "bones.body.rotation": 3
+        },
+        "surprised": {
+          "parts.mouth.morph.E": 0.8,
+          "bones.head.rotation": -6,
+          "bones.earNear.rotation": -12,
+          "bones.earFar.rotation": -10
+        }
+      }
+    }
+  },
+  "behaviors": [
+    {
+      "type": "blink",
+      "id": "blink",
+      "part": "eyes",
+      "open": "open",
+      "closed": "closed",
+      "interval": [
+        2.2,
+        5
+      ],
+      "duration": 0.14
+    },
+    {
+      "type": "breathe",
+      "id": "breathe",
+      "bone": "body",
+      "amount": 0.012,
+      "period": 3.2
+    },
+    {
+      "type": "sway",
+      "id": "sway",
+      "bone": "head",
+      "angle": 1.5,
+      "period": 4.5
+    }
+  ],
+  "clips": {
+    "idle": {
+      "duration": 3,
+      "loop": true,
+      "tracks": {
+        "bones.armNear1.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            1.5,
+            4
+          ],
+          [
+            3,
+            0
+          ]
+        ],
+        "bones.armFar1.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            1.5,
+            -3
+          ],
+          [
+            3,
+            0
+          ]
+        ],
+        "bones.body.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            1.5,
+            1
+          ],
+          [
+            3,
+            0
+          ]
+        ]
+      }
+    },
+    "wave": {
+      "duration": 1.2,
+      "loop": true,
+      "tracks": {
+        "bones.armNear1.rotation": [
+          [
+            0,
+            -60
+          ],
+          [
+            0.6,
+            -66
+          ],
+          [
+            1.2,
+            -60
+          ]
+        ],
+        "bones.armNear2.rotation": [
+          [
+            0,
+            -85
+          ],
+          [
+            0.3,
+            -45
+          ],
+          [
+            0.6,
+            -85
+          ],
+          [
+            0.9,
+            -45
+          ],
+          [
+            1.2,
+            -85
+          ]
+        ],
+        "bones.head.rotation": [
+          [
+            0,
+            -3
+          ],
+          [
+            0.6,
+            -5
+          ],
+          [
+            1.2,
+            -3
+          ]
+        ],
+        "bones.body.rotation": [
+          [
+            0,
+            -2
+          ],
+          [
+            0.6,
+            -3
+          ],
+          [
+            1.2,
+            -2
+          ]
+        ]
+      }
+    },
+    "walk": {
+      "duration": 0.8,
+      "loop": true,
+      "stride": 112,
+      "tracks": {
+        "ik.footNear.x": [
+          [
+            0,
+            28
+          ],
+          [
+            0.4,
+            -28,
+            "linear"
+          ],
+          [
+            0.6,
+            0
+          ],
+          [
+            0.8,
+            28
+          ]
+        ],
+        "ik.footNear.y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.4,
+            0,
+            "linear"
+          ],
+          [
+            0.6,
+            -20
+          ],
+          [
+            0.8,
+            0
+          ]
+        ],
+        "ik.footFar.x": [
+          [
+            0,
+            -28
+          ],
+          [
+            0.2,
+            0
+          ],
+          [
+            0.4,
+            28
+          ],
+          [
+            0.8,
+            -28,
+            "linear"
+          ]
+        ],
+        "ik.footFar.y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.2,
+            -20
+          ],
+          [
+            0.4,
+            0
+          ],
+          [
+            0.8,
+            0,
+            "linear"
+          ]
+        ],
+        "bones.hips.y": [
+          [
+            0,
+            9
+          ],
+          [
+            0.2,
+            2
+          ],
+          [
+            0.4,
+            9
+          ],
+          [
+            0.6,
+            2
+          ],
+          [
+            0.8,
+            9
+          ]
+        ],
+        "bones.armNear1.rotation": [
+          [
+            0,
+            -22
+          ],
+          [
+            0.4,
+            22
+          ],
+          [
+            0.8,
+            -22
+          ]
+        ],
+        "bones.armFar1.rotation": [
+          [
+            0,
+            22
+          ],
+          [
+            0.4,
+            -22
+          ],
+          [
+            0.8,
+            22
+          ]
+        ],
+        "bones.body.rotation": [
+          [
+            0,
+            3
+          ],
+          [
+            0.2,
+            4
+          ],
+          [
+            0.4,
+            3
+          ],
+          [
+            0.6,
+            4
+          ],
+          [
+            0.8,
+            3
+          ]
+        ],
+        "bones.head.rotation": [
+          [
+            0,
+            -2
+          ],
+          [
+            0.2,
+            0
+          ],
+          [
+            0.4,
+            -2
+          ],
+          [
+            0.6,
+            0
+          ],
+          [
+            0.8,
+            -2
+          ]
+        ]
+      }
+    },
+    "kick": {
+      "duration": 0.75,
+      "tracks": {
+        "ik.footNear.x": [
+          [
+            0,
+            0
+          ],
+          [
+            0.2,
+            -28,
+            "easeOut"
+          ],
+          [
+            0.32,
+            72,
+            "easeIn"
+          ],
+          [
+            0.45,
+            64
+          ],
+          [
+            0.75,
+            0
+          ]
+        ],
+        "ik.footNear.y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.2,
+            -10
+          ],
+          [
+            0.32,
+            -38
+          ],
+          [
+            0.45,
+            -32
+          ],
+          [
+            0.75,
+            0
+          ]
+        ],
+        "bones.hips.y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.2,
+            4
+          ],
+          [
+            0.32,
+            -2
+          ],
+          [
+            0.75,
+            0
+          ]
+        ],
+        "bones.body.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.2,
+            5
+          ],
+          [
+            0.32,
+            -7,
+            "easeIn"
+          ],
+          [
+            0.75,
+            0
+          ]
+        ],
+        "bones.armNear1.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.2,
+            25
+          ],
+          [
+            0.32,
+            -45,
+            "easeIn"
+          ],
+          [
+            0.75,
+            0
+          ]
+        ],
+        "bones.armFar1.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.2,
+            -15
+          ],
+          [
+            0.32,
+            45,
+            "easeIn"
+          ],
+          [
+            0.75,
+            0
+          ]
+        ]
+      }
+    },
+    "jump": {
+      "duration": 1.1,
+      "tracks": {
+        "bones.root.y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            0
+          ],
+          [
+            0.55,
+            -110,
+            "sineOut"
+          ],
+          [
+            0.85,
+            0,
+            "sineIn"
+          ],
+          [
+            1.1,
+            0
+          ]
+        ],
+        "ik.footNear.y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            0
+          ],
+          [
+            0.55,
+            -110,
+            "sineOut"
+          ],
+          [
+            0.85,
+            0,
+            "sineIn"
+          ],
+          [
+            1.1,
+            0
+          ]
+        ],
+        "ik.footFar.y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            0
+          ],
+          [
+            0.55,
+            -110,
+            "sineOut"
+          ],
+          [
+            0.85,
+            0,
+            "sineIn"
+          ],
+          [
+            1.1,
+            0
+          ]
+        ],
+        "bones.hips.y": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            14,
+            "easeOut"
+          ],
+          [
+            0.35,
+            -6,
+            "easeOut"
+          ],
+          [
+            0.55,
+            -14
+          ],
+          [
+            0.85,
+            0
+          ],
+          [
+            0.92,
+            12,
+            "easeOut"
+          ],
+          [
+            1.1,
+            0,
+            "backOut"
+          ]
+        ],
+        "bones.body.squash": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            -0.12,
+            "easeOut"
+          ],
+          [
+            0.35,
+            0.1,
+            "easeOut"
+          ],
+          [
+            0.6,
+            0
+          ],
+          [
+            0.85,
+            0
+          ],
+          [
+            0.92,
+            -0.1,
+            "easeOut"
+          ],
+          [
+            1.1,
+            0,
+            "backOut"
+          ]
+        ],
+        "bones.armNear1.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            25
+          ],
+          [
+            0.4,
+            -62,
+            "backOut"
+          ],
+          [
+            0.85,
+            -50
+          ],
+          [
+            1.1,
+            0
+          ]
+        ],
+        "bones.armFar1.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            -20
+          ],
+          [
+            0.4,
+            80,
+            "backOut"
+          ],
+          [
+            0.85,
+            60
+          ],
+          [
+            1.1,
+            0
+          ]
+        ],
+        "bones.armNear2.rotation": [
+          [
+            0,
+            0
+          ],
+          [
+            0.25,
+            10
+          ],
+          [
+            0.4,
+            15
+          ],
+          [
+            0.85,
+            10
+          ],
+          [
+            1.1,
+            0
+          ]
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,170 @@
+name: Desktop release
+
+# Builds the animeStudio desktop app (apps/desktop, Tauri 2) for macOS (Apple silicon and Intel),
+# Windows and Linux and attaches the installers to the GitHub Release of the tag:
+#
+#   macOS    .dmg (and the .app as .app.tar.gz)
+#   Windows  .msi (WiX) and -setup.exe (NSIS)
+#   Linux    .AppImage, .deb and .rpm
+#
+# The builds are unsigned (no Apple or Windows certificates): macOS Gatekeeper and Windows
+# SmartScreen warn on the first run.
+#
+# Flow: `release` makes sure a release exists for the tag (a draft if it has to create one),
+# the `build` matrix uploads into that release by id, and `publish` takes the draft out once every
+# platform has uploaded. A failed platform leaves the release a draft with the other assets in it:
+# re-run the failed job and `publish` runs after it.
+#
+# Push a tag `v*` to run it, or run it by hand with the tag of an existing release (or of a tag
+# without one) to rebuild and attach the installers. Run by hand with no tag it is a dry run: it
+# builds the chosen branch on every platform and keeps the installers as workflow artifacts, with
+# no release (the way to test a change to the app's native side before tagging).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build and attach the installers to (it must exist, e.g. v0.5.3). Empty: a dry run of the chosen branch, the installers kept as workflow artifacts"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  # Empty on a dry run.
+  TAG: ${{ github.event.inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+
+jobs:
+  release:
+    name: Find or create the release
+    if: ${{ github.event_name == 'push' || github.event.inputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      # The installers are named after tauri.conf.json's version, not the tag.
+      - name: Tag matches the app version
+        run: |
+          version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          if [ "v$version" != "$TAG" ]; then
+            echo "::warning::tag $TAG does not match apps/desktop/src-tauri/tauri.conf.json version $version: the installers will be named $version"
+          fi
+
+      # The releases API does not find drafts by tag, so the list is searched instead.
+      - name: Find or create the release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          find() { gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n1; }
+          id=$(find)
+          if [ -z "$id" ]; then
+            prerelease=""
+            case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft $prerelease \
+              --title "animeStudio $TAG" \
+              --notes "Desktop installers for macOS, Windows and Linux are attached below. They are unsigned: see the README (Desktop app — download) for the first run."
+            id=$(find)
+          fi
+          [ -n "$id" ] || { echo "::error::no release found or created for $TAG"; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Release $id for $TAG"
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: release
+    # (A dry run skips `release`.)
+    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+          - name: macOS x64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
+          - name: Windows x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: ""
+          # 22.04 rather than 24.04: the AppImage runs on distributions with an older glibc.
+          - name: Linux x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            args: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG || github.sha }}
+
+      - name: Linux system packages (WebKitGTK, AppIndicator, rsvg)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential file libssl-dev libwebkit2gtk-4.1-dev \
+            libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          key: ${{ matrix.target }}
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # No workspace build is needed: the @anime-studio/* packages export their TypeScript sources
+      # (`exports` → ./src/index.ts) and Vite bundles them directly. tauri.conf.json's
+      # beforeBuildCommand (`pnpm build` in apps/desktop = `vite build`) makes apps/desktop/dist.
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          args: ${{ matrix.args }}
+          releaseId: ${{ needs.release.outputs.id }}
+          uploadWorkflowArtifacts: ${{ env.TAG == '' }}
+          uploadUpdaterJson: false
+          uploadUpdaterSignatures: false
+          retryAttempts: 1
+
+  publish:
+    name: Publish the release
+    needs: [release, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Take the release out of draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/${{ needs.release.outputs.id }}" -F draft=false --jq '"Published " + .html_url'

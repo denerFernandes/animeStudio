@@ -1,0 +1,1001 @@
+/* The cast workspace (classes prefixed `cast-`; tokens from src/ui/tokens.css). */
+
+.cast {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Grid page ---------------------------------------------------------------------------------- */
+
+.cast-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s-6) var(--s-8) var(--s-10);
+}
+
+.cast-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--s-3);
+}
+
+.cast-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin-right: auto;
+}
+
+.cast-title h1 {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.015em;
+}
+
+.cast-title span {
+  font-size: var(--text-sm);
+}
+
+.cast-filters,
+.cast-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.cast-search {
+  width: 260px;
+}
+
+.cast-tagbar,
+.cast-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cast-tagbar {
+  margin-bottom: var(--s-3);
+}
+
+.cast-chip {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 11px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.cast-chip:hover {
+  background: var(--bg-4);
+  color: var(--text);
+}
+
+.cast-chip.is-on {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--text);
+}
+
+.cast-chip:focus-visible,
+.cast-card-main:focus-visible,
+.cast-card-check:focus-visible,
+.cast-clip-list button:focus-visible,
+.cast-used button:focus-visible,
+.cast-picker-item:focus-visible,
+.cast-notes:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.cast-selbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 36px;
+  padding: 0 var(--s-2) 0 var(--s-3);
+  margin-bottom: var(--s-3);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  font-size: var(--text-sm);
+}
+
+.cast-selbar-gap {
+  flex: 1;
+}
+
+.cast-hint {
+  margin-top: var(--s-4);
+  font-size: var(--text-sm);
+}
+
+/* Cards */
+
+.cast-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: var(--s-3);
+}
+
+.cast-card {
+  position: relative;
+  border-radius: var(--radius-lg);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.cast-card:hover {
+  border-color: var(--line-strong);
+  background: var(--bg-3);
+}
+
+.cast-card.is-selected {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 1px var(--accent-line);
+}
+
+.cast-card.is-drop-before::before,
+.cast-card.is-drop-after::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.cast-card.is-drop-before::before {
+  left: -8px;
+}
+
+.cast-card.is-drop-after::after {
+  right: -8px;
+}
+
+.cast-card-main {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cast-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  background: radial-gradient(ellipse at 50% 92%, var(--bg-4) 0, transparent 58%), var(--stage);
+  overflow: hidden;
+}
+
+.cast-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cast-thumb-error {
+  padding: var(--s-2);
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  text-align: center;
+}
+
+.cast-thumb-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--text-2);
+  animation: cast-spin 0.8s linear infinite;
+}
+
+@keyframes cast-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cast-thumb-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+.cast-card-text {
+  display: grid;
+  gap: 3px;
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  min-width: 0;
+}
+
+.cast-card-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cast-dirty {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-2);
+  flex: none;
+}
+
+.cast-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.cast-role {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-5);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  text-transform: capitalize;
+}
+
+.cast-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.cast-tag {
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+
+.cast-tag::before {
+  content: "#";
+  color: var(--text-3);
+}
+
+.cast-card-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-3);
+  background: var(--bg-1);
+  color: transparent;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.cast-card:hover .cast-card-check,
+.cast-card-check:focus-visible,
+.cast-card.is-selected .cast-card-check,
+.cast-grid:has(.is-selected) .cast-card-check {
+  opacity: 1;
+}
+
+.cast-card.is-selected .cast-card-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cast-card-more {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.cast-card-more .ui-icon-button {
+  background: var(--bg-1);
+}
+
+.cast-card:hover .cast-card-more,
+.cast-card-more:focus-within,
+.cast-card-more [aria-expanded="true"] {
+  opacity: 1;
+}
+
+/* Drop zone */
+
+.cast-drop {
+  position: absolute;
+  inset: var(--s-2);
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent-line);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-1) 82%, transparent);
+  pointer-events: none;
+}
+
+.cast-drop-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: var(--text-md);
+}
+
+.cast-drop-card svg {
+  color: var(--accent);
+}
+
+/* Detail -------------------------------------------------------------------------------------- */
+
+.cast-detail {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s-4) var(--s-6) var(--s-10);
+}
+
+.cast-detail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+
+.cast-detail-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.cast-detail-title h1 {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.cast-detail-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.cast-detail-actions {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.cast-detail-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-8);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.cast-detail-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--s-4);
+  align-items: start;
+}
+
+.cast-detail-main,
+.cast-detail-side {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.cast-section {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-1);
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  min-width: 0;
+}
+
+.cast-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 28px;
+  margin-bottom: var(--s-2);
+}
+
+.cast-section-head h2,
+.cast-clips-head h2 {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+
+.cast-section-head > span,
+.cast-clips-head > span {
+  font-size: var(--text-xs);
+}
+
+.cast-section-gap {
+  flex: 1;
+}
+
+.cast-section-empty,
+.cast-section-note {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  margin-bottom: var(--s-2);
+}
+
+.cast-fields {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.cast-notes {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--bg-3);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.cast-notes:hover {
+  border-color: var(--text-3);
+}
+
+/* Preview and clips */
+
+.cast-preview {
+  padding: var(--s-3);
+}
+
+.cast-preview-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: var(--s-3);
+}
+
+.cast-player {
+  display: grid;
+  gap: var(--s-2);
+  outline: none;
+}
+
+.cast-player-stage {
+  border-radius: var(--radius);
+  background: radial-gradient(ellipse at 50% 88%, var(--bg-4) 0, transparent 55%), var(--stage);
+}
+
+.cast-player-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.cast-player-scrub {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.cast-player-time {
+  min-width: 96px;
+  text-align: right;
+  font-size: var(--text-xs);
+}
+
+.cast-clips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-height: 0;
+  max-height: 520px;
+}
+
+.cast-clips-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.cast-clips-pose {
+  display: grid;
+  gap: 6px;
+}
+
+.cast-clip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 120px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.cast-clip-list button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: var(--row-h);
+  padding: 0 var(--s-2);
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.cast-clip-list button > span:first-of-type,
+.cast-clip-list button > span:only-child {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cast-clip-list button:hover {
+  background: var(--bg-4);
+  color: var(--text);
+}
+
+.cast-clip-list button.is-on {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.cast-clip-play {
+  color: var(--text-3);
+  flex: none;
+}
+
+.cast-clip-list button.is-on .cast-clip-play {
+  color: var(--accent);
+}
+
+.cast-clip-list .faint {
+  font-size: var(--text-xs);
+}
+
+/* Turnaround */
+
+.cast-sheet {
+  overflow-x: auto;
+  padding-bottom: var(--s-1);
+}
+
+.cast-sheet-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 112px;
+  grid-template-columns: 76px;
+  gap: 2px;
+  align-items: center;
+}
+
+.cast-sheet-head {
+  margin-bottom: 4px;
+}
+
+.cast-sheet-col {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  text-align: center;
+}
+
+.cast-sheet-label {
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+
+.cast-sheet-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 150 / 196;
+  background: var(--stage);
+}
+
+.cast-sheet-row:nth-child(2) .cast-sheet-cell:nth-child(2) {
+  border-top-left-radius: var(--radius);
+}
+
+.cast-sheet-cell img {
+  width: 100%;
+  height: 100%;
+}
+
+/* Used in, palette */
+
+.cast-used {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.cast-used button {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  height: var(--row-h);
+  padding: 0 var(--s-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.cast-used button:hover {
+  background: var(--bg-4);
+}
+
+.cast-used button span:nth-child(2) {
+  flex: 1;
+}
+
+.cast-palette-search {
+  margin-bottom: var(--s-2);
+}
+
+.cast-palette {
+  display: grid;
+  gap: 4px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.cast-palette-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.cast-palette-key {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+
+/* New character picker --------------------------------------------------------------------- */
+
+.cast-picker-lead {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  margin-bottom: var(--s-3);
+}
+
+.cast-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+
+.cast-picker-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-2);
+  color: var(--text);
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.cast-picker-item:hover {
+  border-color: var(--text-3);
+  background: var(--bg-3);
+}
+
+.cast-picker-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius);
+  background: var(--bg-4);
+  color: var(--text-2);
+}
+
+.cast-picker-item:hover .cast-picker-icon {
+  color: var(--accent);
+}
+
+.cast-picker-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cast-picker-title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.cast-picker-title .mono {
+  font-size: var(--text-xs);
+  margin-left: 4px;
+}
+
+.cast-picker-blurb {
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  line-height: 1.45;
+}
+
+.cast-picker-other {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+}
+
+/* Look editor ----------------------------------------------------------------------------- */
+
+.cast-looked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: var(--s-4);
+  height: min(680px, calc(100vh - 220px));
+  min-height: 360px;
+}
+
+.cast-looked-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--s-2);
+}
+
+.cast-looked-head {
+  display: grid;
+  gap: var(--s-2);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-bottom: var(--s-2);
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--line);
+}
+
+.cast-looked-tools {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.cast-lookform .ui-field-inline {
+  grid-template-columns: 140px minmax(0, 1fr);
+}
+
+.cast-lookform .ui-field-hint {
+  font-size: var(--text-xs);
+}
+
+.cast-optcolor,
+.cast-optnum {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.cast-optcolor .ui-color {
+  flex: 0 1 180px;
+}
+
+.cast-optnum .ui-number {
+  flex: 0 1 160px;
+}
+
+.cast-unset {
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+
+.cast-multi,
+.cast-object {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.cast-object-fields {
+  display: grid;
+  gap: 6px;
+  padding: var(--s-2) 0 var(--s-1) var(--s-3);
+  border-left: 2px solid var(--line-strong);
+}
+
+.cast-object-fields .ui-field-inline {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+
+.cast-looked-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 0;
+}
+
+.cast-looked-stage {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-lg);
+  background: radial-gradient(ellipse at 50% 90%, var(--bg-4) 0, transparent 55%), var(--stage);
+  overflow: hidden;
+}
+
+.cast-looked-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity var(--dur) var(--ease);
+}
+
+.cast-looked-stage.is-building img {
+  opacity: 0.45;
+}
+
+.cast-looked-status {
+  position: absolute;
+  bottom: var(--s-3);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--bg-1);
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.cast-looked-error {
+  position: absolute;
+  inset: auto var(--s-3) var(--s-3);
+  display: grid;
+  gap: 4px;
+  padding: var(--s-3);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+  border: 1px solid var(--danger);
+  font-size: var(--text-sm);
+  max-height: 60%;
+  overflow: auto;
+}
+
+.cast-looked-error svg {
+  color: var(--danger);
+}
+
+.cast-looked-error span {
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.cast-looked-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+}
+
+.cast-looked-warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-size: var(--text-sm);
+  color: var(--warning);
+  max-width: 600px;
+}
+
+.cast-looked-warn svg {
+  flex: none;
+}
+
+/* Dialog contents --------------------------------------------------------------------------- */
+
+.cast-problems {
+  display: grid;
+  gap: var(--s-3);
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.cast-problems h3 {
+  font-size: var(--text-sm);
+  margin-bottom: 2px;
+}
+
+.cast-problems ul,
+.cast-delete-uses ul {
+  margin: 6px 0 0;
+  padding-left: var(--s-4);
+  display: grid;
+  gap: 2px;
+}
+
+.cast-problems li {
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+
+.cast-delete-uses {
+  margin-bottom: var(--s-2);
+}
+
+@media (max-width: 1240px) {
+  .cast-detail-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cast-preview-row {
+    grid-template-columns: minmax(0, 1fr) 200px;
+  }
+}

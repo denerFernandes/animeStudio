@@ -29,6 +29,8 @@ export interface EditorState {
 export type Action =
   | { type: "edit"; doc: ToonDoc; gesture?: string; select?: Selection }
   | { type: "load"; doc: ToonDoc; fileName?: string }
+  /** The document changed outside the workspace (an embedding app's undo, a reload): take it without a history step. */
+  | { type: "sync"; doc: ToonDoc; fileName?: string }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "endGesture" }
@@ -79,6 +81,18 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case "load": {
       const next = initialState(action.doc, action.fileName ?? state.fileName);
       return { ...next, past: [...state.past, state.doc].slice(-HISTORY), mode: state.mode, showBones: state.showBones };
+    }
+    case "sync": {
+      if (action.doc === state.doc && (action.fileName ?? state.fileName) === state.fileName) return state;
+      const doc = action.doc;
+      return {
+        ...state,
+        doc,
+        gesture: null,
+        fileName: action.fileName ?? state.fileName,
+        selection: { kind: "none" },
+        clip: state.clip && doc.clips?.[state.clip] ? state.clip : (Object.keys(doc.clips ?? {})[0] ?? null),
+      };
     }
     case "undo": {
       const prev = state.past[state.past.length - 1];

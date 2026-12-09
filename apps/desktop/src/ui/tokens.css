@@ -1,0 +1,115 @@
+/*
+ * Design tokens of animeStudio Desktop. Every colour, size and duration in the app comes from
+ * here: a near-black neutral ramp (dark, the default), a warm-white ramp (light), one accent (the
+ * coral of the animeStudio logo) for the primary action and the selection only.
+ *
+ * The theme is chosen with `data-theme="dark" | "light"` on <html> (the app resolves "auto").
+ */
+
+:root {
+  /* Type */
+  --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", "Inter", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", Menlo, Consolas, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+  --weight-regular: 400;
+  --weight-medium: 520;
+  --weight-semibold: 600;
+  --leading: 1.45;
+
+  /* Space: a 4 px grid */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+
+  /* Shape */
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --control-h: 28px;
+  --control-h-sm: 24px;
+  --row-h: 28px;
+  --rail-w: 52px;
+  --titlebar-h: 40px;
+  --statusbar-h: 26px;
+
+  /* Motion: hover and focus only */
+  --dur-fast: 120ms;
+  --dur: 160ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* The accent (both themes) */
+  --accent: #e4473b;
+  --accent-hover: #ee5a4e;
+  --accent-press: #cf3a2f;
+  --accent-ink: #ffffff;
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-0: #0c0c0e; /* behind everything: rail, title bar */
+  --bg-1: #131316; /* panels */
+  --bg-2: #18181c; /* canvas surround, cards */
+  --bg-3: #1f1f24; /* controls */
+  --bg-4: #27272d; /* hover */
+  --bg-5: #303037; /* pressed, selected neutral */
+  --line: #232328;
+  --line-strong: #2f2f36;
+  --text: #ececef;
+  --text-2: #a5a5ae;
+  --text-3: #6f6f79;
+  --accent-soft: rgb(228 71 59 / 0.16);
+  --accent-line: rgb(228 71 59 / 0.55);
+  --focus: rgb(238 90 78 / 0.7);
+  --danger: #ff7a70;
+  --warning: #e3b052;
+  --success: #62c08f;
+  --stage: #1b1b20;
+  --stage-grid: rgb(255 255 255 / 0.035);
+  --shadow-1: 0 1px 0 rgb(0 0 0 / 0.4);
+  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --scrim: rgb(5 5 7 / 0.62);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-0: #ebe8e3;
+  --bg-1: #f7f5f2;
+  --bg-2: #efece8;
+  --bg-3: #ffffff;
+  --bg-4: #e8e4de;
+  --bg-5: #ddd8d0;
+  --line: #e2ddd6;
+  --line-strong: #d2ccc3;
+  --text: #1f1c19;
+  --text-2: #5f5953;
+  --text-3: #958e86;
+  --accent-soft: rgb(228 71 59 / 0.12);
+  --accent-line: rgb(228 71 59 / 0.5);
+  --focus: rgb(228 71 59 / 0.6);
+  --danger: #c4352b;
+  --warning: #a66d00;
+  --success: #2f8a5c;
+  --stage: #e4e0da;
+  --stage-grid: rgb(0 0 0 / 0.04);
+  --shadow-1: 0 1px 0 rgb(0 0 0 / 0.04);
+  --shadow-2: 0 10px 30px rgb(40 30 20 / 0.16), 0 0 0 1px rgb(0 0 0 / 0.06);
+  --scrim: rgb(40 34 28 / 0.28);
+}
+
+:root[data-density="compact"] {
+  --control-h: 24px;
+  --control-h-sm: 22px;
+  --row-h: 24px;
+}

@@ -1,0 +1,497 @@
+/* Sequence workspace. Classes are prefixed `seq-`. */
+
+.seq-editor {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-1);
+}
+
+.seq-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.seq-toolbar .ui-select {
+  max-width: 240px;
+}
+.seq-toolbar-meta {
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seq-spacer {
+  flex: 1;
+}
+.seq-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+  margin: 0 var(--s-1);
+}
+
+.seq-main {
+  min-height: 0;
+  display: flex;
+}
+.seq-main > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.seq-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--line);
+}
+.seq-pane-head h3 {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+/* Scene bin */
+.seq-bin {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-1);
+}
+.seq-bin-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--s-2);
+  overflow: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.seq-bin-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  padding: var(--s-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: grab;
+}
+.seq-bin-item:hover {
+  background: var(--bg-3);
+}
+.seq-bin-item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.seq-bin-item.is-error .seq-bin-name {
+  color: var(--danger);
+}
+.seq-bin-poster {
+  flex: none;
+  width: 64px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-3);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--text-3);
+}
+.seq-bin-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.seq-bin-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+.seq-bin-text .faint {
+  font-size: var(--text-xs);
+}
+.seq-bin-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seq-bin-tip {
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  font-size: var(--text-xs);
+  border-top: 1px solid var(--line);
+}
+
+/* Preview */
+.seq-preview {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  background: var(--stage);
+  overflow: hidden;
+}
+.seq-preview-frame {
+  position: relative;
+  background: #000;
+  box-shadow: var(--shadow-1);
+}
+.seq-preview-msg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.seq-preview-msg.is-error {
+  color: var(--danger);
+}
+
+/* Inspector */
+.seq-inspector {
+  height: 100%;
+  overflow: auto;
+  background: var(--bg-1);
+}
+.seq-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.seq-hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  line-height: var(--leading);
+}
+.seq-pad {
+  padding: var(--s-3);
+}
+.seq-problems {
+  list-style: none;
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  border-bottom: 1px solid var(--line);
+}
+.seq-error,
+.seq-warning {
+  display: flex;
+  gap: var(--s-1);
+  align-items: flex-start;
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading);
+  overflow-wrap: anywhere;
+}
+.seq-error svg,
+.seq-warning svg {
+  flex: none;
+  margin-top: 2px;
+}
+.seq-error {
+  color: var(--danger);
+}
+.seq-warning {
+  color: var(--warning);
+}
+
+/* Transport */
+.seq-transport {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--s-1) var(--s-3);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-2);
+}
+.seq-flip svg {
+  transform: scaleX(-1);
+}
+.seq-play {
+  margin: 0 var(--s-1);
+}
+.seq-timecode {
+  margin-left: var(--s-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* Timeline */
+.seq-timeline {
+  display: flex;
+  min-height: 0;
+  background: var(--bg-1);
+  user-select: none;
+}
+.seq-tl-heads {
+  flex: none;
+  width: 84px;
+  border-right: 1px solid var(--line);
+  background: var(--bg-2);
+}
+.seq-tl-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 0 var(--s-2);
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  border-top: 1px solid var(--line);
+}
+.seq-tl-body {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.seq-ruler-hit {
+  cursor: ew-resize;
+}
+.seq-ruler {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-2);
+}
+.seq-ruler-end {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--bg-0);
+  opacity: 0.6;
+}
+.seq-tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 5px;
+  background: var(--line-strong);
+}
+.seq-tick.is-major {
+  height: 10px;
+  background: var(--text-3);
+}
+.seq-tick-label {
+  position: absolute;
+  top: 3px;
+  font-size: 10px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.seq-lane {
+  position: relative;
+  border-top: 1px solid var(--line);
+  overflow: hidden;
+}
+.seq-lane-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  pointer-events: none;
+}
+.seq-shot {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--bg-4);
+  border: 1px solid var(--line-strong);
+  cursor: grab;
+}
+.seq-shot.is-b {
+  background: var(--bg-3);
+}
+.seq-shot:active {
+  cursor: grabbing;
+}
+.seq-shot.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  z-index: 2;
+}
+.seq-shot.is-error {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 18%, var(--bg-3));
+}
+.seq-shot-poster {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.seq-shot-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  max-width: 100%;
+  margin: 2px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--bg-0) 78%, transparent);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+.seq-shot-index {
+  color: var(--text-3);
+}
+.seq-shot-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seq-shot-len {
+  color: var(--text-3);
+}
+.seq-shot-flags {
+  position: absolute;
+  top: 2px;
+  right: 10px;
+  font-size: 10px;
+  color: var(--accent);
+  pointer-events: none;
+}
+.seq-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  cursor: ew-resize;
+  z-index: 1;
+}
+.seq-handle.is-in {
+  left: 0;
+}
+.seq-handle.is-out {
+  right: 0;
+}
+.seq-handle:hover,
+.seq-shot.is-selected .seq-handle {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.seq-transition {
+  position: absolute;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--bg-5);
+  cursor: pointer;
+  z-index: 3;
+}
+.seq-transition span {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+}
+.seq-transition.is-crossfade span {
+  background: linear-gradient(90deg, transparent, var(--accent-soft), transparent);
+}
+.seq-transition.is-fade span,
+.seq-transition.is-iris span,
+.seq-transition.is-wipe span,
+.seq-transition.is-flash span {
+  background: var(--accent-soft);
+}
+.seq-transition:hover {
+  border-color: var(--accent);
+}
+.seq-transition:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.seq-drop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+  z-index: 4;
+  pointer-events: none;
+}
+.seq-snap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--warning);
+  pointer-events: none;
+  z-index: 5;
+}
+.seq-clip {
+  position: absolute;
+  height: 18px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--success) 18%, var(--bg-3));
+  border: 1px solid color-mix(in srgb, var(--success) 40%, transparent);
+  overflow: hidden;
+}
+.seq-clip.is-speech {
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-3));
+  border-color: var(--accent-line);
+}
+.seq-wave {
+  position: absolute;
+  inset: 0;
+}
+.seq-wave path {
+  stroke: var(--text-2);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+.seq-clip-name {
+  position: relative;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.seq-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 6;
+}
+.seq-playhead span {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--accent);
+}

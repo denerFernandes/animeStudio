@@ -1,0 +1,64 @@
+{
+  "format": "animestudio-set",
+  "version": 1,
+  "width": 1920,
+  "height": 1080,
+  "background": "#DFF4FB",
+  "layers": [
+    {
+      "id": "sky",
+      "parallax": 0,
+      "z": -100,
+      "art": "<defs><linearGradient id=\"skyGrad\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#8FD3F4\"/><stop offset=\"1\" stop-color=\"#DFF4FB\"/></linearGradient></defs><rect x=\"-200\" y=\"-200\" width=\"2320\" height=\"1480\" fill=\"url(#skyGrad)\"/>"
+    },
+    {
+      "id": "sun",
+      "parallax": 0.05,
+      "z": -90,
+      "art": "<circle cx=\"1640\" cy=\"170\" r=\"80\" fill=\"#FFE27A\"/><circle cx=\"1640\" cy=\"170\" r=\"110\" fill=\"#FFE27A\" opacity=\"0.25\"/>"
+    },
+    {
+      "id": "clouds",
+      "parallax": 0.15,
+      "z": -80,
+      "art": "<g fill='#fff' opacity='0.95'><ellipse cx='300' cy='180' rx='110' ry='42'/><ellipse cx='370' cy='160' rx='80' ry='50'/><ellipse cx='1080' cy='120' rx='130' ry='40'/><ellipse cx='1000' cy='105' rx='70' ry='40'/></g>"
+    },
+    {
+      "id": "hills",
+      "parallax": 0.5,
+      "z": -70,
+      "art": "<path d=\"M-400 840 Q 200 560 700 780 T 1700 740 T 2500 810 L 2500 1380 L -400 1380 Z\" fill=\"#8CCB6A\"/>"
+    },
+    {
+      "id": "ground",
+      "z": -60,
+      "art": "<path d=\"M-400 880 Q 960 850 2400 880 L 2400 1480 L -400 1480 Z\" fill=\"#6DB84F\"/><path d=\"M-400 930 Q 960 910 2400 930\" stroke=\"#5DA542\" stroke-width=\"10\" fill=\"none\"/>"
+    },
+    {
+      "id": "tree",
+      "z": -50,
+      "art": "<rect x=\"1660\" y=\"600\" width=\"40\" height=\"300\" rx=\"16\" fill=\"#8A5A3B\"/><circle cx=\"1680\" cy=\"560\" r=\"120\" fill=\"#4FA34A\"/><circle cx=\"1600\" cy=\"610\" r=\"70\" fill=\"#4FA34A\"/>"
+    }
+  ],
+  "props": [],
+  "world": {
+    "ground": 900
+  },
+  "marks": [
+    {
+      "id": "left",
+      "x": 420,
+      "y": 900
+    },
+    {
+      "id": "center",
+      "x": 960,
+      "y": 900
+    },
+    {
+      "id": "right",
+      "x": 1460,
+      "y": 900
+    }
+  ]
+}

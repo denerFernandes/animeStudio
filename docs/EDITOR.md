@@ -98,9 +98,31 @@ the other end, so cycles stay seamless. Keys snap to 1/60 s.
 - **Preview**: the scene compiled with `compileScene` and drawn with `evaluateScene`, the
   renderer's own pipeline; play / pause with the audio mixed in (Web Audio), scrub the ruler,
   step frames. While the script has an error the preview keeps the last scene that compiled (or,
-  right after opening a broken scene, the scene without its failing actions). Rigid bodies are
-  not simulated here (`@anime-studio/rigid` is not loaded): dynamic props stay where their own
-  tracks put them.
+  right after opening a broken scene, the scene without its failing actions). **Rigid bodies are
+  simulated** as the renderer does: when the scene has props with a `body`, `@anime-studio/rigid`
+  (deterministic Rapier, WebAssembly) is loaded on demand and bakes them a moment after the last
+  edit, so balls bounce and boxes topple while you scrub; until the bake is done (and while a drag
+  keeps changing the scene) dynamic props stay where they are placed.
+- **Stage** (with playback stopped), two tools above the preview:
+  - **Place** (`V`): click an actor, prop or layer to select it (actors and props win over the
+    layers behind them; hovering outlines what a click would pick); drag to move it — actors keep
+    to the ground (only `x` changes) unless **Alt** is held, an actor standing on a surface never
+    takes a `y` —, drag the corner handle to scale it, `H` (or **Flip**) flips it, arrows nudge it
+    1 px (Shift: 10 px), Escape deselects. Each drag is one undo step and writes the scene's
+    placement fields (`x`, `y`, `scale`, `flip`) — where the item starts —, never keys; parallax
+    layers move by the right amount for their depth.
+  - **Camera** (`C`): the preview switches to a world view (the scene seen from outside its camera:
+    camera moves, shakes and camera tracks left out) with the camera's frame drawn on it. Drag the
+    frame to move it, its corner to zoom (about its centre). What it edits is what decides the
+    framing at the playhead: the scene's base `camera` before any camera action, else the latest
+    camera move (`x` / `y` / `zoom`), shown at its target. A `follow` / `frame` / `path` rig is
+    drawn dashed and cannot be dragged. A dotted frame shows where the camera actually is at the
+    playhead when it differs. **Fit** frames the world view again.
+  - **Key camera** (`K`) writes a `camera` move at the playhead (one second long) from the current
+    framing and selects it; drag its frame in the camera tool to set where it goes.
+  - Guides: **16:9** and **9:16** areas (the crop a landscape or vertical version keeps) and
+    **Safe** (action-safe 93 %, title-safe 90 %), over the frame or the camera's frame; remembered
+    by the browser.
 - **Dopesheet**: one row for the camera (`camera`, `shake`, `transition`), each actor, each prop
   with actions of its own, the scene (effects, lighting) and audio (`sound`); actions naming an
   undeclared actor get a row of their own. Each script action is a block from `at` over its
@@ -108,13 +130,21 @@ the other end, so cycles stay seamless. Keys snap to 1/60 s.
   to the end of the scene, under later plays —, a walk's distance over its speed, a line's audio
   or cues, an effect's default length); overlapping blocks stack into sub-lanes; `say` and
   `sound` blocks draw their audio's waveform. Click to select (Shift adds), drag to retime
-  (snapped to frames; the selection moves together, as one undo step), the **+** menu of a row
+  (snapped to frames; the selection moves together, as one undo step), drag the right edge of a
+  block whose action takes a `duration` (`play`, `walkTo`, `say`, `sound`, `camera`, `fx`,
+  `shake`, `transition`, `pose`, `fall`, `getUp`…) to set it (snapped to frames, at least one
+  frame, one undo step), the **+** menu of a row
   adds an action at the playhead filled with valid defaults (the actor's clips, poses, the
   scene's audio and lip sync). Blocks with validation errors are outlined red.
 - **Inspector**: the selected action as a form — numbers, text, booleans, choices from the scene
   and its characters (actors, props, clips, controls and their poses, audio, lip sync, anchors),
   JSON for the rest — fields added or removed, the whole action as JSON, duplicate, delete, go
-  to. With nothing selected: the scene's size, fps, duration and background.
+  to. With an actor, prop or layer selected on the stage (or in the outliner): its placement —
+  x, y, scale, rotation, depth `z`, parallax, opacity, flip. With nothing selected: the scene's
+  size, fps, duration, background, ground line (`world.ground`) and base camera (x, y, zoom).
+- **Outliner**: click an actor, prop or layer to select it on the stage; **×** on an actor removes
+  it with its script actions and `actors.<id>.*` tracks (after asking; its character leaves
+  `characters` when no other actor uses it).
 - **Save** (Ctrl/Cmd+S) downloads the `.scene.json`; it is validated first (schema, script and
   the loaded characters) and asks before saving a scene with errors. The scene autosaves to the
   browser, with undo / redo.
@@ -123,6 +153,11 @@ the other end, so cycles stay seamless. Keys snap to 1/60 s.
 |---|---|
 | `Space` | Play / pause |
 | `←` / `→`, `Home` | Step one frame / back to the start |
+| `V` / `C` | Place tool / camera tool |
+| `K` | Key camera here (a camera move at the playhead) |
+| `H` | Flip the selected actor, prop or layer |
+| Arrows (Shift: ×10) | Nudge the selected actor, prop or layer (while no action is selected) |
+| `Escape` | Deselect it |
 | `Delete` / `Backspace` | Delete the selected actions |
 | `Ctrl/Cmd+D` | Duplicate the selected action at the playhead |
 | `Ctrl/Cmd+Z`, `Shift+Ctrl/Cmd+Z` (or `Ctrl/Cmd+Y`) | Undo / redo |
@@ -141,19 +176,31 @@ the other end, so cycles stay seamless. Keys snap to 1/60 s.
 | `src/Outliner.tsx`, `src/Inspector.tsx` | Panels |
 | `src/scene-model.ts` | The dopesheet model: rows, block durations, lanes, retiming, adding / editing / deleting actions, action templates, waveform peaks, file matching (pure, unit tested) |
 | `src/scene-store.ts` | Scene workspace state, reducer, undo / redo with drag gestures as one step, autosave |
-| `src/scene-assets.ts` | Loading a scene's characters, lip sync and audio (decoded with Web Audio) from picked files or URLs |
-| `src/SceneWorkspace.tsx`, `src/SceneTimeline.tsx`, `src/ActionInspector.tsx` | The scene workspace, its dopesheet and its inspector |
+| `src/scene-assets.ts` | Loading a scene's characters, lip sync and audio (decoded with Web Audio) from picked files or URLs, or through a `SceneFileReader` (by id and path: the desktop app reads the project folder); `missingRefs` |
+| `src/stage-model.ts` | The stage: placement edits (move keeping to the ground, scale, flip), hit-testing the engine's frame, screen → scene offsets, camera governor / framing / "key camera here", the world view, safe-area guides, removing an actor (pure, unit tested) |
+| `src/StageOverlay.tsx`, `src/rigid-preview.ts` | The stage's interactive SVG layer (select, drag, scale, camera frame, guides); baking rigid bodies with `@anime-studio/rigid` for the preview |
+| `src/CharacterWorkspace.tsx` | The character workspace (outliner, viewport, timeline, inspector) on a document given in props: `doc`, `fileName`, `onChange(doc, gesture)`, `onSave?`, `history?`, `toolbar?`, `onDropFiles?`, `shortcuts?` |
+| `src/SceneWorkspace.tsx`, `src/SceneTimeline.tsx`, `src/ActionInspector.tsx` | The scene workspace on a document and its loaded files given in props (`doc`, `fileName`, `files`, `loading?`, `onChange`, `onSave?`, `history?`, `toolbar?`, `onDropFiles?`, `shortcuts?`, and for an embedding app `onAddActor?` (a "+ Add" on the Actors list), `onResolveMissing?` (missing files become "Fix…" buttons) and `apiRef?` (`keyCamera`, `setTool`, `toggleGuide`, `flipSelected` for its command palette)), its dopesheet and its inspector |
+| `src/App.tsx`, `src/SceneEditor.tsx` | The browser editor: the workspace switch and each workspace's browser wrapper (New / Open / Add files / Save as a download, examples, `localStorage` autosave) |
+| `src/binding.ts` | `useDocumentBinding`: keeps a workspace's reducer in step with the document in props; with a `history` the host owns undo / redo (as animeStudio Desktop does) |
+| `src/dialogs.ts` | `alert` / `confirm` / `prompt` used by the panels, replaceable with `setEditorDialogs` (the browser's own by default) |
+| `src/download.ts` | Saving JSON as a browser download |
+| `src/theme.css`, `src/style.css` | The colour variables and page base (browser editor only); the editor's styles, all scoped under `.editor` so a host app can embed it and map the variables onto its own tokens |
 
 The editor never keeps a separate model: the `ToonDoc` (or `SceneDoc`) is the single source of
 truth, compiled with `compileRig` (or `compileScene`) on every change; previews use the same scene pipeline as rendering (including
 baked physics), so what you see is what Remotion renders.
 
+The package exports its modules (`@anime-studio/editor/CharacterWorkspace`, `/SceneWorkspace`,
+`/binding`, `/dialogs`, `/doc`, `/store`, `/scene-model`, `/scene-store`, `/scene-assets`,
+`/curves`, `/poses`, `/preview`, `/style.css`, `/theme.css`) so
+[animeStudio Desktop](DESKTOP.md) embeds the two workspaces on project documents.
+
 ## Next steps
 
 - Mesh weight painting for `skinned` parts.
-- Scene workspace: place actors, props and layers by dragging in the preview; edit the camera
-  path on the stage; resize blocks to set `duration`; rigid-body simulation in the preview
-  (loading `@anime-studio/rigid` in the browser).
+- Scene workspace: rotate items on the stage; edit a camera `path`'s points and keyframed
+  placements (tracks) on the stage; add props and layers from files (the desktop app's sets do).
 - Sequences (`*.sequence.json`): shots on a timeline.
 - Curve editor: several channels at once, tangent handles for auto keys, box selection.
 - Pose library: mirror a pose left ↔ right.

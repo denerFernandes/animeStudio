@@ -1,0 +1,239 @@
+/* The Scenes workspace (apps/desktop/src/workspaces/scenes). Classes are prefixed `scenes-`. */
+
+/* Scene list --------------------------------------------------------------------------------- */
+
+.scenes-page .scenes-grid {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: var(--s-4);
+  list-style: none;
+  padding: 0;
+}
+
+.scenes-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-1);
+  overflow: hidden;
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.scenes-card:hover {
+  border-color: var(--line-strong);
+}
+
+.scenes-card:focus-within {
+  border-color: var(--line-strong);
+}
+
+.scenes-card.is-drop {
+  box-shadow: -3px 0 0 0 var(--accent);
+}
+
+.scenes-card-open {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: var(--bg-2);
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+}
+
+.scenes-card-open:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.scenes-card-poster.ui-thumbnail {
+  border-radius: 0;
+  max-height: 260px;
+}
+
+.scenes-card-poster-note {
+  font-size: var(--text-sm);
+  color: var(--text-3);
+  padding: 0 var(--s-3);
+  text-align: center;
+}
+
+.scenes-card-index,
+.scenes-card-duration {
+  position: absolute;
+  top: var(--s-2);
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: rgb(10 10 12 / 0.62);
+  color: #f2f2f4;
+  font-size: var(--text-xs);
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.scenes-card-index {
+  left: var(--s-2);
+}
+
+.scenes-card-duration {
+  right: var(--s-2);
+}
+
+.scenes-card-meta {
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.scenes-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.scenes-card-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scenes-card-detail {
+  display: flex;
+  gap: var(--s-2);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.scenes-card-detail .mono {
+  color: var(--text-3);
+}
+
+.scenes-card-cast {
+  font-size: var(--text-sm);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dialogs ------------------------------------------------------------------------------------ */
+
+.scenes-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.scenes-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px;
+  gap: var(--s-3);
+}
+
+.scenes-cast-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--s-2);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.scenes-cast-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  width: 100%;
+  padding: var(--s-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+.scenes-cast-tile:hover {
+  border-color: var(--line-strong);
+  background: var(--bg-3);
+}
+
+.scenes-cast-tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.scenes-cast-tile.is-on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.scenes-cast-name {
+  font-size: var(--text-sm);
+  padding: 0 2px 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scenes-cast-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Editor ------------------------------------------------------------------------------------- */
+
+.scenes-editor .editor .toolbar {
+  overflow-x: auto;
+}
+
+.scenes-editor .editor .toolbar button {
+  white-space: nowrap;
+}
+
+.scenes-editor .editor .toolbar .scenes-missing {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+}
+
+.scenes-editor .editor .stage-tools > button,
+.scenes-editor .editor .stage-tools .segmented button {
+  height: 24px;
+  padding: 0 8px;
+  background: color-mix(in srgb, var(--bg-1) 88%, transparent);
+}
+
+.scenes-editor .editor .stage-tools > button.on,
+.scenes-editor .editor .stage-tools .segmented button.on {
+  background: var(--bg-5);
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.scenes-editor .editor .stage-selection rect,
+.scenes-editor .editor .stage-overlay .stage-handle {
+  stroke: var(--accent);
+}

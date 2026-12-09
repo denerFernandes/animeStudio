@@ -1,0 +1,23 @@
+{
+  "format": "toon-sequence",
+  "version": 1,
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "scenes": {
+    "s01": "../scenes/s01.scene.json",
+    "s02": "../scenes/s02.scene.json"
+  },
+  "shots": [
+    {
+      "scene": "s01"
+    },
+    {
+      "scene": "s02",
+      "transition": {
+        "type": "crossfade",
+        "duration": 0.8
+      }
+    }
+  ]
+}

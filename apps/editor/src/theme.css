@@ -1,0 +1,42 @@
+/* The browser editor's page and colours. An app embedding the workspaces defines these variables itself. */
+:root {
+  --bg: #f3f4f8;
+  --panel: #ffffff;
+  --panel-2: #f8f8fb;
+  --ink: #22212a;
+  --muted: #6d6a7c;
+  --line: #e1e0ea;
+  --accent: #e4473b;
+  --select: #ff8a00;
+  --bone: #2f7fe0;
+  --key: #6b5cff;
+  --error: #c62828;
+  --warn: #b26a00;
+  --stage: #eef1f6;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15141a;
+    --panel: #1e1d25;
+    --panel-2: #24232c;
+    --ink: #ecebf3;
+    --muted: #a3a0b3;
+    --line: #34323f;
+    --stage: #2a2933;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
