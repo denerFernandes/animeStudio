@@ -570,6 +570,13 @@ export interface CharacterInput {
    * every frame takes the cheaper way on its own).
    */
   face?: FaceCarry;
+  /**
+   * A 2.5D rig's arms left where they are posed by the picture-space face clearance, per
+   * `CompiledRig3d.clear` entry (0: kept clear … 1: left alone), like an arm a clip moves. A scene
+   * frees the arm whose hand holds a prop fitted to the head — a cup at the lips, a phone at the
+   * ear: that hand is in front of the face on purpose.
+   */
+  faceFree?: number[];
 }
 
 export interface EvaluatedPose {
@@ -736,6 +743,7 @@ export function evaluatePose(
         if (moves) (faceExempt ??= rig.rig3d!.clear.map(() => 0))[i] = Math.max(faceExempt[i], clamp(w, 0, 1));
       });
     }
+    if (input.faceFree?.some((w) => w > 0)) faceExempt = rig.rig3d.clear.map((_, i) => Math.max(faceExempt?.[i] ?? 0, clamp(input.faceFree![i] ?? 0, 0, 1)));
     frame3d = applyRig3d(rig, rig.rig3d, s, world, input.ikTarget, input.ikOffset, faceExempt, input.face);
     computeWorld(rig, s, world);
   }

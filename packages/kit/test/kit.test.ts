@@ -76,3 +76,12 @@ describe("kit", () => {
     expect(() => evaluatePose(rig, { time: 0.5 })).not.toThrow();
   });
 });
+
+describe("human emotions", () => {
+  it("calm keeps the eyes open; serene is the one that shuts them", () => {
+    const doc = humanCharacter({ name: "ana", skin: "#f2c7a5", hair: "ponytail", hairColor: "#6b3e26", iris: "#3f8f4e", outfit: "tee", top: "#2ec4b6", pants: "#3b4a6b", shoes: "#ff6fa3" });
+    const poses = (doc.controls!.emotion as unknown as { poses: Record<string, Record<string, unknown>> }).poses;
+    expect(poses.calm["parts.eyes.variant"]).toBe("open");
+    expect(poses.serene["parts.eyes.variant"]).toBe("closed");
+  });
+});

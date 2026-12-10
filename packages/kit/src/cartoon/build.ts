@@ -583,7 +583,11 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         dead: { "parts.eyes.variant": "dead", "parts.mouth.morph.D": 0.6, "bones.head.rotation": 10 },
         ...ANIME_EMOTIONS,
         determined: { "parts.eyes.variant": "half", "parts.mouth.morph.frown": 0.4, "parts.brows.morph.cross": 1 },
-        calm: { "parts.eyes.variant": "closed", "parts.brows.morph.cross": 0.3 },
+        // At ease, the eyes open (the face of someone waiting, listening, sipping a drink) …
+        calm: { "parts.eyes.variant": "open", "parts.mouth.morph.smile": 0.35 },
+        // … and the eyes shut on purpose (meditating, savouring, "I am not listening"): a face for a
+        // moment, never one to stand in for a whole scene — the eyes stay shut as long as it lasts.
+        serene: { "parts.eyes.variant": "closed", "parts.brows.morph.cross": 0.3 },
         excited: { "parts.eyes.variant": "shine", "parts.mouth.morph.grin": 0.9, "parts.brows.morph.up": 0.8, "bones.head.rotation": -6 },
         annoyed: { "parts.eyes.variant": "half", "parts.mouth.morph.frown": 0.5, "parts.brows.morph.cross": 0.6, "bones.head.rotation": 3 },
         // A shocked face: eyes wide, brows up, the mouth a tall O inside the face (`SHOCK_MOUTH`: no

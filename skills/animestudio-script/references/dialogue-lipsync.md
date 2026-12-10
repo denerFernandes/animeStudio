@@ -71,7 +71,8 @@ Per line, decide: **who speaks, to whom, with what emotion, and what the body do
 - **Emotion first**: `pose` `emotion` 0.05–0.3 s *before* the line (`duration` 0.2–0.4), so the face
   is set when the mouth opens. Change it mid-line on the turn of the thought, not every word.
   Kit emotions: `neutral sleep happy joy surprised sad smug scared angry dead determined calm
-  excited annoyed gape` (run `describe` for your rig). No `say` on top of a big `gape`.
+  serene excited annoyed gape` (run `describe` for your rig). No `say` on top of a big `gape`.
+  `serene`, `sleep`, `joy` and `wince` shut the eyes: for a moment, not for a listener's whole shot.
 - **Gaze**: `lookAt` the listener before the line starts and keep it. Listeners `lookAt` the
   speaker (and `face` them when they would otherwise show their back). Looking away mid-line reads
   as evasive — use it on purpose.

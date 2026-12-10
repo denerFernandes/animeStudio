@@ -1605,6 +1605,7 @@ function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; str
   // (Filled back into the forearm, inside its outline, over the round end of the arm's drawing.)
   const ws = Math.max(0.05, (o.wrist - w * 0.5) / R);
   type Pt = [number, number, boolean?];
+  // (`inner`: lines inside the hand — the ones between fingers —, in the outline's ink and weight.)
   const draw = (pts: Pt[], inner = "") => {
     const body: Pt[] = [[-0.1, -ww, true], ...pts, [-0.1, ww, true]];
     // A disc on the wrist, so a bent wrist (a limp hand, a tipped glass) stays a round joint inside
@@ -1627,7 +1628,19 @@ function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; str
   const fistPts: Pt[] = [[0.14, -0.4], [0.42, -0.54], [0.74, -0.52], [0.92, -0.34], [0.96, -0.02], [0.88, 0.3], [0.64, 0.46], [0.3, 0.44], [0.06, 0.34]];
   const thumbLine = ` M${P_(0.36, -0.36)} Q${P_(0.62, -0.32)} ${P_(0.74, -0.14)}`;
   const pointPts: Pt[] = [[0.14, -0.4], [0.42, -0.54], [0.74, -0.54], [1.36, -0.5], [1.46, -0.42], [1.38, -0.31], [0.92, -0.28, true], [0.96, -0.02], [0.88, 0.3], [0.64, 0.46], [0.3, 0.44], [0.06, 0.34]];
-  const gripPts: Pt[] = [[0.14, -0.42], [0.44, -0.56], [0.86, -0.52], [1.06, -0.3], [1.04, 0.08], [0.9, 0.42], [0.62, 0.56], [0.3, 0.5], [0.06, 0.36]];
+  // Closed round what it holds (a cup, a handle, a bat), seen from outside the hand — its back to
+  // the camera, as the near hand of someone seen from the side always is. Reference: a hand
+  // holding a takeaway cup (the stock picture of it shows the palm side — the fingertips coming
+  // round the far edge, the thumb across the near face; this is the same grip from behind the
+  // hand). The back of the hand to the knuckles, then the four fingers lying side by side across
+  // the thing, as long again as the back of the hand, their end one round line (the middle finger
+  // furthest, the little one shortest) on its far edge; the three lines between them, from their
+  // tips back to the knuckles; the thumb closes the grip on the far side: only its root shows, a
+  // low rise by the wrist. No line along the knuckles, no outline round a finger.
+  // (As long as a closed hand is, 1.27 of its radius: what it holds is no wider than that where
+  // it is held — a wider thing has the hand stuck on its side like a ball instead of round it.)
+  const gripPts: Pt[] = [[0.12, -0.42], [0.32, -0.56], [0.54, -0.58], [0.86, -0.54], [1.12, -0.46], [1.24, -0.26], [1.27, 0], [1.22, 0.26], [1.08, 0.46], [0.8, 0.55], [0.5, 0.54], [0.22, 0.46], [0.06, 0.36]];
+  const gripLines = ` M${P_(1.25, -0.2)} L${P_(0.72, -0.24)} M${P_(1.27, 0.04)} L${P_(0.72, 0.02)} M${P_(1.19, 0.28)} L${P_(0.74, 0.27)}`;
   // Cupped (a limp hand hanging from the wrist, a paw held up, a hand scooping). Reference: the
   // classic cartoon sneak's hands, seen from the side — a pronated hand, its back to the outside:
   // the back of the hand and the fingers one long line bending gently towards the palm (+y), the
@@ -1649,7 +1662,7 @@ function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; str
     open: turn(draw([...thumbOpen, ...fingers])),
     fist: turn(draw(fistPts, thumbLine)),
     point: turn(draw(pointPts, thumbLine)),
-    grip: turn(draw(gripPts, ` M${P_(0.36, -0.38)} Q${P_(0.7, -0.36)} ${P_(0.86, -0.12)}`)),
+    grip: turn(draw(gripPts, gripLines)),
     cup: turn(draw(cupPts, cupLines)),
   };
 }
@@ -1681,7 +1694,11 @@ export function cartoonHands(at: P, o: { r: number; fill: string; line?: string;
     open: turn(one(finger(0.38, 0.62, 0.06) + finger(0.12, 0.78) + finger(-0.14, 0.82) + finger(-0.4, 0.7, -0.04) + palm + thumb(-35), gap(0.25, 0.35) + gap(-0.01, 0.45) + gap(-0.27, 0.4))),
     fist: turn(one(palm + curled + thumb(0))),
     point: turn(one(finger(-0.36, 0.95) + palm + curled + thumb(10))),
-    grip: turn(one(palm + `<path d="M${P_(0.3, -0.55)} Q${P_(1.05, -0.5)} ${P_(0.95, 0.15)} Q${P_(0.8, 0.6)} ${P_(0.3, 0.55)}" fill="${o.fill}" ${st}/>` + thumb(-15))),
+    // Closed round what it holds, its back to the camera (see `silhouetteHands`): the four fingers
+    // one pad lying across the thing, the lines between them, no thumb but its root.
+    grip: turn(one(palm + `<path d="M${P_(0.3, -0.55)} L${P_(1.0, -0.5)} Q${P_(1.3, -0.4)} ${P_(1.27, 0)} Q${P_(1.26, 0.44)} ${P_(0.95, 0.52)} L${P_(0.3, 0.55)}" fill="${o.fill}" ${st}/>`
+      + `<path d="M${P_(-0.3, -0.5)} Q${P_(0, -0.74)} ${P_(0.3, -0.55)}" fill="${o.fill}" ${st}/>`)
+      + `<path d="M${P_(1.25, -0.2)} L${P_(0.72, -0.24)} M${P_(1.27, 0.04)} L${P_(0.72, 0.02)} M${P_(1.19, 0.28)} L${P_(0.74, 0.27)}" stroke="${ink}" stroke-width="${r(wd)}" stroke-linecap="round" fill="none"/>`),
     // Cupped: the fingers together as one long curve from the knuckles round towards the palm.
     cup: turn(one(palm + `<path d="M${P_(0.3, -0.55)} Q${P_(1.3, -0.5)} ${P_(1.34, 0.1)} Q${P_(1.3, 0.6)} ${P_(0.98, 0.62)} Q${P_(0.92, 0.3)} ${P_(0.3, 0.5)}" fill="${o.fill}" ${st}/>` + thumb(-8),
       `<path d="M${P_(0.9, -0.22)} Q${P_(1.1, 0)} ${P_(1.08, 0.34)}" stroke="${ink}" stroke-width="${r(wd)}" stroke-linecap="round" fill="none"/>`)),

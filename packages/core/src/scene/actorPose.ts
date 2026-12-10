@@ -54,6 +54,7 @@ function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, c
   let aim: ReturnType<typeof aimTargets> | undefined;
   let reach: ReturnType<typeof reachTargets>;
   const ikOffset = actor.mounts ? undefined : groundFeet(actor, placement);
+  const faceFree = armsAtTheFace(scene, actor, t);
   const input = (): CharacterInput => ({
     time: t,
     clips: actor.clips,
@@ -68,6 +69,8 @@ function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, c
     variants: holdingVariants(scene, actor, t),
     // An arm moved off the face stays on the side of the head it went to, and moves smoothly.
     ...(face ? { face } : {}),
+    // (Unless its hand holds something at the face: a cup at the lips, a phone at the ear.)
+    ...(faceFree ? { faceFree } : {}),
   });
   if (!resolvingAim.has(actor)) {
     resolvingAim.add(actor);
@@ -84,6 +87,43 @@ function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, c
   const carrying = carryHolds(scene, actor, t);
   if (carrying) for (const [chain, h] of Object.entries(carrying)) if (!reach?.[chain]?.weight) (reach ??= {})[chain] = h;
   return evaluatePose(actor.rig, { ...input(), ikTarget: reach });
+}
+
+/** Seconds over which an arm is handed over between the face clearance and a prop held at the face. */
+const FACE_FREE = 0.35;
+
+/**
+ * How far the picture-space face clearance leaves each arm of a 2.5D rig where it is posed (per
+ * `rig3d.clear` entry; nothing when none is): fully while its hand holds a prop fitted to a point
+ * of something the arm is otherwise kept out of — a cup at the lips, a phone at the ear: the hand
+ * is in front of the face on purpose, and moved off it, it would leave the prop behind —, easing in
+ * over the FACE_FREE seconds before the prop gets there (the arm is on its way up) and out again
+ * after it leaves.
+ */
+function armsAtTheFace(scene: CompiledScene, actor: CompiledActor, t: number): number[] | undefined {
+  const r3 = actor.rig.rig3d;
+  if (!r3?.clear.length) return undefined;
+  const under = (bone: number, top: number) => {
+    for (let b = bone; b >= 0; b = actor.rig.bones[b].parent) if (b === top) return true;
+    return false;
+  };
+  let out: number[] | undefined;
+  for (const prop of scene.props) {
+    for (const g of prop.grabs) {
+      if (g.actor !== actor.id || t <= g.start - FACE_FREE || t >= g.end + FACE_FREE) continue;
+      const on = g.fit?.[0] && "anchor" in g.fit[0] ? actor.rig.anchors[g.fit[0].anchor]?.bone : undefined;
+      if (on === undefined) continue;
+      for (const name of [g.anchor, ...(g.also ?? [])]) {
+        const hand = actor.rig.anchors[name]?.bone;
+        if (hand === undefined) continue;
+        const i = r3.clear.findIndex((cl) => under(hand, cl.lower) && cl.keepOut.some((k) => under(on, r3.keepOut[k].bone)));
+        if (i < 0) continue;
+        const u = clamp(t < g.start ? (t - (g.start - FACE_FREE)) / FACE_FREE : t > g.end ? 1 - (t - g.end) / FACE_FREE : 1, 0, 1);
+        (out ??= r3.clear.map(() => 0))[i] = Math.max(out[i], u * u * (3 - 2 * u));
+      }
+    }
+  }
+  return out;
 }
 
 /** Actors whose physics bake is running (a pose of theirs needed meanwhile is taken before physics). */

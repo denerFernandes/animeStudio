@@ -437,18 +437,23 @@ export function use(this: BlockScene, actor: string, prop: string, fit: Record<s
     const firstPt = list[0].point as [number, number], second = list[1]?.point as [number, number] | undefined;
     const grip = (points.grip ?? firstPt) as [number, number];
     const s = this.scaleOf(actor);
+    const side = this.hand(prop).side as "F" | "B";
     let target: [number, number, number];
     if (dirFit && second) {
       const ax = [second[0] - firstPt[0], second[1] - firstPt[1]], al = Math.hypot(ax[0], ax[1]) || 1;
       const along = ((grip[0] - firstPt[0]) * ax[0] + (grip[1] - firstPt[1]) * ax[1]) / al / s;
       const d = dirFit.dir, dl = Math.hypot(...d) || 1;
-      target = [p0[0] + (d[0] / dl) * along, p0[1] + (d[1] / dl) * along + 4, p0[2] + (d[2] / dl) * along];
+      // (The wrist under the grip: the forearm comes up from below, and it is the middle of the
+      // closed hand — the rig's `palm` anchor, further along it — that goes round the grip.)
+      const anchors = (this.kit.characters[this.characterOf(actor)]?.anchors ?? {}) as Record<string, { at?: number[] } | undefined>;
+      const palm = anchors[side === "F" ? "palm" : "palmB"]?.at, wrist = anchors[side === "F" ? "hand" : "handB"]?.at;
+      const under = palm && wrist ? Math.max(4, 0.9 * Math.hypot(palm[0] - wrist[0], palm[1] - wrist[1])) : 4;
+      target = [p0[0] + (d[0] / dl) * along, p0[1] + (d[1] / dl) * along + under, p0[2] + (d[2] / dl) * along];
     } else {
       const ear = this.point3d(actor, "ear"), mouth = this.point3d(actor, "mouth");
       const d = ear && mouth ? Math.hypot(ear[0] - mouth[0], ear[1] - mouth[1], ear[2] - mouth[2]) : 40;
       target = first === "ear" && mouth ? [p0[0] + (mouth[0] - p0[0]) * 0.45, p0[1] + d * 0.3, p0[2] + (mouth[2] - p0[2]) * 0.45] : [p0[0], p0[1] + d * 0.3, p0[2] + d * 0.35];
     }
-    const side = this.hand(prop).side as "F" | "B";
     this.arm3d(actor, target, fitAt, 0.4, side);
     // Back to where the arm rests — or to where it carries the prop (a glass held in front).
     const carried = this.pulls.find((q) => q.prop === prop && q.actor === actor && q.t1 === Infinity);

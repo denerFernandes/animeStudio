@@ -10,7 +10,7 @@ version with `toon describe <file>.toon.json` — that output is the authority.
 |---|---|---|
 | `view` | pose | `front` `half` `q24` `profile` `q50` `q64` `q77` `side` `q112` `away` `q158` `back` |
 | `head` | pose | any drawn angle, or a mirrored one: `~half` `~q24` `~profile` `~q50` `~q64` `~q77` `~side` `~q112` `~away` `~q158` (looks the other way); `null` follows the body's `view` |
-| `emotion` | pose | `neutral` `sleep` `happy` `joy` `surprised` `sad` `smug` `scared` `angry` `dead` `determined` `calm` `excited` `annoyed` `gape`, the anime emotions `dizzy` `teary` `crying` `flustered` `embarrassed` `starry` `blank` `wince` `fuming` `nervous` — or a weight blend `{ "happy": 0.5, "surprised": 0.5 }` |
+| `emotion` | pose | `neutral` `sleep` `happy` `joy` `surprised` `sad` `smug` `scared` `angry` `dead` `determined` `calm` (eyes open) `serene` (eyes shut) `excited` `annoyed` `gape`, the anime emotions `dizzy` `teary` `crying` `flustered` `embarrassed` `starry` `blank` `wince` `fuming` `nervous` — or a weight blend `{ "happy": 0.5, "surprised": 0.5 }` |
 | `jaw` | pose | `shut`, `gape`; weighted `{ "gape": 1 }` (big) to `{ "gape": 2 }` (unhinged, `GAPE_FULL`) |
 | `mouth` | viseme | `A` `B` `C` `D` `E` `F` `G` `H` `X`, plus `gape` / `{ "gape": w }` and `shock` (the shocked O of the `gape` emotion; cartoon faces) (morphs only) — driven by `say` |
 | `faceFx` | pose | `none` `blush` `sweat` `vein` `teary` (tears welling) `tears` (streaming) `crying` (both): a face detail over any emotion |

@@ -1,7 +1,7 @@
 /**
  * Human characters from a short description (`HumanLook`): anime-style, on the kit skeleton
  * (profile facing right, feet at y = 0), with a generated front view, switch hands, every kit clip
- * (gestures, walk/run, the fighting set), emotions (plus `dead`, `determined`, `calm`, `excited`)
+ * (gestures, walk/run, the fighting set), emotions (plus `dead`, `determined`, `calm`, `serene`, `excited`)
  * and big-head proportions. Hair locks, headband tails, scarves and capes are spring bones, so they
  * flow with every movement. `rigInfo(doc, { extent: { front: 85, back: 75 }, height: 470, depth: 26 })`
  * measures it for the director.
@@ -404,7 +404,9 @@ export function humanClassic(look: HumanLook): ToonDoc {
       emotion: emotions({
         dead: { "parts.eyes.variant": "dead", "parts.mouth.morph.D": 0.6, "bones.head.rotation": 10 },
         determined: { "parts.eyes.variant": "half", "parts.mouth.morph.frown": 0.4, "parts.brows.morph.cross": 1, "bones.head.rotation": 2 },
-        calm: { "parts.eyes.variant": "closed", "parts.brows.morph.cross": 0.4 },
+        // At ease, the eyes open; `serene` shuts them (a face for a moment, not for a whole scene).
+        calm: { "parts.eyes.variant": "open", "parts.mouth.morph.smile": 0.35 },
+        serene: { "parts.eyes.variant": "closed", "parts.brows.morph.cross": 0.4 },
         excited: { "parts.eyes.variant": "shine", "parts.mouth.morph.grin": 0.9, "parts.brows.morph.up": 0.8, "bones.head.rotation": -6 },
       }),
     },

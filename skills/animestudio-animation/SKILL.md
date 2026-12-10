@@ -84,8 +84,12 @@ angles). Every clip, emotion and view name used here exists on them; check other
 ## Acting: emotion, gaze, reactions
 
 - Emotions (`pose` control `emotion`, `duration` 0.2–0.5): `neutral happy joy surprised sad smug
-  scared angry dead determined calm excited annoyed sleep gape`. Change the face **just before**
-  the body (0.1 s): the thought shows first.
+  scared angry dead determined calm serene excited annoyed sleep gape`. Change the face **just
+  before** the body (0.1 s): the thought shows first.
+- **Eyes shut are a moment, not a state.** `serene`, `sleep`, `joy` (smiling arcs) and `wince`
+  draw the eyes shut for as long as they last, and `smug`, `determined` and `annoyed` half-lidded:
+  never leave someone in one of them for a whole shot unless they are asleep. Someone who just
+  stands, waits or listens is `neutral` or `calm` (at ease, the eyes open).
 - Anime emotions (every kit cartoon character): `dizzy teary crying flustered embarrassed starry
   blank wince fuming nervous`; `faceFx` (`blush sweat vein teary tears crying`) adds a face detail
   over any emotion; `proportions: "chibi"` with `duration` 0.2 pops a character to a chibi for a
@@ -125,6 +129,11 @@ angles). Every clip, emotion and view name used here exists on them; check other
   - box/tray in both hands: `fit: boxFit(left, right)`, `also: holdBoth`, play `carry` (both hands
     go onto the two points; the far hand is drawn behind the prop when the body turns).
   - bag, bucket, lantern: `grab` with `hang` (swings like a pendulum with the walk).
+- **Size a held thing on the hand, not on the body.** The kit's hands are small: a closed hand is
+  1.27 hand radii long (about 14 px on a `man` at scale 0.55). Draw the prop no wider than that
+  where it is held (a takeaway cup: about 0.7 of the hand's radius across at the grip) and put its
+  `grip` point where the middle of the hand goes — a wider prop has the hand stuck on its side.
+  Check it on a still at 3× before rendering.
 - An object held at the start of a scene is grabbed at `at: 0`. Measure where a released prop lands
   (`propPlacement`) and put the table under it — never guess.
 - Full recipes and pitfalls: [references/holding.md](references/holding.md).

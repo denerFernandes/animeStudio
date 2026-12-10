@@ -31,6 +31,17 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Changed
 
+- **Kit, `calm` keeps the eyes open**: the emotion is a face at ease — eyes open, a hint of a
+  smile — for someone who waits, listens or sips a drink. It used to shut the eyes, so anyone left
+  `calm` for a shot stood there with their eyes closed all the way through it. The eyes-shut face
+  is now `serene` (new, on `cartoonCharacter`, `humanCharacter` and `humanClassic`): a face for a
+  moment.
+- **Kit, the gripping hand is drawn as a hand round a thing**: the `grip` variant of
+  `cartoonHands` (what `cartoonCharacter` shows while a hand holds a prop) was a round fist with
+  one line across it, which sat on a cup like a ball stuck to its side. It is now the same grip
+  seen from behind the hand: the back of the hand, four fingers lying across the thing with the
+  lines between them, the thumb hidden on the far side. A closed hand is 1.27 hand radii long:
+  a held prop is drawn no wider than that where it is held.
 - **Core, an eased `walkTo` keeps its clip to the ground**: with `ease`, a clip that has a
   `stride` runs on the same curve as the move (`ClipInstance.ease`, over `easeSpan`), so steps
   and wheels slow down and stop with the actor. They used to turn at a constant rate while the
@@ -38,9 +49,22 @@ change defaults and drawings; documents written for an earlier version keep vali
 - **Director, a first `enter` after an `exit` comes in again**: someone who is there from the
   start, leaves and comes back was taken to be out of the picture until their `enter`; an
   entrance is now only the first `enter` with no `exit` before it.
+- **The Queue (the desktop demo's film)**: the bus stop is laid out over one screen with the
+  toilet and its queue at one end and the bus's door at the other, three quarters of the picture
+  apart, so the bus can be missed: the queue stands beside the toilet, the next bus pulls in at
+  the far end behind Leo's back as he tries the door, he runs for it, turns back half-way and is
+  left behind. His coffee is a cup the size of his hand. Its
+  sound effects and music are generated with ElevenLabs (`story/sound.ts`) instead of
+  synthesized, and the demo video is recorded again with it.
 
 ### Fixed
 
+- **Core and director, the hand stays on a cup at the lips**: on a 2.5D rig the face clearance
+  moved the arm of a `drink` off the head while the cup stayed at the mouth — the hand closed
+  on nothing, up to three hands below the cup. An arm whose hand holds a prop fitted to the head
+  (a cup at the lips, a phone at the ear) is now left where it is posed (`CharacterInput.faceFree`,
+  which a scene sets by itself), and the director puts the wrist under the grip so the middle of
+  the closed hand, not the wrist, goes round it.
 - **Kit, `SHOCK_MOUTH` is exported**: 0.6.1 documented the shocked mouth's measures but did not
   export them from `@anime-studio/kit`.
 - **Director, a gesture without `until` plays once**: as the beat is documented. A clip that

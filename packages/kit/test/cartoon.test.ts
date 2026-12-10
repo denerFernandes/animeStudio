@@ -316,3 +316,13 @@ describe("hands going on from the forearm, the neck under the head, a profile's 
     expect((side.match(/<path/g) ?? []).length).toBeLessThan((quarter.match(/<path/g) ?? []).length);
   });
 });
+
+describe("emotions", () => {
+  it("calm keeps the eyes open (a face to wait, listen or sip with); serene is the one that shuts them", () => {
+    for (const style of ["flat", "painted"] as const) {
+      const poses = (cartoonCharacter(kid, { style }).controls!.emotion as unknown as { poses: Record<string, Record<string, unknown>> }).poses;
+      expect(poses.calm["parts.eyes.variant"], style).toBe("open");
+      expect(poses.serene["parts.eyes.variant"], style).toBe("closed");
+    }
+  });
+});

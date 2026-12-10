@@ -417,7 +417,11 @@ arm into the head). *Who is kept clear in the picture:* direct poses (`set`
 tracks, a director's FK rotations) and clips marked `clear` (2.11). Authored clips are not: the
 correction of each arm a clip moves is scaled by 1 − the largest weight of the playing clips without
 `clear` that move it — a playing wave or drink is left exactly as authored, and as it fades out over
-a direct pose the correction fades in (continuous). The 3D stage applies to everything. A chain may say `tip: true` (ranked by the last bone's tip: a hand by its
+a direct pose the correction fades in (continuous). Nor is the arm whose hand holds a prop fitted to
+a point of the head (`grab` with `fit`, its first point on `mouth`, `ear`…: a cup at the lips, a
+phone at the ear): that hand is in front of the face on purpose, and moved off it, it would leave the
+prop behind — the arm is left where it is posed from 0.35 s before the prop gets there to 0.35 s
+after it leaves, eased in and out. The 3D stage applies to everything. A chain may say `tip: true` (ranked by the last bone's tip: a hand by its
 wrist), `margin` and `behind: "<solid part>"`: drawn behind the body when that tip is hidden by the
 solid's occluders (a hand behind the hips) — by something other than its own limb: occluders on the
 chain's own bones (its arm as an occluder in the other arm's solid) always have the wrist inside them

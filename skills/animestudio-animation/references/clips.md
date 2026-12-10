@@ -82,8 +82,12 @@ Strides are per cycle at scale 1 for one build; skirts shorten runs. See [locomo
 ## Emotions (`pose` control `emotion`)
 
 `neutral`, `happy`, `joy`, `surprised`, `sad`, `smug`, `scared`, `angry`, `dead`, `determined`,
-`calm`, `excited`, `annoyed`, `sleep`, `gape`. Weighted values blend:
+`calm`, `serene`, `excited`, `annoyed`, `sleep`, `gape`. Weighted values blend:
 `{ "happy": 0.5, "surprised": 0.5 }`.
+
+The eyes: `calm` is at ease with the eyes open (waiting, listening, sipping a drink). `serene`
+and `sleep` shut them, `joy` draws them as smiling arcs and `wince` squeezes them — faces for a
+moment; `smug`, `determined` and `annoyed` are half-lidded.
 
 ## Other controls
 

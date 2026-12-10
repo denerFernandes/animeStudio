@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cartoonCharacter, cartoonInfo } from "../../kit/src";
-import { compileSequence } from "../../core/src";
+import { anchorPosition, compileScene, compileSequence, propPlacement } from "../../core/src";
 import { type Kit, type Line, type Staging, check, direct } from "../src";
 
 // A kid sitting on the floor with a candy cigarette on the lips: takes it out, holds it while
@@ -39,6 +39,38 @@ describe("props on a 2.5D rig", () => {
     const msgs = d.issues.map((i) => i.message).join("\n");
     expect(msgs).toMatch(/cannot take "c"/);
     expect(msgs).toMatch(/cannot put "c" back/);
+  });
+});
+
+describe("a drink on a 2.5D rig", () => {
+  // A takeaway cup carried upright in the near hand, drunk from with the `drink` gesture. (Its grip
+  // is its drawing's origin, so the prop's place is where the hand has to be.)
+  const cup = { art: () => `<rect x="-7" y="-16" width="14" height="26"/>`, radius: 12, carry: "up", points: { grip: [0, 0], lip: [5, -16], bottom: [0, 10], top: [0, -16] } };
+  const k3 = { ...kit, props: { ...kit.props, cup } } as unknown as Kit;
+  it("keeps the hand round the cup while it is at the lips (the arm is not moved off the face)", () => {
+    const s = { blocks: [{ id: "x", set: "s", from: 0, to: 1, cast: [{ id: "kid", at: "a", facing: "left" }], props: [{ id: "c", kind: "cup", heldBy: "kid" }],
+      beats: [{ line: 0, offset: 0.2, do: "gesture", who: "kid", clip: "drink" }] }] } as unknown as Staging;
+    // (A scene long enough for the whole drink.)
+    const d = direct(s, [lines[0], { i: 1, s: 4, e: 5, text: "hi", speaker: "n" }], k3);
+    expect(d.issues.filter((i) => i.severity === "error")).toEqual([]);
+    const script = d.scenes.x.script as { at: number; action: string; fit?: { anchor?: string }[] }[];
+    const atLips = script.find((a) => a.action === "grab" && a.fit?.[0]?.anchor === "mouth")!;
+    expect(atLips).toBeDefined();
+    const scene = compileScene(d.scenes.x as never, { characters: kit.characters } as never);
+    const prop = scene.props.find((p) => p.id === "c")!;
+    const off = (t: number) => {
+      const pl = propPlacement(scene, prop, t) as unknown as { x: number; y: number }, palm = anchorPosition(scene, "kid", "palm", t);
+      return Math.hypot(pl.x - palm[0], pl.y - palm[1]);
+    };
+    // Carried: the grip in the middle of the closed hand.
+    expect(off(atLips.at - 1)).toBeLessThan(1);
+    // At the lips: the cup there, and the hand still round it — its grip within the closed hand
+    // (the face clearance used to move the forearm off the head: the hand three hands away from the cup).
+    const mouth = anchorPosition(scene, "kid", "mouth", atLips.at + 0.3), there = propPlacement(scene, prop, atLips.at + 0.3) as unknown as { x: number; y: number };
+    expect(Math.hypot(there.x - mouth[0], there.y - mouth[1])).toBeLessThan(30);
+    const anchors = doc.anchors as unknown as Record<string, { at: number[] }>;
+    const hand = Math.hypot(anchors.palm.at[0] - anchors.hand.at[0], anchors.palm.at[1] - anchors.hand.at[1]) / 0.58;
+    for (const dt of [0.1, 0.3, 0.5]) expect(off(atLips.at + dt)).toBeLessThan(hand * 0.7);
   });
 });
 
