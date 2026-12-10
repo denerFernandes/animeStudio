@@ -1,6 +1,6 @@
 {
   "name": "@anime-studio/import-svg",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Turns an SVG drawing into an animeStudio character document.",
   "keywords": [
     "animation",

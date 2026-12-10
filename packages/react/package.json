@@ -1,6 +1,6 @@
 {
   "name": "@anime-studio/react",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "React renderer for animeStudio characters and scenes.",
   "keywords": [
     "animation",

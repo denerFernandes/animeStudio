@@ -1,6 +1,6 @@
 {
   "name": "@anime-studio/lottie",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Exports animeStudio characters and scenes as Lottie (bodymovin) JSON animations.",
   "keywords": [
     "animation",

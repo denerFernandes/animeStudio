@@ -1,6 +1,6 @@
 [package]
 name = "animestudio-desktop"
-version = "0.6.1"
+version = "0.6.2"
 description = "animeStudio Desktop: a visual editor for animeStudio productions"
 authors = ["Dener Fernandes"]
 license = "MIT"

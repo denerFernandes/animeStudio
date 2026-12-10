@@ -6,6 +6,8 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.6.2] — 2026-12-10
+
 ### Added
 
 - **Director, doors**: `exit` with `through: "<id>"` walks someone to the doorway of a fixture, a
@@ -810,7 +812,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/denerFernandes/animeStudio/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/denerFernandes/animeStudio/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/denerFernandes/animeStudio/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/denerFernandes/animeStudio/compare/v0.5.2...v0.5.3
