@@ -23,6 +23,9 @@ change defaults and drawings; documents written for an earlier version keep vali
   swinging forward in a walk stays under the cloth, a knee raised higher comes out from under it.
   Under it the trousers' seat is the cloth between the thighs' tops, the legs parting right under
   the hem.
+  On a heavy build it goes on from the belly as wide as the torso's drawing is down to where it
+  ends (no ledge at the side) and falls in under the belly to a hem no wider than the thighs' tops,
+  its corners rounded off (let straight down from the belly's width it stood as a box).
 - **Kit, trousers in the `painted`, `flat` and `cartoon` proportions**: cloth hanging from the
   hips, narrowing only a little to a hem as wide as the top of the shoe — no knee, no calf swell,
   no slim ankle (the leg's own shape in the trouser colour read as tights). The `tv` and `anime`

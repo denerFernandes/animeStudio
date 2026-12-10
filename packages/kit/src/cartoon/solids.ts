@@ -179,8 +179,17 @@ export function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, cal
     const deep = slabs[slabs.length - 1];
     const at = (x: number, y0: number, y1: number, z: number) => pt("hips", 0, [x, (y0 + y1) / 2 - m.y.hip, z]);
     // (`grow`: a hair larger or smaller; `part`: 0 the whole section, 1 its halves, 2 closed behind too.)
-    const boxes = (grow: number, y0: number, y1: number, part: 0 | 1 | 2) => [
-      ...slabs.flatMap((s) => (part ? [-1, 1] : [0]).map((sd) => ({ from: at((sd * (s.half[0] + slit)) / 2, y0, y1, s.c[2]), box: [r((part ? (s.half[0] - slit) / 2 : s.half[0]) + grow), r((y1 - y0) / 2), r(s.half[2] + grow)], round: r(s.round) }))),
+    // (Heavy, `taper` < 1: nested from the top down — each a little narrower and longer than the
+    // last, the narrowest to the hem — so the side falls in under the belly as a curve, its steps a
+    // pixel wide, convex, with no notch where they meet; the narrowest one's corners rounder, the
+    // hem's corners rounded off.)
+    const BANDS = m.coat.taper < 0.999 ? 7 : 1;
+    const boxes = (grow: number, y0: number, y1: number, part: 0 | 1 | 2) => y1 <= top + 1 || BANDS === 1 ? band(grow, y0, y1, part, 1, 1) : Array.from({ length: BANDS }, (_, j) => {
+      const t = j / (BANDS - 1);
+      return band(grow, y0, Math.min(y1, top + ((hem - top) * (j + 1)) / BANDS), part, 1 - (1 - m.coat!.taper) * t ** 1.4, j === BANDS - 1 ? 3 : 1);
+    }).flat();
+    const band = (grow: number, y0: number, y1: number, part: 0 | 1 | 2, k: number, rk: number) => [
+      ...slabs.flatMap((s) => (part ? [-1, 1] : [0]).map((sd) => ({ from: at((sd * (s.half[0] * k + slit)) / 2, y0, y1, s.c[2]), box: [r((part ? (s.half[0] * k - slit) / 2 : s.half[0] * k) + grow), r((y1 - y0) / 2), r(s.half[2] + grow)], round: r(Math.min(s.round * rk, s.half[2] * 0.5, (y1 - y0) / 2)) }))),
       ...(part === 2 ? [{ from: at(0, y0, y1, deep.c[2] - deep.half[2] / 2), box: [r(slit + deep.round * 2), r((y1 - y0) / 2), r(deep.half[2] / 2)], round: r(deep.round) }] : []),
     ];
     const blend = r(m.coat.blend), lap = T * 0.03;

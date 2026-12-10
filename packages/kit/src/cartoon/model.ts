@@ -79,7 +79,7 @@ export interface Model {
    * (`blend`) from `top` (the torso's drawing goes on under it down to `end`) to a flat `hem`, its
    * fronts parted `slit` either side of the middle.
    */
-  coat?: { slabs: { c: V3; half: V3; round: number }[]; top: number; end: number; hem: number; blend: number; slit: number };
+  coat?: { slabs: { c: V3; half: V3; round: number }[]; top: number; end: number; hem: number; blend: number; slit: number; taper: number };
   /** The thigh's radius at the hip, as the legs' solid draws it. */
   thigh: number;
   /** How `heavy` fills the figure out (`Girth`): the torso's sizes as drawn and the limbs' factors. */
@@ -675,7 +675,10 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     if (roll) for (let yy = -L; yy < -L + T * 0.5; yy += 0.5) for (let z = 0; z <= b.D * 4; z += b.D / 8) if (body(0, yy, z) < 0) under = Math.max(under, yy);
     const hem = Math.max(-L + T * COAT.below, under + T * COAT.round);
     const cloth = (natural(style) || look.bottom !== "pants" ? thighR : Math.max(thighR, b.leg[0] * 0.6 * girth.leg[1])) + (look.bottom === "pants" ? 0 : 3);
-    const inside = (x: number, z: number) => body(x, top, z) < 0;
+    // (Down to where the torso's drawing ends over it — a heavy torso's roll is widest below the hip
+    // joints: measured at them alone, the skirt came out of it with a ledge at the side.)
+    const end = roll ? roll.bottom : Math.max(cutY, top + T * COAT.lap);
+    const inside = (x: number, z: number) => { for (let yy = top; yy <= end; yy += 1) if (body(x, yy, z) < 0) return true; return false; };
     let X = hipX + cloth;
     for (let x = X; x < b.S * 3; x += 0.5) if (inside(x, 0) || inside(x, hipsFwd)) X = x;
     const section = (x: number): [number, number] => {
@@ -691,7 +694,11 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
         return { c: [0, (top + hem) / 2, (z0 + z1) / 2] as V3, half: [i ? X * k : X + T * COAT.flare, (hem - top) / 2, (z1 - z0) / 2] as V3, round: T * COAT.round };
       }),
       // (The fronts part below the button — `topKey` — as wide down the skirt as there where it goes on.)
-      top, hem, end: roll ? roll.bottom : Math.max(cutY, top + T * COAT.lap), blend: T * COAT.blend, slit: (top - (torsoTop + T * COAT.button)) * COAT.part,
+      top, hem, end, blend: T * COAT.blend, slit: (top - (torsoTop + T * COAT.button)) * COAT.part,
+      // (Heavy: it falls in under the belly to the hem, no wider there than the thighs' tops with
+      // the cloth round them — let straight down from the belly's width it stood as a box as wide as
+      // the belly over the trousers.)
+      taper: roll ? Math.min(1, Math.max(hipX + cloth + T * 0.04, X * (1 - heavy * 0.3)) / X) : 1,
     };
   }
   // (Under a jacket's skirt the drawing ends a little lower: the skirt hangs upright from the hips,
