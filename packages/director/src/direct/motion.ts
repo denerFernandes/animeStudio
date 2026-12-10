@@ -107,7 +107,10 @@ export function play(this: BlockScene, actor: string, clip: string, abs: number,
     if (!["talk", "sing", "turn", "hold"].includes(clip)) this.issue("warning", `${actor} has no clip "${clip}"${closest(clip, Object.keys(this.kit.characters[this.characterOf(actor)]?.clips ?? {}))}`);
     return;
   }
-  this.push({ at: this.t(abs), actor, action: "play", clip, ...(dur ? { duration: r3(dur), loop: true } : {}), fadeIn: 0.25, fadeOut: 0.3, ...o });
+  // With a length it loops over it; without one it plays once, whatever the clip's own `loop` says
+  // (a wave that loops by itself would go on for the rest of the scene, on an arm the rest of the
+  // staging takes for free after one wave).
+  this.push({ at: this.t(abs), actor, action: "play", clip, ...(dur ? { duration: r3(dur), loop: true } : { loop: false }), fadeIn: 0.25, fadeOut: 0.3, ...o });
   this.busy.push({ actor, t0: abs, t1: abs + (dur ?? 1) });
 }
 

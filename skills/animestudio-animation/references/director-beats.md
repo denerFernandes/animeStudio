@@ -14,7 +14,7 @@ Full table: [DIRECTOR.md → Beats](https://github.com/denerFernandes/animeStudi
 | `enter` / `exit` | `who`, `from`/`to`, `run?`, `fly?` | Invisible before entering; from the top drops in and lands |
 | `face`, `view`, `look` | `who`, `direction` / `value` / `target` | `view` turns through every drawing in between, one every two frames |
 | `emotion` | `who`, `value` | Emotion pose |
-| `gesture` | `who`, `clip`, `until?` | A clip (looped until `until`, else once). From the front `facepalm`, `despair`, `think`, `cover`, `excited`, `shout` are IK hand positions on the face |
+| `gesture` | `who`, `clip`, `until?` | A clip (looped until `until`, else once — one wave, one shrug — whether or not the clip loops by itself). From the front `facepalm`, `despair`, `think`, `cover`, `excited`, `shout` are IK hand positions on the face |
 | `take` | `who`, `target?`, `double?` | A cartoon take: squash and lean away, eyes shut, then stretch towards it, eyes wide, `surprised` |
 | `hit` | `who`, `target`, `ko?` | Dash in, `punch`, impact frame, target thrown back spinning, K.O. until `getUp` |
 | `fall` | `who`, `side?` | Trips (standing), thrown clear (riding), slips off (carried); stars; until `getUp` |

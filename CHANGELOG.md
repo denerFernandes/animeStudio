@@ -43,6 +43,14 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 - **Kit, `SHOCK_MOUTH` is exported**: 0.6.1 documented the shocked mouth's measures but did not
   export them from `@anime-studio/kit`.
+- **Director, a gesture without `until` plays once**: as the beat is documented. A clip that
+  loops by itself (the kit's `wave`, `point`, `clap`, `cheer`, `think`, `laugh`, `cry`…) went on
+  for the rest of the scene instead, while the staging took its arm for free after one turn of the
+  clip — a cup handed to that hand on a turn jumped into the raised one. Give `until` to keep a
+  gesture going.
+- **Director, a `follow` camera leads the way they go**: the lead room was always on the right, so
+  someone running to the left ran at the picture's edge with the empty half behind them. It is in
+  front of them now: the way they are going, else the way they face.
 - **Desktop release workflow**: it asks again, for up to a minute, for the draft release it has
   just created before giving up.
 

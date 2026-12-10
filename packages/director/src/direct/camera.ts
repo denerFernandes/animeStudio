@@ -189,7 +189,13 @@ export function shoot(this: BlockScene, c: Shot, at: number) {
         // Following an object (a ball, a car, a prop in flight): framed together with the cast, so
         // nobody is cut off.
         this.push({ at: abs, action: "camera", frame: [...new Set([...who, ...this.present])], padding: 200, minZoom: 1, maxZoom: 1.1, blend: 1 });
-      } else this.push({ at: abs, action: "camera", follow: who[0], offset: [120, -40], lag: 0.6, axes: "x", blend: 0.8 });
+      } else {
+        // The lead room is in front of them: the way they are going (a walk under way), else the
+        // way they face.
+        const going = this.walks.find((w) => w.actor === who[0] && w.t0 <= at + 1e-6 && w.t1 > at && Math.abs(w.x1 - w.x0) > 1);
+        const right = going ? going.x1 > going.x0 : this.facing(who[0], at);
+        this.push({ at: abs, action: "camera", follow: who[0], offset: [right ? 120 : -120, -40], lag: 0.6, axes: "x", blend: 0.8 });
+      }
       break;
     // Close-ups frame the faces (they follow a character who sits, leans or moves).
     case "close":

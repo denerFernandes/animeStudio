@@ -644,3 +644,53 @@ describe("the door of something still on the move", () => {
     expect(gone.issues).toMatch(/^error: a cannot go in through "eight": it has pulled away by then/);
   });
 });
+
+describe("a gesture without a length plays once", () => {
+  // The fixture's `wave` loops by itself (`loop: true` on the clip). Staged with no `until` it is one
+  // wave — the arm is the staging's again afterwards — and with `until` it loops up to there.
+  const stage = (until?: number) => {
+    const beat = { line: 0, offset: 1, do: "gesture", who: "a", clip: "wave", ...(until !== undefined ? { until: { line: 0, offset: until } } : {}) };
+    const doc = direct({ blocks: [blockOf("one", 0, { beats: [beat] })] }, lines, kit).scenes.one;
+    const sc = compiled(doc), actor = sc.actors.find((x) => x.id === "a")!, arm = actor.rig.boneIndex.get("arm1")!;
+    return { play: acts(doc).find((x) => x.action === "play" && x.clip === "wave")!, arm: (t: number) => actorPose(sc, actor, t).state.brot[arm] };
+  };
+
+  it("one wave, then the arm is down again for the rest of the scene", () => {
+    const { play, arm } = stage();
+    expect(play.loop).toBe(false);
+    expect(play.duration).toBeUndefined();
+    // (The clip starts 0.1 s before the beat: its middle, the arm up, is 0.4 s after it.)
+    expect(Math.abs(arm(1.4))).toBeGreaterThan(60);
+    for (const t of [2.2, 2.4, 2.9, 3.4]) expect(Math.abs(arm(t))).toBeLessThan(1);
+  });
+
+  it("with `until` it loops up to there", () => {
+    const { play, arm } = stage(3.5);
+    expect(play.loop).toBe(true);
+    expect(play.duration).toBeCloseTo(2.6, 3);
+    // The middle of the second wave (where one wave alone has the arm down again).
+    expect(Math.abs(arm(2.4))).toBeGreaterThan(60);
+    expect(Math.abs(arm(3.9))).toBeLessThan(1);
+  });
+});
+
+describe("a follow camera leads the way they go", () => {
+  // The lead room of a `follow` is in front of whoever it travels with: to the left of someone who
+  // runs (or only looks) to the left.
+  const follow = (cast: Staging["blocks"][number]["cast"], beats: Staging["blocks"][number]["beats"] = []) => {
+    const doc = direct({ blocks: [blockOf("one", 0, { cast, beats: [...beats, { line: 0, offset: 1, do: "camera", type: "follow", who: "a" }] })] }, lines, kit).scenes.one;
+    return (acts(doc) as unknown as { action: string; follow?: string; offset?: [number, number] }[]).find((x) => x.action === "camera" && x.follow === "a")!.offset![0];
+  };
+
+  it("in front of a walk under way, whichever way it goes", () => {
+    expect(follow([{ id: "a", at: "right" }], [{ line: 0, offset: 0.5, do: "run", who: "a", to: "left" }])).toBe(-120);
+    expect(follow([{ id: "a", at: "left" }], [{ line: 0, offset: 0.5, do: "run", who: "a", to: "right" }])).toBe(120);
+    // Coming in from the right, on the way to the left.
+    expect(follow([{ id: "a", at: "left", enter: { line: 0, offset: 0.2, from: "right", run: true } }])).toBe(-120);
+  });
+
+  it("standing: the way they face", () => {
+    expect(follow([{ id: "a", at: "mid", facing: "left" }])).toBe(-120);
+    expect(follow([{ id: "a", at: "mid", facing: "right" }])).toBe(120);
+  });
+});
