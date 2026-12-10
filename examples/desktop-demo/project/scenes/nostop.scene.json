@@ -18,9 +18,9 @@
   "y": 540,
   "zoom": 1,
   "bounds": [
-   -500,
+   -110,
    0,
-   2420,
+   1810,
    1080
   ]
  },
@@ -28,25 +28,25 @@
   {
    "id": "leo",
    "character": "leo",
-   "x": 930,
+   "x": 420,
    "y": 930,
    "scale": 0.55,
-   "flip": false,
+   "flip": true,
    "z": 2
   },
   {
    "id": "ida",
    "character": "ida",
-   "x": 1090,
+   "x": 255,
    "y": 930,
    "scale": 0.55,
-   "flip": false,
+   "flip": true,
    "z": 2
   },
   {
    "id": "wc",
    "character": "wc",
-   "x": 1300,
+   "x": 40,
    "y": 918,
    "scale": 1,
    "flip": false,
@@ -56,7 +56,7 @@
   {
    "id": "bus1",
    "character": "bus",
-   "x": 2510,
+   "x": 1838,
    "y": 874,
    "scale": 1,
    "flip": true,
@@ -67,15 +67,15 @@
  "props": [
   {
    "id": "coffee",
-   "art": "<path d=\"M-17 -22 L17 -22 L13 26 L-13 26 Z\" fill=\"#fbf6ea\" stroke=\"#2a2733\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/><path d=\"M-15.5 -4 L15.5 -4 L14 14 L-14 14 Z\" fill=\"#a0603a\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/><circle cx=\"0\" cy=\"5\" r=\"4\" fill=\"#fbf6ea\"/><rect x=\"-20\" y=\"-30\" width=\"40\" height=\"9\" rx=\"4\" fill=\"#c8664f\" stroke=\"#2a2733\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/><rect x=\"-12\" y=\"-34\" width=\"24\" height=\"5\" rx=\"2.5\" fill=\"#c8664f\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/>",
-   "x": 930,
-   "y": 904,
+   "art": "<path d=\"M-7.6 -9.8 L7.6 -9.8 L5.9 12 L-5.9 12 Z\" fill=\"#fbf6ea\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/><path d=\"M-7 -2 L7 -2 L6.3 6.6 L-6.3 6.6 Z\" fill=\"#a0603a\" stroke=\"#2a2733\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><rect x=\"-9\" y=\"-13.8\" width=\"18\" height=\"4.2\" rx=\"1.9\" fill=\"#c8664f\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/><rect x=\"-5.4\" y=\"-15.7\" width=\"10.8\" height=\"2.6\" rx=\"1.2\" fill=\"#c8664f\" stroke=\"#2a2733\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/>",
+   "x": 420,
+   "y": 918,
    "z": 4
   },
   {
    "id": "handbag",
    "art": "<path d=\"M-14 -4 Q-14 -30 0 -30 Q14 -30 14 -4\" fill=\"none\" stroke=\"#2a2733\" stroke-width=\"5\"/><path d=\"M-14 -4 Q-14 -30 0 -30 Q14 -30 14 -4\" fill=\"none\" stroke=\"#7a3b2a\" stroke-width=\"2.5\"/><path d=\"M-30 -6 L30 -6 L34 30 Q34 36 28 36 L-28 36 Q-34 36 -34 30 Z\" fill=\"#a5486a\" stroke=\"#2a2733\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/><path d=\"M-30 6 L30 6\" stroke=\"#2a2733\" stroke-width=\"2\"/><rect x=\"-6\" y=\"2\" width=\"12\" height=\"9\" rx=\"2\" fill=\"#f2c14e\" stroke=\"#2a2733\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/>",
-   "x": 1090,
+   "x": 255,
    "y": 894,
    "z": 4
   }
@@ -168,14 +168,14 @@
     {
      "point": [
       0,
-      6
+      2.3
      ],
      "anchor": "palm"
     },
     {
      "point": [
       0,
-      -34
+      -15.7
      ],
      "angle": -90,
      "fixed": true
@@ -288,7 +288,7 @@
    "at": 0,
    "action": "sound",
    "audio": "music:bed",
-   "volume": 0.42,
+   "volume": 0.6,
    "from": 10.75,
    "loop": true,
    "duration": 7.75,
@@ -298,16 +298,16 @@
    "at": 0.25,
    "action": "sound",
    "audio": "sfx:traffic",
-   "volume": 0.5
+   "volume": 0.8
   },
   {
    "at": 0.45,
    "action": "sound",
    "audio": "sfx:busBy",
-   "volume": 1
+   "volume": 0.9
   },
   {
-   "at": 0.733,
+   "at": 0.633,
    "actor": "leo",
    "action": "set",
    "channel": "parts.eyes.variant",
@@ -315,16 +315,23 @@
    "duration": 0
   },
   {
-   "at": 0.75,
+   "at": 0.65,
    "actor": "leo",
-   "action": "lookAt",
-   "target": [
-    1620,
-    750
-   ]
+   "action": "pose",
+   "control": "view",
+   "value": "q24",
+   "duration": 0
   },
   {
-   "at": 0.783,
+   "at": 0.683,
+   "actor": "leo",
+   "action": "pose",
+   "control": "view",
+   "value": "half",
+   "duration": 0
+  },
+  {
+   "at": 0.683,
    "actor": "leo",
    "action": "set",
    "channel": "parts.eyes.variant",
@@ -332,10 +339,240 @@
    "duration": 0
   },
   {
+   "at": 0.697,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 2,
+   "duration": 0.03,
+   "ease": "sineOut"
+  },
+  {
+   "at": 0.717,
+   "actor": "leo",
+   "action": "pose",
+   "control": "view",
+   "value": "front",
+   "duration": 0
+  },
+  {
+   "at": 0.75,
+   "action": "release",
+   "actor": "leo",
+   "prop": "coffee"
+  },
+  {
+   "at": 0.75,
+   "action": "grab",
+   "actor": "leo",
+   "prop": "coffee",
+   "anchor": "handB",
+   "fit": [
+    {
+     "point": [
+      0,
+      2.3
+     ],
+     "anchor": "palmB"
+    },
+    {
+     "point": [
+      0,
+      -15.7
+     ],
+     "angle": -90,
+     "fixed": true
+    }
+   ]
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.rotation",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.spread",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.turn",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.rotation",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.spread",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.turn",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.clipMix",
+   "value": 1,
+   "duration": 0.2,
+   "ease": "sineInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.clipMix",
+   "value": 1,
+   "duration": 0.2,
+   "ease": "sineInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB1.rotation",
+   "value": 0.38,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB1.spread",
+   "value": -15.07,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB1.turn",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB2.rotation",
+   "value": -70.79,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB2.turn",
+   "value": -28.7,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB2.spread",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB1.clipMix",
+   "value": 0,
+   "duration": 0,
+   "ease": "sineInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB2.clipMix",
+   "value": 0,
+   "duration": 0,
+   "ease": "sineInOut"
+  },
+  {
+   "at": 0.75,
+   "actor": "leo",
+   "action": "face",
+   "direction": "right"
+  },
+  {
+   "at": 0.783,
+   "actor": "leo",
+   "action": "pose",
+   "control": "view",
+   "value": "half",
+   "duration": 0
+  },
+  {
+   "at": 0.817,
+   "actor": "leo",
+   "action": "pose",
+   "control": "view",
+   "value": "q24",
+   "duration": 0
+  },
+  {
+   "at": 0.817,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 0,
+   "duration": 0.03,
+   "ease": "sineIn"
+  },
+  {
+   "at": 0.85,
+   "actor": "leo",
+   "action": "pose",
+   "control": "view",
+   "value": "profile",
+   "duration": 0
+  },
+  {
    "at": 0.95,
    "actor": "bus1",
    "action": "walkTo",
-   "x": -1090,
+   "x": -1762,
    "duration": 4.737,
    "clip": "drive",
    "ease": "linear"
@@ -367,6 +604,77 @@
    "ease": "sineIn"
   },
   {
+   "at": 1.35,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.rotation",
+   "value": 0,
+   "duration": 0.2,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 1.35,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.turn",
+   "value": 0,
+   "duration": 0.2,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 1.35,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.spread",
+   "value": 0,
+   "duration": 0.2,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 1.35,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.rotation",
+   "value": 0,
+   "duration": 0.2,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 1.35,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.turn",
+   "value": 0,
+   "duration": 0.2,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 1.35,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.spread",
+   "value": 0,
+   "duration": 0.2,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 1.35,
+   "actor": "leo",
+   "action": "play",
+   "clip": "wave",
+   "loop": false,
+   "fadeIn": 0.25,
+   "fadeOut": 0.3
+  },
+  {
+   "at": 2.149,
+   "actor": "leo",
+   "action": "set",
+   "channel": "behaviors.blink.mix",
+   "value": 0,
+   "duration": 0
+  },
+  {
    "at": 2.289,
    "actor": "leo",
    "action": "set",
@@ -374,6 +682,14 @@
    "value": 2,
    "duration": 0.03,
    "ease": "sineOut"
+  },
+  {
+   "at": 2.303,
+   "actor": "leo",
+   "action": "set",
+   "channel": "behaviors.blink.mix",
+   "value": 1,
+   "duration": 0
   },
   {
    "at": 2.409,
@@ -385,7 +701,243 @@
    "ease": "sineIn"
   },
   {
-   "at": 2.828,
+   "at": 2.883,
+   "actor": "leo",
+   "action": "set",
+   "channel": "parts.eyes.variant",
+   "value": "closed",
+   "duration": 0
+  },
+  {
+   "at": 2.9,
+   "actor": "leo",
+   "action": "pose",
+   "control": "view",
+   "value": "q24",
+   "duration": 0
+  },
+  {
+   "at": 2.933,
+   "actor": "leo",
+   "action": "pose",
+   "control": "view",
+   "value": "half",
+   "duration": 0
+  },
+  {
+   "at": 2.933,
+   "actor": "leo",
+   "action": "set",
+   "channel": "parts.eyes.variant",
+   "value": null,
+   "duration": 0
+  },
+  {
+   "at": 2.967,
+   "actor": "leo",
+   "action": "pose",
+   "control": "view",
+   "value": "front",
+   "duration": 0
+  },
+  {
+   "at": 3,
+   "action": "release",
+   "actor": "leo",
+   "prop": "coffee"
+  },
+  {
+   "at": 3,
+   "action": "grab",
+   "actor": "leo",
+   "prop": "coffee",
+   "anchor": "hand",
+   "fit": [
+    {
+     "point": [
+      0,
+      2.3
+     ],
+     "anchor": "palm"
+    },
+    {
+     "point": [
+      0,
+      -15.7
+     ],
+     "angle": -90,
+     "fixed": true
+    }
+   ]
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB1.rotation",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB1.spread",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB1.turn",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB2.rotation",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB2.spread",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB2.turn",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB1.clipMix",
+   "value": 1,
+   "duration": 0.2,
+   "ease": "sineInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armB2.clipMix",
+   "value": 1,
+   "duration": 0.2,
+   "ease": "sineInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.rotation",
+   "value": 0.49,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.spread",
+   "value": 15.16,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.turn",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.rotation",
+   "value": -71.48,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.turn",
+   "value": 28.59,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.spread",
+   "value": 0,
+   "duration": 0,
+   "ease": "easeInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.clipMix",
+   "value": 0,
+   "duration": 0,
+   "ease": "sineInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.clipMix",
+   "value": 0,
+   "duration": 0,
+   "ease": "sineInOut"
+  },
+  {
+   "at": 3,
+   "actor": "leo",
+   "action": "face",
+   "direction": "left"
+  },
+  {
+   "at": 3.033,
+   "actor": "leo",
+   "action": "pose",
+   "control": "view",
+   "value": "half",
+   "duration": 0
+  },
+  {
+   "at": 3.067,
+   "actor": "leo",
+   "action": "pose",
+   "control": "view",
+   "value": "q24",
+   "duration": 0
+  },
+  {
+   "at": 3.078,
    "actor": "leo",
    "action": "set",
    "channel": "scale",
@@ -396,7 +948,7 @@
    "duration": 0
   },
   {
-   "at": 2.83,
+   "at": 3.08,
    "actor": "leo",
    "action": "set",
    "channel": "parts.eyes.variant",
@@ -404,7 +956,7 @@
    "duration": 0
   },
   {
-   "at": 2.83,
+   "at": 3.08,
    "actor": "leo",
    "action": "set",
    "channel": "scale",
@@ -416,7 +968,7 @@
    "ease": "sineOut"
   },
   {
-   "at": 2.83,
+   "at": 3.08,
    "actor": "leo",
    "action": "set",
    "channel": "rotation",
@@ -425,7 +977,15 @@
    "ease": "sineOut"
   },
   {
-   "at": 2.95,
+   "at": 3.1,
+   "actor": "leo",
+   "action": "pose",
+   "control": "view",
+   "value": "profile",
+   "duration": 0
+  },
+  {
+   "at": 3.2,
    "actor": "leo",
    "action": "set",
    "channel": "parts.eyes.variant",
@@ -433,7 +993,7 @@
    "duration": 0
   },
   {
-   "at": 2.95,
+   "at": 3.2,
    "actor": "leo",
    "action": "lookAt",
    "target": [
@@ -442,7 +1002,7 @@
    ]
   },
   {
-   "at": 2.95,
+   "at": 3.2,
    "actor": "leo",
    "action": "pose",
    "control": "emotion",
@@ -450,7 +1010,7 @@
    "duration": 0.08
   },
   {
-   "at": 2.95,
+   "at": 3.2,
    "actor": "leo",
    "action": "set",
    "channel": "scale",
@@ -462,7 +1022,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 2.95,
+   "at": 3.2,
    "actor": "leo",
    "action": "set",
    "channel": "rotation",
@@ -471,69 +1031,7 @@
    "ease": "easeOut"
   },
   {
-   "at": 3.15,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF1.rotation",
-   "value": 0,
-   "duration": 0.2,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 3.15,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF1.turn",
-   "value": 0,
-   "duration": 0.2,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 3.15,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF1.spread",
-   "value": 0,
-   "duration": 0.2,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 3.15,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF2.rotation",
-   "value": 0,
-   "duration": 0.2,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 3.15,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF2.turn",
-   "value": 0,
-   "duration": 0.2,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 3.15,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF2.spread",
-   "value": 0,
-   "duration": 0.2,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 3.15,
-   "actor": "leo",
-   "action": "play",
-   "clip": "wave",
-   "fadeIn": 0.25,
-   "fadeOut": 0.3
-  },
-  {
-   "at": 3.38,
+   "at": 3.63,
    "actor": "leo",
    "action": "set",
    "channel": "scale",
@@ -545,21 +1043,13 @@
    "ease": "sineInOut"
   },
   {
-   "at": 3.38,
+   "at": 3.63,
    "actor": "leo",
    "action": "set",
    "channel": "rotation",
    "value": 0,
    "duration": 0.3,
    "ease": "sineInOut"
-  },
-  {
-   "at": 3.55,
-   "actor": "leo",
-   "action": "pose",
-   "control": "emotion",
-   "value": "angry",
-   "duration": 0.35
   },
   {
    "at": 3.643,
@@ -571,20 +1061,12 @@
    "ease": "sineOut"
   },
   {
-   "at": 3.68,
+   "at": 3.75,
    "actor": "leo",
-   "action": "set",
-   "channel": "parts.eyes.variant",
-   "value": null,
-   "duration": 0
-  },
-  {
-   "at": 3.682,
-   "actor": "leo",
-   "action": "set",
-   "channel": "scale",
-   "value": 0.55,
-   "duration": 0
+   "action": "pose",
+   "control": "emotion",
+   "value": "angry",
+   "duration": 0.35
   },
   {
    "at": 3.763,
@@ -596,22 +1078,20 @@
    "ease": "sineIn"
   },
   {
-   "at": 3.82,
+   "at": 3.93,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.pupils.x",
-   "value": -2,
-   "duration": 0.03,
-   "ease": "sineOut"
+   "channel": "parts.eyes.variant",
+   "value": null,
+   "duration": 0
   },
   {
-   "at": 3.94,
+   "at": 3.932,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.pupils.x",
-   "value": 0,
-   "duration": 0.03,
-   "ease": "sineIn"
+   "channel": "scale",
+   "value": 0.55,
+   "duration": 0
   },
   {
    "at": 4.533,
@@ -740,17 +1220,9 @@
    "actor": "leo",
    "action": "play",
    "clip": "shrug",
+   "loop": false,
    "fadeIn": 0.25,
    "fadeOut": 0.3
-  },
-  {
-   "at": 4.57,
-   "actor": "leo",
-   "action": "set",
-   "channel": "rotation",
-   "value": 3,
-   "duration": 0.18,
-   "ease": "sineInOut"
   },
   {
    "at": 4.583,
@@ -761,269 +1233,11 @@
    "duration": 0
   },
   {
-   "at": 4.65,
-   "actor": "leo",
-   "action": "pose",
-   "control": "view",
-   "value": "q24",
-   "duration": 0
-  },
-  {
-   "at": 4.683,
-   "actor": "leo",
-   "action": "pose",
-   "control": "view",
-   "value": "half",
-   "duration": 0
-  },
-  {
-   "at": 4.717,
-   "actor": "leo",
-   "action": "pose",
-   "control": "view",
-   "value": "front",
-   "duration": 0
-  },
-  {
-   "at": 4.75,
-   "action": "release",
-   "actor": "leo",
-   "prop": "coffee"
-  },
-  {
-   "at": 4.75,
-   "action": "grab",
-   "actor": "leo",
-   "prop": "coffee",
-   "anchor": "handB",
-   "fit": [
-    {
-     "point": [
-      0,
-      6
-     ],
-     "anchor": "palmB"
-    },
-    {
-     "point": [
-      0,
-      -34
-     ],
-     "angle": -90,
-     "fixed": true
-    }
-   ]
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF1.rotation",
-   "value": 0,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF1.spread",
-   "value": 0,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF1.turn",
-   "value": 0,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF2.rotation",
-   "value": 0,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF2.spread",
-   "value": 0,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF2.turn",
-   "value": 0,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF1.clipMix",
-   "value": 1,
-   "duration": 0.2,
-   "ease": "sineInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armF2.clipMix",
-   "value": 1,
-   "duration": 0.2,
-   "ease": "sineInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.rotation",
-   "value": 0.38,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.spread",
-   "value": -15.07,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.turn",
-   "value": 0,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.rotation",
-   "value": -70.79,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.turn",
-   "value": -28.7,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.spread",
-   "value": 0,
-   "duration": 0,
-   "ease": "easeInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.clipMix",
-   "value": 0,
-   "duration": 0,
-   "ease": "sineInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.clipMix",
-   "value": 0,
-   "duration": 0,
-   "ease": "sineInOut"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "face",
-   "direction": "left"
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "lookAt",
-   "target": null
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "pose",
-   "control": "head",
-   "value": null,
-   "duration": 0
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "walkTo",
-   "x": 470,
-   "duration": 0.8
-  },
-  {
-   "at": 4.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "rotation",
-   "value": -5,
-   "duration": 0.25,
-   "ease": "sineInOut"
-  },
-  {
-   "at": 4.783,
-   "actor": "leo",
-   "action": "pose",
-   "control": "view",
-   "value": "half",
-   "duration": 0
-  },
-  {
-   "at": 4.817,
-   "actor": "leo",
-   "action": "pose",
-   "control": "view",
-   "value": "q24",
-   "duration": 0
-  },
-  {
    "at": 4.835,
    "actor": "leo",
    "action": "set",
    "channel": "behaviors.blink.mix",
    "value": 0,
-   "duration": 0
-  },
-  {
-   "at": 4.85,
-   "actor": "leo",
-   "action": "pose",
-   "control": "view",
-   "value": "profile",
    "duration": 0
   },
   {
@@ -1059,29 +1273,19 @@
   {
    "at": 5.25,
    "action": "camera",
-   "frame": [
-    "leo",
-    "ida"
-   ],
-   "padding": 260,
-   "minZoom": 1,
-   "maxZoom": 1.15,
-   "blend": 0,
-   "band": [
-    603,
-    960
-   ],
-   "lock": 0,
-   "lag": 0
+   "x": 850,
+   "y": 540,
+   "zoom": 1,
+   "duration": 0
   },
   {
-   "at": 5.4,
+   "at": 5.345,
    "actor": "leo",
    "action": "set",
-   "channel": "rotation",
-   "value": 0,
-   "duration": 0.25,
-   "ease": "sineInOut"
+   "channel": "bones.pupils.x",
+   "value": 2,
+   "duration": 0.03,
+   "ease": "sineOut"
   },
   {
    "at": 5.433,
@@ -1096,6 +1300,15 @@
    "actor": "ida",
    "action": "lookAt",
    "target": "wc"
+  },
+  {
+   "at": 5.465,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.pupils.x",
+   "value": 0,
+   "duration": 0.03,
+   "ease": "sineIn"
   },
   {
    "at": 5.483,
@@ -1114,191 +1327,58 @@
    "duration": 0.35
   },
   {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "y",
-   "value": 1006,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.ground.y",
-   "value": -138.182,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.legF1.rotation",
-   "value": -85.766,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.legF2.rotation",
-   "value": 85.766,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "ik.footF.mix",
-   "value": 0,
-   "duration": 0.3
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.legB1.rotation",
-   "value": -85.766,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.legB2.rotation",
-   "value": 85.766,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "ik.footB.mix",
-   "value": 0,
-   "duration": 0.3
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.body.rotation",
-   "value": 4,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
+   "at": 6.2,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armF1.rotation",
-   "value": 0.61,
-   "duration": 0.5,
-   "ease": "easeOut"
+   "value": 2.44,
+   "duration": 0.1,
+   "ease": "easeIn"
   },
   {
-   "at": 5.65,
+   "at": 6.2,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armF1.spread",
-   "value": 1.83,
-   "duration": 0.5,
-   "ease": "easeOut"
+   "value": 15.36,
+   "duration": 0.1,
+   "ease": "easeIn"
   },
   {
-   "at": 5.65,
+   "at": 6.2,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armF1.turn",
    "value": 0,
-   "duration": 0.5,
-   "ease": "easeOut"
+   "duration": 0.1,
+   "ease": "easeIn"
   },
   {
-   "at": 5.65,
+   "at": 6.2,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armF2.rotation",
-   "value": -61.28,
-   "duration": 0.5,
-   "ease": "easeOut"
+   "value": -66.86,
+   "duration": 0.1,
+   "ease": "easeIn"
   },
   {
-   "at": 5.65,
+   "at": 6.2,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armF2.turn",
-   "value": 31.08,
-   "duration": 0.5,
-   "ease": "easeOut"
+   "value": 31.82,
+   "duration": 0.1,
+   "ease": "easeIn"
   },
   {
-   "at": 5.65,
+   "at": 6.2,
    "actor": "leo",
    "action": "set",
    "channel": "bones.armF2.spread",
    "value": 0,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.rotation",
-   "value": 0.61,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.spread",
-   "value": -1.83,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.turn",
-   "value": 0,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.rotation",
-   "value": -61.28,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.turn",
-   "value": -31.08,
-   "duration": 0.5,
-   "ease": "easeOut"
-  },
-  {
-   "at": 5.65,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.spread",
-   "value": 0,
-   "duration": 0.5,
-   "ease": "easeOut"
+   "duration": 0.1,
+   "ease": "easeIn"
   },
   {
    "at": 6.232,
@@ -1310,6 +1390,66 @@
    "ease": "sineOut"
   },
   {
+   "at": 6.25,
+   "action": "sound",
+   "audio": "sfx:slurp",
+   "volume": 0.9
+  },
+  {
+   "at": 6.3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.rotation",
+   "value": -15.48,
+   "duration": 0.1,
+   "ease": "linear"
+  },
+  {
+   "at": 6.3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.spread",
+   "value": 10.49,
+   "duration": 0.1,
+   "ease": "linear"
+  },
+  {
+   "at": 6.3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.turn",
+   "value": 0,
+   "duration": 0.1,
+   "ease": "linear"
+  },
+  {
+   "at": 6.3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.rotation",
+   "value": -86.68,
+   "duration": 0.1,
+   "ease": "linear"
+  },
+  {
+   "at": 6.3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.turn",
+   "value": 25.62,
+   "duration": 0.1,
+   "ease": "linear"
+  },
+  {
+   "at": 6.3,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.spread",
+   "value": 0,
+   "duration": 0.1,
+   "ease": "linear"
+  },
+  {
    "at": 6.352,
    "actor": "ida",
    "action": "set",
@@ -1319,277 +1459,145 @@
    "ease": "sineIn"
   },
   {
-   "at": 7.256,
+   "at": 6.4,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.pupils.x",
-   "value": -2,
-   "duration": 0.03,
-   "ease": "sineOut"
-  },
-  {
-   "at": 7.3,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.rotation",
-   "value": -24.47,
-   "duration": 0.1,
-   "ease": "easeIn"
-  },
-  {
-   "at": 7.3,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.spread",
-   "value": -3.65,
-   "duration": 0.1,
-   "ease": "easeIn"
-  },
-  {
-   "at": 7.3,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.turn",
-   "value": 0,
-   "duration": 0.1,
-   "ease": "easeIn"
-  },
-  {
-   "at": 7.3,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.rotation",
-   "value": -71.33,
-   "duration": 0.1,
-   "ease": "easeIn"
-  },
-  {
-   "at": 7.3,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.turn",
-   "value": -32.63,
-   "duration": 0.1,
-   "ease": "easeIn"
-  },
-  {
-   "at": 7.3,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.spread",
-   "value": 0,
-   "duration": 0.1,
-   "ease": "easeIn"
-  },
-  {
-   "at": 7.35,
-   "action": "sound",
-   "audio": "sfx:slurp",
-   "volume": 0.9
-  },
-  {
-   "at": 7.376,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.pupils.x",
-   "value": 0,
-   "duration": 0.03,
-   "ease": "sineIn"
-  },
-  {
-   "at": 7.4,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.rotation",
-   "value": -48.39,
+   "channel": "bones.armF1.rotation",
+   "value": -37.89,
    "duration": 0.1,
    "ease": "linear"
   },
   {
-   "at": 7.4,
+   "at": 6.4,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.spread",
-   "value": 2.6,
+   "channel": "bones.armF1.spread",
+   "value": 3.07,
    "duration": 0.1,
    "ease": "linear"
   },
   {
-   "at": 7.4,
+   "at": 6.4,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.turn",
+   "channel": "bones.armF1.turn",
    "value": 0,
    "duration": 0.1,
    "ease": "linear"
   },
   {
-   "at": 7.4,
+   "at": 6.4,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.rotation",
-   "value": -69.77,
+   "channel": "bones.armF2.rotation",
+   "value": -102.68,
    "duration": 0.1,
    "ease": "linear"
   },
   {
-   "at": 7.4,
+   "at": 6.4,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.turn",
-   "value": -31.7,
+   "channel": "bones.armF2.turn",
+   "value": 29.51,
    "duration": 0.1,
    "ease": "linear"
   },
   {
-   "at": 7.4,
+   "at": 6.4,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.spread",
+   "channel": "bones.armF2.spread",
    "value": 0,
    "duration": 0.1,
    "ease": "linear"
   },
   {
-   "at": 7.5,
+   "at": 6.5,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.rotation",
-   "value": -68.71,
-   "duration": 0.1,
-   "ease": "linear"
-  },
-  {
-   "at": 7.5,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.spread",
-   "value": 12.29,
-   "duration": 0.1,
-   "ease": "linear"
-  },
-  {
-   "at": 7.5,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.turn",
-   "value": 0,
-   "duration": 0.1,
-   "ease": "linear"
-  },
-  {
-   "at": 7.5,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.rotation",
-   "value": -74.55,
-   "duration": 0.1,
-   "ease": "linear"
-  },
-  {
-   "at": 7.5,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.turn",
-   "value": -39.84,
-   "duration": 0.1,
-   "ease": "linear"
-  },
-  {
-   "at": 7.5,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.spread",
-   "value": 0,
-   "duration": 0.1,
-   "ease": "linear"
-  },
-  {
-   "at": 7.6,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB1.rotation",
-   "value": -91.09,
+   "channel": "bones.armF1.rotation",
+   "value": -72.8,
    "duration": 0.1,
    "ease": "easeOut"
   },
   {
-   "at": 7.6,
+   "at": 6.5,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.spread",
-   "value": -111.31,
+   "channel": "bones.armF1.spread",
+   "value": -46.15,
    "duration": 0.1,
    "ease": "easeOut"
   },
   {
-   "at": 7.6,
+   "at": 6.5,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.turn",
+   "channel": "bones.armF1.turn",
    "value": 0,
    "duration": 0.1,
    "ease": "easeOut"
   },
   {
-   "at": 7.6,
+   "at": 6.5,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.rotation",
-   "value": -84.35,
+   "channel": "bones.armF2.rotation",
+   "value": -104.39,
    "duration": 0.1,
    "ease": "easeOut"
   },
   {
-   "at": 7.6,
+   "at": 6.5,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.turn",
-   "value": 82.54,
+   "channel": "bones.armF2.turn",
+   "value": 73.01,
    "duration": 0.1,
    "ease": "easeOut"
   },
   {
-   "at": 7.6,
+   "at": 6.5,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.spread",
+   "channel": "bones.armF2.spread",
    "value": 0,
    "duration": 0.1,
    "ease": "easeOut"
   },
   {
-   "at": 7.6,
+   "at": 6.5,
    "actor": "leo",
    "action": "set",
-   "channel": "parts.handB.variant",
+   "channel": "parts.handF.variant",
    "value": "grip",
    "duration": 0
   },
   {
-   "at": 7.7,
+   "at": 6.6,
    "action": "release",
    "actor": "leo",
    "prop": "coffee"
   },
   {
-   "at": 7.7,
+   "at": 6.6,
    "action": "grab",
    "actor": "leo",
    "prop": "coffee",
-   "anchor": "handB",
+   "anchor": "hand",
    "fit": [
     {
      "point": [
-      10,
-      -33
+      4.6,
+      -15.3
      ],
      "anchor": "mouth"
     },
     {
      "point": [
       0,
-      26
+      12
      ],
      "dir": [
       0,
@@ -1601,11 +1609,33 @@
    ]
   },
   {
+   "at": 7.233,
+   "actor": "leo",
+   "action": "set",
+   "channel": "parts.eyes.variant",
+   "value": "closed",
+   "duration": 0
+  },
+  {
+   "at": 7.25,
+   "actor": "leo",
+   "action": "lookAt",
+   "target": "coffee"
+  },
+  {
+   "at": 7.283,
+   "actor": "leo",
+   "action": "set",
+   "channel": "parts.eyes.variant",
+   "value": null,
+   "duration": 0
+  },
+  {
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.rotation",
-   "value": -110.06,
+   "channel": "bones.armF1.rotation",
+   "value": -49.07,
    "duration": 0.113,
    "ease": "easeIn"
   },
@@ -1613,8 +1643,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.spread",
-   "value": -207.92,
+   "channel": "bones.armF1.spread",
+   "value": -0.67,
    "duration": 0.113,
    "ease": "easeIn"
   },
@@ -1622,34 +1652,7 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.turn",
-   "value": 0,
-   "duration": 0.113,
-   "ease": "easeIn"
-  },
-  {
-   "at": 7.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.rotation",
-   "value": -78.53,
-   "duration": 0.113,
-   "ease": "easeIn"
-  },
-  {
-   "at": 7.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.turn",
-   "value": 177.95,
-   "duration": 0.113,
-   "ease": "easeIn"
-  },
-  {
-   "at": 7.75,
-   "actor": "leo",
-   "action": "set",
-   "channel": "bones.armB2.spread",
+   "channel": "bones.armF1.turn",
    "value": 0,
    "duration": 0.113,
    "ease": "easeIn"
@@ -1658,8 +1661,35 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.rotation",
-   "value": -130.12,
+   "channel": "bones.armF2.rotation",
+   "value": -99.36,
+   "duration": 0.113,
+   "ease": "easeIn"
+  },
+  {
+   "at": 7.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.turn",
+   "value": 31.27,
+   "duration": 0.113,
+   "ease": "easeIn"
+  },
+  {
+   "at": 7.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF2.spread",
+   "value": 0,
+   "duration": 0.113,
+   "ease": "easeIn"
+  },
+  {
+   "at": 7.75,
+   "actor": "leo",
+   "action": "set",
+   "channel": "bones.armF1.rotation",
+   "value": -32.78,
    "duration": 0.113,
    "ease": "linear"
   },
@@ -1667,8 +1697,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.spread",
-   "value": -202.37,
+   "channel": "bones.armF1.spread",
+   "value": 6.79,
    "duration": 0.113,
    "ease": "linear"
   },
@@ -1676,7 +1706,7 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.turn",
+   "channel": "bones.armF1.turn",
    "value": 0,
    "duration": 0.113,
    "ease": "linear"
@@ -1685,8 +1715,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.rotation",
-   "value": -75.05,
+   "channel": "bones.armF2.rotation",
+   "value": -87.37,
    "duration": 0.113,
    "ease": "linear"
   },
@@ -1694,8 +1724,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.turn",
-   "value": 169.27,
+   "channel": "bones.armF2.turn",
+   "value": 24.6,
    "duration": 0.113,
    "ease": "linear"
   },
@@ -1703,7 +1733,7 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.spread",
+   "channel": "bones.armF2.spread",
    "value": 0,
    "duration": 0.113,
    "ease": "linear"
@@ -1712,8 +1742,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.rotation",
-   "value": -154.57,
+   "channel": "bones.armF1.rotation",
+   "value": -15.78,
    "duration": 0.113,
    "ease": "linear"
   },
@@ -1721,8 +1751,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.spread",
-   "value": -202.43,
+   "channel": "bones.armF1.spread",
+   "value": 10.93,
    "duration": 0.113,
    "ease": "linear"
   },
@@ -1730,7 +1760,7 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.turn",
+   "channel": "bones.armF1.turn",
    "value": 0,
    "duration": 0.113,
    "ease": "linear"
@@ -1739,8 +1769,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.rotation",
-   "value": -79.87,
+   "channel": "bones.armF2.rotation",
+   "value": -81.02,
    "duration": 0.113,
    "ease": "linear"
   },
@@ -1748,8 +1778,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.turn",
-   "value": 163.26,
+   "channel": "bones.armF2.turn",
+   "value": 24.12,
    "duration": 0.113,
    "ease": "linear"
   },
@@ -1757,7 +1787,7 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.spread",
+   "channel": "bones.armF2.spread",
    "value": 0,
    "duration": 0.113,
    "ease": "linear"
@@ -1766,8 +1796,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.rotation",
-   "value": -178.78,
+   "channel": "bones.armF1.rotation",
+   "value": 0.5,
    "duration": 0.113,
    "ease": "easeOut"
   },
@@ -1775,8 +1805,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.spread",
-   "value": -206.47,
+   "channel": "bones.armF1.spread",
+   "value": 15.16,
    "duration": 0.113,
    "ease": "easeOut"
   },
@@ -1784,7 +1814,7 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.turn",
+   "channel": "bones.armF1.turn",
    "value": 0,
    "duration": 0.113,
    "ease": "easeOut"
@@ -1793,8 +1823,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.rotation",
-   "value": -77.75,
+   "channel": "bones.armF2.rotation",
+   "value": -71.49,
    "duration": 0.113,
    "ease": "easeOut"
   },
@@ -1802,8 +1832,8 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.turn",
-   "value": 151.78,
+   "channel": "bones.armF2.turn",
+   "value": 28.6,
    "duration": 0.113,
    "ease": "easeOut"
   },
@@ -1811,7 +1841,7 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.spread",
+   "channel": "bones.armF2.spread",
    "value": 0,
    "duration": 0.113,
    "ease": "easeOut"
@@ -1820,7 +1850,7 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB1.clipMix",
+   "channel": "bones.armF1.clipMix",
    "value": 0,
    "duration": 0.45,
    "ease": "sineInOut"
@@ -1829,7 +1859,7 @@
    "at": 7.75,
    "actor": "leo",
    "action": "set",
-   "channel": "bones.armB2.clipMix",
+   "channel": "bones.armF2.clipMix",
    "value": 0,
    "duration": 0.45,
    "ease": "sineInOut"
@@ -1845,19 +1875,19 @@
    "action": "grab",
    "actor": "leo",
    "prop": "coffee",
-   "anchor": "handB",
+   "anchor": "hand",
    "fit": [
     {
      "point": [
       0,
-      6
+      2.3
      ],
-     "anchor": "palmB"
+     "anchor": "palm"
     },
     {
      "point": [
       0,
-      -34
+      -15.7
      ],
      "angle": -90,
      "fixed": true
@@ -1904,7 +1934,7 @@
   },
   {
    "id": "set.stop",
-   "art": "<g transform=\"translate(-260 928) scale(0.95)\"><rect x=\"-44\" y=\"-30\" width=\"88\" height=\"30\" fill=\"#8a7a66\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M-10 -30 L-14 -260 L14 -260 L10 -30 Z\" fill=\"#7a5a3e\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"-60\" cy=\"-330\" r=\"86\" fill=\"#5fa548\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"60\" cy=\"-340\" r=\"92\" fill=\"#5fa548\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"0\" cy=\"-410\" r=\"100\" fill=\"#6cb653\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"-24\" cy=\"-430\" r=\"30\" fill=\"#83c96a\"/></g><rect x=\"160\" y=\"430\" width=\"450\" height=\"30\" rx=\"6\" fill=\"#2b7f9e\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"170\" y=\"460\" width=\"14\" height=\"470\" fill=\"#8a909c\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"586\" y=\"460\" width=\"14\" height=\"470\" fill=\"#8a909c\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"416\" y=\"500\" width=\"170\" height=\"300\" fill=\"#cfe9f5\" opacity=\"0.55\" stroke=\"#2a2733\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"432\" y=\"520\" width=\"136\" height=\"200\" fill=\"#ff8c5a\" stroke=\"#2a2733\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"500\" cy=\"590\" r=\"36\" fill=\"#ffd166\"/><rect x=\"450\" y=\"650\" width=\"100\" height=\"16\" rx=\"6\" fill=\"#fbf6ea\"/><rect x=\"450\" y=\"678\" width=\"70\" height=\"12\" rx=\"6\" fill=\"#fbf6ea\"/><rect x=\"190\" y=\"732\" width=\"390\" height=\"18\" rx=\"6\" fill=\"#c98b52\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"190\" y=\"848\" width=\"390\" height=\"20\" rx=\"6\" fill=\"#d99a5e\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"220\" y=\"866\" width=\"16\" height=\"64\" fill=\"#5b5f6e\" stroke=\"#2a2733\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"220\" y=\"748\" width=\"12\" height=\"104\" fill=\"#5b5f6e\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/><rect x=\"530\" y=\"866\" width=\"16\" height=\"64\" fill=\"#5b5f6e\" stroke=\"#2a2733\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"530\" y=\"748\" width=\"12\" height=\"104\" fill=\"#5b5f6e\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/><g transform=\"translate(760 906)\"><rect x=\"-8\" y=\"-540\" width=\"16\" height=\"540\" fill=\"#8a909c\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"-22\" y=\"-14\" width=\"44\" height=\"14\" rx=\"4\" fill=\"#6b7180\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"0\" cy=\"-560\" r=\"62\" fill=\"#fbf6ea\" stroke=\"#2a2733\" stroke-width=\"4\" stroke-linejoin=\"round\"/><circle cx=\"0\" cy=\"-560\" r=\"50\" fill=\"#2b7f9e\"/><text x=\"0\" y=\"-548\" text-anchor=\"middle\" font-family=\"Avenir Next, Helvetica Neue, Arial\" font-weight=\"800\" font-size=\"34\" fill=\"#fbf6ea\">BUS</text><rect x=\"-46\" y=\"-480\" width=\"92\" height=\"56\" rx=\"6\" fill=\"#fbf6ea\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><text x=\"0\" y=\"-440\" text-anchor=\"middle\" font-family=\"Avenir Next, Helvetica Neue, Arial\" font-weight=\"800\" font-size=\"36\" fill=\"#2b7f9e\">88</text><rect x=\"14\" y=\"-400\" width=\"58\" height=\"80\" rx=\"4\" fill=\"#fbf6ea\" stroke=\"#2a2733\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M22 -384 H64 M22 -368 H58 M22 -352 H62 M22 -336 H52\" stroke=\"#8a909c\" stroke-width=\"4\"/></g><g transform=\"translate(1760 926)\"><rect x=\"-38\" y=\"-150\" width=\"76\" height=\"150\" rx=\"10\" fill=\"#4f8a4a\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"-44\" y=\"-162\" width=\"88\" height=\"20\" rx=\"8\" fill=\"#3d6e3a\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M-20 -120 V-24 M0 -120 V-24 M20 -120 V-24\" stroke=\"#3d6e3a\" stroke-width=\"4\"/></g><g transform=\"translate(1980 924) scale(1)\"><rect x=\"-9\" y=\"-560\" width=\"18\" height=\"560\" fill=\"#3d4a5c\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"-18\" y=\"-40\" width=\"36\" height=\"40\" rx=\"6\" fill=\"#3d4a5c\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M0 -556 Q0 -600 60 -604 L96 -604\" fill=\"none\" stroke=\"#2a2733\" stroke-width=\"16\" stroke-linecap=\"round\"/><path d=\"M0 -556 Q0 -600 60 -604 L96 -604\" fill=\"none\" stroke=\"#3d4a5c\" stroke-width=\"10\" stroke-linecap=\"round\"/><path d=\"M70 -606 L122 -606 L112 -580 L80 -580 Z\" fill=\"#fff3c4\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g transform=\"translate(2420 928) scale(0.95)\"><rect x=\"-44\" y=\"-30\" width=\"88\" height=\"30\" fill=\"#8a7a66\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M-10 -30 L-14 -260 L14 -260 L10 -30 Z\" fill=\"#7a5a3e\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"-60\" cy=\"-330\" r=\"86\" fill=\"#5fa548\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"60\" cy=\"-340\" r=\"92\" fill=\"#5fa548\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"0\" cy=\"-410\" r=\"100\" fill=\"#6cb653\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"-24\" cy=\"-430\" r=\"30\" fill=\"#83c96a\"/></g>",
+   "art": "<g transform=\"translate(255 928) scale(0.95)\"><rect x=\"-44\" y=\"-30\" width=\"88\" height=\"30\" fill=\"#8a7a66\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M-10 -30 L-14 -260 L14 -260 L10 -30 Z\" fill=\"#7a5a3e\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"-60\" cy=\"-330\" r=\"86\" fill=\"#5fa548\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"60\" cy=\"-340\" r=\"92\" fill=\"#5fa548\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"0\" cy=\"-410\" r=\"100\" fill=\"#6cb653\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"-24\" cy=\"-430\" r=\"30\" fill=\"#83c96a\"/></g><rect x=\"490\" y=\"430\" width=\"450\" height=\"30\" rx=\"6\" fill=\"#2b7f9e\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"500\" y=\"460\" width=\"14\" height=\"470\" fill=\"#8a909c\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"916\" y=\"460\" width=\"14\" height=\"470\" fill=\"#8a909c\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"746\" y=\"500\" width=\"170\" height=\"300\" fill=\"#cfe9f5\" opacity=\"0.55\" stroke=\"#2a2733\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"762\" y=\"520\" width=\"136\" height=\"200\" fill=\"#ff8c5a\" stroke=\"#2a2733\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"830\" cy=\"590\" r=\"36\" fill=\"#ffd166\"/><rect x=\"780\" y=\"650\" width=\"100\" height=\"16\" rx=\"6\" fill=\"#fbf6ea\"/><rect x=\"780\" y=\"678\" width=\"70\" height=\"12\" rx=\"6\" fill=\"#fbf6ea\"/><rect x=\"520\" y=\"732\" width=\"390\" height=\"18\" rx=\"6\" fill=\"#c98b52\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"520\" y=\"848\" width=\"390\" height=\"20\" rx=\"6\" fill=\"#d99a5e\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"550\" y=\"866\" width=\"16\" height=\"64\" fill=\"#5b5f6e\" stroke=\"#2a2733\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"550\" y=\"748\" width=\"12\" height=\"104\" fill=\"#5b5f6e\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/><rect x=\"860\" y=\"866\" width=\"16\" height=\"64\" fill=\"#5b5f6e\" stroke=\"#2a2733\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><rect x=\"860\" y=\"748\" width=\"12\" height=\"104\" fill=\"#5b5f6e\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/><g transform=\"translate(1010 924) scale(1)\"><rect x=\"-9\" y=\"-560\" width=\"18\" height=\"560\" fill=\"#3d4a5c\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"-18\" y=\"-40\" width=\"36\" height=\"40\" rx=\"6\" fill=\"#3d4a5c\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M0 -556 Q0 -600 60 -604 L96 -604\" fill=\"none\" stroke=\"#2a2733\" stroke-width=\"16\" stroke-linecap=\"round\"/><path d=\"M0 -556 Q0 -600 60 -604 L96 -604\" fill=\"none\" stroke=\"#3d4a5c\" stroke-width=\"10\" stroke-linecap=\"round\"/><path d=\"M70 -606 L122 -606 L112 -580 L80 -580 Z\" fill=\"#fff3c4\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><g transform=\"translate(1170 926)\"><rect x=\"-38\" y=\"-150\" width=\"76\" height=\"150\" rx=\"10\" fill=\"#4f8a4a\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"-44\" y=\"-162\" width=\"88\" height=\"20\" rx=\"8\" fill=\"#3d6e3a\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M-20 -120 V-24 M0 -120 V-24 M20 -120 V-24\" stroke=\"#3d6e3a\" stroke-width=\"4\"/></g><g transform=\"translate(1360 906)\"><rect x=\"-8\" y=\"-540\" width=\"16\" height=\"540\" fill=\"#8a909c\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"-22\" y=\"-14\" width=\"44\" height=\"14\" rx=\"4\" fill=\"#6b7180\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><circle cx=\"0\" cy=\"-560\" r=\"62\" fill=\"#fbf6ea\" stroke=\"#2a2733\" stroke-width=\"4\" stroke-linejoin=\"round\"/><circle cx=\"0\" cy=\"-560\" r=\"50\" fill=\"#2b7f9e\"/><text x=\"0\" y=\"-548\" text-anchor=\"middle\" font-family=\"Avenir Next, Helvetica Neue, Arial\" font-weight=\"800\" font-size=\"34\" fill=\"#fbf6ea\">BUS</text><rect x=\"-46\" y=\"-480\" width=\"92\" height=\"56\" rx=\"6\" fill=\"#fbf6ea\" stroke=\"#2a2733\" stroke-width=\"3\" stroke-linejoin=\"round\"/><text x=\"0\" y=\"-440\" text-anchor=\"middle\" font-family=\"Avenir Next, Helvetica Neue, Arial\" font-weight=\"800\" font-size=\"36\" fill=\"#2b7f9e\">88</text><rect x=\"14\" y=\"-400\" width=\"58\" height=\"80\" rx=\"4\" fill=\"#fbf6ea\" stroke=\"#2a2733\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M22 -384 H64 M22 -368 H58 M22 -352 H62 M22 -336 H52\" stroke=\"#8a909c\" stroke-width=\"4\"/></g>",
    "parallax": 1,
    "z": 1.5
   }

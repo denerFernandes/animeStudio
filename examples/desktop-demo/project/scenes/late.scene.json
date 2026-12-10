@@ -25,16 +25,16 @@
   {
    "id": "leo",
    "character": "leo",
-   "x": -774,
+   "x": 4374,
    "y": 930,
    "scale": 0.55,
-   "flip": false,
+   "flip": true,
    "z": 2
   },
   {
    "id": "car1",
    "character": "car",
-   "x": 792,
+   "x": 5808,
    "y": 874,
    "scale": 1,
    "flip": true,
@@ -47,7 +47,7 @@
   {
    "id": "car2",
    "character": "car",
-   "x": -1592,
+   "x": 2192,
    "y": 742,
    "scale": 0.38,
    "flip": false,
@@ -60,7 +60,7 @@
   {
    "id": "car3",
    "character": "car",
-   "x": 1936,
+   "x": 4664,
    "y": 874,
    "scale": 1,
    "flip": true,
@@ -73,7 +73,7 @@
   {
    "id": "car4",
    "character": "car",
-   "x": -668,
+   "x": 1268,
    "y": 742,
    "scale": 0.38,
    "flip": false,
@@ -87,9 +87,9 @@
  "props": [
   {
    "id": "coffee",
-   "art": "<path d=\"M-17 -22 L17 -22 L13 26 L-13 26 Z\" fill=\"#fbf6ea\" stroke=\"#2a2733\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/><path d=\"M-15.5 -4 L15.5 -4 L14 14 L-14 14 Z\" fill=\"#a0603a\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/><circle cx=\"0\" cy=\"5\" r=\"4\" fill=\"#fbf6ea\"/><rect x=\"-20\" y=\"-30\" width=\"40\" height=\"9\" rx=\"4\" fill=\"#c8664f\" stroke=\"#2a2733\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/><rect x=\"-12\" y=\"-34\" width=\"24\" height=\"5\" rx=\"2.5\" fill=\"#c8664f\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/>",
-   "x": -774,
-   "y": 904,
+   "art": "<path d=\"M-7.6 -9.8 L7.6 -9.8 L5.9 12 L-5.9 12 Z\" fill=\"#fbf6ea\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/><path d=\"M-7 -2 L7 -2 L6.3 6.6 L-6.3 6.6 Z\" fill=\"#a0603a\" stroke=\"#2a2733\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><rect x=\"-9\" y=\"-13.8\" width=\"18\" height=\"4.2\" rx=\"1.9\" fill=\"#c8664f\" stroke=\"#2a2733\" stroke-width=\"2\" stroke-linejoin=\"round\"/><rect x=\"-5.4\" y=\"-15.7\" width=\"10.8\" height=\"2.6\" rx=\"1.2\" fill=\"#c8664f\" stroke=\"#2a2733\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/>",
+   "x": 4374,
+   "y": 918,
    "z": 4
   }
  ],
@@ -236,14 +236,14 @@
     {
      "point": [
       0,
-      6
+      2.3
      ],
      "anchor": "palm"
     },
     {
      "point": [
       0,
-      -34
+      -15.7
      ],
      "angle": -90,
      "fixed": true
@@ -325,31 +325,22 @@
   {
    "at": 0,
    "action": "camera",
-   "frame": [
-    "leo"
-   ],
-   "padding": 260,
-   "minZoom": 1,
-   "maxZoom": 1.15,
-   "blend": 0,
-   "band": [
-    603,
-    960
-   ],
-   "lock": 0,
-   "lag": 0
+   "x": 3600,
+   "y": 540,
+   "zoom": 1,
+   "duration": 0
   },
   {
    "at": 0,
    "action": "sound",
    "audio": "sfx:traffic",
-   "volume": 0.7
+   "volume": 1
   },
   {
    "at": 0,
    "actor": "car1",
    "action": "walkTo",
-   "x": -2808,
+   "x": 2208,
    "duration": 3.673,
    "clip": "drive",
    "ease": "linear"
@@ -358,12 +349,12 @@
    "at": 0,
    "action": "sound",
    "audio": "music:bed",
-   "volume": 0.42,
+   "volume": 0.6,
    "from": 0,
    "loop": true,
    "duration": 5,
    "duck": 1,
-   "fadeIn": 0.8
+   "fadeIn": 0.4
   },
   {
    "at": 0.117,
@@ -407,8 +398,8 @@
    "at": 0.15,
    "actor": "leo",
    "action": "walkTo",
-   "x": 3600,
-   "duration": 9.94,
+   "x": 420,
+   "duration": 8.986,
    "clip": "run"
   },
   {
@@ -416,7 +407,7 @@
    "actor": "leo",
    "action": "set",
    "channel": "rotation",
-   "value": 7.5,
+   "value": -7.5,
    "duration": 0.25,
    "ease": "sineInOut"
   },
@@ -424,14 +415,14 @@
    "at": 0.25,
    "action": "sound",
    "audio": "sfx:carBy",
-   "volume": 0.6
+   "volume": 0.7
   },
   {
    "at": 0.9,
    "action": "camera",
    "follow": "leo",
    "offset": [
-    120,
+    -120,
     -40
    ],
    "lag": 0.6,
@@ -442,7 +433,7 @@
    "at": 1.4,
    "actor": "car2",
    "action": "walkTo",
-   "x": 2008,
+   "x": 5792,
    "duration": 3.673,
    "clip": "drive",
    "ease": "linear"
@@ -451,7 +442,7 @@
    "at": 2.6,
    "actor": "car3",
    "action": "walkTo",
-   "x": -1664,
+   "x": 1064,
    "duration": 3.673,
    "clip": "drive",
    "ease": "linear"
@@ -460,13 +451,13 @@
    "at": 2.85,
    "action": "sound",
    "audio": "sfx:carBy",
-   "volume": 0.6
+   "volume": 0.7
   },
   {
    "at": 3.5,
    "actor": "car4",
    "action": "walkTo",
-   "x": 2932,
+   "x": 4868,
    "duration": 3.673,
    "clip": "drive",
    "ease": "linear"
@@ -500,7 +491,7 @@
    "actor": "leo",
    "action": "set",
    "channel": "rotation",
-   "value": -2.5,
+   "value": 2.5,
    "duration": 0.15,
    "ease": "sineInOut"
   },

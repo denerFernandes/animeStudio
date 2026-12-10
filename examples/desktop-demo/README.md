@@ -24,9 +24,6 @@ with the film the project makes. `poster.jpg` is its poster.
   title and end cards are drawn by Chrome from HTML (with the logo from `docs/images/`) and put
   together with ffmpeg. The app's UI is never drawn or changed in post. Waits (the project
   loading, a look's preview rebuilding, the export running) are time-lapsed.
-  One exception in the published file: its take was recorded before the scene editor stopped
-  listing a scene's files as missing while they load, so the 20 frames (0.7 s) after the scene
-  opens carry the loaded editor's own file list and hint instead. A new take needs no such fix.
 - **The film** at the end and the cold open come from `story/out/film.mp4`, the generator's CLI
   render of the same project, with its own sound mix (`demo.json`'s `film`). The Export chapter
   still renders the whole episode in the app, through the bridge and the real ffmpeg, and shows
@@ -42,10 +39,9 @@ with the film the project makes. `poster.jpg` is its poster.
 
 `project/` is "The Queue" as the app opens it: a cast of six (three people from kit looks, a
 bus, a car and a portable toilet as hand-made rigs), two sets, seven scenes and one sequence,
-with synthesized sounds and music. It is generated, never edited by hand, by `story/`:
+with its sound effects and music. It is generated, never edited by hand, by `story/`:
 
 ```sh
-pnpm tsx examples/desktop-demo/story/sound.ts            # the sounds and the music → project/audio
 pnpm tsx examples/desktop-demo/story/build.ts --strict   # the project folder (and story/out/the-queue.animestudio)
 # The film (about 45 minutes; story/out is not kept in the repository):
 npx tsx packages/cli/src/bin.ts video examples/desktop-demo/project/sequences/the-queue.sequence.json -o examples/desktop-demo/story/out/film.mp4 --crf 14
@@ -53,6 +49,23 @@ npx tsx packages/cli/src/bin.ts video examples/desktop-demo/project/sequences/th
 
 `story/sheet.ts` draws check sheets of the scenes or the film, and `story/app-check.mjs` opens
 the project's archive in the app and takes a screenshot of every workspace.
+
+**The place.** The bus stop is one screen wide, and every wide shot of it is the same picture:
+the portable toilet at its left end with its queue beside it, the stop's pole — where the bus's
+door opens — at its right end, the shelter between them. The toilet and the bus's door are three
+quarters of the picture apart, so waiting for one means standing far from the other — which is the
+film's whole problem (`story/sets.ts`, `STOP`).
+
+**The sound.** The effects (traffic, the buses, the doors, the flush, the latch, footsteps…) and
+the music are generated with ElevenLabs by `story/sound.ts`: the effects from text prompts with
+the sound-generation API, the music from a composition plan cut to the film's shots with the
+music API. Each take is trimmed, faded and levelled with ffmpeg. The MP3s are kept in
+`project/audio/`, so building the project needs no account; a new take does:
+
+```sh
+pnpm tsx examples/desktop-demo/story/sound.ts --list               # the cues, their lengths and levels
+pnpm tsx examples/desktop-demo/story/sound.ts --only flush,latch   # a new take of these (ELEVENLABS_TOKEN in .env)
+```
 
 ## Re-recording
 

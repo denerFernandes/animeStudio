@@ -4,6 +4,11 @@
  *
  *   coffee     a large takeaway cup with a lid and a sleeve (`grip`, `lip` for the drink gesture, `bottom`)
  *   handbag    Ida's bag, carried hanging from its handle (`hang`)
+ *
+ * A thing in a hand is sized on the hand: the hand closes round the cup, so the cup is no wider
+ * where it is held (14 px) than the closed hand is long (14 px at this scale: 1.27 of the kit
+ * hand's radius). That makes it a life-size large cup — 16 cm tall, 9 cm across the top; drawn
+ * any bigger, the hand sits on its side like a ball instead of round it.
  */
 import type { Kit } from "@anime-studio/director";
 import { INK } from "./rigs";
@@ -12,11 +17,10 @@ const ln = (w = 2.6) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="ro
 
 const coffee = () =>
   [
-    `<path d="M-17 -22 L17 -22 L13 26 L-13 26 Z" fill="#fbf6ea" ${ln()}/>`,
-    `<path d="M-15.5 -4 L15.5 -4 L14 14 L-14 14 Z" fill="#a0603a" ${ln(2)}/>`,
-    `<circle cx="0" cy="5" r="4" fill="#fbf6ea"/>`,
-    `<rect x="-20" y="-30" width="40" height="9" rx="4" fill="#c8664f" ${ln()}/>`,
-    `<rect x="-12" y="-34" width="24" height="5" rx="2.5" fill="#c8664f" ${ln(2)}/>`,
+    `<path d="M-7.6 -9.8 L7.6 -9.8 L5.9 12 L-5.9 12 Z" fill="#fbf6ea" ${ln(2)}/>`,
+    `<path d="M-7 -2 L7 -2 L6.3 6.6 L-6.3 6.6 Z" fill="#a0603a" ${ln(1.4)}/>`,
+    `<rect x="-9" y="-13.8" width="18" height="4.2" rx="1.9" fill="#c8664f" ${ln(2)}/>`,
+    `<rect x="-5.4" y="-15.7" width="10.8" height="2.6" rx="1.2" fill="#c8664f" ${ln(1.4)}/>`,
   ].join("");
 
 const handbag = () =>
@@ -28,6 +32,6 @@ const handbag = () =>
   ].join("");
 
 export const PROPS: Kit["props"] = {
-  coffee: { art: coffee, radius: 26, carry: "up", points: { grip: [0, 6], lip: [10, -33], bottom: [0, 26], top: [0, -34] } },
+  coffee: { art: coffee, radius: 12, carry: "up", points: { grip: [0, 2.3], lip: [4.6, -15.3], bottom: [0, 12], top: [0, -15.7] } },
   handbag: { art: handbag, radius: 36, hang: { damping: 0.3, limit: 25 }, points: { grip: [0, -30] } },
 };

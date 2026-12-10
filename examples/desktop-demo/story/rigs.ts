@@ -215,5 +215,7 @@ export function wcRig(): ToonDoc {
       open: { duration: 0.5, tracks: open(0.5) },
       close: { duration: 0.45, tracks: close(0.45) },
     },
+    // The doorway (who goes in and comes out), and the handle (who tries the door: `press`).
+    anchors: { door: { bone: "root", at: [0, 0] }, handle: { bone: "root", at: [WC.doorX1 - 24, -214] } },
   } as unknown as ToonDoc;
 }

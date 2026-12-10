@@ -1,228 +1,179 @@
 /**
- * The sounds and the music bed of "The Queue", synthesized here (no samples, no services) into the
- * project's `audio/` folder as small mono MP3s:
+ * The sounds and the music of "The Queue", generated with ElevenLabs — the sound effects from text
+ * prompts, the music from a composition plan cut to the film's shots — into the project's `audio/`
+ * folder as small MP3s:
  *
- *   pnpm tsx examples/desktop-demo/story/sound.ts
+ *   pnpm tsx examples/desktop-demo/story/sound.ts                 every cue that has no take yet
+ *   pnpm tsx examples/desktop-demo/story/sound.ts --only flush,latch   a new take of these cues
+ *   pnpm tsx examples/desktop-demo/story/sound.ts --list          the cues, their lengths and levels
  *
- * SFX: city traffic, cars and a bus passing (a Doppler drop), the bus pulling in (brakes, air) and
- * pulling away, its doors, a sip and the last slurp of a coffee, a flush, a latch, a creak, a boing.
- * Music: a 36 s pizzicato bed in C (a busy walk for the run, a lighter one at the stop, a held
- * minor turn at the toilet, a "wah-wah-wah-waah" for the last image), timed to the shots of staging.ts.
+ * It needs an ElevenLabs API key in `ELEVENLABS_TOKEN` (the environment, or the repository's
+ * `.env`). The raw takes are kept in `out/sound/` (not in the repository) under a hash of their
+ * request: a cue whose prompt has not changed is not asked for again. Each take is then trimmed to
+ * its first sound, cut to length, faded and levelled with ffmpeg. The MP3s are in the repository,
+ * so the project builds without the service.
  */
-import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { END, SHOTS } from "./staging";
+import { SHOTS } from "./staging";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
+const REPO = join(HERE, "../../..");
 const AUDIO = join(HERE, "../project/audio");
-const SR = 44100;
-const TAU = Math.PI * 2;
-type Buf = Float32Array;
+const TAKES = join(HERE, "out/sound");
+const API = "https://api.elevenlabs.io/v1";
 
-let seed = 7;
-const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
-const buf = (sec: number): Buf => new Float32Array(Math.ceil(sec * SR));
-const midi = (m: number) => 440 * 2 ** ((m - 69) / 12);
-const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
-
-function add(b: Buf, t0: number, dur: number, fn: (t: number, i: number) => number) {
-  const i0 = Math.round(t0 * SR);
-  for (let i = 0; i < dur * SR && i0 + i < b.length; i++) if (i0 + i >= 0) b[i0 + i] += fn(i / SR, i);
-}
-/** A one-pole low-pass over a signal function (cutoff in Hz, may vary with time). */
-function lowpass(fn: (t: number) => number, cutoff: (t: number) => number) {
-  let y = 0;
-  return (t: number) => {
-    const a = 1 - Math.exp((-TAU * cutoff(t)) / SR);
-    y += a * (fn(t) - y);
-    return y;
-  };
-}
-const env = (t: number, a: number, d: number) => (t < a ? t / a : Math.exp(-(t - a) / d));
-const fade = (t: number, dur: number, a: number, r: number) => clamp01(t / a) * clamp01((dur - t) / r);
-
-function normalize(b: Buf, peak = 0.89) {
-  let m = 0;
-  for (const v of b) m = Math.max(m, Math.abs(v));
-  if (m > 0) for (let i = 0; i < b.length; i++) b[i] *= peak / m;
-  return b;
+/** A sound effect: what to ask for, and how the take is finished. */
+interface Cue {
+  /** The file in the project's audio folder (without `.mp3`). */
+  file: string;
+  /** The prompt. */
+  text: string;
+  /** Seconds asked for (0.5–30). */
+  seconds: number;
+  /** How closely the take follows the prompt, 0–1 (default 0.5). */
+  influence?: number;
+  /** A seamless loop (ambiences). */
+  loop?: boolean;
+  /** Cut to this length (default: `seconds`), with a fade out over `fade` seconds (default 0.12). */
+  cut?: number;
+  fade?: number;
+  /** Mean level of the finished file, dBFS (default −20; its peak is kept under −3 dBFS). */
+  level?: number;
+  /** Keep the take's own start instead of trimming to its first sound (a swell, an ambience). */
+  keepStart?: boolean;
 }
 
-function writeMp3(name: string, b: Buf, peak = 0.89, kbps = 64) {
-  normalize(b, peak);
-  const pcm = Buffer.alloc(b.length * 2);
-  for (let i = 0; i < b.length; i++) pcm.writeInt16LE(Math.round(Math.max(-1, Math.min(1, b[i])) * 32767), i * 2);
-  const head = Buffer.alloc(44);
-  head.write("RIFF", 0); head.writeUInt32LE(36 + pcm.length, 4); head.write("WAVE", 8); head.write("fmt ", 12);
-  head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22); head.writeUInt32LE(SR, 24);
-  head.writeUInt32LE(SR * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write("data", 36); head.writeUInt32LE(pcm.length, 40);
-  const wav = join(AUDIO, `${name}.wav`);
-  writeFileSync(wav, Buffer.concat([head, pcm]));
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", wav, "-ac", "1", "-b:a", `${kbps}k`, join(AUDIO, `${name}.mp3`)]);
-  rmSync(wav);
+export const CUES: Cue[] = [
+  // The street.
+  { file: "traffic", text: "City street ambience next to a bus stop on a sunny morning: steady light traffic passing at a distance, tyres on asphalt, a soft breeze. No horns, no voices, no music.", seconds: 12, loop: true, keepStart: true, level: -30, fade: 0.4 },
+  { file: "car-by", text: "A small car driving past quickly on a city street, close: tyre whoosh with a doppler drop.", seconds: 2.2, keepStart: true, level: -22, fade: 0.3 },
+  { file: "bus-by", text: "A big city bus driving past at speed without stopping, close: diesel engine roar rising and falling with a doppler drop, a gust of air.", seconds: 3.6, keepStart: true, level: -18, fade: 0.5 },
+  { file: "bus-in", text: "A city bus pulling up to a bus stop: the diesel engine slowing down, brakes squealing, then a pneumatic air brake hiss as it comes to a stop.", seconds: 3.6, keepStart: true, level: -19, fade: 0.3 },
+  { file: "doors", text: "Pneumatic bus doors: a sharp hiss of air and a mechanical clunk.", seconds: 1.2, level: -19 },
+  { file: "bus-out", text: "A city bus pulling away from a bus stop: an air brake release, the diesel engine revving up and driving off into the distance.", seconds: 4.2, level: -19, fade: 1.2 },
+  // The coffee.
+  { file: "sip", text: "One quick small sip of hot coffee from a paper cup, close up.", seconds: 0.7, level: -21 },
+  { file: "slurp", text: "A long loud slurp of the last drops of a drink through a plastic lid, cartoonish, close up.", seconds: 1.4, level: -19 },
+  // The toilet.
+  { file: "flush", text: "A toilet flushing inside a small plastic portable toilet cabin, heard from outside: a muffled rush of water and a gurgle.", seconds: 2.4, level: -19, fade: 0.4 },
+  { file: "latch", text: "A sliding bolt lock on a plastic door clacking shut: one sharp click-clack.", seconds: 0.6, level: -19 },
+  { file: "creak", text: "A light plastic door creaking open on its hinges, short.", seconds: 0.9, level: -23 },
+  { file: "rattle", text: "A locked door handle rattled frantically, then two quick knocks on a hollow plastic door.", seconds: 1.3, level: -19 },
+  // Cartoon accents.
+  { file: "boing", text: "Cartoon spring boing: a single comedic bouncy twang.", seconds: 0.8, influence: 0.6, level: -20 },
+  { file: "whoosh", text: "A fast cartoon whoosh as someone dashes past.", seconds: 0.6, influence: 0.6, keepStart: true, level: -20 },
+  { file: "patter", text: "Cartoon running footsteps: a fast light pitter-patter of small shoes on a pavement, comedic, getting fainter.", seconds: 1.8, influence: 0.6, level: -21, fade: 0.5 },
+  { file: "chime", text: "A soft magical sparkle chime: a twinkling glissando of relief, cartoon.", seconds: 1.4, influence: 0.6, level: -22, fade: 0.4 },
+  { file: "trombone", text: "Sad trombone: the classic four-note descending wah wah wah waaah fail sound, solo trombone, comedic.", seconds: 3, influence: 0.7, level: -17, fade: 0.3 },
+];
+
+/**
+ * The music: one piece in five sections cut where the film changes mood. It stops before the
+ * last image, which the sad trombone has to itself.
+ */
+const shot = Object.fromEntries(SHOTS.map((s) => [s.id, s.s])) as Record<(typeof SHOTS)[number]["id"], number>;
+export const MUSIC_END = shot.left + 3.5;
+const MUSIC = {
+  file: "bed",
+  level: -20,
+  plan: {
+    positive_global_styles: ["playful cartoon underscore", "pizzicato strings", "bassoon", "clarinet", "light percussion", "comedic", "instrumental", "silent film comedy"],
+    negative_global_styles: ["vocals", "singing", "electronic", "synthesizer", "heavy drums", "epic", "sad"],
+    sections: [
+      { section_name: "Late", positive_local_styles: ["fast", "bustling", "running pizzicato", "hurried"], negative_local_styles: ["slow"], duration_ms: Math.round(shot.queue * 1000), lines: [] },
+      { section_name: "The queue", positive_local_styles: ["light", "strolling", "relaxed", "sparse", "whimsical"], negative_local_styles: ["fast", "loud"], duration_ms: Math.round((shot.occupied - shot.queue) * 1000), lines: [] },
+      { section_name: "Occupied", positive_local_styles: ["sneaky", "suspicious", "tiptoe bassoon", "quiet", "minor"], negative_local_styles: ["fast", "loud"], duration_ms: Math.round((shot.torn - shot.occupied) * 1000), lines: [] },
+      { section_name: "Torn", positive_local_styles: ["nervous", "urgent", "ticking", "restless pizzicato", "building tension"], negative_local_styles: ["relaxed", "silence"], duration_ms: Math.round((shot.left - shot.torn) * 1000), lines: [] },
+      { section_name: "Left behind", positive_local_styles: ["frantic", "galloping pizzicato", "racing", "full ensemble", "climbs to a final stinger chord on the last beat"], negative_local_styles: ["relaxed", "silence", "fade out"], duration_ms: Math.round((MUSIC_END - shot.left) * 1000), lines: [] },
+    ],
+  },
+};
+
+// ── The service ──────────────────────────────────────────────────────────────────────────────
+function token(): string {
+  if (process.env.ELEVENLABS_TOKEN) return process.env.ELEVENLABS_TOKEN;
+  const env = join(REPO, ".env");
+  const line = existsSync(env) ? readFileSync(env, "utf8").split("\n").find((l) => l.startsWith("ELEVENLABS_TOKEN=")) : undefined;
+  if (!line) throw new Error("sound: set ELEVENLABS_TOKEN (the environment, or the repository's .env)");
+  return line.slice("ELEVENLABS_TOKEN=".length).trim().replace(/^["']|["']$/g, "");
 }
 
-// ── Vehicles ─────────────────────────────────────────────────────────────────────────────────
-/** An engine: a buzzy fundamental with harmonics, its pitch over time. */
-function engine(f: (t: number) => number, rough = 0.3) {
-  let ph = 0;
-  const grit = lowpass(() => rnd(), () => 300);
-  return (t: number) => {
-    ph += (TAU * f(t)) / SR;
-    return Math.sin(ph) * 0.6 + Math.sin(2 * ph) * 0.3 + Math.sign(Math.sin(ph)) * 0.12 + grit(t) * rough * 4;
-  };
+async function ask(path: string, body: unknown): Promise<Buffer> {
+  const res = await fetch(`${API}${path}`, { method: "POST", headers: { "xi-api-key": token(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`ElevenLabs ${path}: ${res.status} ${(await res.text()).slice(0, 400)}`);
+  return Buffer.from(await res.arrayBuffer());
 }
 
-/** A vehicle passing the camera: swelling, a Doppler pitch drop at `mid`, then away. */
-function passBy(dur: number, mid: number, f0: number, rumble: number) {
-  const b = buf(dur);
-  const pitch = (t: number) => f0 * (1 + 0.16 * Math.tanh((mid - t) * 2.2));
-  const loud = (t: number) => 1 / (1 + ((t - mid) * 1.6) ** 2);
-  const eng = engine(pitch, 0.25);
-  const air = lowpass(() => rnd(), (t) => 900 + 2600 * loud(t));
-  add(b, 0, dur, (t) => (eng(t) * 0.35 + air(t) * rumble) * loud(t) * fade(t, dur, 0.2, 0.4));
-  return b;
+/** The raw take of a request: from `out/sound/` when it was made before, else from the service. */
+async function take(name: string, path: string, body: unknown, again: boolean): Promise<string> {
+  const hash = createHash("sha1").update(path).update(JSON.stringify(body)).digest("hex").slice(0, 12);
+  // (A new take of the same request gets a file of its own: the last one made is the one used.)
+  const file = (n: number) => join(TAKES, `${name}-${hash}${n ? `-${n}` : ""}.mp3`);
+  let n = 0;
+  while (existsSync(file(n + 1))) n++;
+  if (existsSync(file(n)) && !again) return file(n);
+  const out = existsSync(file(n)) ? file(n + 1) : file(n);
+  writeFileSync(out, await ask(path, body));
+  return out;
 }
 
-function traffic(dur: number) {
-  const b = buf(dur);
-  const hum = lowpass(() => rnd(), () => 220);
-  const hiss = lowpass(() => rnd(), () => 1600);
-  add(b, 0, dur, (t) => (hum(t) * 2.2 + hiss(t) * 0.25 * (0.7 + 0.3 * Math.sin(t * 0.9))) * fade(t, dur, 0.4, 0.6));
-  // Far-off horns.
-  for (const [t0, m] of [[1.6, 64], [4.1, 61]] as const) add(b, t0, 0.32, (t) => (Math.sign(Math.sin(TAU * midi(m) * t)) * 0.04 + Math.sin(TAU * midi(m + 4) * t) * 0.03) * fade(t, 0.32, 0.02, 0.08));
-  return b;
+// ── Finishing ────────────────────────────────────────────────────────────────────────────────
+const ffmpeg = (args: string[]) => execFileSync("ffmpeg", ["-hide_banner", "-nostats", "-v", "error", "-y", ...args], { stdio: ["ignore", "pipe", "pipe"] });
+/** Mean and peak level of a file after a filter chain (dBFS). */
+function levels(file: string, chain: string): { mean: number; peak: number } {
+  const log = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", `${chain ? `${chain},` : ""}volumedetect`, "-f", "null", "-"], { encoding: "utf8" }).stderr;
+  return { mean: Number(/mean_volume: (-?[\d.]+)/.exec(log)?.[1] ?? -30), peak: Number(/max_volume: (-?[\d.]+)/.exec(log)?.[1] ?? 0) };
+}
+export const seconds = (file: string) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" }).trim());
+
+/** Trimmed to its first sound, cut, faded and levelled into the project's audio folder. */
+function finish(raw: string, o: { file: string; cut: number; fade: number; level: number; keepStart?: boolean; stereo?: boolean }) {
+  const trim = o.keepStart ? "" : "silenceremove=start_periods=1:start_threshold=-42dB:start_silence=0.01,";
+  const shape = `${trim}atrim=0:${o.cut},afade=t=out:st=${Math.max(0, o.cut - o.fade).toFixed(3)}:d=${o.fade}`;
+  const { mean, peak } = levels(raw, shape);
+  // Up (or down) to the mean level asked for, never past −3 dBFS at the peak (the mix has room).
+  const gain = Math.min(o.level - mean, -3 - peak);
+  const out = join(AUDIO, `${o.file}.mp3`);
+  ffmpeg(["-i", raw, "-af", `${shape},volume=${gain.toFixed(2)}dB`, "-ac", o.stereo ? "2" : "1", "-ar", "44100", "-b:a", o.stereo ? "128k" : "96k", out]);
+  return out;
 }
 
-function airHiss(b: Buf, t0: number, dur: number, amp: number) {
-  const n = lowpass(() => rnd(), () => 7000);
-  add(b, t0, dur, (t) => n(t) * amp * env(t, 0.02, dur / 3));
-}
-
-function busIn() {
-  const dur = 3.4, b = buf(dur);
-  const eng = engine((t) => 70 - 22 * clamp01(t / 2.5), 0.4);
-  add(b, 0, dur, (t) => eng(t) * 0.5 * clamp01(t / 0.6) * (t < 2.6 ? 1 : Math.exp(-(t - 2.6) / 0.4)));
-  // Brakes squeal, then the air of the brakes.
-  add(b, 1.9, 0.6, (t) => Math.sin(TAU * (2300 + 90 * Math.sin(TAU * 7 * t)) * t) * 0.09 * fade(t, 0.6, 0.08, 0.2));
-  airHiss(b, 2.6, 0.7, 0.9);
-  return b;
-}
-
-function busOut() {
-  const dur = 3.6, b = buf(dur);
-  airHiss(b, 0, 0.45, 0.7);
-  const eng = engine((t) => 55 + 40 * clamp01((t - 0.2) / 2.6), 0.45);
-  add(b, 0.1, dur - 0.1, (t) => eng(t) * 0.55 * clamp01(t / 0.3) * fade(t, dur - 0.1, 0.05, 1.4));
-  return b;
-}
-
-function doors() {
-  const b = buf(1);
-  airHiss(b, 0, 0.5, 0.8);
-  add(b, 0.45, 0.2, (t) => Math.sin(TAU * 90 * t) * env(t, 0.003, 0.05) * 0.8);
-  return b;
-}
-
-// ── People and the toilet ────────────────────────────────────────────────────────────────────
-function sip(dur: number, gurgle: number) {
-  const b = buf(dur);
-  const n = lowpass(() => rnd(), (t) => 1800 + 900 * Math.sin(TAU * 9 * t));
-  add(b, 0, dur, (t) => n(t) * fade(t, dur, 0.03, 0.08) * (1 + gurgle * Math.sin(TAU * 23 * t)) * (gurgle ? 0.6 + 0.4 * Math.sign(Math.sin(TAU * 6.5 * t)) : 1));
-  return b;
-}
-
-function flush() {
-  const dur = 2.0, b = buf(dur);
-  const water = lowpass(() => rnd(), (t) => 1300 - 500 * (t / dur));
-  add(b, 0, dur, (t) => water(t) * env(t, 0.1, 0.8) * (1 + 0.5 * Math.sin(TAU * 11 * t)));
-  // The gulp at the end.
-  for (const t0 of [1.1, 1.3, 1.45]) add(b, t0, 0.12, (t) => Math.sin(TAU * (500 - 1600 * t) * t) * env(t, 0.005, 0.04) * 0.25);
-  return b;
-}
-
-function latch() {
-  const b = buf(0.25);
-  for (const [t0, f] of [[0, 2400], [0.05, 1300]] as const) add(b, t0, 0.08, (t) => (Math.sin(TAU * f * t) + rnd() * 0.5) * env(t, 0.001, 0.012));
-  return b;
-}
-
-function creak() {
-  const dur = 0.6, b = buf(dur);
-  let ph = 0;
-  add(b, 0, dur, (t) => {
-    ph += (TAU * (380 + 160 * Math.sin(TAU * 1.4 * t))) / SR;
-    return Math.sign(Math.sin(ph)) * 0.15 * (0.5 + 0.5 * Math.sin(TAU * 31 * t)) * fade(t, dur, 0.05, 0.15);
-  });
-  return b;
-}
-
-function boing() {
-  const dur = 0.7, b = buf(dur);
-  let ph = 0;
-  add(b, 0, dur, (t) => {
-    ph += (TAU * (180 + 260 * Math.exp(-t * 6) * (1 + 0.3 * Math.sin(TAU * 18 * t)))) / SR;
-    return Math.sin(ph) * env(t, 0.005, 0.25);
-  });
-  return b;
-}
-
-// ── The music bed ────────────────────────────────────────────────────────────────────────────
-function bed() {
-  const b = buf(END + 1);
-  const pluck = (t0: number, m: number, amp: number, decay = 0.22) => add(b, t0, decay * 5, (t) => (Math.sin(TAU * midi(m) * t) + 0.35 * Math.sin(TAU * 2 * midi(m) * t)) * amp * env(t, 0.004, decay));
-  const bass = (t0: number, m: number, dur: number, amp: number) => add(b, t0, dur, (t) => (Math.sin(TAU * midi(m) * t) + 0.25 * Math.sin(TAU * 2 * midi(m) * t)) * amp * fade(t, dur, 0.01, 0.08));
-  const tick = (t0: number, amp: number) => { const n = lowpass(() => rnd(), () => 9000); add(b, t0, 0.05, (t) => (rnd() - n(t)) * amp * env(t, 0.001, 0.012)); };
-  const shot = Object.fromEntries(SHOTS.map((s) => [s.id, s.s]));
-  // Progressions (MIDI roots) of four beats each.
-  const walk = (t0: number, t1: number, bpm: number, roots: number[], amp: number, minor = false) => {
-    const beat = 60 / bpm;
-    for (let k = 0, t = t0; t < t1 - 0.01; k++, t += beat) {
-      const root = roots[Math.floor(k / 4) % roots.length];
-      const third = minor ? 3 : 4;
-      bass(t, root - 12 + [0, 7, 12, 7][k % 4], beat * 0.9, amp * 0.9);
-      pluck(t + beat / 2, root + [12 + third, 19, 12 + third, 24][k % 4], amp * 0.45);
-      if (k % 2 === 1) pluck(t, root + 12 + 7, amp * 0.3);
-      tick(t + beat / 2, amp * 0.25);
+// ── Run ──────────────────────────────────────────────────────────────────────────────────────
+async function main() {
+  const args = process.argv.slice(2);
+  const only = args.includes("--only") ? new Set(args[args.indexOf("--only") + 1].split(",")) : undefined;
+  mkdirSync(AUDIO, { recursive: true });
+  mkdirSync(TAKES, { recursive: true });
+  if (args.includes("--list")) {
+    for (const f of [...CUES.map((c) => c.file), MUSIC.file]) {
+      const p = join(AUDIO, `${f}.mp3`);
+      if (!existsSync(p)) console.log(`${f.padEnd(9)} —`);
+      else {
+        const l = levels(p, "");
+        console.log(`${f.padEnd(9)} ${seconds(p).toFixed(2).padStart(6)} s  mean ${l.mean.toFixed(1)} dB  peak ${l.peak.toFixed(1)} dB`);
+      }
     }
-  };
-  // 1: the run, quick.
-  walk(0, shot.queue, 148, [48, 53, 55, 48], 0.5);
-  // 2–3: the stop, lighter and slower; the bus that does not stop gets a fall at its exit.
-  walk(shot.queue, shot.occupied, 112, [48, 45, 50, 55], 0.38);
-  // 4: the toilet: a held, suspicious minor walk.
-  walk(shot.occupied, shot.torn, 96, [45, 45, 41, 40], 0.34, true);
-  // 5: torn: faster again, nervous.
-  walk(shot.torn, shot.left + 0.3, 132, [50, 52, 50, 52], 0.36, true);
-  // 6: the bus leaves; the sad trombone over the last image.
-  const wah = (t0: number, m: number, dur: number, bend = 0) => {
-    let ph = 0;
-    add(b, t0, dur, (t) => {
-      ph += (TAU * midi(m - bend * clamp01((t - dur * 0.5) / (dur * 0.5)))) / SR;
-      const wa = 0.55 + 0.45 * Math.sin(TAU * 5 * t);
-      return (Math.sin(ph) * 0.5 + Math.sin(2 * ph) * 0.3 * wa + Math.sin(3 * ph) * 0.2 * wa) * 0.5 * fade(t, dur, 0.04, 0.12);
-    });
-  };
-  const w0 = shot.left + 3.15;
-  wah(w0, 55, 0.42); wah(w0 + 0.48, 54, 0.42); wah(w0 + 0.96, 53, 0.42); wah(w0 + 1.44, 52, 1.3, 1);
-  return b;
+    return;
+  }
+  for (const c of CUES) {
+    if (only && !only.has(c.file)) continue;
+    const raw = await take(c.file, "/sound-generation?output_format=mp3_44100_128", { text: c.text, duration_seconds: c.seconds, prompt_influence: c.influence ?? 0.5, ...(c.loop ? { loop: true } : {}) }, !!only);
+    const out = finish(raw, { file: c.file, cut: c.cut ?? c.seconds, fade: c.fade ?? 0.12, level: c.level ?? -20, keepStart: c.keepStart });
+    console.log(`${c.file.padEnd(9)} ${seconds(out).toFixed(2)} s`);
+  }
+  if (!only || only.has(MUSIC.file)) {
+    const raw = await take(MUSIC.file, "/music?output_format=mp3_44100_128", { composition_plan: MUSIC.plan, model_id: "music_v1" }, !!only);
+    const out = finish(raw, { file: MUSIC.file, cut: MUSIC_END, fade: 0.25, level: MUSIC.level, keepStart: true, stereo: true });
+    console.log(`${MUSIC.file.padEnd(9)} ${seconds(out).toFixed(2)} s (the raw take: ${seconds(raw).toFixed(2)} s)`);
+  }
+  console.log(`audio: ${AUDIO}`);
 }
 
-// ── Write ────────────────────────────────────────────────────────────────────────────────────
-mkdirSync(AUDIO, { recursive: true });
-writeMp3("traffic", traffic(7.5), 0.6);
-writeMp3("car-by", passBy(2.2, 0.9, 110, 0.9));
-writeMp3("bus-by", passBy(3.6, 1.5, 62, 1.2));
-writeMp3("bus-in", busIn());
-writeMp3("bus-out", busOut());
-writeMp3("doors", doors());
-writeMp3("sip", sip(0.45, 0));
-writeMp3("slurp", sip(1.1, 0.8));
-writeMp3("flush", flush());
-writeMp3("latch", latch());
-writeMp3("creak", creak(), 0.6);
-writeMp3("boing", boing());
-writeMp3("bed", bed(), 0.8, 64);
-console.log(`audio: ${AUDIO}`);
+main().catch((e) => {
+  console.error(String(e instanceof Error ? e.message : e));
+  process.exit(1);
+});

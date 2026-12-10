@@ -8,8 +8,9 @@
  *
  *   avenue  Main Street: a long row of shops (café, bakery, books, flowers, pizza, a hotel), for the
  *           run along the pavement with the camera following.
- *   stop    The bus stop a block further: the stop's pole, a portable toilet (a fixture), the shelter
- *           and its bench (two seats), a bin and a lamp; the bus pulls in here (the `busStop` mark).
+ *   stop    The bus stop a block further, one screen wide: a portable toilet (a fixture) at its
+ *           left end, the shelter and its bench, a lamp, and at its right end the stop's pole,
+ *           where the bus pulls in (the `busStop` mark) — the toilet a whole picture away from it.
  *
  * Scale: the cast stands at scale 0.55 (about 177 px to the metre) on the near pavement, feet at
  * y = 930. The far side is about 0.38 of that (a wide street): shop doors 150 px, storeys 200 px.
@@ -151,8 +152,17 @@ const hydrant = (x: number, base: number, k = 1) =>
 const bin = (x: number, base: number) =>
   `<g transform="translate(${x} ${base})"><rect x="-38" y="-150" width="76" height="150" rx="10" fill="#4f8a4a" ${ln()}/><rect x="-44" y="-162" width="88" height="20" rx="8" fill="#3d6e3a" ${ln()}/><path d="M-20 -120 V-24 M0 -120 V-24 M20 -120 V-24" stroke="#3d6e3a" stroke-width="4"/></g>`;
 
-/** The bus stop on the near pavement: the pole with its sign, and the shelter with a bench. */
-export const STOP = { pole: 760, wc: 1300, benchX0: 170, benchX1: 600, seat: 78, seats: [300, 470], queue: [1090, 930], busStop: 1552 };
+/**
+ * The bus stop on the near pavement, laid out so that one wide shot holds it all and the toilet is
+ * as far from the bus as the picture allows: the portable toilet at the left edge with its queue
+ * beside it (everyone facing its door), a tree, the shelter with its bench, a lamp and a bin, and
+ * at the right the stop's pole, where the bus's front door opens (`door`: the bus's nose just
+ * reaches the pole, the rest of it stands on out of the picture). Nobody stands at the pole: the
+ * queue is the toilet's, three quarters of the picture away from where the bus stops.
+ */
+export const STOP = { wc: 40, benchX0: 500, benchX1: 930, seat: 78, seats: [630, 800], pole: 1360, queue: [255, 420], door: 1450 };
+/** The bus rig's front door, from its middle (rigs.ts `FRONT_DOOR`): where the bus stands for its door to be at `STOP.door`. */
+const BUS_DOOR = 718;
 
 function busPole(x: number): string {
   return `<g transform="translate(${x} ${KERB + 22})"><rect x="-8" y="-540" width="16" height="540" fill="#8a909c" ${ln()}/><rect x="-22" y="-14" width="44" height="14" rx="4" fill="#6b7180" ${ln()}/>`
@@ -237,6 +247,8 @@ export function avenueSet(): CitySet {
       bounds: [-700, 0, 4300, H],
       marks: {
         left: { x: 300 }, center: { x: 960 }, right: { x: 1620 },
+        // The middle of the set: a wide shot on it holds the whole stop, the toilet to the bus's door.
+        stop: { x: 850 },
         cafe: { x: 420 }, corner: { x: 3600 },
         nearLane: { x: 960, y: NEAR_LANE }, farLane: { x: 960, y: FAR_LANE },
       },
@@ -255,7 +267,7 @@ export function stopSet(): CitySet {
     { id: "road", name: "Road", art: road(X0, X1, 2260), parallax: 0.88 },
     { id: "pavement", name: "Pavement", art: pavement(X0, X1), parallax: 1 },
     // In front of the traffic, behind the people: the stop, the bin, a tree, a lamp.
-    { id: "stop", name: "Bus stop (pole, shelter, bench)", art: [tree(-260, GROUND - 2, 0.95), shelter(STOP.benchX0, STOP.benchX1), busPole(STOP.pole), bin(1760, GROUND - 4), lampPost(1980, GROUND - 6), tree(2420, GROUND - 2, 0.95)].join(""), parallax: 1, z: 1.5 },
+    { id: "stop", name: "Bus stop (pole, shelter, bench)", art: [tree(255, GROUND - 2, 0.95), shelter(STOP.benchX0, STOP.benchX1), lampPost(1010, GROUND - 6), bin(1170, GROUND - 4), busPole(STOP.pole)].join(""), parallax: 1, z: 1.5 },
   ];
   return {
     id: "stop",
@@ -265,17 +277,29 @@ export function stopSet(): CitySet {
       background: "#cdeaf8",
       ground: { near: GROUND, far: FAR_BASE + 30 },
       depthScale: 0.38,
-      bounds: [-500, 0, 2420, H],
+      // One screen wide: every wide shot of the stop is the same view, the toilet at one end and
+      // the bus's door at the other.
+      bounds: [-110, 0, 1810, H],
       marks: {
         left: { x: 300 }, center: { x: 960 }, right: { x: 1620 },
+        // The middle of the set: a wide shot on it holds the whole stop, the toilet to the bus's door.
+        stop: { x: 850 },
         pole: { x: STOP.pole },
         queue1: { x: STOP.queue[0] },
         queue2: { x: STOP.queue[1] },
         wc: { x: STOP.wc, y: GROUND - 12 },
-        aside: { x: 1530 },
+        // Beside the toilet's door (its handle within reach), and half-way from there to the bus.
+        wcDoor: { x: STOP.wc + 150 },
+        // At the handle itself: where a hand reaches it without a step.
+        wcHandle: { x: STOP.wc + 112 },
+        halfway: { x: 820 },
+        // Out of the picture: past the toilet, and past the pole.
+        offLeft: { x: -280 },
+        offRight: { x: 2050 },
         benchL: { x: STOP.seats[0], seat: STOP.seat },
         benchR: { x: STOP.seats[1], seat: STOP.seat },
-        busStop: { x: STOP.busStop, y: NEAR_LANE },
+        // Where the bus stands (its middle) for its front door to open at the pole.
+        busStop: { x: STOP.door + BUS_DOOR, y: NEAR_LANE },
         nearLane: { x: 960, y: NEAR_LANE }, farLane: { x: 960, y: FAR_LANE },
       },
       fixtures: [

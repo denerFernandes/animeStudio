@@ -1,9 +1,10 @@
 /**
- * "The Queue" — the showcase project of the animeStudio Desktop demo: a wordless 35 s city short
+ * "The Queue" — the showcase project of the animeStudio Desktop demo: a wordless 36 s city short
  * (1920×1080, 60 fps) built as a desktop project, the way the app keeps one.
  *
  *   pnpm tsx examples/desktop-demo/story/build.ts            → examples/desktop-demo/project/ (+ out/the-queue.animestudio)
  *   … build.ts --strict                                     the director's motion checks on every frame too
+ *   … build.ts --draft                                      written even with errors from the check (to look at the frames it names)
  *
  * Steps: the cast from kit looks (cached in out/chars, rebuilt when cast.ts or the kit changes) and
  * the scenery rigs → the director's kit (cast, two city sets, props, vehicles) → `check` → `direct`
@@ -13,8 +14,8 @@
  * whole-project check, `checkProject`, on an in-memory copy) → an `.animestudio` archive for the
  * browser build's "Import archive…". Any problem fails the build.
  *
- * Sounds and music: `sound.ts` synthesizes them into the project's `audio/` (run it first, or
- * `--sound` here runs it).
+ * Sounds and music: `sound.ts` generates them with ElevenLabs into the project's `audio/` (they
+ * are in the repository; `--sound` here runs it for the cues that have no take yet).
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -134,6 +135,11 @@ export const AUDIO_FILES: Record<string, string> = {
   "sfx:latch": "latch.mp3",
   "sfx:creak": "creak.mp3",
   "sfx:boing": "boing.mp3",
+  "sfx:rattle": "rattle.mp3",
+  "sfx:whoosh": "whoosh.mp3",
+  "sfx:patter": "patter.mp3",
+  "sfx:chime": "chime.mp3",
+  "sfx:trombone": "trombone.mp3",
 };
 
 /** A directed scene as a project file: its set's items prefixed `set.`, files referenced from `scenes/`. */
@@ -163,13 +169,14 @@ export interface Built {
   sequence: SequenceDoc;
 }
 
-export function directFilm(o: { strict?: boolean; quiet?: boolean } = {}): Built {
+export function directFilm(o: { strict?: boolean; quiet?: boolean; draft?: boolean } = {}): Built {
   const characters = allCharacters();
   for (const [id, doc] of Object.entries(characters)) fail(`character ${id}`, validateToon(doc));
   const kit = makeKit(characters);
   const issues = check(STAGING, LINES, kit, { strict: o.strict });
   for (const i of issues) if (!o.quiet || i.severity === "error") console.log(`[${i.severity}] ${i.where}: ${i.message}`);
-  if (issues.some((i) => i.severity === "error")) throw new Error("the director's check found errors (above)");
+  // (`draft`: the project is written all the same, to look at the frames the check complains about.)
+  if (!o.draft && issues.some((i) => i.severity === "error")) throw new Error("the director's check found errors (above)");
   const directed = direct(STAGING, LINES, kit);
   const errors = directed.issues.filter((i) => i.severity === "error");
   if (errors.length) throw new Error(`direct: ${errors.map((i) => `${i.where}: ${i.message}`).join("\n")}`);
@@ -185,7 +192,7 @@ export async function writeProject(b: Built) {
     mkdirSync(dirname(join(PROJECT, rel)), { recursive: true });
     writeFileSync(join(PROJECT, rel), `${rel.startsWith("characters/") ? JSON.stringify(value) : JSON.stringify(value, null, 1)}\n`);
   };
-  // Keep the synthesized audio (sound.ts writes it), replace everything else.
+  // Keep the audio (sound.ts writes it), replace everything else.
   for (const d of ["characters", "sets", "scenes", "sequences", "project.animestudio.json"]) rmSync(join(PROJECT, d), { recursive: true, force: true });
   for (const f of Object.values(AUDIO_FILES)) if (!existsSync(join(PROJECT, "audio", f))) throw new Error(`audio/${f} is missing: run sound.ts first (or build.ts --sound)`);
 
@@ -260,7 +267,7 @@ export async function writeProject(b: Built) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (process.argv.includes("--sound")) await import("./sound");
-  const built = directFilm({ strict: process.argv.includes("--strict") });
+  const built = directFilm({ strict: process.argv.includes("--strict"), draft: process.argv.includes("--draft") });
   await writeProject(built);
   const total = built.sequence.shots.reduce((a, s) => a + (s.duration ?? 0), 0);
   console.log("shots:", built.sequence.shots.map((s) => `${s.scene} ${s.from ?? 0}+${s.duration}`).join(" | "), `total ${total.toFixed(2)} s (planned ${END})`);
