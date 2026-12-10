@@ -478,6 +478,26 @@ export function humanClips() {
         "bones.armB2.rotation": [[0, 0], [0.28, -100], [0.9, 0]],
       },
     },
+    // Dodging back from something coming at the face: the knees give and the body bends far back
+    // from the hips in a snap (a quarter of a second), the head following it but tucked towards the
+    // chest (the eyes stay on what passes over), the arms flung out to the sides for balance; held,
+    // then a slower rise. Played slower (`speed` < 1) it is a slow-motion dodge.
+    dodge: {
+      duration: 1.6,
+      clear: true,
+      tracks: {
+        "bones.hips.y": [[0, 0], [0.25, 40, "easeOut"], [1.15, 44], [1.6, 0, "sineInOut"]],
+        // (The pelvis tips back too, a third of the lean: a back bent at one hinge at the waist is not
+        // how a body bends, and the trousers' seat — upright on the hips — would show past the hem.)
+        "bones.hips.rotation": [[0, 0], [0.25, -13, "easeOut"], [0.7, -14], [1.15, -14], [1.6, 0, "sineInOut"]],
+        "bones.body.rotation": [[0, 0], [0.25, -28, "easeOut"], [0.7, -31], [1.15, -30], [1.6, 0, "sineInOut"]],
+        "bones.head.rotation": [[0, 0], [0.25, 18, "easeOut"], [1.15, 22], [1.6, 0, "sineInOut"]],
+        "bones.armF1.rotation": [[0, 0], [0.25, -70, "easeOut"], [0.7, -96], [1.15, -84], [1.6, 0, "sineInOut"]],
+        "bones.armF2.rotation": [[0, 0], [0.25, -20], [1.15, -26], [1.6, 0]],
+        "bones.armB1.rotation": [[0, 0], [0.25, 40, "easeOut"], [0.7, 56], [1.15, 48], [1.6, 0, "sineInOut"]],
+        "bones.armB2.rotation": [[0, 0], [0.25, -30], [1.15, -36], [1.6, 0]],
+      },
+    },
     // Knocked down (the scene's `fall`): the same clips as `characterClips`, both hands free.
     ...knockDownClips({ hands: true }),
     // Holding a character sheet up to read it (sitting or standing).

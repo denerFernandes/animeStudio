@@ -52,6 +52,7 @@ Strides are per cycle at scale 1 for one build; skirts shorten runs. See [locomo
 | `facepalm` | 1.6 | once | Hand to the face (face contact) |
 | `jump` | 0.8 | once | A jump, arms up |
 | `teeter` | 1.1 | once | Arms out, losing balance |
+| `dodge` | 1.6 | once | Bends back from the hips in a snap, knees giving, arms out low for balance; held, then up again (`speed` < 1: a slow-motion dodge) |
 | `flap` | 0.28 | loop | Arms flapping (panic, or flying rigs) |
 | `toss` | 0.9 | once | Throws something up, both arms up |
 | `dribble` | 0.6 | loop | Bouncing a ball (sync a prop to the hand) |

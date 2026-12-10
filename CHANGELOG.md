@@ -6,6 +6,26 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- **Kit, the `dodge` clip** (every human character, `humanClips`): bending back from something
+  coming at the face — the knees give and the body bends back from the hips in a quarter of a
+  second (the pelvis tips a third of the lean, the torso the rest: a back bent at one hinge at the
+  waist is not how a body bends), the head following tucked towards the chest, the arms flung out
+  low and wide for balance; held, then a slower rise. Played with `speed` < 1 it is a slow-motion
+  dodge. On the 2.5D characters its arms keep clear of the head from every angle, a big head
+  included (seen from the front a body bent back draws its head down between the shoulders).
+
+### Fixed
+
+- **2.5D rigs, a torso leaning far over seen from behind**: a gap at the waist, between the
+  torso's drawn hem and the trousers. The solids' occluders on a foreshortened volume (the torso
+  occluder the legs and arms are drawn against) were placed as the volume turned in 3D, whose
+  outline leaning far over is not the drawing's: below the drawn hem they hid the trousers where
+  nothing was drawn. They are now placed through the drawing's own map in the picture
+  (`Rig3dFrame.drawn`), so they hide what the drawing covers and nothing more. The trousers' seat
+  sits on the hips' bone (upright on the legs, its joint the torso's), not the torso's.
+
 ### Changed
 
 - **Kit, the suit jacket (`top: "blazer"`)**: it reads as a suit, not a waistcoat. The V opening

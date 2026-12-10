@@ -218,6 +218,13 @@ export interface Rig3dFrame {
    * `pos` is already scaled about the first bone's joint, solids scale their shapes by it. Default 1.
    */
   k?: number;
+  /**
+   * Each `rig3d.foreshorten` volume's drawing (by index in `CompiledRig3d.bones`): its joint in the
+   * picture (character space) and the linear map `A` (`[a, b, c, d]`: x' = a x + c y, y' = b x + d y)
+   * from its rest pose's picture in this view, about that joint, to its drawing now. The solids'
+   * occluders on the bone are placed with it (they stand for the drawing).
+   */
+  drawn?: Map<number, { o: Vec2; A: [number, number, number, number] }>;
 }
 
 /**
@@ -496,6 +503,7 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   const posS = K === 1 ? pos : pos.map(scaled);
   // Desired world (unsquashed basis + squash) of each 3D bone, set into the 2D state in rig order.
   const basis = new Map<number, Mat>(), full = new Map<number, Mat>();
+  let drawn: Rig3dFrame["drawn"];
   for (let i = 0; i < n; i++) {
     const B = r3.bones[i], bone = rig.bones[B.index];
     const tip = scaled(tipOf(i));
@@ -586,8 +594,27 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     s.bfw[B.index] = fw - 1;
     basis.set(B.index, bm);
     full.set(B.index, sq === 1 && fs === 1 && fk === 0 && fw === 1 ? bm : multiply(bm, [sq * fs, 0, fk, fw / sq, 0, 0]));
+    // A volume's drawing in the picture against its rest pose's in this view, its joint where it is
+    // now: the drawing turned to the bone's picture and shortened, sheared and narrowed as above. The
+    // solids' occluders on the bone (they stand for that drawing) are placed with it, so they hide
+    // what the drawing covers and nothing more (turned as a 3D volume, a torso leaning far back seen
+    // from behind hid the trousers below its drawn hem: a gap at the waist).
+    if (volumes.has(B.index) && len > 1e-6) {
+      const ra = viewPoint(B.from, yaw, pitch), rt = viewPoint(B.to, yaw, pitch);
+      const rx = rt[0] - ra[0], ry = rt[1] - ra[1];
+      if (Math.hypot(rx, ry) > 1e-6) {
+        const F = full.get(B.index)!, d = Math.atan2(ry, rx) - Math.atan2(dy, dx), cd = Math.cos(d), sd = Math.sin(d);
+        const det = bm[0] * bm[3] - bm[1] * bm[2];
+        if (Math.abs(det) > 1e-12) {
+          // linear(F) · linear(bm)⁻¹ · rotation(−d) — [a, b, c, d]: x' = a x + c y, y' = b x + d y.
+          const ia = bm[3] / det, ib = -bm[1] / det, ic = -bm[2] / det, id = bm[0] / det;
+          const m0 = F[0] * ia + F[2] * ib, m1 = F[1] * ia + F[3] * ib, m2 = F[0] * ic + F[2] * id, m3 = F[1] * ic + F[3] * id;
+          (drawn ??= new Map()).set(i, { o, A: [m0 * cd - m2 * sd, m1 * cd - m3 * sd, m0 * sd + m2 * cd, m1 * sd + m3 * cd] });
+        }
+      }
+    }
   }
-  return { depth, tipDepth, tipView, pos: posS, rot, yaw, pitch, off, sideIk, ik3d, face, ...(K === 1 ? {} : { k: K }) };
+  return { depth, tipDepth, tipView, pos: posS, rot, yaw, pitch, off, sideIk, ik3d, face, ...(K === 1 ? {} : { k: K }), ...(drawn ? { drawn } : {}) };
 }
 
 /** Body space of a view-space point (`viewPoint` inverted): screen x, y (without the offset) and depth. */

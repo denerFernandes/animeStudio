@@ -112,7 +112,9 @@ export function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, cal
   // (Its lower half, flattened, at the torso's bottom: hidden above it, under the hem it fills the
   // crotch before the thighs part.)
   const hf = hipsEll.from as { bone: string; at: number[] }, [hx, hy, hz] = hipsEll.ellipsoid!;
-  const seat = { from: { ...hf, at: [hf.at[0], r(hf.at[1] + hy), hf.at[2]] }, ellipsoid: [r(hx), r(Math.min(hy * 0.5, b.T * 0.1)), r(hz * 0.94)] };
+  // (On the hips' bone — its joint is the torso's —, upright on the legs: under a torso leaning far
+  // over, on the torso's bone it turned with it and stuck out past the drawn hem at the side.)
+  const seat = { from: { bone: "hips", at: [hf.at[0], r(hf.at[1] + hy), hf.at[2]] }, ellipsoid: [r(hx), r(Math.min(hy * 0.5, b.T * 0.1)), r(hz * 0.94)] };
   // (TV: a small blend — a big one swells the trouser leg wherever its cones meet, at the knee.)
   const seatBlend = r(tv ? Math.min(6, thigh[0] * 0.3) : thigh[0] * 0.6);
   // (Under a skirt the cloth is the hips; otherwise no line where they come out of the torso.)

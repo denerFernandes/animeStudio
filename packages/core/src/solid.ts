@@ -83,8 +83,8 @@ export interface SolidBody {
 /** A shape in view space (screen x, screen y, depth towards the camera). */
 type ViewShape =
   | { kind: "cone"; a: V3; b: V3; ra: number; rb: number }
-  | { kind: "box"; c: V3; m: number[]; h: V3; round: number }
-  | { kind: "ellipsoid"; c: V3; m: number[]; h: V3 };
+  | { kind: "box"; c: V3; m: number[]; h: V3; round: number; grow?: number }
+  | { kind: "ellipsoid"; c: V3; m: number[]; h: V3; grow?: number };
 
 /** How much nearer (rig units) a drawn body must be to take a cell from an earlier one of the same piece (`join`). */
 const JOIN_TIE = 0.75;
@@ -368,7 +368,8 @@ function shapeBounds(s: ViewShape): [number, number, number, number, number, num
     const r = Math.max(s.ra, s.rb);
     return [Math.min(s.a[0], s.b[0]) - r, Math.min(s.a[1], s.b[1]) - r, Math.max(s.a[0], s.b[0]) + r, Math.max(s.a[1], s.b[1]) + r, Math.min(s.a[2], s.b[2]) - r, Math.max(s.a[2], s.b[2]) + r];
   }
-  const e = s.kind === "ellipsoid" ? Math.max(...s.h) : Math.hypot(...s.h);
+  // (`grow`: a shape taken through a drawing's map, which may stretch it — see `poseShapes`.)
+  const e = (s.kind === "ellipsoid" ? Math.max(...s.h) : Math.hypot(...s.h)) * (s.grow ?? 1);
   return [s.c[0] - e, s.c[1] - e, s.c[0] + e, s.c[1] + e, s.c[2] - e, s.c[2] + e];
 }
 
@@ -413,6 +414,39 @@ function poseShapes(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): ViewShap
   const V = viewMatrix(f.yaw, f.pitch);
   const k = f.k ?? 1;
   const place = placer(r3, f, V);
+  // An occluder stands for a drawing: on a volume drawn foreshortened (`Rig3dFrame.drawn`: a torso)
+  // its shapes are that drawing's — the volume at rest in this view, its joint where it is now, taken
+  // through the drawing's map in the picture (their depth the rest pose's) — not the volume turned in
+  // 3D, whose outline leaning far over (seen from behind, below the drawn hem) is not the drawing's.
+  const drawnOf = (bone: number) => (body.fill || !f.drawn ? undefined : f.drawn.get(r3.byIndex.get(bone)!));
+  if (body.shapes.some((s) => drawnOf(s.kind === "cone" ? s.from.bone : s.at.bone) || (s.kind === "cone" && drawnOf(s.to.bone)))) {
+    const atRest = (p: SolidPoint): V3 => {
+      const i = r3.byIndex.get(p.bone)!, B = r3.bones[i], d = drawnOf(p.bone);
+      if (!d) return place(p);
+      const w: V3 = [((B.to[0] - B.from[0]) * p.t + p.at[0]) * k, ((B.to[1] - B.from[1]) * p.t + p.at[1]) * k, ((B.to[2] - B.from[2]) * p.t + p.at[2]) * k];
+      const q = mv(V, [f.pos[i][0] + w[0], f.pos[i][1] + w[1], f.pos[i][2] + w[2]]);
+      const x = q[0] + f.off[0] - d.o[0], y = q[1] + f.off[1] - d.o[1], [a, b, c, e] = d.A;
+      return [d.o[0] + a * x + c * y, d.o[1] + b * x + e * y, q[2]];
+    };
+    return body.shapes.map((s): ViewShape => {
+      if (s.kind === "cone") return { kind: "cone", a: atRest(s.from), b: atRest(s.to), ra: s.r[0] * k, rb: s.r[1] * k };
+      const d = drawnOf(s.at.bone);
+      const R = d ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : f.rot[r3.byIndex.get(s.at.bone)!];
+      const VR = [0, 1, 2].flatMap((row) => [0, 1, 2].map((col) => V[row * 3] * R[col] + V[row * 3 + 1] * R[3 + col] + V[row * 3 + 2] * R[6 + col]));
+      let m = [VR[0], VR[3], VR[6], VR[1], VR[4], VR[7], VR[2], VR[5], VR[8]];
+      // (View → box space through the drawing's map undone: m · L⁻¹, L the map in x, y and depth kept.)
+      let grow = 1;
+      if (d) {
+        const [a, b, c, e] = d.A, det = a * e - b * c || 1e-9, ia = e / det, ib = -b / det, ic = -c / det, ie = a / det;
+        m = [0, 3, 6].flatMap((o) => [m[o] * ia + m[o + 1] * ib, m[o] * ic + m[o + 1] * ie, m[o + 2]]);
+        grow = Math.max(1, Math.hypot(a, b) + Math.hypot(c, e));
+      }
+      const h = k === 1 ? s.kind === "ellipsoid" ? s.radii : s.size : ((s.kind === "ellipsoid" ? s.radii : s.size).map((v) => v * k) as V3);
+      const extra = grow > 1 ? { grow } : {};
+      if (s.kind === "ellipsoid") return { kind: "ellipsoid", c: atRest(s.at), m, h, ...extra };
+      return { kind: "box", c: atRest(s.at), m, h, round: s.round * k, ...extra };
+    });
+  }
   return body.shapes.map((s): ViewShape => {
     if (s.kind === "cone") return { kind: "cone", a: place(s.from), b: place(s.to), ra: s.r[0] * k, rb: s.r[1] * k };
     // View space → box space: the transpose of (view · bone rotation).

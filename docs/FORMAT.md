@@ -327,7 +327,9 @@ current `view` (`views`, degrees: 0 faces the camera) and `pitch`; the 2D bones 
 head is a drawing of a volume and is never squashed, except the bones listed in `foreshorten` —
 volumes whose drawing still shortens along the bone as the projection shortens it, never widening:
 a torso leaning towards the viewer, so what hangs from it (the shoulders, the neck) stays on the
-drawing; the bones' 2D scales — rest, channels, a scaled
+drawing — and a solid's occluder on such a bone is placed with that drawing (the volume at rest in
+this view, taken through the drawing's map in the picture), so it hides what the drawing covers and
+nothing more; the bones' 2D scales — rest, channels, a scaled
 parent — are composed as in the 2D pipeline, so a scaled rig projects where its 3D skeleton says). A scaled parent of the 3D skeleton (the root's `scaleX` / `scaleY`: the kit's chibi swap) scales the 3D body uniformly, by the square root of the parent's world scale determinant: the pose is solved at rest size (leg IK measured in the parent's units, so planted feet stay on the ground) and scaled about the first 3D bone's joint before the projection, and `solid` parts scale their shapes — offsets, radii, sizes — with it (`Rig3dFrame.k`). A bone that does not inherit its parent's
 rotation (`inheritRotation: false`: a foot staying level) turns with the body, not its parent. Leg IK (feet planted while walking) is solved in the
 side plane first — forward and height from the chain's `ik.<id>.x` / `.y`, folding the way `ik.<id>.bend` says, the

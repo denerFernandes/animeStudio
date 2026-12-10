@@ -193,6 +193,8 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
   const together = (sd: number, lift: number, k = 0.78) => along(sd, [-sd * 0.12, Math.cos(lift * Math.PI / 2), Math.sin(lift * Math.PI / 2)], k);
   /** The arm out to the side, low and a little forward (for balance: a landing, a windmill's low point). */
   const outLow = (sd: number) => along(sd, [sd * 0.75, 0.55, 0.35], 0.92);
+  /** The arm flung out to the side, `down` below level (0: level, 1: straight down), a little back (a dodge's balance). */
+  const outWide = (sd: number, down: number) => along(sd, [sd * Math.cos(down * Math.PI / 2), Math.sin(down * Math.PI / 2), -0.15], 0.95);
   /** The arms flung up from together in front (a toss's release): apart, up beside the head and a little forward. */
   const flungUp = (sd: number) => beside(sd, { k: 0.97, fwd: 0.1, pole: raisedPole }).at;
   /** Wings: the arms out to the sides, down and up. */
@@ -257,7 +259,12 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
     // Teetering at an edge, leaning out over it: the arms windmill round the sides — up beside the
     // head, out and down, up again.
     teeter: { torso: true, F: [[0, null], [0.14, flail(-1)], [0.32, outLow(-1)], [0.5, flail(-1)], [0.68, outLow(-1)], [1, null]], B: [[0, null], [0.14, flail(1)], [0.32, outLow(1)], [0.5, flail(1)], [0.68, outLow(1)], [1, null]], pole: raisedPole },
-    // Flapping like wings: the arms out to the sides, down and up (never above the head).
+    // Dodging back (`dodge`, its lean and bent knees from `humanClips`): the arms flung out wide to the
+    // sides for balance, below the shoulders and a little back, drifting out further while the body is
+    // held back (on the torso: they lean with it), then in again as it rises. (Never up: seen from the
+    // front a body bent back draws its head down between the shoulders, and a raised arm crosses it.)
+    dodge: { torso: true, F: [[0, null], [0.16, outWide(-1, 0.8)], [0.44, outWide(-1, 0.72)], [0.72, outWide(-1, 0.76)], [1, null]], B: [[0, null], [0.16, outWide(1, 0.8)], [0.44, outWide(1, 0.72)], [0.72, outWide(1, 0.76)], [1, null]], pole: (sd) => [sd * 0.3, 1, -0.4] },
+    // Flapping like wings:the arms out to the sides, down and up (never above the head).
     flap: { F: [[0, wingDown(-1)], [0.5, wingUp(-1)], [1, wingDown(-1)]], B: [[0, wingDown(1)], [0.5, wingUp(1)], [1, wingDown(1)]], pole: (sd) => [sd * 0.3, 1, -0.5] },
     // Dancing: one arm up beside the head while the other is down and out to its side, in turn.
     dance: { torso: true, F: [[0, danceUp(-1)], [0.5, outLow(-1)], [1, danceUp(-1)]], B: [[0, outLow(1)], [0.5, danceUp(1)], [1, outLow(1)]], pole: raisedPole },
