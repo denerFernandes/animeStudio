@@ -249,17 +249,13 @@ const travel = (t: number) => {
 };
 const props: SceneDoc["props"] = [];
 for (const b of ROUNDS) {
-  props.push({ id: b.id, art: BULLET, x: X, y: GROUND - b.up, z: 12, opacity: 0, filter: { glow: { radius: 4, color: "#fff3c2", strength: 0.5 } } });
+  props.push({ id: b.id, art: BULLET, x: X, y: GROUND - b.up, z: 12, filter: { glow: { radius: 4, color: "#fff3c2", strength: 0.5 } } });
   const fwd = (t: number) => travel(t - b.lag);
   tracks[`props.${b.id}.x`] = sampled((t) => at(t, fwd(t), b.side, b.up).x, 4.8, 13.2);
   tracks[`props.${b.id}.y`] = sampled((t) => at(t, fwd(t), b.side, b.up).y, 4.8, 13.2);
   // Pointing the way it flies (the tail and its rings behind), foreshortened as it turns end-on.
   tracks[`props.${b.id}.scale`] = sampled((t) => Math.max(0.3, Math.abs(at(t, fwd(t), b.side, b.up).along)), 4.8, 13.2);
   tracks[`props.${b.id}.rotation`] = sampled((t) => (at(t, fwd(t), b.side, b.up).along >= 0 ? 0 : 180), 4.8, 13.2);
-  // Seen only while it is in the picture (with its glow filter, an item wholly outside the frame
-  // makes resvg panic — a renderer issue to fix in the library; drawn nowhere, it is left out).
-  const inFrame = (t: number) => { const p = at(t, fwd(t), b.side, b.up); return p.x > -500 && p.x < W + 500; };
-  tracks[`props.${b.id}.opacity`] = sampled((t) => (inFrame(t) ? 1 : 0), 4.8, 13.2).map(([t, v]) => [t, v, "step"]) as never;
   // In front of her when it is between her and the camera.
   tracks[`props.${b.id}.z`] = sampled((t) => (at(t, fwd(t), b.side, b.up).depth > 0 ? 12 : 5), 4.8, 13.2, 0.1).map(([t, v]) => [t, v, "step"]) as never;
 }
@@ -301,8 +297,7 @@ const scene: SceneDoc = {
   background: "#000000",
   characters: { hero: "out/hero.toon.json" },
   camera: { x: W / 2, y: H / 2, zoom: 1 },
-  // A green grade and a vignette. (No cel `shading`: resvg panics on it with the kit characters
-  // at the moment — a known engine issue.)
+  // A green grade and a vignette.
   lighting: {
     grade: { color: "#1aff5a", opacity: 0.12, blend: "soft-light" },
     vignette: { color: "#000", opacity: 0.55 },

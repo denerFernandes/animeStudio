@@ -14,7 +14,7 @@ import { particleNodes } from "../sceneParticles";
 import { transitionCoverage, transitionMarkup } from "../transitions";
 import { actorPose } from "./actorPose";
 import { cameraAt, viewMatrix } from "./camera";
-import { afterimageNodes, applyLook, boilFilter, type FrameItem, fxTargetScreen, impactItems, smearAmount, stretchWarp, transitionCenter } from "./drawing";
+import { afterimageNodes, applyLook, boilFilter, cullOffFrame, type FrameItem, fxTargetScreen, impactItems, smearAmount, stretchWarp, transitionCenter } from "./drawing";
 import { actorPlacement, actorPlacementState, drawingTime, inSmoothTime, placementMatrix, samplePlacement } from "./placement";
 import { carryHold, cordPath, propPlacement } from "./props";
 import { type ActorSmear, ghostNodes, limbGhosts, limbSpeeds, poseHeight, SMEAR_BODY, SMEAR_PROP, smearAlong } from "./smears";
@@ -405,7 +405,7 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
   });
 
   items.sort((a, b) => a.z - b.z || a.order - b.order);
-  items = impactItems(scene, t, items, lookDefs);
+  items = cullOffFrame(impactItems(scene, t, items, lookDefs), scene.width, scene.height);
   return {
     width: scene.width,
     height: scene.height,

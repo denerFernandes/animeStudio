@@ -18,6 +18,17 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Fixed
 
+- **`toon render` / `toon video` aborting with a resvg panic** (`geom.rs: called Option::unwrap()
+  on a None value`), in two cases. *Cel shading* (`lighting.shading`) on any character: the
+  rasteriser's guard against off-canvas fades wrapped each crescent (a faded, masked rect with a
+  `mix-blend-mode`) in a padded group, and resvg places a layer nested in a padded group's layer
+  off its working area — it panicked on every frame, and the blend, isolated in that group, was
+  drawn as a plain fill. Shapes with a blend mode, and groups holding one, are now left as they
+  are (grades and light glows composite as they should too). *A glowing (filtered) prop wholly
+  outside the frame*: resvg panics on a layer that misses its working area (the canvas and about
+  a frame around it). `evaluateScene` now leaves out items drawn on a layer of their own (filter,
+  blend, clip, mask or fade) whose drawing lies wholly more than a frame beyond the edge.
+
 - **2.5D rigs, a torso leaning far over seen from behind**: a gap at the waist, between the
   torso's drawn hem and the trousers. The solids' occluders on a foreshortened volume (the torso
   occluder the legs and arms are drawn against) were placed as the volume turned in 3D, whose

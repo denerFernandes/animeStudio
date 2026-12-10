@@ -463,3 +463,25 @@ describe("B38: frame count", () => {
     expect(frameCount({ duration: 1, fps: 30 } as CompiledScene)).toBe(30);
   });
 });
+
+describe("items wholly outside the frame", () => {
+  const glowing = (id: string, x: number, y = 200) => ({ id, art: `<rect x="-40" y="-8" width="80" height="16" fill="#ccc"/>`, x, y, filter: { glow: { radius: 4 } } });
+  const ids = (doc: SceneDoc) => evaluateScene(compile(doc), 0).nodes.map((n) => n.key);
+
+  it("leaves out a filtered prop more than a frame beyond the edge (resvg panics on its layer)", () => {
+    const keys = ids(scene({ props: [glowing("far", 2500), glowing("left", -900), glowing("below", 300, 900), glowing("near", 1500), glowing("in", 400)] }));
+    expect(keys).not.toContain("prop-far");
+    expect(keys).not.toContain("prop-left");
+    expect(keys).not.toContain("prop-below");
+    expect(keys).toContain("prop-near"); // within a frame of the edge: kept
+    expect(keys).toContain("prop-in");
+  });
+
+  it("keeps plain props and props whose drawing is not measured, wherever they are", () => {
+    const text = { id: "label", art: `<text x="0" y="0">hi</text>`, x: 5000, y: 200, filter: { glow: { radius: 4 } } };
+    const plain = { id: "plain", art: `<rect x="-4" y="-4" width="8" height="8"/>`, x: 5000, y: 200 };
+    const keys = ids(scene({ props: [text, plain] }));
+    expect(keys).toContain("prop-label");
+    expect(keys).toContain("prop-plain");
+  });
+});

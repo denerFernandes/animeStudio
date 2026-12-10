@@ -2,6 +2,7 @@
 
 import { afterimageFilter, afterimageOpacity, afterimageTimes, clipDef, type ClipSpace, impactFilter, type ImpactStyle, invertColor, itemFilterDef, lookId, maskDef, posterizeColor, stretchEnvelope, stretchMatrix } from "../anime";
 import { type CameraState, matScale } from "../camera";
+import { nodeBounds } from "../bounds";
 import { BODY_ANCHOR_AT } from "../fx";
 import { apply, clamp, formatNumber, hashString, type Mat, multiply, type Vec2 } from "../math";
 import type { EvaluatedPose } from "../pose";
@@ -177,6 +178,35 @@ export function applyLook(look: CompiledLook | undefined, key: string, nodes: Re
     }
     const node = nodes[i] as Exclude<RenderNode, { kind: "path" }>;
     nodes[i] = { ...node, ...(look.blend ? { blend: look.blend } : {}), ...(clip ? { clip } : {}), ...(mask ? { mask } : {}) };
+  });
+}
+
+/** Does a node draw on a layer of its own (a filter, blend mode, clip, mask or fade, here or inside)? */
+function layered(n: RenderNode): boolean {
+  if (n.kind === "path") return false;
+  if (n.svgFilter || n.filter || n.blend || n.clip || n.mask || (n.opacity !== undefined && n.opacity < 1)) return true;
+  return n.kind === "group" ? n.children.some(layered) : /\s(?:filter|mask|clip-path|opacity)\s*=|mix-blend-mode/.test(n.markup);
+}
+
+/** Does a node hold drawing `svgBounds` does not measure (text, images, `<use>` references)? */
+function unmeasured(n: RenderNode): boolean {
+  if (n.kind === "path") return false;
+  return n.kind === "group" ? n.children.some(unmeasured) : /<(?:use|text|image|foreignObject)\b/.test(n.markup);
+}
+
+/**
+ * Leaves out the items drawn on a layer of their own (a filter such as a glow, a blend mode, a
+ * clip, a mask or a fade) whose drawing lies wholly beyond a frame's width or height outside the
+ * frame: nothing of them can show (no filter reaches that far), and resvg, the CLI's rasterizer,
+ * aborts the whole process on a layer that misses its working area (the canvas and up to about one
+ * frame around it). Items with drawing that is not measured (text, images, references) are kept.
+ */
+export function cullOffFrame<T extends { node: RenderNode }>(items: T[], width: number, height: number): T[] {
+  return items.filter(({ node }) => {
+    if (!layered(node) || unmeasured(node)) return true;
+    const b = nodeBounds([node]);
+    if (!b) return true;
+    return b[2] >= -width && b[0] <= 2 * width && b[3] >= -height && b[1] <= 2 * height;
   });
 }
 

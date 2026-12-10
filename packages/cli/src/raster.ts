@@ -129,6 +129,8 @@ const LEAVES = new Set(["path", "circle", "ellipse", "rect", "line", "polyline",
 /** Elements whose content must not get the pad: definitions, and geometry a pad would change. */
 const NO_PAD = new Set(["defs", "clipPath", "mask", "pattern", "symbol", "marker", "filter", "linearGradient", "radialGradient", "text"]);
 const HAS_FILTER = /\sfilter\s*=|\sstyle\s*=\s*["'][^"']*(?<![-\w])filter\s*:/;
+/** A blend mode (or an isolated group): resvg draws the element on a layer of its own, like a filter. */
+const HAS_BLEND = /\s(?:mix-blend-mode|isolation)\s*=|\sstyle\s*=\s*["'][^"']*(?<![-\w])(?:mix-blend-mode|isolation)\s*:/;
 /** The attributes moved from a self-closing shape to the padded group wrapped around it. */
 const MOVED = /\s(?:opacity|clip-path|mask|transform)\s*=\s*(?:"[^"]*"|'[^']*')/g;
 
@@ -147,8 +149,8 @@ function foldOpacity(tag: string, attrs: string, name: string): string {
 
 /**
  * Does the element whose content starts at `from` (up to its closing tag) hold an element resvg draws
- * on a layer of its own sized by the group: one with a filter, or a text with its own opacity, clip or
- * mask (a faded doodle's "{ }")?
+ * on a layer of its own sized by the group: one with a filter or a blend mode, or a text with its own
+ * opacity, clip or mask (a faded doodle's "{ }")?
  */
 function layeredInside(svg: string, from: number): boolean {
   const tags = /<(\/?)([a-zA-Z][\w:-]*)(\s[^<>]*?)?(\/?)>/g;
@@ -160,7 +162,7 @@ function layeredInside(svg: string, from: number): boolean {
       continue;
     }
     const attrs = m[3] ?? "";
-    if (HAS_FILTER.test(attrs)) return true;
+    if (HAS_FILTER.test(attrs) || HAS_BLEND.test(attrs)) return true;
     if (m[2] === "text" && (HAS_OPACITY.test(attrs) || HAS_CLIP.test(attrs))) return true;
     if (!m[4]) depth++;
   }
@@ -176,7 +178,11 @@ function layeredInside(svg: string, from: number): boolean {
  * under a filter (the pad would grow the filter region), nor in a group holding a filtered element
  * or a text with its own opacity, clip or mask (resvg would size the group by the pad and panic).
  * Where no pad may go, a self-closing shape with no stroke has its `opacity` turned into
- * `fill-opacity` instead (an off-canvas faded shape under a filter panics too).
+ * `fill-opacity` instead (an off-canvas faded shape under a filter panics too). A self-closing shape
+ * with a blend mode is left as it is: wrapped, its opacity and mask would move to a group that
+ * isolates the blend (a multiply over nothing), and resvg places a layer nested in a padded group's
+ * layer as if that layer started at the canvas's corner — off its bounds, it panics (the cel
+ * shading's crescents, a grade, a light's glow).
  * Clips and masks are left alone in a frame
  * that has any in bounding-box units (the pad would change that box). The pixels are unchanged.
  */
@@ -203,6 +209,7 @@ export function guardOpacity(svg: string): string {
     if (!guarded || !padHere || filtered) return tag;
     if (name === "g" && !self) return `${tag}${OPACITY_PAD}`;
     if (self && LEAVES.has(name)) {
+      if (HAS_BLEND.test(attrs)) return tag;
       const moved: string[] = (attrs.match(MOVED) ?? []).filter((a: string) => clips || !/^\s*(?:clip-path|mask)/.test(a));
       if (!moved.some((a: string) => !/^\s*transform/.test(a))) return tag; // opacity in a style: rare on a leaf, left as it is
       return `<g${moved.join("")}>${OPACITY_PAD}<${name}${moved.reduce((rest: string, a: string) => rest.replace(a, ""), attrs)}/></g>`;

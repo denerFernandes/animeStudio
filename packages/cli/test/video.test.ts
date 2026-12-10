@@ -123,6 +123,44 @@ describe("video export helpers", () => {
     expect(guardOpacity(bbox)).not.toContain(`<g transform="translate(40 40)" clip-path`);
   });
 
+  it("leaves a blended shape as it is (wrapped and padded, it isolated the blend and panicked resvg)", () => {
+    // Cel shading's crescent: a faded, masked rect multiplied over the actor.
+    const mask = `<mask id="m" maskUnits="userSpaceOnUse" x="0" y="20" width="60" height="70"><rect x="0" y="20" width="60" height="70" fill="#fff"/></mask>`;
+    const crescent = `<rect x="0" y="20" width="60" height="70" fill="#2A2152" opacity="0.5" mask="url(#m)" style="mix-blend-mode:multiply"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><rect width="200" height="100" fill="#ffffff"/><defs>${mask}</defs><g>${crescent}</g><g opacity="0.5" mask="url(#m)"><rect x="100" y="20" width="60" height="70" style="mix-blend-mode:screen"/></g></svg>`;
+    const guarded = guardOpacity(svg);
+    expect(guarded).toContain(crescent);
+    expect(guarded).toContain(`<g opacity="0.5" mask="url(#m)"><rect x="100"`); // a group holding a blend: no pad
+    const px = new Rasterizer({ width: 200, height: 100 }).rgba(svg);
+    // Multiplied over white at half opacity: halfway between white and the shade's colour.
+    expect(px[(50 * 200 + 30) * 4]).toBeGreaterThan(130);
+    expect(px[(50 * 200 + 30) * 4]).toBeLessThan(160);
+  });
+
+  it("renders a character under cel shading (a resvg panic on every frame before)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "toon-shade-"));
+    const file = tinyScene(dir);
+    const doc = JSON.parse(readFileSync(file, "utf8"));
+    doc.lighting = { lights: [{ id: "key", type: "directional", angle: 100, glow: 0 }], shading: { light: "key" } };
+    writeFileSync(file, JSON.stringify(doc));
+    const ev = await loadEvaluable(file);
+    const svg = frameToSVG(ev.frameAtTime(0.5));
+    expect(svg).toContain("mix-blend-mode:multiply");
+    const px = new Rasterizer({ width: 320, height: 240 }).rgba(svg);
+    expect(px.length).toBe(320 * 240 * 4);
+  });
+
+  it("renders a glowing prop wholly outside the frame (a resvg panic before)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "toon-glow-"));
+    const file = join(dir, "glow.scene.json");
+    const prop = (id: string, x: number) => ({ id, art: `<rect x="-40" y="-8" width="80" height="16" fill="#ccc"/>`, x, y: 500, filter: { glow: { radius: 4, color: "#fff3c2", strength: 0.5 } } });
+    writeFileSync(file, JSON.stringify({ format: "toon-scene", version: 1, width: 1920, height: 1080, fps: 10, duration: 1, background: "#000", characters: {}, actors: [], props: [prop("far", 3900), prop("near", 900)] }));
+    const ev = await loadEvaluable(file);
+    const svg = frameToSVG(ev.frameAtTime(0));
+    const px = new Rasterizer({ width: 480, height: 270 }).rgba(svg);
+    expect(px[(125 * 480 + 225) * 4]).toBeGreaterThan(150); // the near one is drawn
+  });
+
   it("rasterises a frame as a still would (resvg, the same size, straight alpha)", async () => {
     const dir = mkdtempSync(join(tmpdir(), "toon-video-"));
     const ev = await loadEvaluable(tinyScene(dir));
