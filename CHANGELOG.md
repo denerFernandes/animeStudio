@@ -11,12 +11,18 @@ change defaults and drawings; documents written for an earlier version keep vali
 - **Kit, the suit jacket (`top: "blazer"`)**: it reads as a suit, not a waistcoat. The V opening
   is widest at the collar and closes at a button (it widened downwards into a bib cut straight
   across), with notched lapels along it, a collar round the back of the neck, the fronts parting a
-  little below the button, flap pockets at the hips and a breast pocket welt; the tie ends at the
-  button. The jacket hangs below the waist over the hips and the tops of the thighs, to the
-  crotch, with a straight hem (it stopped at the waist), part of the torso's drawing and its
-  occluder (`Model.coat`, drawn with the occluder's own rounded box and blend, so an arm behind
-  it is hidden only where the jacket is drawn), so the thighs come out from under it in a walk, a
-  run or a raised knee.
+  little below the button down to the hem, flap pockets at the waist and a breast pocket welt; the
+  tie ends at the button. Over trousers, shorts or bare legs the jacket hangs below the waist over
+  the hips and the seat, to the crotch, with a flat hem (it stopped at the waist; over a `skirt`
+  or a `longSkirt` it still does). That skirt of the jacket is a volume of the legs' solid on the
+  3D skeleton's hips (`Model.coat`), not of the torso's drawing: it has the torso's own section
+  where it goes on from it — its width and its depth, a belly's included, as crossed slabs with
+  their corners on that section, so it follows the body from every angle instead of standing round
+  the hips as a box —, hangs upright under a torso that leans (a run), hides a hand or a far arm
+  exactly where it is drawn, and is drawn over the thighs as far as a thigh's thickness: a leg
+  swinging forward in a walk stays under the cloth, a knee raised higher comes out from under it.
+  Under it the trousers' seat is the cloth between the thighs' tops, the legs parting right under
+  the hem.
 - **Kit, trousers in the `painted`, `flat` and `cartoon` proportions**: cloth hanging from the
   hips, narrowing only a little to a hem as wide as the top of the shoe — no knee, no calf swell,
   no slim ankle (the leg's own shape in the trouser colour read as tights). The `tv` and `anime`

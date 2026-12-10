@@ -72,10 +72,14 @@ export interface Model {
    */
   roll?: { slabs: { c: V3; half: V3; round: number }[]; bottom: number; cloth: [number, number] };
   /**
-   * A suit jacket's skirt (a blazer): the jacket hanging below the waist over the hips and the tops of
-   * the thighs, a slab with round edges (part of `torso`, which is then drawn uncut down to its hem).
+   * A suit jacket's skirt (a blazer over trousers, shorts or bare legs): the jacket hanging below the
+   * torso's drawing over the hips to the crotch, which the legs' solid draws (`legsSolid`) — slabs
+   * with round edges crossed as the roll's are (the first the widest, the others narrower and
+   * deeper: the hips' own round section from any side, not a box as wide as it is deep), one volume
+   * (`blend`) from `top` (the torso's drawing goes on under it down to `end`) to a flat `hem`, its
+   * fronts parted `slit` either side of the middle.
    */
-  coat?: { c: V3; half: V3; round: number };
+  coat?: { slabs: { c: V3; half: V3; round: number }[]; top: number; end: number; hem: number; blend: number; slit: number };
   /** The thigh's radius at the hip, as the legs' solid draws it. */
   thigh: number;
   /** How `heavy` fills the figure out (`Girth`): the torso's sizes as drawn and the limbs' factors. */
@@ -155,6 +159,16 @@ function chinBottom(head: Sdf, from: number, u: number) {
  * thighs (at `hx` either side, `thigh` in radius, with the cloth over them) — the trousers come out
  * of its underside, inside its edge all round.
  */
+/**
+ * A suit jacket (a blazer). Its skirt: how far above the hip joints it goes on from the torso's
+ * drawing (at them), how far below them that drawing goes on under it, how far below them its hem
+ * hangs — about the crotch —, how far below a heavy torso's roll at least, how much wider than the
+ * torso it hangs, the rounding of its edges and the blend of its slabs — small, the hem stays flat —
+ * (of the torso's length); how wide each slab is, of the section's half width. Its fronts: how far
+ * down the torso the button is, and how fast they part below it (half the gap, a unit down).
+ */
+const COAT = { seam: 0, lap: 0.06, below: 0.135, roll: 0.1, flare: 0.002, round: 0.018, blend: 0.012, section: [1, 0.86, 0.66, 0.38], button: 0.6, part: 0.09 };
+
 function rollOf(g: Girth, b: Build, hipsR: V3, hipsFwd: number, cut: number, hx: number, thigh: number): NonNullable<Model["roll"]> {
   const soft = b.T * (0.07 + g.heavy * 0.05), bottom = cut + 2 + g.heavy * b.T * 0.025;
   const cloth = thigh + 6;
@@ -634,24 +648,55 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   // (TV proportions: drawn a little lower than the hips' volume — the trousers, drawn over it and a
   // line's half width narrower, leave its side lines showing down to where their own start.)
   const cutY = -L + 5 + (natural(style) ? 5 : 0);
-  const cutBody: Sdf = roll ? body : (x, yy, z) => Math.max(body(x, yy, z), yy - cutY);
-  // A suit jacket hangs below the waist, over the hips and the tops of the thighs (to the crotch):
-  // cut at the waist it read as a waistcoat over the trousers.
+  // A suit jacket hangs below the waist, over the hips and the seat, to the crotch (ending at the
+  // waist it read as a waistcoat over the trousers): the torso's own section at the hips let
+  // straight down to a flat hem. It is a volume of the legs' solid (`legsSolid`), as a dress's skirt
+  // is, not of this drawing: on the 3D skeleton's hips it hangs upright under a leaning torso from
+  // every side, hides a hand or a thigh behind it exactly where it is drawn, and the thighs go under
+  // it.
+  // Slabs crossed as the roll's are — each narrower and deeper than the last, their corners on the
+  // torso's section — not one box as wide and as deep as the hips: that one, wider than the torso
+  // above it from every side but the front and the back, stood as a sack round the hips.
+  // No longer than the crotch: the legs part right under the hem. (Longer, the skirt in the torso's
+  // drawing as a box: a sack with the legs loose under it, the hem pierced by a thigh in a walk.)
   let coat: Model["coat"];
-  if (look.top === "blazer") {
-    const top = -L - T * 0.12, hem = Math.max(-L + T * 0.3, roll ? roll.bottom + T * 0.1 : -Infinity);
-    const half: V3 = [Math.max(hipsR[0] * 1.03, roll ? roll.slabs[0].half[0] * 1.02 : 0) + 1.5, (hem - top) / 2, Math.max(hipsR[2] * 0.98, roll ? roll.slabs[1].half[2] : 0)];
-    coat = { c: [0, (top + hem) / 2, hipsFwd + (roll ? heavy * b.D * 0.12 : 0)], half, round: half[2] * 0.45 };
+  // (Not over a skirt: that one flares from the waist, the jacket ends on it.)
+  if (look.top === "blazer" && look.bottom !== "skirt" && look.bottom !== "longSkirt") {
+    // It goes on from the drawing at the hip joints (`COAT.seam`: where the hips, or a heavy torso's
+    // roll, are at their widest, and a leaning torso turns about), with the section the torso has
+    // there — its width, and its depth front and back at each slab's corner (a belly hangs over: the
+    // jacket falls from its front) — or that of what it hangs over, whichever is out further: the
+    // thighs' tops side by side and the cloth between them, as the legs' solid draws them under a
+    // jacket (TV proportions: they are the hips), so no thigh at rest shows beside the jacket from
+    // any side.
+    const top = -L - T * COAT.seam;
+    // (Heavy: below the roll, and past the underside of a belly, which is under the jacket.)
+    let under = roll ? roll.bottom + T * COAT.roll - T * COAT.round : -Infinity;
+    if (roll) for (let yy = -L; yy < -L + T * 0.5; yy += 0.5) for (let z = 0; z <= b.D * 4; z += b.D / 8) if (body(0, yy, z) < 0) under = Math.max(under, yy);
+    const hem = Math.max(-L + T * COAT.below, under + T * COAT.round);
+    const cloth = (natural(style) || look.bottom !== "pants" ? thighR : Math.max(thighR, b.leg[0] * 0.6 * girth.leg[1])) + (look.bottom === "pants" ? 0 : 3);
+    const inside = (x: number, z: number) => body(x, top, z) < 0;
+    let X = hipX + cloth;
+    for (let x = X; x < b.S * 3; x += 0.5) if (inside(x, 0) || inside(x, hipsFwd)) X = x;
+    const section = (x: number): [number, number] => {
+      const th = Math.sqrt(Math.max(0, cloth ** 2 - Math.max(0, x - hipX) ** 2));
+      let z0 = -th, z1 = th;
+      for (let z = -b.D * 4; z <= b.D * 4; z += 0.5) if (inside(x, z)) (z0 = Math.min(z0, z), z1 = Math.max(z1, z));
+      return [z0, z1];
+    };
+    coat = {
+      slabs: COAT.section.map((k, i) => {
+        // (Its corner between this slab's side and the next one's: the section's own line through it.)
+        const [z0, z1] = section((X * (k + (COAT.section[i + 1] ?? 0))) / 2);
+        return { c: [0, (top + hem) / 2, (z0 + z1) / 2] as V3, half: [i ? X * k : X + T * COAT.flare, (hem - top) / 2, (z1 - z0) / 2] as V3, round: T * COAT.round };
+      }),
+      // (The fronts part below the button — `topKey` — as wide down the skirt as there where it goes on.)
+      top, hem, end: roll ? roll.bottom : Math.max(cutY, top + T * COAT.lap), blend: T * COAT.blend, slit: (top - (torsoTop + T * COAT.button)) * COAT.part,
+    };
   }
-  // (Drawn as the occluder's own rounded box and blend — `torsoOccluder` — so an arm behind it is
-  // hidden only where the jacket is drawn: an elliptic column, narrower at the corners, left a gap
-  // in the far arm. Its bottom is let down by the rounding and cut straight at the hem: a round
-  // bottom made two lobes either side of the fronts' parting.)
-  const torsoCut: Sdf = coat ? ((c, half, rd) => {
-    const hemY = c[1] + half[1];
-    const long = box([c[0], c[1] + rd / 2, c[2]], [half[0], half[1] + rd / 2, half[2]], rd);
-    return blend(T * 0.12, cutBody, (x, yy, z) => Math.max(long(x, yy, z), yy - hemY));
-  })(coat.c, coat.half, coat.round) : cutBody;
+  // (Under a jacket's skirt the drawing ends a little lower: the skirt hangs upright from the hips,
+  // and a torso leaning over it — a run — still reaches it behind.)
+  const torsoCut: Sdf = roll ? body : (x, yy, z) => Math.max(body(x, yy, z), yy - (coat ? coat.end : cutY));
   // The inside of the collar behind the neck: a darker tone (TV proportions: flat, the neck's
   // outline is the collar's line).
   const collar = natural(style) ? "top" : "topDark";
@@ -687,7 +732,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
         // A closed suit jacket: the collar round the neck, a V opening showing the shirt that closes
         // at the button (widest at the collar, not a bib widening downwards), notched lapels along
         // it, the fronts parting below the button, flap pockets at the hips and a breast pocket.
-        const yb = torsoTop + T * 0.6, ax = Math.abs(x);
+        const yb = torsoTop + T * COAT.button, ax = Math.abs(x);
         if (z <= 0) return nearNeck ? "lapel" : "top2";
         if (Math.hypot(x, yy - (yb + T * 0.05)) < b.S * 0.05) return "lapel";
         if (yy < yb) {
@@ -702,9 +747,10 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
           if (ax < outer && !notch) return "lapel";
         } else {
           // The fronts part below the button (a cutaway), the shirt then the trousers between them.
-          if (ax < (yy - yb) * 0.09) return yy > waist ? "bottom" : "top";
+          if (ax < (yy - yb) * COAT.part) return yy > waist ? "bottom" : "top";
         }
-        if (yy > waist + T * 0.06 && yy < waist + T * 0.1 && ax > b.S * 0.3 && ax < b.S * 0.72) return "lapel";
+        // (The flap pockets at the waist: above where the skirt goes on from this drawing — `COAT.seam`.)
+        if (yy > waist + T * 0.02 && yy < waist + T * 0.06 && ax > b.S * 0.3 && ax < b.S * 0.72) return "lapel";
         if (M * x > b.S * 0.42 && M * x < b.S * 0.72 && yy > torsoTop + T * 0.36 && yy < torsoTop + T * 0.39) return "lapel";
         return "top2";
       }
@@ -748,7 +794,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     const [x, yy, z] = p;
     if (sweater && sweater(x, yy, z) < 0.8) return "sweater";
     // (Under a buttoned jacket the tie ends at the button.)
-    if (look.tie && z > 0 && yy > torsoTop + T * 0.06 && yy < (look.top === "blazer" ? torsoTop + T * 0.6 : -L - T * 0.12)) {
+    if (look.tie && z > 0 && yy > torsoTop + T * 0.06 && yy < (look.top === "blazer" ? torsoTop + T * COAT.button : -L - T * 0.12)) {
       const w = yy < torsoTop + T * 0.13 ? b.S * 0.07 : b.S * (0.06 + 0.06 * Math.min(1, (yy - torsoTop) / T));
       if (Math.abs(x) < w && k !== "top2" && k !== "lapel") return "tie";
     }

@@ -226,3 +226,32 @@ describe("B21/B22/B23: the human's front mouth, colours and dead code", () => {
     expect(validateToon(cartoonCharacter({ ...kid, name: "cap", hat: "capBack", top: "overalls", watch: undefined, boutonniere: undefined }, { style: "painted" })).ok).toBe(true);
   });
 });
+
+describe("a suit jacket's skirt is a volume of the legs' solid", () => {
+  type Body = { fill?: string; over?: number; join?: string[]; shapes: { from: { bone: string; at?: number[] }; box?: number[]; under?: boolean }[] };
+  const suit: CartoonLook = { name: "suit", build: "man", skin: "#f2d2b6", hair: "slick", hairColor: "#3a2a20", top: "blazer", topColor: "#ffffff", top2: "#2f3a5c", bottom: "pants", bottomColor: "#2f3a5c", shoes: "dress" };
+  const legs = (look: CartoonLook) => part(cartoonCharacter(look, { style: "flat" }), "legs")!.bodies as Body[];
+  it("hangs from the hips to a flat hem below the hip joints, over the thighs, with the torso's width", () => {
+    const doc = cartoonCharacter(suit, { style: "flat" });
+    expect(validateToon(doc).ok).toBe(true);
+    const bodies = part(doc, "legs")!.bodies as Body[];
+    const skirt = bodies.find((x) => x.fill === "palette(top2)")!;
+    expect(skirt.shapes.every((s) => s.from.bone === "hips" && s.box)).toBe(true);
+    // (One flat bottom: every slab ends at the hem.)
+    const bottoms = skirt.shapes.map((s) => s.from.at![1] + s.box![1]);
+    expect(Math.max(...bottoms) - Math.min(...bottoms)).toBeLessThan(0.02);
+    expect(bottoms[0]).toBeGreaterThan(10);
+    // (The thighs are drawn under it: occluders of its volume, `over` them.)
+    expect(bodies.filter((x) => !x.fill && x.over).length).toBe(2);
+    expect(bodies.filter((x) => x.fill === "palette(bottom)").some((x) => x.shapes.some((s) => s.under))).toBe(true);
+    // (As wide as the torso's occluder at the hips, a hair more — not a box round them.)
+    const hips = (doc.rig3d as Doc).torso.at(-1).radii[0] as number;
+    const half = Math.max(...skirt.shapes.map((s) => Math.abs(s.from.at![0]) + s.box![0]));
+    expect(half).toBeGreaterThan(hips);
+    expect(half).toBeLessThan(hips * 1.1);
+  });
+  it("is left out over a skirt, and of the other tops", () => {
+    expect(legs({ ...suit, bottom: "skirt" }).some((x) => x.fill === "palette(top2)")).toBe(false);
+    expect(legs({ ...suit, top: "jacket" }).some((x) => x.fill === "palette(top2)" || x.over)).toBe(false);
+  });
+});

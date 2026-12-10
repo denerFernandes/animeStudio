@@ -246,7 +246,7 @@ export function bodyView(m: Model, look: CartoonLook, vw: View) {
   const theta = vw.yaw;
   void theta;
   const { b } = m;
-  const box: Box3 = { x: [-b.S - 30, b.S + 30], y: [m.y.torsoTop - 12, Math.max(m.y.hip + b.T * 0.3, m.coat ? m.coat.c[1] + m.coat.half[1] + 8 : -Infinity)], z: [-b.D * 1.2, b.D * 2.2] };
+  const box: Box3 = { x: [-b.S - 30, b.S + 30], y: [m.y.torsoTop - 12, m.y.hip + b.T * 0.3], z: [-b.D * 1.2, b.D * 2.2] };
   const g = gridFor([box], vw, 2);
   // The shirt's hem — where the trousers' colour starts — one ink line (TV proportions: not along
   // the cut at the hips the legs go on from).
@@ -261,10 +261,11 @@ export function bodyView(m: Model, look: CartoonLook, vw: View) {
   };
   // No line along the torso's bottom (its cut at the hips): the legs, the trousers or a skirt carry
   // on from it (a dress is one piece).
-  const cut = m.y.hip + 5 + (hem ? 5 : 0);
+  // (Under a suit jacket's skirt the drawing ends lower — `Model.coat`.)
+  const cut = m.coat?.end ?? m.y.hip + 5 + (hem ? 5 : 0);
   const atCut = (i: number, j: number) => {
     // (A heavy torso is drawn whole, down to the underside of its roll over the waistband: no cut.)
-    if (m.roll || m.coat) return false;
+    if (m.roll) return false;
     // (TV proportions: only the bottom edge itself — the torso's sides are inked down to it, the
     // trousers' outline goes on from there.)
     const R = hem ? 1 : 2, band = hem ? 2.5 : 4 + (look.heavy ?? 0) * b.T * 0.15;

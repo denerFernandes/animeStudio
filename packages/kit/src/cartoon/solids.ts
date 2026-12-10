@@ -51,8 +51,6 @@ export function torsoOccluder(m: Model, look: CartoonLook): Record<string, unkno
       { from: shoulderEnd(m, -1).point, to: shoulderEnd(m, 1).point, r: shoulderEnd(m, 1).r },
       // (Heavy: the roll over the waistband — the drawing's own.)
       ...(m.roll ? m.roll.slabs.map((s) => ({ from: at(s.c[1], s.c[2]), box: s.half.map((v) => r(v * k)), round: r(s.round * k) })) : []),
-      // (A suit jacket's skirt over the hips: the drawing's own.)
-      ...(m.coat ? [{ from: at(m.coat.c[1], m.coat.c[2]), box: m.coat.half.map((v) => r(v * k)), round: r(m.coat.round * k) }] : []),
     ],
   };
 }
@@ -60,7 +58,8 @@ export function torsoOccluder(m: Model, look: CartoonLook): Record<string, unkno
 /**
  * The legs, the hips and the skirt as a solid on the 3D skeleton: each leg a thigh and a shin cone
  * (a round knee between them), shorts or socks over them, the hips between the hip joints, a skirt
- * draped over the lap. The torso is an occluder (the torso's drawing is under the solid).
+ * draped over the lap, a suit jacket's skirt hanging over the hips (`Model.coat`). The torso is an
+ * occluder (the torso's drawing is under the solid).
  */
 export function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, calf = 1.12): Record<string, unknown> {
   void j;
@@ -94,9 +93,12 @@ export function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, cal
   const bodies: Record<string, unknown>[] = [];
   const T = b.T, D = b.D * (1 + heavy * 0.6), G = m.girth;
   bodies.push(torsoOccluder(m, look));
+  // (Under a suit jacket's skirt the thighs and the cloth between them go `under` it: see below.)
+  const under = m.coat ? { under: true } : {};
   // (Heavy: the trousers, the shorts or a skirt come out from under the shirt hanging over the
   // waistband — a line where they do, not cloth continuing the torso's drawing.)
-  const seamless = !m.roll;
+  // (So under a suit jacket's hem.)
+  const seamless = !m.roll && !m.coat;
   // The hips: between the hip joints, a little back (the seat).
   const hipsKey = look.top === "dress" ? "top" : bare && !shorts && !skirted ? "skin" : "bottom";
   // Cartoon proportions: the legs grow out of a round seat — the torso's own cross-section at the
@@ -114,13 +116,16 @@ export function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, cal
   // (TV: a small blend — a big one swells the trouser leg wherever its cones meet, at the knee.)
   const seatBlend = r(tv ? Math.min(6, thigh[0] * 0.3) : thigh[0] * 0.6);
   // (Under a skirt the cloth is the hips; otherwise no line where they come out of the torso.)
-  if (!skirted && !organic) bodies.push({ ...paint(hipsKey), blend: 6, seamless, shapes: [{ from: pt("legF1", 0, [0, -4, -6]), to: pt("legB1", 0, [0, -4, -6]), r: r(b.H * 0.5 * (1 + heavy * 0.15)) }] });
+  // Under a suit jacket (`Model.coat`) the seat is the cloth between the thighs' tops, no wider or
+  // deeper than them: the jacket's slabs hold it, and it joins the legs right under the hem.
+  const crotch = m.coat ? { from: pt("legF1"), to: pt("legB1"), r: [thigh[0], thigh[0]], ...under } : undefined;
+  if (!skirted && !organic) bodies.push({ ...paint(hipsKey), blend: 6, seamless, shapes: [crotch ?? { from: pt("legF1", 0, [0, -4, -6]), to: pt("legB1", 0, [0, -4, -6]), r: r(b.H * 0.5 * (1 + heavy * 0.15)) }] });
   for (const side of ["B", "F"] as const) {
     const legKey = bare ? "skin" : "bottom";
     const withSeat = organic && !bare;
     bodies.push({ ...paint(legKey), blend: withSeat ? seatBlend : 5, ...(withSeat ? { seamless } : {}), shapes: [
-      ...(withSeat ? [seat] : []),
-      { from: pt(`leg${side}1`), to: pt(`leg${side}1`, 1), r: thigh },
+      ...(withSeat ? [crotch ?? seat] : []),
+      { from: pt(`leg${side}1`), to: pt(`leg${side}1`, 1), r: thigh, ...under },
       // (A trouser leg's round end inside the shoe, not past its sole.)
       { from: pt(`leg${side}2`), to: pt(`leg${side}2`, tv && !bare ? r(1 - (shin[1] * 0.7) / (b.L * 0.5)) : 0.97), r: shin },
       // The calf: a swell at the back of the shin, below the knee.
@@ -129,7 +134,7 @@ export function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, cal
     if (shorts && organic)
       // The shorts' leg out of the seat, flaring a little to the hem.
       // (TV: a straight tube just over the thigh, its hem as wide as its top.)
-      bodies.push({ ...paint("bottom"), blend: seatBlend, seamless, shapes: [seat, { from: pt(`leg${side}1`, -0.04), to: pt(`leg${side}1`, shortsTo), r: tv ? [r(thigh[0] + 0.8), r(thigh[0] + 0.8)] : [r(thigh[0] + 3), r(thigh[0] + (thigh[1] - thigh[0]) * shortsTo + 6)] }] });
+      bodies.push({ ...paint("bottom"), blend: seatBlend, seamless, shapes: [crotch ?? seat, { from: pt(`leg${side}1`, -0.04), to: pt(`leg${side}1`, shortsTo), r: tv ? [r(thigh[0] + 0.8), r(thigh[0] + 0.8)] : [r(thigh[0] + 3), r(thigh[0] + (thigh[1] - thigh[0]) * shortsTo + 6)] }] });
     else if (shorts) bodies.push({ ...paint("bottom"), shapes: [{ from: pt(`leg${side}1`, -0.04), to: pt(`leg${side}1`, shortsTo), r: [thigh[0] + 3, r(thigh[0] + (thigh[1] - thigh[0]) * shortsTo + 3)] }] });
     if (look.socks) bodies.push({ ...paint("socks"), strokeWidth: 2.4, shapes: [{ from: pt(`leg${side}2`, 0.8), to: pt(`leg${side}2`, 0.97), r: [r(shin[1] + 1.5), r(shin[1] + 2)] }] });
   }
@@ -166,6 +171,35 @@ export function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, cal
       bodies.push(sole(look.shoes === "dress" ? "shoes" : "sole"));
       bodies.push({ ...paint("shoes"), strokeWidth: 2.4, blend: 4, shapes: [{ from: pt(foot, 0, v(0, 1, -7)), to: pt(foot, 0, v(0, 3.5, 32)), r: [r(10.5 * k), r(9 * k)] }] });
     }
+  }
+  if (m.coat) {
+    // A suit jacket's skirt (`Model.coat`): its slabs on the hips' bone — it hangs upright under a
+    // leaning torso —, each in two halves either side of the fronts' parting, and closed behind.
+    const { slabs, top, hem, slit } = m.coat;
+    const deep = slabs[slabs.length - 1];
+    const at = (x: number, y0: number, y1: number, z: number) => pt("hips", 0, [x, (y0 + y1) / 2 - m.y.hip, z]);
+    // (`grow`: a hair larger or smaller; `part`: 0 the whole section, 1 its halves, 2 closed behind too.)
+    const boxes = (grow: number, y0: number, y1: number, part: 0 | 1 | 2) => [
+      ...slabs.flatMap((s) => (part ? [-1, 1] : [0]).map((sd) => ({ from: at((sd * (s.half[0] + slit)) / 2, y0, y1, s.c[2]), box: [r((part ? (s.half[0] - slit) / 2 : s.half[0]) + grow), r((y1 - y0) / 2), r(s.half[2] + grow)], round: r(s.round) }))),
+      ...(part === 2 ? [{ from: at(0, y0, y1, deep.c[2] - deep.half[2] / 2), box: [r(slit + deep.round * 2), r((y1 - y0) / 2), r(deep.half[2] / 2)], round: r(deep.round) }] : []),
+    ];
+    const blend = r(m.coat.blend), lap = T * 0.03;
+    // It hangs over the thighs: occluders of its own volume drawn `over` them (the thighs are
+    // `under`) as far as a thigh's thickness, so a leg swinging forward in a walk stays under the
+    // cloth — not a piece of trouser through the jacket's front — while a knee raised higher (a run,
+    // a lap) comes out from under it. Below the torso's drawing, the skirt's two halves, a hair
+    // smaller (the trousers show between them); above its end, as high as the thighs' tops, the
+    // whole section a hair larger: of the jacket's material, the skirt goes in under it with no line
+    // (the torso's occluder, round at the bottom, ends short of the drawing's corners), and the
+    // torso's drawing shows there.
+    bodies.push({ blend, over: thigh[0], shapes: boxes(-0.5, top - lap, hem, 1) });
+    bodies.push({ join: ["top2"], blend, over: thigh[0], shapes: boxes(0.6, top - thigh[0] - lap, top, 0) });
+    // (One flat colour: cel shaded, the slabs' steps round the section were stripes down the cloth.)
+    const { shade: _, ...cloth } = paint("top2") as Record<string, unknown>;
+    bodies.push({ ...cloth, blend, shapes: boxes(0, top - lap, hem, 2) });
+    // (Between the fronts, a little behind them, the trousers' cloth the torso's drawing shows there:
+    // the skirt's lines either side of it are its own, so none of its own — `seamless`.)
+    bodies.push({ ...paint("bottom"), seamless: true, shapes: [{ from: at(0, top - lap, hem, deep.c[2] + deep.half[2] / 2 - 1.5), box: [r(slit + 1), r((hem - top + lap) / 2), r(deep.half[2] / 2)] }] });
   }
   if (look.cape) {
     // A cape from the shoulders down the back to the knees, wider at the hem: on the torso's bone,
