@@ -12,23 +12,44 @@ import { closest } from "./vocabulary";
  * fixture takes over what it moves from where the earlier ones left it (a short blend: `close` from
  * the open door, `depart` from where `arrive` stopped — never through the rig's rest pose or the
  * fixture's looping `clip`), and whatever it does not move stays as it was (the doors stay open
- * while the lights flash). Any other value sets the fixture's channel (a traffic light's `red`).
+ * while the lights flash). `done`: the clip is over already — its last pose at once, with no motion
+ * (the doors open when the block starts, after a cut). Any other value sets the fixture's channel
+ * (a traffic light's `red`). Something else that stands in the block (a vehicle named by its beat,
+ * a piece of furniture) plays its clips the same way.
  */
-export function fixture(this: BlockScene, id: string, value: unknown, at: number) {
+export function fixture(this: BlockScene, id: string, value: unknown, at: number, done = false) {
   const f = this.setDef.fixtures?.find((x) => x.id === id);
-  if (!f) return this.issue("error", `unknown fixture "${id}"${closest(id, (this.setDef.fixtures ?? []).map((x) => x.id))}`);
-  const clips = (this.kit.characters[f.character]?.clips ?? {}) as Record<string, unknown>;
-  if (typeof value === "string" && clips[value]) {
-    const t = this.t(at);
-    // (A long instance: the scene holds a clip played once on its last pose while it lasts. The
-    // clips before it are still held under it — the scene applies a layer's clips in the order they
-    // start — so this one fades in over their pose, not over the default one.)
-    const play: Action = { at: t, actor: f.id, action: "play", clip: value, loop: false, duration: r3(Math.max(0.1, this.t1 - this.t0 - t)), fadeIn: this.fixtureClips.has(f.id) ? 0.15 : 0.05, fadeOut: 0, layer: 1 };
-    this.push(play);
-    this.fixtureClips.set(f.id, play);
-    return;
+  if (!f) {
+    // Something else that stands in the block (a vehicle named by its beat, a piece of furniture): its clips play the same way.
+    if (typeof value === "string" && this.things().includes(id)) {
+      if (this.hasClip(id, value)) return void this.holdClip(id, value, at, done);
+      return this.issue("error", `"${id}" has no clip "${value}"${closest(value, Object.keys(this.kit.characters[this.characterOf(id)]?.clips ?? {}))}`);
+    }
+    return this.issue("error", `unknown fixture "${id}"${closest(id, [...(this.setDef.fixtures ?? []).map((x) => x.id), ...this.things()])}`);
   }
+  const clips = (this.kit.characters[f.character]?.clips ?? {}) as Record<string, unknown>;
+  if (typeof value === "string" && clips[value]) return void this.holdClip(f.id, value, at, done);
   this.set(f.id, f.channel ?? "parts.light.variant", value, at);
+}
+
+/**
+ * A clip of something that stands in the block (a fixture, furniture, a vehicle) played once and
+ * held on its last pose to the end of the block (a long instance: the scene holds a clip played
+ * once on its last pose while it lasts). The clips before it are still held under it — the scene
+ * applies a layer's clips in the order they start — so each one fades in over the pose the earlier
+ * ones left, not over the default one (`settleHeldClips`).
+ */
+export function holdClip(this: BlockScene, id: string, clip: string, at: number, done = false) {
+  const t = this.t(at);
+  const play: Action = { at: t, actor: id, action: "play", clip, loop: false, duration: r3(Math.max(0.1, this.t1 - this.t0 - t)), fadeIn: 0.05, fadeOut: 0, layer: 1, ...(done ? { from: this.clipLength(id, clip) } : {}) };
+  this.push(play);
+  (this.heldClips.get(id) ?? this.heldClips.set(id, []).get(id)!).push(play);
+}
+
+/** Once every held clip of the block is known: the first of a thing comes in at once, each later one blends from the pose held under it. */
+export function settleHeldClips(this: BlockScene) {
+  // (One that is done already is simply there: no blend into it.)
+  for (const plays of this.heldClips.values()) [...plays].sort((a, b) => a.at - b.at).forEach((p, i) => (p.fadeIn = p.from !== undefined ? 0 : i ? 0.15 : 0.05));
 }
 
 /**

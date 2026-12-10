@@ -12,9 +12,35 @@ export function placeCast(this: BlockScene) {
     this.issue("error", `"${c.id}" is not in the cast${closest(c.id, Object.keys(this.kit.cast))}`);
     return false;
   });
+  // Whoever is inside something when the block starts (`inside`, or an entrance out of it: the cast
+  // entry's `enter`, else their first `enter` beat) is not in the picture: they take a place among
+  // the others only when their entry names one (`at`: where they go when they come out).
+  const quiet = (w: When) => {
+    try {
+      return this.time.at(w);
+    } catch {
+      return undefined;
+    }
+  };
+  const firstEnter = new Map<string, Beat>();
+  for (const c of entries) {
+    const mine = (b: Beat) => b.who === c.id || (Array.isArray(b.who) && b.who.includes(c.id));
+    const timed = (action: string) => (this.block.beats ?? []).filter((b) => b.do === action && mine(b)).map((b) => ({ b, t: quiet(b) })).filter((e): e is { b: Beat; t: number } => e.t !== undefined).sort((p, q) => p.t - q.t);
+    // An "enter" beat is the same as an `enter` on the cast entry: the first one per actor is the
+    // entrance — unless they `exit` before it (then they are there from the start, and it brings
+    // them back in, as every later one does: a re-entrance staged as a beat).
+    const eb = timed("enter")[0], gone = timed("exit")[0];
+    if (eb && !(gone && gone.t <= eb.t)) firstEnter.set(c.id, eb.b);
+    const out = c.enter ? c.enter.from : firstEnter.get(c.id)?.from;
+    const thing = c.inside ?? (this.isDoorway(out) ? out : undefined);
+    if (thing === undefined) continue;
+    if (c.inside !== undefined && c.enter && !this.isDoorway(c.enter.from)) this.issue("error", `${c.id} is inside "${c.inside}" and enters from the ${c.enter.from}: one or the other (out of it: enter from "${c.inside}")`);
+    this.insideOf.set(c.id, thing);
+  }
   // Group by anchor mark; spread each group left → right in the listed order.
+  const placed = entries.filter((c) => !this.insideOf.has(c.id) || c.at !== undefined);
   const groups = new Map<string, typeof entries>();
-  for (const c of entries) groups.set(c.at ?? "center", [...(groups.get(c.at ?? "center") ?? []), c]);
+  for (const c of placed) groups.set(c.at ?? "center", [...(groups.get(c.at ?? "center") ?? []), c]);
   const xs = new Map<string, number>();
   for (const [mark, group] of groups) {
     const widths = group.map((c) => this.spacing(c.id));
@@ -25,18 +51,26 @@ export function placeCast(this: BlockScene) {
       x += widths[i];
     });
   }
-  this.spaceOut(entries.map((c) => c.id), xs, entries);
+  this.spaceOut(placed.map((c) => c.id), xs, placed);
   for (const c of entries) {
-    const x = xs.get(c.id)!;
-    // An "enter" beat is the same as an `enter` on the cast entry: the first one per actor is the
-    // entrance (a later one, after an `exit`, is a re-entrance staged as a beat).
-    const ebs = (this.block.beats ?? []).filter((b) => b.do === "enter" && (b.who === c.id || (Array.isArray(b.who) && b.who.includes(c.id))));
-    const eb = ebs.map((b) => ({ b, t: this.safeAt(b) })).filter((e): e is { b: Beat; t: number } => e.t !== undefined).sort((p, q) => p.t - q.t)[0]?.b;
+    const x = xs.get(c.id) ?? this.mark("center").x;
+    if (this.insideOf.has(c.id)) {
+      // Inside: in the block, unseen (the doorway is where they are once what they are inside is
+      // placed: `placeInside`). Out of it by their entry's `enter`: staged with the beats, in time.
+      this.addActor(c.id, x, { flip: c.facing ? c.facing === "left" : x > this.mark("center").x + 120, emotion: c.emotion });
+      if (c.wear) this.wear(c.id, c.wear, this.t0);
+      this.tracks[`actors.${c.id}.opacity`] = [[0, 0]];
+      if (xs.has(c.id)) this.insideHome.set(c.id, x);
+      if (c.enter && this.isDoorway(c.enter.from)) this.comingOut.push({ line: c.enter.line, word: c.enter.word, end: c.enter.end, offset: c.enter.offset, do: "enter", who: c.id, from: c.enter.from, run: !!c.enter.run, ...(c.enter.door === false ? { door: false } : {}) });
+      continue;
+    }
+    const eb = firstEnter.get(c.id);
     if (eb && !c.enter) (this.placedEnters.get(eb) ?? this.placedEnters.set(eb, new Set()).get(eb)!).add(c.id);
     let enter = c.enter ?? (eb ? this.enterSpec(eb) : undefined);
     const at = enter ? this.safeAt(enter, `${c.id}'s enter`) : undefined;
     if (enter && at === undefined) enter = undefined;
-    const startX = enter ? this.entryX(c.id, x, enter.from) : x;
+    const side = (enter?.from ?? "left") as "left" | "right" | "top";
+    const startX = enter ? this.entryX(c.id, x, side) : x;
     const flip = c.facing ? c.facing === "left" : enter ? enter.from === "right" : x > this.mark("center").x + 120;
     this.addActor(c.id, startX, { flip, emotion: c.emotion });
     if (c.wear) this.wear(c.id, c.wear, this.t0);
@@ -44,7 +78,7 @@ export function placeCast(this: BlockScene) {
       // Until they come in, those who enter later are invisible (whatever the camera frames).
       const show = this.t(at);
       if (show > 0.02) this.tracks[`actors.${c.id}.opacity`] = [[0, 0], [r3(show - 0.001), 0], [show, 1]];
-      this.entrance(c.id, x, enter, at, true);
+      this.entrance(c.id, x, { ...enter, from: side }, at, true);
     }
   }
 }
@@ -60,7 +94,7 @@ export function safeAt(this: BlockScene, w: When, what?: string): number | undef
 }
 
 /** An `enter` beat as a cast entry's `enter` (its moment, side and manner). */
-export function enterSpec(this: BlockScene, b: Beat): NonNullable<CastEntry["enter"]> {
+export function enterSpec(this: BlockScene, b: Beat): When & { from: "left" | "right" | "top"; run?: boolean; fly?: boolean } {
   return { line: b.line, word: b.word, end: b.end, offset: b.offset, from: (b.from as "left" | "right" | "top") ?? "left", run: !!b.run, fly: !!b.fly };
 }
 

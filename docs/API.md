@@ -115,7 +115,11 @@ Warps of whole parts' drawings (FORMAT 2.11b). `renderCharacter` applies them; t
 
 Types: `PoseState`, `EvaluatedPose`, `CharacterInput`, `ClipInstance` (`stride?`: the clip's foot IK
 targets along the step drawn this many times as far from the middle of their travel — set by a
-`walkTo` seen at an angle), `BlendMode`, `PhysicsSample`. A 2.5D leg's side-plane IK is soft near
+`walkTo` seen at an angle; `ease?`: the clip's own time follows that curve over the instance, as
+much of it by the end — set by an eased `walkTo`, so steps and wheels keep to the ground covered;
+`easeSpan?`: the seconds that curve runs over, so a walk cut short by a fall keeps its steps;
+`offset?`: seconds into the clip the instance starts at, a `play` action's `from`), `BlendMode`,
+`PhysicsSample`. A 2.5D leg's side-plane IK is soft near
 full reach (the last 1.2% of the leg's length: no knee pop as a planted leg straightens).
 
 ### 2.5D rigs — `pose3d.ts`
@@ -630,7 +634,7 @@ See [DIRECTOR.md](DIRECTOR.md).
 | `ACTIONS`, `CAMERAS`, `MOODS` | Vocabulary |
 | `volumeAt(keys, t)` | Volume of a music envelope (`Directed.music[i].volume`) at a time |
 | `FRONT_GESTURES` | Gestures played as hand positions on the face in the front view (`facepalm`, `despair`, `think`, `cover`, `excited`, `shout`) |
-| Types | `Staging`, `Block`, `Beat`, `CastEntry`, `PropEntry`, `VehicleEntry`, `FurnitureEntry`, `Cut`, `Text`, `When`, `Place`, `Line`, `Kit`, `SetDef`, `SetLayer` (`{ id, art, parallax?, z? }`: `z`, default −10, places a set layer among the cast, props and vehicles), `CastMember`, `Overlay`, `Issue`, `Directed` |
+| Types | `Staging`, `Block`, `Beat`, `CastEntry` (`inside?`: inside a fixture, a piece of furniture or a vehicle when the block starts; `enter.from` also takes such an id: out of it), `PropEntry`, `VehicleEntry`, `FurnitureEntry`, `Cut`, `Text`, `When`, `Place`, `Line`, `Kit`, `SetDef`, `SetLayer` (`{ id, art, parallax?, z? }`: `z`, default −10, places a set layer among the cast, props and vehicles), `CastMember`, `Overlay`, `Issue`, `Directed` |
 
 ## `@anime-studio/cli` (`toon`)
 

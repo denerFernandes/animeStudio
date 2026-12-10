@@ -23,6 +23,7 @@ export function build(this: BlockScene): SceneDoc {
       else this.issue("error", `fixture "${f.id}": its rig has no clip "${loop}"`);
     }
   }
+  this.placeInside();
   // The light mood the block starts in: mood layers, lights and fixtures shown accordingly.
   this.mood = "";
   this.applyMood(this.block.mood ?? this.setDef.mood ?? "day", this.t0, 0);
@@ -42,7 +43,7 @@ export function build(this: BlockScene): SceneDoc {
   const noTurn = new Set<number>();
   // Walks of several characters to the same place at the same moment act as one group walk.
   const beats: Beat[] = [];
-  for (const b of this.block.beats ?? []) {
+  for (const b of [...(this.block.beats ?? []), ...this.comingOut]) {
     if (b.do !== "walk" && b.do !== "run") {
       beats.push(b);
       continue;
@@ -58,7 +59,10 @@ export function build(this: BlockScene): SceneDoc {
     const t = this.safeAt(b, `line ${b.line} "${b.do}"`);
     return t === undefined ? [] : [{ b, t }];
   });
-  for (const { b } of timed.sort((p, q) => p.t - q.t)) {
+  // (A vehicle that stands there from the block's first frame — `from` — is placed before
+  // everything else: the beats before it pulls away reach it.)
+  const standing = (b: Beat) => (b.do === "vehicle" && b.from !== undefined && b.stop === undefined ? 0 : 1);
+  for (const { b } of timed.sort((p, q) => standing(p.b) - standing(q.b) || p.t - q.t)) {
     try {
       this.beat(b);
     } catch (e) {
@@ -69,6 +73,8 @@ export function build(this: BlockScene): SceneDoc {
   // What was left open by the beats: hand-in-hand clips end when the hands let go; a prop goes
   // back into the hand that holds it when its use ends.
   this.settleHolds();
+  this.settleDoors();
+  this.settleHeldClips();
   for (const g of this.regrabs) this.regrab(g);
   this.settleCarries();
   this.ridePoses();
@@ -136,6 +142,7 @@ export function build(this: BlockScene): SceneDoc {
   STAGED.set(doc, {
     pairs: [...this.closeOK, ...this.handPairs.map((p) => ({ a: p.a, b: p.b, t0: p.t0 - 0.8, t1: p.t1 + 1.2 }))].map((p) => ({ ...p, t0: scene(p.t0), t1: scene(Math.max(p.t1, leave(p))) })),
     seated: this.rests.filter((r) => r.kind === "sit").map((r) => ({ actor: r.actor, t0: scene(r.t0), t1: scene(r.t1) })),
+    doors: this.throughDoor.map((d) => ({ actor: d.actor, t: scene(d.t) })),
   });
   // Every sound the script plays is declared in the scene's audio (its src is its id: a file or
   // a logical id the pipeline resolves).

@@ -42,8 +42,8 @@ export const SLOT = 230;
 /** A limb's angle channels (they turn the short way round; free moves of them may settle). */
 export const LIMB = /^bones\.(arm|leg|hand|foot)\w*\.(rotation|turn|spread)$/;
 
-/** Per staged scene: pairs close together on purpose and who sits when (scene time), for the picture checks. */
-export const STAGED = new WeakMap<object, { pairs: { a: string; b: string; t0: number; t1: number }[]; seated: { actor: string; t0: number; t1: number }[] }>();
+/** Per staged scene: pairs close together on purpose, who sits when and who goes through a door when (scene time), for the checks. */
+export const STAGED = new WeakMap<object, { pairs: { a: string; b: string; t0: number; t1: number }[]; seated: { actor: string; t0: number; t1: number }[]; doors: { actor: string; t: number }[] }>();
 
 /** How a rig sits facing the camera (`meta.sitFront`): see DIRECTOR.md, `sit`. */
 export interface SitFront {

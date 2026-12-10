@@ -6,12 +6,45 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- **Director, doors**: `exit` with `through: "<id>"` walks someone to the doorway of a fixture, a
+  piece of furniture or a named vehicle and into it — nothing of them is drawn while inside (the
+  body, the shoes, the ground shadow, what they hold) — and `enter` with `from: "<id>"` brings
+  them out of it again, to `to` or to their mark. `inside: "<id>"` on a cast entry (or
+  `enter.from` an id) says who is inside when the block starts. The doorway is the rig's `door`
+  anchor; its `open` / `close` clips play by themselves (`door: false` leaves them to `fixture`
+  beats), one opening for everyone who goes through in a row, and a door is never shut in the
+  face of whoever is a few steps from it. Something still on the move (a bus pulling in) is
+  walked up to where it will stand and gone into, or come out of, once it stands; one that pulls
+  away first leaves them outside, with a warning.
+- **Director, vehicles that stop**: the `vehicle` beat takes `stop` (a place: it pulls in, brakes
+  and stands there), `until` (when it pulls away again), `from` (it stands there from the block's
+  first frame — the block after a cut — and pulls away on the beat's moment), `id` (a name, so
+  `fixture` beats play its clips and people get on and off through its `door` anchor) and
+  `duration`. Its wheels keep to the road all the way; the rig's `brake` clip plays round the
+  halt.
+- **Director, `fixture` beats on vehicles and furniture, and `done: true`**: a named vehicle's or
+  a piece of furniture's clips play like a set fixture's; `done: true` shows a clip's last pose at
+  once (doors that are open when the block starts).
+- **Core, `play.from`**: seconds into the clip it starts at (`ClipInstance.offset`).
+
+### Changed
+
+- **Core, an eased `walkTo` keeps its clip to the ground**: with `ease`, a clip that has a
+  `stride` runs on the same curve as the move (`ClipInstance.ease`, over `easeSpan`), so steps
+  and wheels slow down and stop with the actor. They used to turn at a constant rate while the
+  move eased — a braking bus's wheels spinning on at full speed, then sliding.
+- **Director, a first `enter` after an `exit` comes in again**: someone who is there from the
+  start, leaves and comes back was taken to be out of the picture until their `enter`; an
+  entrance is now only the first `enter` with no `exit` before it.
+
 ### Fixed
 
 - **Kit, `SHOCK_MOUTH` is exported**: 0.6.1 documented the shocked mouth's measures but did not
   export them from `@anime-studio/kit`.
-- **Desktop release workflow**: it finds the draft release it has just created (the list of
-  releases could lag behind it, which failed the run for v0.6.1 until it was run again).
+- **Desktop release workflow**: it asks again, for up to a minute, for the draft release it has
+  just created before giving up.
 
 ## [0.6.1] — 2026-12-09
 

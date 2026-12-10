@@ -5,7 +5,7 @@ import { validateScene, validateSequence, layoutShots, compileScene, screenPoint
 import type { Staging, Line, Kit, Issue, Directed, Block } from "../types";
 import { direct, blocks0 } from "./episode";
 import { pictureIssues } from "./pictures";
-import { speakerId } from "./shared";
+import { speakerId, STAGED } from "./shared";
 import { Timeline } from "./timeline";
 
 /** direct() + document validation + continuity checks. */
@@ -174,7 +174,8 @@ function motionIssues(sc: ReturnType<typeof compileScene>, block: Block, kit: Ki
       if (prev) {
         // Appearing inside the frame.
         // (Coming in through a door of the set — a mark with `door`, where the entrance puts them — is an entrance.)
-        const atDoor = Object.values(kit.sets[block.set]?.marks ?? {}).some((mk) => mk.door && Math.abs(mk.x - pl[4]) < 40);
+        // (So is coming out of something that stands there: an `enter` beat `from` a fixture, furniture or a vehicle.)
+        const atDoor = Object.values(kit.sets[block.set]?.marks ?? {}).some((mk) => mk.door && Math.abs(mk.x - pl[4]) < 40) || !!STAGED.get(sc.doc)?.doors.some((d) => d.actor === actor.id && Math.abs(d.t - t) < 0.5);
         if (prev.op <= 0.01 && op > 0.01 && !atDoor && onScreen(actor.id, t))
           report("error", `appear:${actor.id}:${Math.round(t)}`, t, `${actor.id} appears inside the frame: come in from outside the camera's view (enter from a side beyond it, or through a door: a mark with \`door\`)`);
         if (op > 0.01) {

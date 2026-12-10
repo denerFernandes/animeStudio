@@ -753,6 +753,11 @@ export const ActionSchema = z.discriminatedUnion("action", [
     duration: z.number().positive().optional(),
     loop: z.boolean().optional(),
     speed: z.number().positive().optional(),
+    from: z
+      .number()
+      .min(0)
+      .optional()
+      .describe("Seconds into the clip it starts at (default 0). A clip played once from its end is on its last pose from the first frame for as long as `duration` holds it: a door that is open when the scene starts"),
     fadeIn: z.number().min(0).optional(),
     fadeOut: z.number().min(0).optional(),
     layer: z.number().optional(),

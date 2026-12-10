@@ -120,6 +120,12 @@ options; check the references below.
   tiny rig (`*.toon.json` with a `switch` part or clips) placed as an **actor** with
   `"holds": 0, "twos": false` so it never drifts. Director sets have **fixtures** for this — see
   [DIRECTOR.md "Set fixtures"](https://github.com/denerFernandes/animeStudio/blob/master/docs/DIRECTOR.md#set-fixtures).
+- Something people go into (a cabin, a house front, a bus): give its rig a `door` anchor at the
+  doorway and `open` / `close` clips, and the director's `exit … through` / `enter … from` beats
+  walk people in and out of it and work the door — see
+  [DIRECTOR.md "Doors"](https://github.com/denerFernandes/animeStudio/blob/master/docs/DIRECTOR.md#doors).
+  A vehicle that pulls in and stops needs a `drive` clip with a `stride` (its wheels) and may have
+  a `brake` clip (the body dipping as it halts).
 
 ## Lighting in one block
 

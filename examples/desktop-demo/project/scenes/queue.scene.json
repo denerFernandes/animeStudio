@@ -10,7 +10,6 @@
  "characters": {
   "leo": "../characters/leo.toon.json",
   "ida": "../characters/ida.toon.json",
-  "bus": "../characters/bus.toon.json",
   "wc": "../characters/wc.toon.json"
  },
  "camera": {
@@ -42,16 +41,6 @@
    "scale": 0.55,
    "flip": false,
    "z": 2
-  },
-  {
-   "id": "bus",
-   "character": "bus",
-   "x": 1552,
-   "y": 874,
-   "scale": 1,
-   "flip": true,
-   "z": 1,
-   "holds": 0
   },
   {
    "id": "wc",
@@ -149,14 +138,6 @@
    "control": "view",
    "value": "profile",
    "duration": 0
-  },
-  {
-   "at": 0,
-   "actor": "bus",
-   "action": "play",
-   "clip": "away",
-   "loop": true,
-   "fadeIn": 0
   },
   {
    "at": 0,

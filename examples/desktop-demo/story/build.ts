@@ -215,7 +215,7 @@ export async function writeProject(b: Built) {
   write("sequences/the-queue.sequence.json", b.sequence);
 
   const tagsOf: Record<string, { name: string; role: string; notes: string; tags: string[] }> = {
-    bus: { name: "Bus 88", role: "vehicle", notes: "A 10 m city bus, drawn in code (rigs.ts): drives by (`drive`), and at the stop arrives, opens and closes its doors and leaves (fixture clips).", tags: ["vehicle", "fixture"] },
+    bus: { name: "Bus 88", role: "vehicle", notes: "A 10 m city bus, drawn in code (rigs.ts): drives by, pulls in at the stop, opens and closes its doors and pulls away (the director's `vehicle` beat; `brake`, `open` and `close` clips).", tags: ["vehicle"] },
     car: { name: "Car", role: "vehicle", notes: "A 4 m hatchback for the traffic, recoloured per drive-by.", tags: ["vehicle"] },
     wc: { name: "Portable toilet", role: "fixture", notes: "The stop's portable toilet: the door opens and closes, the slot shows occupied / vacant.", tags: ["fixture"] },
   };

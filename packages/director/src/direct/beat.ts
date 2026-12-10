@@ -61,15 +61,28 @@ export function beat(this: BlockScene, b: Beat) {
       // `exit`) comes in again, to `to` (default: where they stood before leaving).
       for (const w of who) {
         if (this.placedEnters.get(b)?.has(w)) continue;
+        // Out of something they are inside (`from`: a fixture, furniture or a vehicle with a door).
+        if (this.isDoorway(b.from)) {
+          this.comeOut(w, b.from, at, b.to !== undefined ? this.placeX(b.to as Place, at, w) : undefined, { run: !!b.run, door: b.door !== false });
+          continue;
+        }
         const gone = [...this.walks].filter((k) => k.actor === w && k.t1 <= at + 1e-6).sort((p, q) => p.t1 - q.t1).pop();
-        const x = b.to !== undefined ? this.placeX(b.to as Place, at, w) : (gone?.x0 ?? this.x0[w] ?? this.mark("center").x);
+        const x = b.to !== undefined ? this.placeX(b.to as Place, at, w) : (this.insideHome.get(w) ?? gone?.x0 ?? this.x0[w] ?? this.mark("center").x);
+        this.insideHome.delete(w);
         this.entrance(w, x, this.enterSpec(b), at, false);
+        // (Gone in through a door, back in from a side: in the picture again.)
+        if (this.hiddenAt(w, at)) this.fadeTo(w, at, 1);
       }
       break;
     case "exit": {
       const rows = new Set<string>();
       for (const w of who) {
         if (rows.has(w)) continue;
+        // In through the door of something (`through`), instead of out of the set.
+        if (typeof b.through === "string") {
+          this.goIn(w, b.through, at, { run: !!b.run, door: b.door !== false, ...(until !== undefined ? { until } : {}) });
+          continue;
+        }
         // Out beyond the set's edge (past what any camera on it shows).
         const W = this.kit.width ?? 1920, [bx0, , bx1] = this.setDef.bounds ?? [-400, 0, W + 400, 0];
         const half = ((this.member(w)?.rig.extent.front ?? 100) + 60) * this.scaleOf(w);
@@ -281,10 +294,10 @@ export function beat(this: BlockScene, b: Beat) {
       this.dribble(one, b.prop as string, at, until ?? at + 3);
       break;
     case "vehicle":
-      this.vehicle(b, at);
+      this.vehicle(b, at, until);
       break;
     case "fixture":
-      this.fixture(String(b.id), b.value, at);
+      this.fixture(String(b.id), b.value, at, b.done === true);
       break;
     case "press":
       if (one) this.press(one, b, at, until);

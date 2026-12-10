@@ -11,7 +11,6 @@
   "leo": "../characters/leo.toon.json",
   "ida": "../characters/ida.toon.json",
   "gus": "../characters/gus.toon.json",
-  "bus": "../characters/bus.toon.json",
   "wc": "../characters/wc.toon.json"
  },
  "camera": {
@@ -47,21 +46,11 @@
   {
    "id": "gus",
    "character": "gus",
-   "x": 1306,
+   "x": 1300,
    "y": 930,
    "scale": 0.55,
    "flip": false,
    "z": 2
-  },
-  {
-   "id": "bus",
-   "character": "bus",
-   "x": 1552,
-   "y": 874,
-   "scale": 1,
-   "flip": true,
-   "z": 1,
-   "holds": 0
   },
   {
    "id": "wc",
@@ -97,12 +86,14 @@
     0
    ],
    [
-    1.749,
-    0
+    2,
+    0,
+    "linear"
    ],
    [
-    1.75,
-    1
+    2.2,
+    1,
+    "linear"
    ]
   ]
  },
@@ -184,14 +175,6 @@
    "control": "view",
    "value": "profile",
    "duration": 0
-  },
-  {
-   "at": 0,
-   "actor": "bus",
-   "action": "play",
-   "clip": "away",
-   "loop": true,
-   "fadeIn": 0
   },
   {
    "at": 0,
@@ -580,15 +563,6 @@
    "volume": 0.7
   },
   {
-   "at": 1.57,
-   "actor": "gus",
-   "action": "set",
-   "channel": "rotation",
-   "value": -3,
-   "duration": 0.18,
-   "ease": "sineInOut"
-  },
-  {
    "at": 1.671,
    "actor": "leo",
    "action": "set",
@@ -598,37 +572,6 @@
    "ease": "sineOut"
   },
   {
-   "at": 1.75,
-   "actor": "gus",
-   "action": "lookAt",
-   "target": null
-  },
-  {
-   "at": 1.75,
-   "actor": "gus",
-   "action": "pose",
-   "control": "head",
-   "value": null,
-   "duration": 0
-  },
-  {
-   "at": 1.75,
-   "actor": "gus",
-   "action": "walkTo",
-   "x": 1530,
-   "duration": 1.486,
-   "clip": "walk"
-  },
-  {
-   "at": 1.75,
-   "actor": "gus",
-   "action": "set",
-   "channel": "rotation",
-   "value": 5,
-   "duration": 0.25,
-   "ease": "sineInOut"
-  },
-  {
    "at": 1.791,
    "actor": "leo",
    "action": "set",
@@ -636,6 +579,125 @@
    "value": 0,
    "duration": 0.03,
    "ease": "sineIn"
+  },
+  {
+   "at": 1.998,
+   "actor": "gus",
+   "action": "pose",
+   "control": "view",
+   "value": "front",
+   "duration": 0
+  },
+  {
+   "at": 1.998,
+   "actor": "gus",
+   "action": "pose",
+   "control": "head",
+   "value": null,
+   "duration": 0
+  },
+  {
+   "at": 1.998,
+   "actor": "gus",
+   "action": "lookAt",
+   "target": null
+  },
+  {
+   "at": 1.998,
+   "actor": "gus",
+   "action": "set",
+   "channel": "scale",
+   "value": 0.495,
+   "duration": 0
+  },
+  {
+   "at": 1.999,
+   "actor": "gus",
+   "action": "set",
+   "channel": "x",
+   "value": 1300,
+   "duration": 0
+  },
+  {
+   "at": 2,
+   "actor": "gus",
+   "action": "set",
+   "channel": "scale",
+   "value": 0.55,
+   "duration": 0.3,
+   "ease": "easeOut"
+  },
+  {
+   "at": 2.187,
+   "actor": "gus",
+   "action": "set",
+   "channel": "rotation",
+   "value": -3,
+   "duration": 0.18,
+   "ease": "sineInOut"
+  },
+  {
+   "at": 2.3,
+   "actor": "gus",
+   "action": "pose",
+   "control": "view",
+   "value": "half",
+   "duration": 0
+  },
+  {
+   "at": 2.333,
+   "actor": "gus",
+   "action": "pose",
+   "control": "view",
+   "value": "q24",
+   "duration": 0
+  },
+  {
+   "at": 2.367,
+   "actor": "gus",
+   "action": "pose",
+   "control": "view",
+   "value": "profile",
+   "duration": 0
+  },
+  {
+   "at": 2.367,
+   "actor": "gus",
+   "action": "pose",
+   "control": "head",
+   "value": null,
+   "duration": 0
+  },
+  {
+   "at": 2.367,
+   "actor": "gus",
+   "action": "lookAt",
+   "target": null
+  },
+  {
+   "at": 2.367,
+   "actor": "gus",
+   "action": "pose",
+   "control": "head",
+   "value": null,
+   "duration": 0
+  },
+  {
+   "at": 2.367,
+   "actor": "gus",
+   "action": "walkTo",
+   "x": 1530,
+   "duration": 1.526,
+   "clip": "walk"
+  },
+  {
+   "at": 2.367,
+   "actor": "gus",
+   "action": "set",
+   "channel": "rotation",
+   "value": 5,
+   "duration": 0.25,
+   "ease": "sineInOut"
   },
   {
    "at": 2.37,
@@ -684,7 +746,7 @@
    "actor": "gus"
   },
   {
-   "at": 3.236,
+   "at": 3.55,
    "actor": "gus",
    "action": "set",
    "channel": "rotation",
@@ -693,7 +755,7 @@
    "ease": "sineInOut"
   },
   {
-   "at": 3.386,
+   "at": 3.55,
    "actor": "gus",
    "action": "set",
    "channel": "rotation",

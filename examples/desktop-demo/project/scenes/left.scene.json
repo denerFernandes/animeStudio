@@ -9,8 +9,8 @@
  "background": "#cdeaf8",
  "characters": {
   "leo": "../characters/leo.toon.json",
-  "bus": "../characters/bus.toon.json",
-  "wc": "../characters/wc.toon.json"
+  "wc": "../characters/wc.toon.json",
+  "bus": "../characters/bus.toon.json"
  },
  "camera": {
   "x": 960,
@@ -34,16 +34,6 @@
    "z": 2
   },
   {
-   "id": "bus",
-   "character": "bus",
-   "x": 1552,
-   "y": 874,
-   "scale": 1,
-   "flip": true,
-   "z": 1,
-   "holds": 0
-  },
-  {
    "id": "wc",
    "character": "wc",
    "x": 1300,
@@ -51,6 +41,16 @@
    "scale": 1,
    "flip": false,
    "z": 1.8,
+   "holds": 0
+  },
+  {
+   "id": "bus",
+   "character": "bus",
+   "x": 1552,
+   "y": 874,
+   "scale": 1,
+   "flip": true,
+   "z": 1,
    "holds": 0
   }
  ],
@@ -63,7 +63,24 @@
    "z": 4
   }
  ],
- "tracks": {},
+ "tracks": {
+  "actors.bus.opacity": [
+   [
+    0,
+    1
+   ],
+   [
+    3.95,
+    1,
+    "linear"
+   ],
+   [
+    3.951,
+    0,
+    "linear"
+   ]
+  ]
+ },
  "animation": {
   "arcs": 1
  },
@@ -92,14 +109,6 @@
    "control": "view",
    "value": "profile",
    "duration": 0
-  },
-  {
-   "at": 0,
-   "actor": "bus",
-   "action": "play",
-   "clip": "away",
-   "loop": true,
-   "fadeIn": 0
   },
   {
    "at": 0,
@@ -218,12 +227,13 @@
    "at": 0,
    "actor": "bus",
    "action": "play",
-   "clip": "depart",
+   "clip": "open",
    "loop": false,
    "duration": 6.25,
-   "fadeIn": 0.05,
+   "fadeIn": 0,
    "fadeOut": 0,
-   "layer": 1
+   "layer": 1,
+   "from": 0.5
   },
   {
    "at": 0,
@@ -241,6 +251,17 @@
    "action": "sound",
    "audio": "sfx:traffic",
    "volume": 0.4
+  },
+  {
+   "at": 0.45,
+   "actor": "bus",
+   "action": "play",
+   "clip": "close",
+   "loop": false,
+   "duration": 5.8,
+   "fadeIn": 0.15,
+   "fadeOut": 0,
+   "layer": 1
   },
   {
    "at": 0.45,
@@ -278,6 +299,20 @@
    "action": "sound",
    "audio": "sfx:busOut",
    "volume": 1
+  },
+  {
+   "at": 1.35,
+   "actor": "bus",
+   "action": "walkTo",
+   "x": -1010,
+   "duration": 2.6,
+   "clip": "drive",
+   "ease": [
+    0.286,
+    0,
+    0.643,
+    0.5
+   ]
   },
   {
    "at": 1.67,

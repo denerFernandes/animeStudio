@@ -4,9 +4,9 @@
  * on the ground at its middle.
  *
  *   bus  a 10 m city bus (1770 × 550 px). A `drive` clip (one turn of the wheels, `stride` = the
- *        wheel's circumference) for the director's drive-bys, and the clips it plays as a set fixture
- *        at the stop: `away` (held out of the picture, behind itself), `arrive` (pulls in and brakes),
- *        `open` / `close` (the doors), `leave` (pulls away).
+ *        wheel's circumference): the director drives it by, pulls it in at the stop and away again
+ *        (the `vehicle` beat), its wheels keeping to the road. `brake` (the body dipping on its
+ *        springs as it halts), `open` / `close` (the doors), a `door` anchor at the front door.
  *   car  a 4 m hatchback (700 × 260 px), recoloured per drive-by (`palette.paint`), `drive` clip.
  *   wc   a portable toilet cabin (1.1 × 2.4 m), a fixture: its door swings open towards the camera
  *        (`open` / `close`) and the slot on the door shows `occupied` / `vacant` (part `light`).
@@ -83,11 +83,8 @@ const busLeaf = (x0: number) => {
 };
 
 const DRIVE_TURN = 360;
-const turns = (dist: number, r: number) => Math.round(((dist / r) * 180) / Math.PI);
-const AWAY = 3600;
-const ARRIVE = 2.6, LEAVE = 2.8;
-/** When the doors open after the arrival starts, and close after the departure starts. */
-const OPEN_AT = 2.65, CLOSE_AT = 0.45;
+/** The front door (rig space): between its two leaves. */
+const FRONT_DOOR = 718;
 
 export function busRig(): ToonDoc {
   const leaves = [
@@ -95,13 +92,13 @@ export function busRig(): ToonDoc {
     { id: "doorF1", x: 640 }, { id: "doorF2", x: 720 },
   ];
   const slide = (id: string) => (id.endsWith("1") ? -70 : 70);
-  const doorTracks = (from: number, to: number, d: number, at = 0) =>
-    Object.fromEntries(leaves.map((l) => [`bones.${l.id}.x`, [[0, from * slide(l.id)], [at, from * slide(l.id)], [at + d, to * slide(l.id), "easeInOut"]]]));
+  const doorTracks = (from: number, to: number, d: number) =>
+    Object.fromEntries(leaves.map((l) => [`bones.${l.id}.x`, [[0, from * slide(l.id)], [d, to * slide(l.id), "easeInOut"]]]));
   return {
     format: "toon",
     version: 1,
     name: "bus",
-    meta: { description: "bus: a 10 m city bus, route 88 (drawn facing right; a vehicle and a set fixture)", author: "examples/desktop-demo/story/rigs.ts" },
+    meta: { description: "bus: a 10 m city bus, route 88 (drawn facing right; a vehicle: it drives by, pulls in at a stop and away)", author: "examples/desktop-demo/story/rigs.ts" },
     palette: { paint: "#f2b632", trim: "#2b7f9e" },
     skeleton: [
       { id: "root" },
@@ -119,33 +116,14 @@ export function busRig(): ToonDoc {
     clips: {
       // One turn of the wheels: the director's drive-bys play it at the speed it covers the road.
       drive: { duration: 1, loop: true, stride: Math.round(2 * Math.PI * BUS.wheel), tracks: { "bones.wheelR.rotation": [[0, 0], [1, DRIVE_TURN, "linear"]], "bones.wheelF.rotation": [[0, 0], [1, DRIVE_TURN, "linear"]], "bones.body.y": [[0, 0], [0.5, -2], [1, 0]] } },
-      // As a fixture: out of the picture behind itself until it arrives.
-      away: { duration: 1, loop: true, tracks: { "bones.body.x": [[0, -AWAY], [1, -AWAY]] } },
-      // A visit to the stop is a clip per block (a block is a scene of its own: its first clip
-      // starts from the set's `away`): pulls in, brakes, opens its doors, waits.
-      arrive: {
-        duration: OPEN_AT + 0.6,
-        tracks: {
-          "bones.body.x": [[0, -AWAY], [ARRIVE, 0, "easeOut"]],
-          "bones.wheelR.rotation": [[0, 0], [ARRIVE, turns(AWAY, BUS.wheel), "easeOut"]],
-          "bones.wheelF.rotation": [[0, 0], [ARRIVE, turns(AWAY, BUS.wheel), "easeOut"]],
-          // The brakes: the body dips forward and rocks back.
-          "bones.body.rotation": [[0, 0], [ARRIVE - 0.35, 0], [ARRIVE - 0.05, 1.1], [ARRIVE + 0.25, -0.4], [ARRIVE + 0.5, 0]],
-          ...doorTracks(0, 1, 0.5, OPEN_AT),
-        },
-      },
-      // Doors open at the stop → they close → it pulls away.
-      depart: {
-        duration: CLOSE_AT + 0.6 + LEAVE + 0.4,
-        tracks: {
-          ...doorTracks(1, 0, 0.5, CLOSE_AT),
-          "bones.body.x": [[0, 0], [CLOSE_AT + 0.9, 0], [CLOSE_AT + 0.9 + LEAVE, AWAY, "easeIn"]],
-          "bones.wheelR.rotation": [[0, 0], [CLOSE_AT + 0.9, 0], [CLOSE_AT + 0.9 + LEAVE, turns(AWAY, BUS.wheel), "easeIn"]],
-          "bones.wheelF.rotation": [[0, 0], [CLOSE_AT + 0.9, 0], [CLOSE_AT + 0.9 + LEAVE, turns(AWAY, BUS.wheel), "easeIn"]],
-          "bones.body.rotation": [[0, 0], [CLOSE_AT + 0.9, 0], [CLOSE_AT + 1.3, -0.6], [CLOSE_AT + 1.8, 0]],
-        },
-      },
+      // The brakes, round the halt (the director plays it as the bus stops): the body dips forward and rocks back.
+      brake: { duration: 0.9, tracks: { "bones.body.rotation": [[0, 0], [0.4, 1.1], [0.7, -0.4], [0.9, 0]] } },
+      // The doors slide open and stay open; `close` shuts them (a fixture's clips follow one another).
+      open: { duration: 0.5, tracks: doorTracks(0, 1, 0.5) },
+      close: { duration: 0.5, tracks: doorTracks(1, 0, 0.5) },
     },
+    // Where one gets on and off.
+    anchors: { door: { bone: "root", at: [FRONT_DOOR, 0] } },
   } as unknown as ToonDoc;
 }
 

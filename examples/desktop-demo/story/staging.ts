@@ -30,8 +30,7 @@ export const SHOTS = [
   { id: "queue", name: "2 The queue", s: 5.0, set: "stop" },
   { id: "nostop", name: "3 No stop", s: 11.0, set: "stop" },
   { id: "occupied", name: "4 Occupied", s: 18.5, set: "stop" },
-  // Leo's reaction and the wide after it: a block of its own, so that Ida (gone into the toilet)
-  // is no longer in it — a cast member hidden behind a fixture still shows below it.
+  // Leo's reaction and the wide after it: a shot of its own. Ida is inside the toilet now.
   { id: "ohno", name: "4b Oh no", s: 21.8, set: "stop" },
   { id: "torn", name: "5 Torn", s: 25.5, set: "stop" },
   { id: "left", name: "6 Left behind", s: 30.0, set: "stop" },
@@ -146,7 +145,8 @@ export const STAGING: Staging = {
       cast: [
         { id: "leo", at: "benchR", facing: "right", emotion: "annoyed" },
         { id: "ida", at: "queue1", facing: "right", emotion: "calm" },
-        { id: "gus", at: "aside", facing: "right", emotion: "happy", enter: { line: 3, offset: 1.5, from: "right" } },
+        // (In the toilet until its door opens.)
+        { id: "gus", at: "aside", facing: "right", emotion: "happy", inside: "wc" },
       ],
       props: [
         { id: "coffee", kind: "coffee", heldBy: "leo" },
@@ -160,14 +160,15 @@ export const STAGING: Staging = {
         sfx(3, 0.35, "flush", 1),
         { ...at(3, 1.1), do: "fixture", id: "wc", value: "vacant" },
         sfx(3, 1.15, "latch", 0.9),
-        { ...at(3, 1.25), do: "fixture", id: "wc", value: "open" },
+        // The door opens and Gus steps out, to his mark; it stays open for Ida, who goes in — she
+        // was queuing for the toilet (the shot ends as she steps through).
+        { ...at(3, 1.25), do: "enter", who: "gus", from: "wc" },
         sfx(3, 1.3, "creak", 0.7),
         { ...at(3, 2.4), do: "fx", type: "sparkle", who: "gus" },
-        // She steps into the doorway as the shot ends; the next block is without her (inside).
-        { ...at(3, 2.3), do: "walk", who: "ida", to: "wc" },
+        { ...at(3, 2.3), do: "exit", who: "ida", through: "wc" },
       ],
     },
-    // 4b ── Oh no: the reaction (Ida is inside now; the door shuts off the picture) ─────────────
+    // 4b ── Oh no: the reaction (Ida is inside now: `inside`; the door shuts off the picture) ───
     {
       id: "ohno",
       set: "stop",
@@ -176,8 +177,12 @@ export const STAGING: Staging = {
       cast: [
         { id: "leo", at: "benchR", facing: "right", emotion: "annoyed" },
         { id: "gus", at: "aside", facing: "right", emotion: "happy" },
+        { id: "ida", inside: "wc" },
       ],
-      props: [{ id: "coffee", kind: "coffee", heldBy: "leo" }],
+      props: [
+        { id: "coffee", kind: "coffee", heldBy: "leo" },
+        { id: "handbag", kind: "handbag", heldBy: "ida" },
+      ],
       // A medium on him seated, pushed in to a close-up on the "oh no" (the take, then `gape`: eyes
       // wide, brows up, the mouth a shocked O).
       camera: { type: "medium", who: "leo" },
@@ -215,8 +220,9 @@ export const STAGING: Staging = {
         { ...at(5, 0.0), do: "run", who: "leo", to: "queue1" },
         { ...at(5, 0.3), do: "gesture", who: "gus", clip: "wave" },
         sfx(5, 0.5, "busIn", 1),
-        // Pulls in, brakes, and opens its doors 2.65 s later (one clip).
-        { ...at(5, 0.6), do: "fixture", id: "bus", value: "arrive" },
+        // The next 88 pulls in (2.6 s over it), brakes at the stop and opens its doors.
+        { ...at(5, 0.6), do: "vehicle", kind: "bus", lane: "near", dir: "left", id: "bus", stop: "busStop", duration: 2.6 },
+        { ...at(5, 3.25), do: "fixture", id: "bus", value: "open" },
         { ...at(5, 1.6), do: "fx", type: "sweat", who: "leo" },
         { ...at(5, 2.0), do: "look", who: "leo", target: "gus" },
         sfx(5, 3.25, "doors", 0.9),
@@ -235,8 +241,11 @@ export const STAGING: Staging = {
       props: [{ id: "coffee", kind: "coffee", heldBy: "leo" }],
       camera: { type: "wide" },
       beats: [
-        // Doors open at the start; they close at 0.2 and it pulls away at 1.1 (one clip).
-        { ...at(6, -0.25), do: "fixture", id: "bus", value: "depart" },
+        // The 88 stands at the stop, its doors open (the cut found it so); they close at 0.2 and
+        // it pulls away at 1.1.
+        { ...at(6, -0.25), do: "fixture", id: "bus", value: "open", done: true },
+        { ...at(6, 0.2), do: "fixture", id: "bus", value: "close" },
+        { ...at(6, 1.1), do: "vehicle", kind: "bus", lane: "near", dir: "left", id: "bus", from: "busStop", duration: 2.6 },
         sfx(6, 0, "traffic", 0.4),
         sfx(6, 0.2, "doors", 0.9),
         sfx(6, 1.05, "busOut", 1),

@@ -56,10 +56,19 @@ export interface CastEntry {
   wear?: Record<string, string>;
   /**
    * They enter later instead of being there from the start: at that moment (a `When`: line, word,
-   * end, offset), from a side (beyond the set's edge, or through its door) or from the top (dropping
-   * in, or flying in with `fly`).
+   * end, offset), from a side (beyond the set's edge, or through its door), from the top (dropping
+   * in, or flying in with `fly`), or out of something that stands in the block (`from`: the id of a
+   * fixture, a piece of furniture or a vehicle: they are inside it until then, then its door opens
+   * and they come out to `at`). `door: false` leaves its door to `fixture` beats.
    */
-  enter?: When & { from: "left" | "right" | "top"; run?: boolean; fly?: boolean };
+  enter?: When & { from: "left" | "right" | "top" | (string & {}); run?: boolean; fly?: boolean; door?: boolean };
+  /**
+   * Inside something that stands in the block (the id of a fixture, a piece of furniture or a
+   * vehicle) when the block starts: in the block, but nothing of them is drawn (nor what they
+   * hold) until an `enter` beat `from` it brings them out. Who went in before a cut is declared
+   * inside in the block after it.
+   */
+  inside?: string;
 }
 
 export interface VehicleEntry {

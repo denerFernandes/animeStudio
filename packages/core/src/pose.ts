@@ -1,5 +1,5 @@
 import type { Value } from "./format/schema";
-import { getEasing } from "./easing";
+import { type Ease, getEasing } from "./easing";
 import { interpolateValue, sampleTrack } from "./keyframes";
 import {
   type Mat,
@@ -228,6 +228,19 @@ export interface ClipInstance {
    * angle sets it so a planted foot keeps its place in the picture without the legs whirling.
    */
   stride?: number;
+  /**
+   * The clip's own time follows this curve over the instance instead of running evenly (the same
+   * amount of it by the end): an eased `walkTo` sets it, so that the steps — or the wheels — keep
+   * to the ground covered, slow where the move is slow. Needs a finite `end`, or `easeSpan`.
+   */
+  ease?: Ease;
+  /**
+   * Seconds the `ease` curve runs over (default: the instance's own length). An eased `walkTo` sets
+   * it, so that a walk cut short (a fall under way) keeps the steps it had taken up to there.
+   */
+  easeSpan?: number;
+  /** Seconds into the clip the instance starts at (default 0): `play.from`. */
+  offset?: number;
 }
 
 /** The middle of a track's values (where a stride scale is taken about), cached per track. */
@@ -252,7 +265,9 @@ export function clipInstanceWeight(inst: ClipInstance, t: number): number {
 }
 
 export function clipLocalTime(inst: ClipInstance, duration: number, t: number): number {
-  const local = Math.max(0, (t - inst.start) * inst.speed);
+  const span = inst.easeSpan ?? inst.end - inst.start;
+  const run = inst.ease !== undefined && span > 0 && Number.isFinite(span) ? getEasing(inst.ease)(clamp((t - inst.start) / span, 0, 1)) * span : t - inst.start;
+  const local = Math.max(0, run * inst.speed + (inst.offset ?? 0));
   if (inst.loop) return local % duration;
   return Math.min(local, duration);
 }

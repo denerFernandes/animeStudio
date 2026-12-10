@@ -6,26 +6,82 @@ import type { BlockScene } from "./scene";
 import { r3 } from "./shared";
 import { closest } from "./vocabulary";
 
-/** A vehicle drives by on a lane and leaves the frame (invisible before and after). */
-export function vehicle(this: BlockScene, b: Beat, at: number) {
+/** How much of a pull-in is the brake (as a share of the ground it would cover at speed), and of a pull-away the getting up to speed. */
+const BRAKE = 0.4;
+/** A pull-in: at speed at first, braking into the stop (a bezier whose first slope is 1 + BRAKE and whose last is 0); a pull-away is its mirror. */
+const PULL_IN = [r3(0.5 / (1 + BRAKE)), 0.5, r3(1 / (1 + BRAKE)), 1];
+const PULL_AWAY = [r3(1 - 1 / (1 + BRAKE)), 0, r3(1 - 0.5 / (1 + BRAKE)), 0.5];
+
+/**
+ * A vehicle on a lane. With nothing else it drives by and leaves the frame (invisible before and
+ * after). With `stop` (a place) it pulls in on the beat's moment, brakes and stands there — to the
+ * end of the block, or until `until`, when it pulls away and leaves. With `from` (a place) it
+ * stands there from the block's first frame (the block after a cut) and pulls away on the beat's
+ * moment. Its wheels keep to the road (the `drive` clip's `stride`); a `brake` clip of its rig plays
+ * round the halt. `id` names it, so that other beats reach it (`fixture` for its clips, `look`,
+ * going in and out through its door).
+ */
+export function vehicle(this: BlockScene, b: Beat, at: number, until?: number) {
   const kind = (b.kind as string) ?? "car";
   const v = this.kit.vehicles?.[kind];
   if (!v) return this.issue("error", `unknown vehicle "${kind}"${closest(kind, Object.keys(this.kit.vehicles ?? {}))}`);
-  const id = `${kind}${this.actors.filter((a) => a.character === v.character).length + 1}`;
+  const taken = (id: string) => this.actors.some((a) => a.id === id);
+  if (typeof b.id === "string" && taken(b.id)) return this.issue("error", `line ${b.line} "vehicle": "${b.id}" is already in block "${this.block.id}" (a vehicle's \`id\` is a name of its own)`);
+  let n = this.actors.filter((a) => a.character === v.character).length + 1;
+  while (taken(`${kind}${n}`)) n++;
+  const id = typeof b.id === "string" ? b.id : `${kind}${n}`;
   const centre = this.present.length ? this.present.reduce((a, p) => a + this.xAt(p, at), 0) / this.present.length : 960;
   const leftToRight = b.dir !== "left";
-  const x0 = leftToRight ? centre - 1500 : centre + 1500;
-  const x1 = leftToRight ? centre + 2100 : centre - 2100;
   const speed = v.speed ?? 950;
-  const dur = Math.abs(x1 - x0) / speed;
-  const start = at - 0.3;
   // The lanes: the set's `nearLane` / `farLane` marks (with a `y`), else just above the near
   // ground, or the far ground for the far lane (smaller there, by the set's depth scale).
   const far = b.lane === "far", ds = this.setDef.depthScale ?? 0.6;
   const laneY = far ? (this.setDef.marks.farLane?.y ?? (this.setDef.ground.far !== undefined ? this.setDef.ground.far - 16 * ds : this.setDef.ground.near - 16)) : (this.setDef.marks.nearLane?.y ?? this.setDef.ground.near - 16);
-  this.addActor(id, x0, { character: v.character, y: laneY, scale: v.scale * (far ? ds : 1), z: far ? 0.3 : 1, flip: !leftToRight, palette: b.color ? { paint: b.color as string } : undefined , holds: 0 });
-  this.push({ at: this.t(start), actor: id, action: "walkTo", x: Math.round(x1), duration: r3(dur), clip: "drive", ease: "linear" });
-  this.tracks[`actors.${id}.opacity`] = [[0, 0], [this.t(start) - 0.001 > 0 ? this.t(start) - 0.001 : 0, 0], [this.t(start), 1], [this.t(start + dur), 1], [this.t(start + dur) + 0.001, 0]];
+  const place = (x: number) => this.addActor(id, x, { character: v.character, y: laneY, scale: v.scale * (far ? ds : 1), z: far ? 0.3 : 1, flip: !leftToRight, palette: b.color ? { paint: b.color as string } : undefined , holds: 0 });
+  if (b.stop === undefined && b.from === undefined) {
+    const x0 = leftToRight ? centre - 1500 : centre + 1500;
+    const x1 = leftToRight ? centre + 2100 : centre - 2100;
+    const dur = Math.abs(x1 - x0) / speed;
+    const start = at - 0.3;
+    place(x0);
+    this.push({ at: this.t(start), actor: id, action: "walkTo", x: Math.round(x1), duration: r3(dur), clip: "drive", ease: "linear" });
+    this.tracks[`actors.${id}.opacity`] = [[0, 0], [this.t(start) - 0.001 > 0 ? this.t(start) - 0.001 : 0, 0], [this.t(start), 1], [this.t(start + dur), 1], [this.t(start + dur) + 0.001, 0]];
+    return;
+  }
+  if (b.stop !== undefined && b.from !== undefined) return this.issue("error", `line ${b.line} "vehicle": \`from\` (standing there when the block starts, pulling away on the beat) and \`stop\` (pulling in on the beat) are two beats`);
+  // A drive along the lane: the wheels keep to the ground covered (the scene eases the clip with the move).
+  const drive = (t: number, x0: number, x1: number, dur: number, ease: number[]) => {
+    this.push({ at: this.t(t), actor: id, action: "walkTo", x: Math.round(x1), duration: r3(dur), clip: "drive", ease });
+    this.walks.push({ actor: id, t0: t, t1: t + dur, x0, x1 });
+  };
+  let x: number, leave: number | undefined;
+  if (b.stop !== undefined) {
+    // In from beyond the picture, at speed, braking into the stop.
+    x = this.placeX(b.stop as Place, at);
+    const x0 = leftToRight ? Math.min(centre, x) - 1500 : Math.max(centre, x) + 1500;
+    const start = Math.max(at, this.t0);
+    // (`duration`: how long the pull-in takes — or, of one standing there, the pull-away; else by its speed.)
+    const dur = typeof b.duration === "number" && b.duration > 0 ? b.duration : ((1 + BRAKE) * Math.abs(x - x0)) / speed;
+    place(x0);
+    this.tracks[`actors.${id}.opacity`] = [[0, 0]];
+    this.fadeTo(id, start, 1);
+    drive(start, x0, x, dur, PULL_IN);
+    // The body dips on its springs as it comes to a halt (a rig that brings the clip).
+    const dip = this.clipLength(id, "brake");
+    if (dip > 0) this.push({ at: this.t(start + dur - dip / 2), actor: id, action: "play", clip: "brake", loop: false, duration: r3(dip), fadeIn: 0.08, fadeOut: 0.12, layer: 1 });
+    leave = until === undefined ? undefined : Math.max(until, start + dur + 0.1);
+  } else {
+    x = this.placeX(b.from as Place, this.t0);
+    place(x);
+    leave = Math.max(at, this.t0);
+  }
+  if (leave === undefined || leave >= this.t1) return;
+  // Away: gathering speed, out of the picture, and gone.
+  this.departs.set(id, leave);
+  const x1 = leftToRight ? Math.max(centre, x) + 2100 : Math.min(centre, x) - 2100;
+  const dur = b.from !== undefined && typeof b.duration === "number" && b.duration > 0 ? b.duration : ((1 + BRAKE) * Math.abs(x1 - x)) / speed;
+  drive(leave, x, x1, dur, PULL_AWAY);
+  if (leave + dur < this.t1) this.fadeTo(id, leave + dur, 0);
 }
 
 /** Vehicles standing in the block, sized for their first rider. */

@@ -22,6 +22,7 @@ import * as handHolding from "./hand-holding";
 import * as gestures from "./gestures";
 import * as contact from "./contact";
 import * as hiding from "./hiding";
+import * as doors from "./doors";
 import * as flight from "./flight";
 import * as furniture from "./furniture";
 import * as sitting from "./sitting";
@@ -105,8 +106,22 @@ export class BlockScene {
   photoSpots = new Map<string, { x: number; y: number; w: number; h: number }>();
   /** Hung props carried: by whom, in which hand, from when to when (and the arm kept busy meanwhile). */
   carries: { actor: string; prop: string; side: "F" | "B"; t0: number; t1: number; busy: { actor: string; side: string; t0: number; t1: number } }[] = [];
-  /** The clip each fixture last played by a `fixture` beat (held on its last pose under the next ones). */
-  fixtureClips = new Map<string, Action>();
+  /** The clips a thing played once and holds (a `fixture` beat, a door opened for someone), per thing: each is held on its last pose under the next ones. */
+  heldClips = new Map<string, Action[]>();
+  /** Who is inside what when the block starts (`inside` on the cast entry, or an entrance out of it). */
+  insideOf = new Map<string, string>();
+  /** Where someone inside goes when they come out, unless the beat says (`to`): their cast mark, or where they stood before going in. */
+  insideHome = new Map<string, number>();
+  /** Entrances out of something from the cast entries (`enter: { from: "<id>" }`): staged with the beats, in time order. */
+  comingOut: Beat[] = [];
+  /** When a door is needed open ([from, until], episode time) and from when it is spoken for (`claim`: someone sets off for it), per use: uses close together share one opening. */
+  doorUses: { thing: string; claim: number; t0: number; t1: number }[] = [];
+  /** When something that stands in the block moves off (a vehicle pulling away): nobody goes through its door from then on. */
+  departs = new Map<string, number>();
+  /** Until when each doorway is taken by someone going through it (the next one waits). */
+  doorFree = new Map<string, number>();
+  /** Who goes through a door, and when (episode time): the check knows they appear and vanish in the doorway on purpose. */
+  throughDoor: { actor: string; t: number }[] = [];
   /** The light mood now (and when it last changed): layers, lights and fixtures follow it. */
   mood = "day";
   /** Pairs brought close on purpose (a hug, a high five, a hand-over, a punch…), when: the check lets them be nose to nose. */
@@ -296,6 +311,7 @@ type HandHoldingMethods = typeof handHolding;
 type GesturesMethods = typeof gestures;
 type ContactMethods = typeof contact;
 type HidingMethods = typeof hiding;
+type DoorsMethods = typeof doors;
 type FlightMethods = typeof flight;
 type FurnitureMethods = typeof furniture;
 type SittingMethods = typeof sitting;
@@ -305,7 +321,7 @@ type DialogueMethods = typeof dialogue;
 type TimingMethods = typeof timing;
 type LifeMethods = typeof life;
 type BuildMethods = typeof build;
-export interface BlockScene extends CastMethods, MotionMethods, PropsMethods, GraphicsMethods, PropsInHandMethods, ArmsMethods, BeatMethods, FixturesMethods, LightingMethods, ThrowsMethods, RidingMethods, HandHoldingMethods, GesturesMethods, ContactMethods, HidingMethods, FlightMethods, FurnitureMethods, SittingMethods, LyingMethods, CameraMethods, DialogueMethods, TimingMethods, LifeMethods, BuildMethods {}
-for (const group of [cast, motion, props, graphics, propsInHand, arms, beat, fixtures, lighting, throws, riding, handHolding, gestures, contact, hiding, flight, furniture, sitting, lying, camera, dialogue, timing, life, build]) {
+export interface BlockScene extends CastMethods, MotionMethods, PropsMethods, GraphicsMethods, PropsInHandMethods, ArmsMethods, BeatMethods, FixturesMethods, LightingMethods, ThrowsMethods, RidingMethods, HandHoldingMethods, GesturesMethods, ContactMethods, HidingMethods, DoorsMethods, FlightMethods, FurnitureMethods, SittingMethods, LyingMethods, CameraMethods, DialogueMethods, TimingMethods, LifeMethods, BuildMethods {}
+for (const group of [cast, motion, props, graphics, propsInHand, arms, beat, fixtures, lighting, throws, riding, handHolding, gestures, contact, hiding, doors, flight, furniture, sitting, lying, camera, dialogue, timing, life, build]) {
   for (const [name, value] of Object.entries(group)) Object.defineProperty(BlockScene.prototype, name, { value, writable: true, configurable: true });
 }

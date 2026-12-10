@@ -23,7 +23,9 @@ export function compileAction(ctx: CompileContext, a: ActionDef, path: string): 
       if (!clip) throw new SceneError(`unknown clip "${a.clip}". Known clips: ${Object.keys(rig.clips).join(", ") || "none"}.`, path);
       const speed = a.speed ?? 1;
       const loop = a.loop ?? clip.loop;
-      const end = a.duration !== undefined ? a.at + a.duration : loop ? Infinity : a.at + clip.duration / speed;
+      // Started part-way (`from`): what is left of a clip played once is what it lasts.
+      const from = Math.min(a.from ?? 0, loop ? Infinity : clip.duration);
+      const end = a.duration !== undefined ? a.at + a.duration : loop ? Infinity : a.at + Math.max(1e-3, (clip.duration - from) / speed);
       buffers.clips.push({
         clip: a.clip,
         start: a.at,
@@ -35,6 +37,7 @@ export function compileAction(ctx: CompileContext, a: ActionDef, path: string): 
         layer: a.layer ?? 0,
         blend: a.blend ?? "override",
         weight: a.weight ?? 1,
+        ...(from > 0 ? { offset: from } : {}),
       });
       return;
     }
@@ -125,7 +128,11 @@ export function compileAction(ctx: CompileContext, a: ActionDef, path: string): 
       const sc = buffers.placement.scale.valueAt(a.at);
       const actorScale = Math.abs(Array.isArray(sc) ? sc[0] : typeof sc === "number" ? sc : 1);
       // (An actor at scale 0 — popping in — walks at the clip's own rate, not an infinite one.)
-      const speed = clip.stride > 0 && actorScale > 1e-6 ? v / ((clip.stride * actorScale) / clip.duration) : 1;
+      // An eased move is not that trapezoid: a clip with a stride keeps to the ground it covers —
+      // as much of it as the whole distance takes, its own time on the move's curve (a vehicle
+      // braking to a halt slows its wheels down with it; a dash that speeds up, its steps).
+      const eased = a.ease !== undefined && clip.stride > 0;
+      const speed = clip.stride > 0 && actorScale > 1e-6 ? (eased ? distance / duration : v) / ((clip.stride * actorScale) / clip.duration) : 1;
       const walk: ClipInstance = {
         clip: clipName,
         start: a.at,
@@ -137,6 +144,7 @@ export function compileAction(ctx: CompileContext, a: ActionDef, path: string): 
         layer: 0,
         blend: "override",
         weight: 1,
+        ...(eased ? { ease: a.ease as Ease, easeSpan: duration } : {}),
       };
       buffers.clips.push(walk);
       walkClips.add(walk);

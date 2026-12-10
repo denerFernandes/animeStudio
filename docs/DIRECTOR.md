@@ -44,7 +44,7 @@ interface Kit {
   narrators?: string[];
   sets: Record<string, SetDef>;               // layers, ground {near, far?}, depthScale, marks, fixtures, furniture, bounds, lighting
   props: Record<string, { art(o: { color? }): string; radius: number; points?; gripFrom?; cord?; hang? }>;
-  vehicles?: Record<string, { character: string; scale: number; speed? }>;   // drive-bys and vehicles to ride
+  vehicles?: Record<string, { character: string; scale: number; speed? }>;   // drive-bys, vehicles that stop, vehicles to ride
   furniture?: Record<string, { character: string; scale: number }>;          // chairs, benches, sofas, beds
   sounds?: Record<string, string | { src; volume? }>;  // sound effects by event (see Sound)
 }
@@ -253,8 +253,8 @@ how it looks comes from the kind (`kit.props.<kind>.cord`: `length`, `coils`, `r
 | Action | Fields | Effect |
 |---|---|---|
 | `walk`, `run` | `who`, `to`, `until?` | Walk/run to a place (speed from the cast — a run without one at the rig's run clip's natural speed, see Speeds — or over `until`). A rig drawn at in-between angles (`meta.views.order`) setting off the other way turns through them (towards the camera and round), never flipped at once; a `run` is drawn in the rig's travel view (`meta.views.travel`: side-on, the face still showing), turning back to its own view on arrival. With `animation.anticipation` the body leans back before setting off, into the walk (more for a run) and past upright on arrival (see Staging). Several going to the same place at the same moment (one beat with a list, or separate beats) stand side by side around it, keeping their left → right order; `near` stops beside someone, never on top |
-| `enter` | `who`, `from` (`left`, `right`, `top`), `run?`, `fly?`, `to?` | Same as `enter` on the cast entry (the beat's moment, `word`, `end` and `offset` included): comes in from off screen (invisible until then, whatever the camera frames); from the top drops in and lands, `fly: true` comes through the air. A second `enter` after an `exit` comes in again, to `to` (default: where they stood before leaving) |
-| `exit` | `who`, `to` (`left`/`right`), `run?` | Leaves the frame, at the cast's walk (or run) speed |
+| `enter` | `who`, `from` (`left`, `right`, `top`, or the id of something they are inside), `run?`, `fly?`, `to?`, `door?` | Same as `enter` on the cast entry (the beat's moment, `word`, `end` and `offset` included): comes in from off screen (invisible until then, whatever the camera frames); from the top drops in and lands, `fly: true` comes through the air. **Out of something** (`from`: a fixture, a piece of furniture or a vehicle that stands in the block): its door opens on the beat's moment, they appear in the doorway and walk to `to` (default: their cast mark, or where they stood before going in) — see [Doors](#doors). Someone's first `enter` is their entrance (out of the picture until then) unless they `exit` before it; an `enter` after an `exit` comes in again, to `to` (default: where they stood before leaving) |
+| `exit` | `who`, `to` (`left`/`right`) or `through` (the id of something with a door), `run?`, `until?`, `door?` | Leaves the frame, at the cast's walk (or run) speed. With `through` they go **into something** that stands in the block instead (a fixture, a piece of furniture, a vehicle): they walk to its doorway (setting off on the beat's moment; with `until`, there by then), step in and are gone — nothing of them is drawn, shoes, shadow and what they hold included — until an `enter` `from` it. See [Doors](#doors) |
 | `face` | `who`, `direction` | Turns around (with `animation.life` the eyes blink on the turn). A rig drawn at in-between angles turns through them towards the camera (or away from it, seen from behind), flips while symmetric and turns back — a hand-drawn turn instead of a flip |
 | `look` | `who`, `target` (id, prop, mark, `null`) | Gaze (with `animation.life` a new target makes the eyes blink) |
 | `emotion` | `who`, `value` | Emotion pose (every `cartoonCharacter` has `gape`, a shocked face: eyes wide, brows up, the mouth a tall O inside the face on a jaw dropped a little — no teeth, no corner turned up; the jaw that drops to swallow something, a scream or a big yawn is the rig's `jaw` control, `{ gape: 1 }` to `{ gape: 2 }`; do not stack a `say` on it) |
@@ -285,8 +285,8 @@ how it looks comes from the kind (`kit.props.<kind>.cord`: `length`, `coils`, `r
 | `throw` | `who`, `prop`, `to?` | Throws it up; it lands in front (or at `to`) |
 | `roll` | `prop`, `to`, `until` | Rolls with small bounces; reaches the far ground if `to` is there |
 | `dribble` | `who`, `prop`, `until` | Bounces the prop in sync with the hand of the `dribble` clip |
-| `vehicle` | `kind`, `lane` (`near`/`far`), `color`, `dir?` | Drives through and leaves (invisible before and after); ids are `<kind><n>`. Lanes are the set marks `nearLane` / `farLane` (their `y`), else just above the near ground, and for the far lane the far ground (`ground.far`, smaller by `depthScale`) |
-| `fixture` | `id`, `value` | Changes a fixture. When its rig has a clip named `value` (`open`, `close`, `slide`…) the clip plays once from that moment and holds its last pose to the end of the block. A later clip of that fixture goes on from there: it takes over what it animates over 0.15 s, straight from the held pose (never through the set's looping `clip`), and what it does not animate stays as the earlier clip left it — `open`, then `close`; `arrive`, then `doors`; any other value sets its channel (traffic light `red`/`green`) |
+| `vehicle` | `kind`, `lane` (`near`/`far`), `color`, `dir?`, `id?`, `stop?` (a place), `until?`, `from?` (a place), `duration?` | Drives through and leaves (invisible before and after); ids are `<kind><n>` unless `id` names it. Lanes are the set marks `nearLane` / `farLane` (their `y`), else just above the near ground, and for the far lane the far ground (`ground.far`, smaller by `depthScale`). With `stop` it **pulls in** on the beat's moment, brakes and stands at that place — to the end of the block, or until `until`, when it pulls away and leaves. With `from` it **stands there** from the block's first frame (the block after a cut) and pulls away on the beat's moment. `duration`: how long the pull-in takes (with `from`, the pull-away). See [Vehicles that stop](#vehicles-that-stop) |
+| `fixture` | `id`, `value`, `done?` | Changes a fixture. When its rig has a clip named `value` (`open`, `close`, `slide`…) the clip plays once from that moment and holds its last pose to the end of the block. A later clip of that fixture goes on from there: it takes over what it animates over 0.15 s, straight from the held pose (never through the set's looping `clip`), and what it does not animate stays as the earlier clip left it — `open`, then `close`; `raise`, then `flash`. `done: true`: the clip is over already — its last pose at once, with no motion (doors that are open when the block starts, after a cut). Any other value sets its channel (traffic light `red`/`green`). `id` may also be a vehicle named by its `vehicle` beat or a piece of furniture: its clips play the same way |
 | `press` | `who`, `at` (a fixture id, `"<fixture>.<anchor>"`, a furniture id or a prop id), `value?`, `hand?` (`"F"` / `"B"`), `until?` | Presses something (a doorbell, a lift button, an intercom, a switch): reaches the anchor named (`"bell.high"`), else its `press`, else `button`, else `top` anchor (else the top of its drawing); a prop's `grip` (else first) point. **The hand** is a free one once they face the point: the near one, else the far one — a hand is not free when it holds a prop (a hung one too), holds someone's hand, or a beat moves that arm within 0.6 s before to 0.5 s after the beat; a 2.5D rig that turns round to face the point keeps its props in the same hand (the other side of the drawing) and the hand is chosen after that swap; both taken: the near one presses (a warning); `hand` overrides. A hung prop in the other hand keeps hanging. **Where they stand** comes from the cast's rig: the shoulder (`rig.shoulder` at their scale, over the ground) ends a horizontal `d` from the point with `hypot(d, Δy) ≤ 0.9 × armLength`, i.e. `d = min(√((0.9·L)² − Δy²), 0.7·L)`, on the side they come from; already within that reach, they do not walk, they only turn to it; a point higher than the arm reaches even straight up: they stand close (`d = 0.25 × L`) and reach up as far as they can (a warning). The approach walk faces the way they go and turns to the point on arrival; 2.5D rigs reach in 3D (the fist stays on the forearm). The hand pushes in (0.12 s), holds (0.1 s, or until `until`), comes back (0.2 s) and lets go, the arm back to rest. The press lands on the beat's moment (the hand on its way before it; after the walk when there is no time). With `value`, the fixture beat fires at the press (a doorbell lighting up). An unknown target or anchor is an error (with the closest match) |
 | `camera` | `type` (`wide`, `group`, `medium` (from the top of the heads to just below the knees of the seated, or the thighs of the standing — use it after the `sit`), `two-shot`, `close`, `crash`, `whip`, `follow`, `reveal`, `reaction`), `who?`, `mark?`, `cut?`, `lock?` | Camera rig from that moment. `reaction` is a reaction shot: a hard cut to a locked close-up of `who` for `duration` (default 1.5 s), then a hard cut back to the shot before it. `cut: true` cuts into the shot without a blend and `lock` locks it off (see Hard cuts). `close` and `two-shot` frame the faces (the posed `face` anchor, else `head`: they follow someone sitting or leaning); `crash` snaps in on a face with a jolt and focus lines; `whip` swings fast to a face with speed lines (both then keep the face framed smoothly, not shaking with the head). `follow` of an object (a prop, a vehicle, a fixture) frames it with the cast (`close`, `two-shot`… on a prop frame the prop); `reveal` pans towards a mark without losing the cast. With nobody present, a shot with a `mark` stays on the mark (`medium`, `close`… tighter on it; `push-in` / `pull-out` glide there over `until`). `push-in` moves slowly in from the current framing to `to` (default `medium`, or `close`) on `who`, `pull-out` slowly out from a close-up to `to` (default `wide`), both over `until` (or `duration`, default 4 s); `shake` jolts the camera (`amount`, `duration`) |
 | `light` | `mood` (`morning`, `day`, `afternoon`, `evening`, `night`) or `channel` + `value`, `until?` | Lighting change; fixtures that show the time of day follow it |
@@ -332,6 +332,82 @@ channel takes the value for that mood (`values`, else the variant named like the
 finds `noon`) — a clock, a sun/moon dial, shop lights. A `fixture` beat whose value is a clip of the
 rig (`open`, `close`) plays it once and holds its end (see the beats table); `describeKit` lists those
 clips per fixture (`sets[id].fixtureClips`) next to its values (`sets[id].fixtures`).
+
+### Doors
+
+Someone goes **into** something that stands in the block — a fixture (a cabin, a house front, a
+lift), a piece of furniture (a wardrobe) or a vehicle (a bus named by its `vehicle` beat) — with
+`exit … through`, and comes **out** of it with `enter … from`:
+
+```jsonc
+"cast": [{ "id": "gus", "at": "aside", "inside": "wc" }, { "id": "ida", "at": "queue" }],
+"beats": [
+  { "line": 3, "offset": 1.2, "do": "enter", "who": "gus", "from": "wc" },    // the door opens, he steps out, to his mark
+  { "line": 3, "offset": 2.3, "do": "exit", "who": "ida", "through": "wc" }   // she walks to the doorway and goes in
+]
+```
+
+- **The doorway** is the rig's `door` anchor (its x; without one, the thing's middle), where the
+  thing stands. Of something still on the move — a bus pulling in — it is where it comes to a
+  halt: whoever sets off for it meanwhile walks up to that place and gets on once it stands, and
+  whoever is on it gets off once it stands (its door opens then, not before). One that pulls away
+  before they are through its door leaves them outside, where it stood (a warning says by how
+  much they miss it); going into or coming out of one that has left is an error.
+- **Going in**: they walk to the doorway (`run: true` runs), turn their back to us when the rig
+  draws a `back` view, and step in — a step into the depth (a tenth smaller over 0.3 s), fading.
+  From then on nothing of them is drawn: the body, the shoes, the ground shadow, what they hold.
+  They are still in the block (a `look` at them goes to the door), the camera does not frame them
+  and they do not blink.
+- **Coming out**: the door opens on the beat's moment; they appear in the doorway facing us (a
+  rig that draws `front`), step out, turn the way they go and walk to `to` — default: the `at` of
+  their cast entry, or where they stood before going in. One at a time through a doorway: the
+  next one waits until it is free.
+- **Inside when the block starts**: `inside: "<id>"` on the cast entry — with `at`, the mark they
+  come out to; without it they take no place among the others. The director does not carry it
+  across a cut: who went in before one is declared `inside` in the block after it.
+  `enter: { line, offset, from: "<id>" }` on the cast entry is `inside` and the beat in one.
+- **The door itself**: a rig with an `open` clip has it played as they come up to the door (never
+  before the beat's moment), so that it is open when they go through, and its `close` clip behind
+  them (both held, as a `fixture` beat's clips are). A door someone sets off for while it is open
+  — or less than 0.8 s after it would close — stays open for them when they get there within
+  3 s: several people share one opening, it is never shut in the face of whoever is walking up to
+  it, and it does not hang open for someone still far away (it closes, and opens again for them).
+  Someone still on their way to a door when the block ends just walks to the cut. `door: false`
+  on the beat leaves the door alone: stage it with `fixture` beats.
+- In through a door and back from a side of the set works too (`enter … from: "left"` after
+  `exit … through`: the back door).
+
+### Vehicles that stop
+
+```jsonc
+// The bus pulls in and opens its doors …
+{ "line": 5, "offset": 0.6, "do": "vehicle", "kind": "bus", "lane": "near", "dir": "left", "id": "bus", "stop": "busStop", "duration": 2.6 },
+{ "line": 5, "offset": 3.3, "do": "fixture", "id": "bus", "value": "open" },
+// … and in the block after the cut it stands there, doors open; they close and it pulls away.
+{ "line": 6, "do": "fixture", "id": "bus", "value": "open", "done": true },
+{ "line": 6, "offset": 0.2, "do": "fixture", "id": "bus", "value": "close" },
+{ "line": 6, "offset": 1.1, "do": "vehicle", "kind": "bus", "lane": "near", "dir": "left", "id": "bus", "from": "busStop" }
+```
+
+- **`stop`** (a mark, `{ mark, dx }`, someone, a prop): on the beat's moment it comes in from
+  beyond the picture — at least 1500 px before the place and before the cast — at its speed
+  (`kit.vehicles.<kind>.speed`) and brakes over the last part of the way. The pull-in takes
+  1.4 × the distance / the speed, or `duration` seconds. Its wheels keep to the road all the way
+  (the rig's `drive` clip and its `stride`: they slow down with the vehicle and stop with it), and
+  a `brake` clip of the rig, when it has one, plays round the halt (the body dipping on its
+  springs).
+- It stands there to the end of the block, or until **`until`**: then it pulls away, gathering
+  speed, and is gone 2100 px further on.
+- **`from`**: it stands at that place from the block's first frame and pulls away on the beat's
+  moment (`duration`: how long that takes). The director does not carry a vehicle across a cut:
+  the block after it says it is there. Such a vehicle is placed before the block's other beats,
+  so the beats before it leaves reach it.
+- **`id`** names it (it must be free in the block): `fixture` beats play its clips (`open`,
+  `close`; `done: true` for doors that are open when the block starts), `look` looks at it, and
+  people get on and off through its `door` anchor (`exit … through`, `enter … from`; `inside` on a
+  cast entry for who is on it when it pulls in) — see [Doors](#doors).
+- Depth and lanes are a drive-by's; lettering on its side reads the right way round whichever
+  way it drives.
 
 ### Riding, sitting, lying
 
@@ -422,8 +498,9 @@ and says so (warnings), and `check` lists what still shows wrong in the picture:
   that cannot fit before it starts with the block, at the cast's pace, and the beat happens on
   arrival.
 - **Coming in and going out**: `enter` starts beyond the set's `bounds` (past what any camera on it
-  shows), or at a door (a mark with `door: "left" | "right"`); `exit` goes beyond them; the camera
-  never frames someone not there yet.
+  shows), at a door of the set (a mark with `door: "left" | "right"`), or in the doorway of
+  something that stands in the block (`from: "<id>"`); `exit` goes beyond the bounds, or into
+  something (`through: "<id>"`); the camera never frames someone not there yet, nor someone inside.
 - **Arms on 2.5D rigs**: every move of an arm is a 3D reach of the hand along an arc in front of the
   body (never an angle blend that swings it round); one move at a time (a later one takes over while
   it lasts); limb angles go the short way round; a held object stays in the same hand when its holder

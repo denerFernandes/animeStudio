@@ -76,15 +76,22 @@ Movement: `walk`, `run`, `enter`, `exit`, `face`, `cross`, `fly`. Acting: `look`
 take; `double: true`), `wear`. Bodies: `sit`, `lie`, `sleep`, `getUp`, `fall`, `hit`, `hide`,
 `peek`, `hug`, `highFive`, `carry`, `cradle`, `hold`/`release` (hand in hand), `hands` (on a
 table). Props: `pick`, `drop`, `throw`, `roll`, `dribble`, `give`, `use`, `take` (a prop), `hold`
-(a prop), `putBack`, `press`, `snap`, `dropOn`, `fly` (a prop). Vehicles: `vehicle` (drive-by),
-`mount`, `dismount`, `ride`. World: `fixture`, `light` (`mood`: `morning` `day` `afternoon`
+(a prop), `putBack`, `press`, `snap`, `dropOn`, `fly` (a prop). Vehicles: `vehicle` (a drive-by;
+with `stop` it pulls in and stands at a place, with `until` it leaves again, with `from` it stands
+there after a cut and pulls away; `id` names it), `mount`, `dismount`, `ride`. Doors: `exit` with
+`through: "<id>"` goes into a fixture, a piece of furniture or a named vehicle (nothing of them is
+drawn while inside), `enter` with `from: "<id>"` comes out of it; `inside: "<id>"` on a cast entry
+for who is inside when the block starts — the director does not carry it across a cut. The thing's
+`open` / `close` clips play by themselves. World: `fixture` (`done: true`: its clip is over
+already — doors open when the block starts), `light` (`mood`: `morning` `day` `afternoon`
 `evening` `night`), `sound`, `fx`, `camera` (`wide` `group` `medium` `two-shot` `close` `crash`
 `whip` `follow` `reveal` `push-in` `pull-out` `shake`). Fields per beat: DIRECTOR.md "Beats".
 `describeKit(kit).actions` lists them for your installed version.
 
 **Automatic — never write these:** idle loops, lip sync, listeners turning to and looking at the
 speaker, talking gestures, spacing by head size, the initial `profile` view, group/wide framing,
-blinks/saccades/head nods (with `life`), vehicles hidden outside their drive.
+blinks/saccades/head nods (with `life`), vehicles hidden outside their drive, doors opening
+for who goes through them and closing behind them.
 
 ## Checks: what they catch, how to react
 

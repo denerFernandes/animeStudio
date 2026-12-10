@@ -1649,6 +1649,11 @@
                 "type": "number",
                 "exclusiveMinimum": 0
               },
+              "from": {
+                "description": "Seconds into the clip it starts at (default 0). A clip played once from its end is on its last pose from the first frame for as long as `duration` holds it: a door that is open when the scene starts",
+                "type": "number",
+                "minimum": 0
+              },
               "fadeIn": {
                 "type": "number",
                 "minimum": 0

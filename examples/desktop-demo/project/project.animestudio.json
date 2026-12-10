@@ -118,10 +118,9 @@
    "name": "Bus 88",
    "file": "characters/bus.toon.json",
    "role": "vehicle",
-   "notes": "A 10 m city bus, drawn in code (rigs.ts): drives by (`drive`), and at the stop arrives, opens and closes its doors and leaves (fixture clips).",
+   "notes": "A 10 m city bus, drawn in code (rigs.ts): drives by, pulls in at the stop, opens and closes its doors and pulls away (the director's `vehicle` beat; `brake`, `open` and `close` clips).",
    "tags": [
-    "vehicle",
-    "fixture"
+    "vehicle"
    ]
   },
   {

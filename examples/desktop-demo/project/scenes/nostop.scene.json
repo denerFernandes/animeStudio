@@ -10,8 +10,8 @@
  "characters": {
   "leo": "../characters/leo.toon.json",
   "ida": "../characters/ida.toon.json",
-  "bus": "../characters/bus.toon.json",
-  "wc": "../characters/wc.toon.json"
+  "wc": "../characters/wc.toon.json",
+  "bus": "../characters/bus.toon.json"
  },
  "camera": {
   "x": 960,
@@ -44,16 +44,6 @@
    "z": 2
   },
   {
-   "id": "bus",
-   "character": "bus",
-   "x": 1552,
-   "y": 874,
-   "scale": 1,
-   "flip": true,
-   "z": 1,
-   "holds": 0
-  },
-  {
    "id": "wc",
    "character": "wc",
    "x": 1300,
@@ -64,7 +54,7 @@
    "holds": 0
   },
   {
-   "id": "bus2",
+   "id": "bus1",
    "character": "bus",
    "x": 2510,
    "y": 874,
@@ -91,7 +81,7 @@
   }
  ],
  "tracks": {
-  "actors.bus2.opacity": [
+  "actors.bus1.opacity": [
    [
     0,
     0
@@ -167,14 +157,6 @@
    "control": "view",
    "value": "profile",
    "duration": 0
-  },
-  {
-   "at": 0,
-   "actor": "bus",
-   "action": "play",
-   "clip": "away",
-   "loop": true,
-   "fadeIn": 0
   },
   {
    "at": 0,
@@ -351,7 +333,7 @@
   },
   {
    "at": 0.95,
-   "actor": "bus2",
+   "actor": "bus1",
    "action": "walkTo",
    "x": -1090,
    "duration": 4.737,

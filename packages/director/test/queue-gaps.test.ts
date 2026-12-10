@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type SceneDoc, type ToonDoc, actorPose, anchorPosition, compileScene, currentVariant, evaluateScene } from "@anime-studio/core";
-import { direct, type Kit, type Line, type Staging } from "../src";
+import { type SceneDoc, type ToonDoc, actorPlacement, actorPose, anchorPosition, compileScene, currentVariant, evaluateScene } from "@anime-studio/core";
+import { check, direct, type Kit, type Line, type Staging } from "../src";
 import { stick } from "../../core/test/fixtures";
 
 // What the short "The Queue" (examples/desktop-demo/story) had to work around in its own generator:
@@ -23,6 +23,7 @@ const cabin = {
   clips: {
     open: { duration: 0.4, tracks: { "bones.door.scaleX": [[0, 1], [0.4, 0.1]] } },
     shut: { duration: 0.4, tracks: { "bones.door.scaleX": [[0, 0.1], [0.4, 1]] } },
+    close: { duration: 0.4, tracks: { "bones.door.scaleX": [[0, 0.1], [0.4, 1]] } },
   },
 } as unknown as ToonDoc;
 
@@ -66,7 +67,7 @@ const kit: Kit = {
     },
   },
   props: { cup: { art: () => "<rect x='-10' y='-20' width='20' height='40' fill='#fff'/>", radius: 20, points: { grip: [0, 0] } } },
-  vehicles: { bus: { character: "bus", scale: 1, speed: 600 } },
+  vehicles: { bus: { character: "bus", scale: 1, speed: 600 }, coach: { character: "bus", scale: 1, speed: 1500 } },
   width: 1920, height: 1080, fps: 30,
 };
 
@@ -313,5 +314,333 @@ describe("lettering on a rig that faces the other way", () => {
   it("and of a fixture standing flipped; one facing its own way is left as drawn", () => {
     expect(texts(flipped, "bus", 3)).toEqual([`<text x='0' y='-120' text-anchor='middle' font-size='40' transform="translate(0 0) scale(-1 1)">`]);
     expect(texts(kit, "bus", 3)).toEqual([`<text x='0' y='-120' text-anchor='middle' font-size='40'>`]);
+  });
+});
+
+describe("going in and out through a door", () => {
+  // The cabin's doorway (its rig's `door` anchor, on the mark it stands on).
+  const DOOR = 1300, MID = 960;
+  const cup = [{ id: "cup", kind: "cup", heldBy: "a" }];
+  const staging: Staging = {
+    camera: { cut: "hard" },
+    blocks: [
+      // Ana walks into the cabin, a cup in her hand.
+      blockOf("one", 0, { cast: [{ id: "a", at: "mid" }], props: cup, beats: [{ line: 0, offset: 0.5, do: "exit", who: "a", through: "cabin" }] }),
+      // After the cut she is inside.
+      blockOf("two", 1, { cast: [{ id: "a", inside: "cabin" }, { id: "b", at: "left" }], props: cup }),
+      // And she comes out, back to her mark.
+      blockOf("three", 2, { cast: [{ id: "a", at: "mid", inside: "cabin" }], props: cup, beats: [{ line: 2, offset: 1, do: "enter", who: "a", from: "cabin" }] }),
+      // In and out again in one block.
+      blockOf("four", 3, { cast: [{ id: "a", at: "mid" }], beats: [{ line: 3, offset: 0.1, do: "exit", who: "a", through: "cabin" }, { line: 3, offset: 3, do: "enter", who: "a", from: "cabin" }] }),
+    ],
+  };
+  const out = direct(staging, lines, kit);
+  const scenes = Object.fromEntries(Object.entries(out.scenes).map(([id, doc]) => [id, compiled(doc)]));
+  type Node = { key?: string; opacity?: number };
+  const node = (scene: string, t: number, key: string) => evaluateScene(scenes[scene], t).nodes.find((n) => (n as Node).key === key) as Node | undefined;
+  const shown = (scene: string, t: number) => node(scene, t, "actor-a")!.opacity ?? 1;
+  /** Where an actor stands (scene x, whatever the camera frames). */
+  const xOf = (scene: string, t: number, id = "a") => actorPlacement(scenes[scene].actors.find((a) => a.id === id)!, t)[4];
+  // (A block after the first starts a lead before its first line: scene time = the beat's offset + the lead.)
+  const LEAD = 0.25;
+  const plays = (scene: string, clip: string) => acts(out.scenes[scene]).filter((a) => a.action === "play" && a.actor === "cabin" && a.clip === clip);
+  /** The first moment (to a frame) the actor's opacity is on one side of 0.5. */
+  const first = (scene: string, visible: boolean) => {
+    for (let t = 0; t < scenes[scene].duration; t += 1 / 30) if ((shown(scene, t) > 0.5) === visible) return t;
+    return Infinity;
+  };
+
+  it("walks to the doorway and is gone: nothing of them is drawn, the prop in their hand included", () => {
+    expect(shown("one", 0.4)).toBe(1);
+    const gone = first("one", false);
+    expect(gone).toBeGreaterThan(0.5 + (DOOR - MID) / 200 - 0.05);
+    expect(gone).toBeLessThan(3.2);
+    // In the doorway when they go in …
+    expect(xOf("one", gone)).toBeCloseTo(DOOR, 0);
+    // … and not in the picture after that: body, shoes, shadow (one actor) and the cup.
+    for (const t of [gone + 0.3, 3.5, 3.95]) {
+      expect(shown("one", t), `t = ${t}`).toBe(0);
+      expect(node("one", t, "prop-cup"), `t = ${t}`).toBeUndefined();
+    }
+    expect(node("one", 0.4, "prop-cup")).toBeDefined();
+  });
+
+  it("the door opens for them and closes behind them", () => {
+    const [open] = plays("one", "open"), [close] = plays("one", "close");
+    expect(plays("one", "open")).toHaveLength(1);
+    expect(plays("one", "close")).toHaveLength(1);
+    // Open (0.4 s) by the time they step in, not before the beat; shut once they are gone.
+    const gone = first("one", false);
+    expect(open.at).toBeGreaterThanOrEqual(0.5);
+    expect(open.at + 0.4).toBeLessThanOrEqual(gone);
+    expect(close.at).toBeGreaterThanOrEqual(gone - 0.2);
+    expect(close.at).toBeLessThan(gone + 0.6);
+  });
+
+  it("inside from the first frame of a block (`inside` on the cast entry)", () => {
+    for (const t of [0, 2, 3.95]) {
+      expect(shown("two", t), `t = ${t}`).toBe(0);
+      expect(node("two", t, "prop-cup"), `t = ${t}`).toBeUndefined();
+    }
+    expect(plays("two", "open")).toHaveLength(0);
+    // (Whoever is inside does not push the others off their marks.)
+    expect(xOf("two", 0, "b")).toBeCloseTo(400, 0);
+    // (Unseen, they are at the doorway: a look at them goes to the door.)
+    expect(xOf("two", 0)).toBeCloseTo(DOOR, 0);
+  });
+
+  it("comes out: the door opens, they appear in the doorway and walk to their mark", () => {
+    expect(shown("three", LEAD + 0.9)).toBe(0);
+    const back = first("three", true);
+    expect(back).toBeGreaterThanOrEqual(LEAD + 1);
+    expect(back).toBeLessThan(LEAD + 2);
+    expect(xOf("three", back)).toBeCloseTo(DOOR, 0);
+    expect(node("three", back + 0.3, "prop-cup")).toBeDefined();
+    expect(shown("three", 3.95)).toBe(1);
+    expect(xOf("three", 3.95)).toBeCloseTo(MID, 0);
+    const [open] = plays("three", "open"), [close] = plays("three", "close");
+    expect(open.at).toBeCloseTo(LEAD + 1, 2);
+    expect(open.at + 0.4).toBeLessThanOrEqual(back + 0.05);
+    expect(close.at).toBeGreaterThan(back);
+  });
+
+  it("an `enter` after an `exit` is a coming back, not their first entrance: they are there from the start", () => {
+    expect(shown("four", 0)).toBe(1);
+    expect(shown("four", LEAD + 2.6)).toBe(0);
+    expect(shown("four", LEAD + 3.9)).toBe(1);
+  });
+
+  it("also as the cast entry's `enter`, and with `door: false` the door is left to `fixture` beats", () => {
+    const doc = direct({ blocks: [blockOf("one", 0, {
+      cast: [{ id: "a", at: "mid", enter: { line: 0, offset: 2, from: "cabin" } }, { id: "b", at: "right" }],
+      beats: [{ line: 0, offset: 0.2, do: "exit", who: "b", through: "cabin", door: false }],
+    })] }, lines, kit).scenes.one;
+    const sc = compiled(doc);
+    const a = (t: number) => evaluateScene(sc, t).nodes.find((n) => (n as Node).key === "actor-a") as Node;
+    expect(a(1.9).opacity).toBe(0);
+    expect(a(3.9).opacity ?? 1).toBe(1);
+    // Out of the doorway, on her way to her mark.
+    expect(actorPlacement(sc.actors.find((x) => x.id === "a")!, 3.9)[4]).toBeLessThan(DOOR - 100);
+    expect(acts(doc).filter((x) => x.action === "walkTo" && x.actor === "a").map((x) => x.x)).toEqual([MID]);
+    // One opening (for Ana, on her beat): none for Bia, whose beat leaves the door alone.
+    const opens = acts(doc).filter((x) => x.action === "play" && x.actor === "cabin" && x.clip === "open");
+    expect(opens).toHaveLength(1);
+    expect(opens[0].at).toBeCloseTo(2, 2);
+  });
+
+  it("a door is not shut in the face of whoever is on the way to it", () => {
+    // Bia comes out and Ana sets off for the door (`exit` at `go`) from `from`.
+    const stage = (out: number, from: string, go: number) => direct({ blocks: [blockOf("one", 0, {
+      cast: [{ id: "a", at: from }, { id: "b", at: "right", inside: "cabin" }],
+      beats: [{ line: 0, offset: out, do: "enter", who: "b", from: "cabin" }, { line: 0, offset: go, do: "exit", who: "a", through: "cabin" }],
+    })] }, lines, kit).scenes.one;
+    const of = (doc: SceneDoc, clip: string) => acts(doc).filter((x) => x.action === "play" && x.actor === "cabin" && x.clip === clip);
+    // A few steps away as Bia steps out: the door stays open for her — one opening, closed behind Ana.
+    const near = stage(0.2, "mid", 1.1);
+    expect(of(near, "open")).toHaveLength(1);
+    expect(of(near, "close")).toHaveLength(1);
+    expect(of(near, "close")[0].at).toBeGreaterThan(1.1 + (DOOR - MID) / 200);
+    // Still on her way when the block ends: it stays open to the cut, and nothing of her going in
+    // (a turn, the step, the fade) is squeezed onto the last frame.
+    const cut = stage(1.2, "mid", 2.4);
+    expect(of(cut, "open")).toHaveLength(1);
+    expect(of(cut, "close")).toHaveLength(0);
+    expect(acts(cut).filter((x) => x.actor === "a" && x.action !== "walkTo" && (x.at as number) > 2.4)).toEqual([]);
+    expect(((cut.tracks ?? {}) as Record<string, [number, number][]>)["actors.a.opacity"] ?? []).toEqual([]);
+    // A long way off: it does not hang open for her — it closes behind Bia.
+    const far = stage(0.2, "left", 1.1);
+    expect(of(far, "open")).toHaveLength(1);
+    expect(of(far, "close")).toHaveLength(1);
+    expect(of(far, "close")[0].at).toBeLessThan(2.5);
+  });
+
+  it("the check takes it for what it is (nobody \"appears inside the frame\"), and names what has no such thing", () => {
+    expect(check(staging, lines, kit).filter((i) => i.severity === "error")).toEqual([]);
+    const bad = direct({ blocks: [blockOf("one", 0, { beats: [{ line: 0, offset: 1, do: "exit", who: "a", through: "cabinn" }] })] }, lines, kit).issues;
+    expect(bad.map((i) => i.message).join("\n")).toMatch(/"cabinn".*did you mean "cabin"/);
+  });
+});
+
+describe("a vehicle pulls in, stops and leaves", () => {
+  const KERB = 1000;
+  // A coach (the bus's rig, at 1500 px/s) on the near lane, driving left, named so that other beats reach it.
+  const coach = { do: "vehicle", kind: "coach", lane: "near", dir: "left", id: "eight" };
+  const staging: Staging = {
+    camera: { cut: "hard" },
+    blocks: [
+      // It pulls in half a second into the shot and stops at the kerb.
+      blockOf("one", 0, { beats: [{ line: 0, offset: 0.5, ...coach, stop: "kerb" }, { line: 0, offset: 3, do: "fixture", id: "eight", value: "flash" }] }),
+      // After the cut it stands there still (`from`), and pulls away a second in.
+      blockOf("two", 1, { beats: [{ line: 1, offset: 1, ...coach, from: "kerb", duration: 1.6 }] }),
+      // In one block: in (taking 1.2 s over it), a wait, and out again at `until`.
+      blockOf("three", 2, { beats: [{ line: 2, offset: 0.2, ...coach, stop: "kerb", duration: 1.2, until: { line: 2, offset: 2.4 } }] }),
+      // Passengers: Bia gets off it, Ana gets on.
+      blockOf("four", 3, { cast: [{ id: "a", at: "cabinDoor" }, { id: "b", at: "left", inside: "eight" }], beats: [
+        { line: 3, offset: 0.1, ...coach, stop: "kerb", duration: 1.2 },
+        { line: 3, offset: 1.4, do: "enter", who: "b", from: "eight" },
+        { line: 3, offset: 1.9, do: "exit", who: "a", through: "eight" },
+      ] }),
+    ],
+  };
+  const out = direct(staging, lines, kit);
+  const scenes = Object.fromEntries(Object.entries(out.scenes).map(([id, doc]) => [id, compiled(doc)]));
+  const actor = (scene: string, id: string) => scenes[scene].actors.find((a) => a.id === id)!;
+  const xOf = (scene: string, t: number, id = "eight") => actorPlacement(actor(scene, id), t)[4];
+  type Node = { key?: string; opacity?: number };
+  const shown = (scene: string, t: number, id = "eight") => (evaluateScene(scenes[scene], t).nodes.find((n) => (n as Node).key === `actor-${id}`) as Node).opacity ?? 1;
+  const LEAD = 0.25;
+  /** When it has come to a halt (to a frame): where it stays for the next half second. */
+  const halt = (scene: string) => {
+    for (let t = 0; t < scenes[scene].duration - 0.5; t += 1 / 30) if (shown(scene, t) === 1 && Math.abs(xOf(scene, t) - xOf(scene, t + 0.5)) < 0.01) return t;
+    return Infinity;
+  };
+
+  it("drives in from out of the picture, brakes and stands at the mark", () => {
+    expect(shown("one", 0.3)).toBe(0);
+    const stopped = halt("one");
+    expect(stopped).toBeGreaterThan(1.2);
+    expect(stopped).toBeLessThan(3);
+    // From beyond the frame, always forwards (it drives left), never past the mark …
+    expect(xOf("one", 0.55)).toBeGreaterThan(1920 + 300);
+    for (let t = 0.55; t < stopped; t += 1 / 30) {
+      expect(xOf("one", t + 1 / 30), `t = ${t.toFixed(2)}`).toBeLessThanOrEqual(xOf("one", t) + 1e-6);
+      expect(xOf("one", t), `t = ${t.toFixed(2)}`).toBeGreaterThanOrEqual(KERB - 0.5);
+    }
+    // … slowing down into it (the last quarter second covers far less ground than the first) …
+    const early = xOf("one", 0.6) - xOf("one", 0.85), late = xOf("one", stopped - 0.25) - xOf("one", stopped);
+    expect(late).toBeLessThan(early / 4);
+    // … and it stands there to the end of the block, facing the way it came.
+    expect(xOf("one", 3.95)).toBeCloseTo(KERB, 0);
+    expect(shown("one", 3.95)).toBe(1);
+    expect(actorPlacement(actor("one", "eight"), 3.95)[0]).toBeLessThan(0);
+  });
+
+  it("its wheels keep to the road: they turn with the ground covered and stop with it", () => {
+    const wheel = actor("one", "eight").rig.boneIndex.get("wheel")!;
+    const turned = (t: number) => actorPose(scenes.one, actor("one", "eight"), t).state.brot[wheel];
+    const stopped = halt("one");
+    const x0 = xOf("one", 0.5);
+    for (let t = 0.9; t < stopped - 0.35; t += 0.1) {
+      const off = (((turned(t) - (Math.abs(xOf("one", t) - x0) / 188) * 360) % 360) + 540) % 360 - 180;
+      expect(Math.abs(off), `t = ${t.toFixed(1)}`).toBeLessThan(3);
+    }
+    expect(Math.abs(turned(3.5) - turned(3.9))).toBeLessThan(0.01);
+  });
+
+  it("the block after a cut finds it standing there (`from`), and it pulls away on the beat", () => {
+    expect(xOf("two", 0)).toBeCloseTo(KERB, 0);
+    expect(shown("two", 0)).toBe(1);
+    expect(xOf("two", LEAD + 0.95)).toBeCloseTo(KERB, 0);
+    // Away to the left, gathering speed, and out of the picture.
+    const a = xOf("two", LEAD + 1) - xOf("two", LEAD + 1.3), b = xOf("two", LEAD + 1.6) - xOf("two", LEAD + 1.9);
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBeGreaterThan(a * 2);
+    // (`duration`: how long the pull-away takes; then it is gone.)
+    expect(shown("two", LEAD + 1 + 1.5)).toBe(1);
+    expect(xOf("two", LEAD + 1 + 1.5)).toBeLessThan(-300);
+    expect(shown("two", LEAD + 1 + 1.7)).toBe(0);
+  });
+
+  it("with `until` it waits and then leaves; `duration` says how long the pull-in takes", () => {
+    expect(halt("three")).toBeCloseTo(LEAD + 0.2 + 1.2, 1);
+    expect(xOf("three", LEAD + 2.35)).toBeCloseTo(KERB, 0);
+    expect(xOf("three", LEAD + 3)).toBeLessThan(KERB - 50);
+  });
+
+  it("other beats reach it by its `id`: a `fixture` beat plays its clips, people get off and on through it", () => {
+    expect(acts(out.scenes.one).some((a) => a.action === "play" && a.actor === "eight" && a.clip === "flash")).toBe(true);
+    const seen = (id: string, t: number) => shown("four", t, id);
+    // Bia is on it when it pulls in (unseen), gets off at its door (its middle: the rig has no `door`
+    // anchor) and walks to her mark; Ana gets on.
+    expect(seen("b", LEAD + 1.3)).toBe(0);
+    let off = Infinity;
+    for (let t = 0; t < 4 && off === Infinity; t += 1 / 30) if (seen("b", t) > 0.5) off = t;
+    expect(off).toBeGreaterThanOrEqual(LEAD + 1.4);
+    expect(xOf("four", off, "b")).toBeCloseTo(KERB, 0);
+    expect(xOf("four", scenes.four.duration - 0.05, "b")).toBeLessThan(KERB - 200);
+    expect(seen("a", LEAD + 1.8)).toBe(1);
+    expect(seen("a", scenes.four.duration - 0.05)).toBe(0);
+    expect(check(staging, lines, kit).filter((i) => i.severity === "error")).toEqual([]);
+  });
+
+  it("what stands there from the start is there for the beats before it leaves; a clip `done` is on its last pose at once", () => {
+    // After a cut: the coach at the kerb, its lamp up (the `flash` clip, done already) and the cabin's
+    // door open; the lamp flashes again before it pulls away.
+    const doc = direct({ blocks: [blockOf("one", 0, { beats: [
+      { line: 0, offset: 0, do: "fixture", id: "eight", value: "flash", done: true },
+      { line: 0, offset: 0, do: "fixture", id: "cabin", value: "open", done: true },
+      { line: 0, offset: 1, do: "fixture", id: "eight", value: "flash" },
+      { line: 0, offset: 2, ...coach, from: "kerb" },
+    ] })] }, lines, kit);
+    expect(doc.issues.filter((i) => i.severity === "error")).toEqual([]);
+    const sc = compiled(doc.scenes.one);
+    const pose = (id: string, bone: string, t: number) => {
+      const a = sc.actors.find((x) => x.id === id)!, st = actorPose(sc, a, t).state, i = a.rig.boneIndex.get(bone)!;
+      return { y: st.by[i], sx: st.bsx[i] };
+    };
+    // (The flash ends with the lamp 8 px up; the door's `open` ends edge-on, at a tenth of its width.)
+    expect(pose("eight", "lamp", 0).y).toBeCloseTo(-8, 3);
+    expect(pose("eight", "lamp", 0.5).y).toBeCloseTo(-8, 3);
+    expect(pose("cabin", "door", 0).sx).toBeCloseTo(0.1, 3);
+    expect(pose("cabin", "door", 3).sx).toBeCloseTo(0.1, 3);
+    expect(pose("eight", "lamp", 1.2).y).toBeLessThan(-15);
+  });
+
+  it("says what is wrong: an id taken twice, `from` with `stop`, a mark the set does not have", () => {
+    const issues = (beats: Staging["blocks"][number]["beats"]) => direct({ blocks: [blockOf("one", 0, { beats })] }, lines, kit).issues.map((i) => i.message).join("\n");
+    expect(issues([{ line: 0, offset: 0.5, ...coach, id: "cabin", stop: "kerb" }])).toMatch(/"cabin" is already in block/);
+    expect(issues([{ line: 0, offset: 0.5, ...coach, stop: "kerb", from: "kerb" }])).toMatch(/`from`.*`stop`/);
+    expect(issues([{ line: 0, offset: 0.5, ...coach, stop: "kerbb" }])).toMatch(/unknown mark "kerbb"/);
+  });
+});
+
+describe("the door of something still on the move", () => {
+  const KERB = 1000;
+  const coach = { do: "vehicle", kind: "coach", lane: "near", dir: "left", id: "eight" };
+  const stage = (block: Parameters<typeof blockOf>[2]) => {
+    const out = direct({ camera: { cut: "hard" }, blocks: [blockOf("one", 0, block)] }, lines, kit);
+    const sc = compiled(out.scenes.one);
+    return {
+      issues: out.issues.map((i) => `${i.severity}: ${i.message}`).join("\n"),
+      x: (id: string, t: number) => actorPlacement(sc.actors.find((a) => a.id === id)!, t)[4],
+      shown: (id: string, t: number) => (evaluateScene(sc, t).nodes.find((n) => (n as { key?: string }).key === `actor-${id}`) as { opacity?: number }).opacity ?? 1,
+    };
+  };
+  // (The coach pulls in from 0.2 s, 2 s over it: it stands at the kerb from 2.2 s.)
+  const pullIn = { line: 0, offset: 0.2, ...coach, stop: "kerb", duration: 2 };
+
+  it("someone who sets off while it pulls in walks to where it will stand, and gets on once it stands", () => {
+    const s = stage({ cast: [{ id: "a", at: "mid" }], beats: [pullIn, { line: 0, offset: 0.4, do: "exit", who: "a", through: "eight" }] });
+    expect(s.issues).toBe("");
+    // At the kerb, waiting, while it is still coming …
+    expect(s.x("eight", 1.5)).toBeGreaterThan(KERB + 200);
+    expect(s.x("a", 1.5)).toBeCloseTo(KERB, 0);
+    expect(s.shown("a", 2.15)).toBe(1);
+    // … and on it once it has stopped.
+    expect(s.shown("a", 3.2)).toBe(0);
+    expect(s.x("a", 3.2)).toBeCloseTo(KERB, 0);
+  });
+
+  it("someone on it gets off once it stands, at its door", () => {
+    const s = stage({ cast: [{ id: "a", at: "left", inside: "eight" }], beats: [pullIn, { line: 0, offset: 0.8, do: "enter", who: "a", from: "eight" }] });
+    expect(s.issues).toBe("");
+    for (const t of [0.9, 1.5, 2.15]) expect(s.shown("a", t), `t = ${t}`).toBe(0);
+    let off = Infinity;
+    for (let t = 0; t < 3.9 && off === Infinity; t += 1 / 30) if (s.shown("a", t) > 0.5) off = t;
+    expect(off).toBeGreaterThanOrEqual(2.2);
+    expect(off).toBeLessThan(2.5);
+    expect(s.x("a", off)).toBeCloseTo(KERB, 0);
+  });
+
+  it("it pulls away before they get to it: they stay outside, and the staging is told", () => {
+    const s = stage({ cast: [{ id: "a", at: "left" }], beats: [{ ...pullIn, offset: 0.1, duration: 1, until: { line: 0, offset: 1.6 } }, { line: 0, offset: 1.2, do: "exit", who: "a", through: "eight" }] });
+    expect(s.issues).toMatch(/^warning: a does not get to "eight" in time: it pulls away/);
+    expect(s.shown("a", 3.9)).toBe(1);
+    // (Nobody steps out of, or into, something that has left.)
+    const late = stage({ cast: [{ id: "a", at: "left", inside: "eight" }], beats: [{ ...pullIn, offset: 0.1, duration: 1, until: { line: 0, offset: 1.6 } }, { line: 0, offset: 2, do: "enter", who: "a", from: "eight" }] });
+    expect(late.issues).toMatch(/^error: a cannot come out of "eight" then: it pulls away/);
+    expect(late.shown("a", 3.9)).toBe(0);
+    const gone = stage({ cast: [{ id: "a", at: "left" }], beats: [{ ...pullIn, offset: 0.1, duration: 1, until: { line: 0, offset: 1.6 } }, { line: 0, offset: 2, do: "exit", who: "a", through: "eight" }] });
+    expect(gone.issues).toMatch(/^error: a cannot go in through "eight": it has pulled away by then/);
   });
 });

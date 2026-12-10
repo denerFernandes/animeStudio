@@ -10,8 +10,8 @@
  "characters": {
   "leo": "../characters/leo.toon.json",
   "gus": "../characters/gus.toon.json",
-  "bus": "../characters/bus.toon.json",
-  "wc": "../characters/wc.toon.json"
+  "wc": "../characters/wc.toon.json",
+  "bus": "../characters/bus.toon.json"
  },
  "camera": {
   "x": 960,
@@ -44,16 +44,6 @@
    "z": 2
   },
   {
-   "id": "bus",
-   "character": "bus",
-   "x": 1552,
-   "y": 874,
-   "scale": 1,
-   "flip": true,
-   "z": 1,
-   "holds": 0
-  },
-  {
    "id": "wc",
    "character": "wc",
    "x": 1300,
@@ -61,6 +51,16 @@
    "scale": 1,
    "flip": false,
    "z": 1.8,
+   "holds": 0
+  },
+  {
+   "id": "bus",
+   "character": "bus",
+   "x": 3052,
+   "y": 874,
+   "scale": 1,
+   "flip": true,
+   "z": 1,
    "holds": 0
   }
  ],
@@ -73,7 +73,24 @@
    "z": 4
   }
  ],
- "tracks": {},
+ "tracks": {
+  "actors.bus.opacity": [
+   [
+    0,
+    0
+   ],
+   [
+    0.85,
+    0,
+    "linear"
+   ],
+   [
+    0.851,
+    1,
+    "linear"
+   ]
+  ]
+ },
  "animation": {
   "arcs": 1
  },
@@ -127,14 +144,6 @@
    "control": "view",
    "value": "profile",
    "duration": 0
-  },
-  {
-   "at": 0,
-   "actor": "bus",
-   "action": "play",
-   "clip": "away",
-   "loop": true,
-   "fadeIn": 0
   },
   {
    "at": 0,
@@ -433,13 +442,16 @@
   {
    "at": 0.85,
    "actor": "bus",
-   "action": "play",
-   "clip": "arrive",
-   "loop": false,
-   "duration": 3.9,
-   "fadeIn": 0.05,
-   "fadeOut": 0,
-   "layer": 1
+   "action": "walkTo",
+   "x": 1552,
+   "duration": 2.6,
+   "clip": "drive",
+   "ease": [
+    0.357,
+    0.5,
+    0.714,
+    1
+   ]
   },
   {
    "at": 1.609,
@@ -564,6 +576,17 @@
    "ease": "sineIn"
   },
   {
+   "at": 3,
+   "actor": "bus",
+   "action": "play",
+   "clip": "brake",
+   "loop": false,
+   "duration": 0.9,
+   "fadeIn": 0.08,
+   "fadeOut": 0.12,
+   "layer": 1
+  },
+  {
    "at": 3.15,
    "action": "camera",
    "frame": [
@@ -576,6 +599,17 @@
    "blend": 0,
    "lock": 0,
    "lag": 0
+  },
+  {
+   "at": 3.5,
+   "actor": "bus",
+   "action": "play",
+   "clip": "open",
+   "loop": false,
+   "duration": 1.25,
+   "fadeIn": 0.05,
+   "fadeOut": 0,
+   "layer": 1
   },
   {
    "at": 3.5,

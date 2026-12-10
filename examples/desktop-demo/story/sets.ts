@@ -9,7 +9,7 @@
  *   avenue  Main Street: a long row of shops (café, bakery, books, flowers, pizza, a hotel), for the
  *           run along the pavement with the camera following.
  *   stop    The bus stop a block further: the stop's pole, a portable toilet (a fixture), the shelter
- *           and its bench (two seats), a bin and a lamp; the bus pulls in here (a fixture).
+ *           and its bench (two seats), a bin and a lamp; the bus pulls in here (the `busStop` mark).
  *
  * Scale: the cast stands at scale 0.55 (about 177 px to the metre) on the near pavement, feet at
  * y = 930. The far side is about 0.38 of that (a wide street): shop doors 150 px, storeys 200 px.
@@ -272,8 +272,6 @@ export function stopSet(): CitySet {
         queue1: { x: STOP.queue[0] },
         queue2: { x: STOP.queue[1] },
         wc: { x: STOP.wc, y: GROUND - 12 },
-        // Coming in "from the right" here is coming out of the toilet's door.
-        wcDoor: { x: STOP.wc + 6, door: "right" },
         aside: { x: 1530 },
         benchL: { x: STOP.seats[0], seat: STOP.seat },
         benchR: { x: STOP.seats[1], seat: STOP.seat },
@@ -281,7 +279,6 @@ export function stopSet(): CitySet {
         nearLane: { x: 960, y: NEAR_LANE }, farLane: { x: 960, y: FAR_LANE },
       },
       fixtures: [
-        { id: "bus", character: "bus", mark: "busStop", flip: true, z: 1, clip: "away" },
         { id: "wc", character: "wc", mark: "wc", z: 1.8 },
       ],
       layers: setLayers(layers),

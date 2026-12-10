@@ -30,6 +30,8 @@ Prefer high-level actions over raw tracks:
 | React | `fx` (`surprise`, `question`, `sweat`, `dust`, …) |
 | Track a character | `camera` with `follow` |
 | Gesture | `play` a clip with `duration`, `fadeIn`/`fadeOut` |
+| Something already done when the scene starts (an open door) | `play` the clip with `from` = its duration, `fadeIn: 0` and a `duration` to hold it |
+| A vehicle braking to a halt / pulling away | `walkTo` with its `drive` clip and `ease: "easeOut"` / `"easeIn"`: the wheels keep to the ground covered |
 | Camera | `camera` (`x`, `y`, `zoom`) with `duration`; `shake` for impacts |
 | Physics | props with `body`, then `impulse`, `grab`, `release` |
 | Knock someone down | `fall` (`from` the hitter: thrown back on an arc; without it: tripping where they stand), later `getUp` |
