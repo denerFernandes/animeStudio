@@ -46,16 +46,37 @@ const between = (a: number, b: number) => a + rand() * (b - a);
 const W = 1920, H = 1080, FPS = 30, DURATION = 18;
 // Bullet time: from when the rain slows to when it runs again; the dodge, played slow, inside it.
 const BT_IN = 5.5, BT_OUT = 12.6, DODGE_AT = 5.8, DODGE_SPEED = 0.2;
+// The orbit: while she is held back in the dodge the camera goes once round her. `ANGLE(t)` is
+// the camera's angle round her (degrees; the turn starts at her three-quarter view): it eases in,
+// travels at a steady rate and eases out — the speed profile of the `scroll` action (smoothstep
+// ramps), so the far wall of code, which scrolls with that action, turns exactly with it.
+const ORBIT_AT = 6.9, ORBIT_DUR = 4.6, RAMP = 0.9, START = 36;
+const ORBIT_END = ORBIT_AT + ORBIT_DUR;
+const OMEGA = 360 / (ORBIT_DUR - RAMP); // degrees per second at full speed
+const ANGLE = (t: number) => {
+  const u = t - ORBIT_AT, ramp = (x: number) => OMEGA * RAMP * (x ** 3 - x ** 4 / 2);
+  if (u <= 0) return START;
+  if (u < RAMP) return START + ramp(u / RAMP);
+  if (u < ORBIT_DUR - RAMP) return START + (OMEGA * RAMP) / 2 + OMEGA * (u - RAMP);
+  if (u < ORBIT_DUR) return START + 360 - ramp((ORBIT_DUR - u) / RAMP);
+  return START + 360;
+};
+const smooth = (a: number, b: number, t: number) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+// The falling rain is fixed to the frame, so it cannot turn with the camera: it fades out as the
+// orbit starts (by then it has all but stopped) and a wall of code all round her takes its place.
+const RAIN = (t: number) => 1 - smooth(ORBIT_AT - 0.7, ORBIT_AT + 0.1, t) + smooth(ORBIT_END - 0.1, ORBIT_END + 0.7, t);
 const CELL_W = 30, CELL_H = 34, FONT = 28;
 const COLS = Math.ceil(W / CELL_W), ROWS = Math.ceil(H / CELL_H) + 1;
 const GLYPHS = [..."アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789Z:.=*+"];
 const FONT_FAMILY = "Hiragino Kaku Gothic ProN, Hiragino Sans, Osaka, sans-serif";
 
-/** One column of glyphs as a single `<text>`: one x, one y per character. */
+/** One column of glyphs as a single `<text>`: an x and a y for every character (with one x
+ * alone, each character after the first goes on to the right of the one before: a diagonal). */
+const xs = (x: number, n: number) => Array(n).fill(x).join(" ");
 const columnText = (col: number, chars: string[]) => {
   const x = col * CELL_W + CELL_W / 2;
   const ys = chars.map((_, r) => r * CELL_H + CELL_H - 6).join(" ");
-  return `<text x="${x}" y="${ys}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="${FONT}" font-weight="600">${chars.join("")}</text>`;
+  return `<text x="${xs(x, chars.length)}" y="${ys}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="${FONT}" font-weight="600">${chars.join("")}</text>`;
 };
 
 // The glyphs of every column, and two later versions with a few characters changed.
@@ -89,7 +110,7 @@ const GRADIENT = `<defs><linearGradient id="drop" x1="0" y1="0" x2="0" y2="1">
 function streaks(cols: number[], period: number): string {
   const rects: string[] = [];
   for (const c of cols) {
-    const drops = rand() < 0.35 ? 2 : 1;
+    const drops = 1 + (rand() < 0.6 ? 1 : 0) + (rand() < 0.25 ? 1 : 0);
     for (let d = 0; d < drops; d++) {
       const len = Math.round(between(260, 820));
       const top = Math.round(between(0, period) / CELL_H) * CELL_H;
@@ -100,14 +121,16 @@ function streaks(cols: number[], period: number): string {
 }
 
 // Swap the glyph versions every 0.15–0.3 s (stepped), a different rhythm for each group.
+// (Times the rain's fade, sampled a frame at a time; a key only where the value changes.)
 function versionTrack(g: number, v: number): [number, number, string?][] {
   const keys: [number, number, string?][] = [];
-  let t = 0, i = g % VERSIONS;
   const step = 0.15 + g * 0.03;
-  while (t <= DURATION) {
-    keys.push([t, i === v ? 1 : 0, "step"]);
-    t += step;
-    i = (i + 1) % VERSIONS;
+  let last = -1;
+  for (let f = 0; f <= DURATION * FPS; f++) {
+    const t = f / FPS, i = (g + Math.floor(t / step + 1e-9)) % VERSIONS;
+    const value = Math.round((i === v ? 1 : 0) * RAIN(t) * 50) / 50;
+    if (value !== last) keys.push([Math.round(t * 1000) / 1000, value, "step"]);
+    last = value;
   }
   return keys;
 }
@@ -115,6 +138,38 @@ function versionTrack(g: number, v: number): [number, number, string?][] {
 const layers: SceneDoc["layers"] = [];
 const tracks: Record<string, [number, unknown, string?][]> = {};
 const script: SceneDoc["script"] = [];
+const sampled = (f: (t: number) => number, from = 0, to = DURATION, step = 1 / FPS) => {
+  const keys: [number, number][] = [];
+  for (let t = from; t <= to + 1e-9; t += step) keys.push([Math.round(t * 1000) / 1000, Math.round(f(t) * 100) / 100]);
+  return keys;
+};
+
+// Every glyph, dim, under the falling light: the screen is never empty between the drops.
+layers.push({
+  id: "rainBase", parallax: 0, z: -52,
+  art: `<g fill="#0f6b2b">${columns.map((v, c) => columnText(c, v[0])).join("")}</g>`,
+});
+tracks["layers.rainBase.opacity"] = sampled((t) => 0.3 * RAIN(t));
+
+// The wall of code: the rain frozen all round her, one turn of it two frames wide. It scrolls
+// sideways while the camera turns (the far wall goes the other way), so 360° pass behind her.
+const PANO = 2 * W, WALL_W = 40, WALL_FONT = 34;
+const WALL_GRADIENT = `<defs><linearGradient id="wallDrop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a5a22" stop-opacity="0.2"/><stop offset="0.8" stop-color="#2fe060"/><stop offset="1" stop-color="#eaffee"/></linearGradient></defs>`;
+const wallCols: string[] = [];
+for (let c = 0; c < PANO / WALL_W; c++) {
+  const x = c * WALL_W + WALL_W / 2, rows = Math.ceil(H / (WALL_FONT + 4)) + 1;
+  const glyphs = Array.from({ length: rows }, () => pick(GLYPHS));
+  const ys = (from: number, to: number) => Array.from({ length: to - from }, (_, r) => (from + r) * (WALL_FONT + 4) + WALL_FONT).join(" ");
+  wallCols.push(`<text x="${xs(x, rows)}" y="${ys(0, rows)}" fill="#06260f" font-family="${FONT_FAMILY}" font-size="${WALL_FONT}" text-anchor="middle">${glyphs.join("")}</text>`);
+  const len = Math.floor(between(5, 16)), head = Math.floor(between(len, rows));
+  wallCols.push(`<text x="${xs(x, len)}" y="${ys(head - len, head)}" fill="url(#wallDrop)" font-family="${FONT_FAMILY}" font-size="${WALL_FONT}" font-weight="600" text-anchor="middle">${glyphs.slice(head - len, head).join("")}</text>`);
+}
+layers.push({ id: "wall", parallax: 0, z: -55, art: WALL_GRADIENT + wallCols.join(""), tile: { x: PANO } });
+tracks["layers.wall.opacity"] = sampled((t) => 0.8 * (1 - RAIN(t)), ORBIT_AT - 1, ORBIT_END + 1);
+tracks["layers.wall.opacity"].unshift([0, 0]);
+tracks["layers.wall.opacity"].push([DURATION, 0]);
+script.push({ at: ORBIT_AT, action: "scroll", layer: "wall", speed: (-OMEGA * PANO) / 360, duration: RAMP });
+script.push({ at: ORBIT_END - RAMP, action: "scroll", layer: "wall", speed: 0, duration: RAMP });
 
 GROUPS.forEach((g, gi) => {
   const cols = groupCols[gi];
@@ -180,14 +235,18 @@ const actors: SceneDoc["actors"] = [
 // `ANGLE(t)` is the camera's angle round her (degrees, 0 = facing the camera), used for the
 // bullets and the floor marks so they turn with her.
 const VIEWS: [string, number][] = [["front", 0], ["half", 12], ["q24", 24], ["profile", 36], ["q50", 50], ["q64", 64], ["q77", 77], ["side", 90], ["q112", 112], ["away", 135], ["q158", 158], ["back", 180]];
-const ORBIT_AT = 7.0, ORBIT_DUR = 4.2, START = 36;
-const ANGLE = (t: number) => START + 360 * Math.min(1, Math.max(0, (t - ORBIT_AT) / ORBIT_DUR)) ** 1 * 1;
+// When the turn reaches an angle (ANGLE only grows, so halving the interval finds it).
+const when = (angle: number) => {
+  let lo = ORBIT_AT, hi = ORBIT_END;
+  for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (ANGLE(mid) < angle) lo = mid; else hi = mid; }
+  return Math.round(hi * 1000) / 1000;
+};
 // The view keys: every drawn angle passed on the way round, at the time the turn reaches it.
 const viewKeys: { at: number; view: string; flip: boolean }[] = [];
-for (const [v, a] of VIEWS) if (a > START) viewKeys.push({ at: ORBIT_AT + ((a - START) / 360) * ORBIT_DUR, view: v, flip: false });
-for (const [v, a] of [...VIEWS].reverse()) if (a < 180) viewKeys.push({ at: ORBIT_AT + ((360 - a - START) / 360) * ORBIT_DUR, view: v, flip: true });
-const FLIP_AT = ORBIT_AT + ((180 - START) / 360) * ORBIT_DUR;
-const ORBIT_END = ORBIT_AT + ORBIT_DUR;
+for (const [v, a] of VIEWS) if (a > START) viewKeys.push({ at: when(a), view: v, flip: false });
+for (const [v, a] of [...VIEWS].reverse()) if (a < 180) viewKeys.push({ at: when(360 - a), view: v, flip: true });
+viewKeys.push({ at: ORBIT_END, view: "profile", flip: true });
+const FLIP_AT = when(180);
 
 for (const id of ["ada", "code"]) {
   script.push({ at: 0, actor: id, action: "play", clip: "idle", loop: true, layer: -1 });
@@ -204,7 +263,6 @@ for (const id of ["ada", "code"]) {
     script.push({ at: last, actor: id, action: "pose", control: "view", value: k.view, duration: Math.max(0.05, k.at - last), ease: "linear" });
     last = k.at;
   }
-  script.push({ at: last, actor: id, action: "pose", control: "view", value: "profile", duration: Math.max(0.05, ORBIT_END - last), ease: "linear" });
   script.push({ at: ORBIT_END, actor: id, action: "set", channel: "flip", value: false });
   script.push({ at: 14.6, actor: id, action: "pose", control: "emotion", value: "smug", duration: 0.4 });
   script.push({ at: 14.6, actor: id, action: "pose", control: "view", value: "half", duration: 0.6 });
@@ -219,16 +277,15 @@ script.push({ at: 16.4, actor: "ada", action: "set", channel: "opacity", value: 
 script.push({ at: 17.0, actor: "code", action: "set", channel: "opacity", value: 0, duration: 0.9, ease: "sineInOut" });
 
 // Where a point fixed round her is in the picture at a moment: `fwd` px ahead of where she faced
-// when the turn began, `side` px to her right, `up` px above the ground (scene units, her scale).
+// when the turn began, `side` px to her right, `up` px above the ground. Seen in perspective from
+// a camera CAM px away: `s` is its size there (1 at her distance), `depth` > 0 nearer than she is.
+// The floor is seen from a little above, so a ring round her is an ellipse (TILT of its depth).
+const CAM = 2600, TILT = 0.17;
 const at = (t: number, fwd: number, side: number, up: number) => {
   const a = (ANGLE(t) * Math.PI) / 180;
-  const x = fwd * Math.sin(a) + side * Math.cos(a), depth = fwd * Math.cos(a) - side * Math.sin(a);
-  return { x: X + x, y: GROUND - up + depth * 0.12, depth, along: Math.sin(a) };
-};
-const sampled = (f: (t: number) => number, from = 0, to = DURATION, step = 1 / FPS) => {
-  const keys: [number, number][] = [];
-  for (let t = from; t <= to + 1e-9; t += step) keys.push([Math.round(t * 1000) / 1000, Math.round(f(t) * 100) / 100]);
-  return keys;
+  const lat = fwd * Math.sin(a) + side * Math.cos(a), depth = fwd * Math.cos(a) - side * Math.sin(a);
+  const s = CAM / (CAM - Math.min(0.45 * CAM, Math.max(-0.8 * CAM, depth)));
+  return { x: X + lat * s, y: GROUND + depth * TILT - up * s, s, depth, along: Math.sin(a) };
 };
 
 // Bullets ------------------------------------------------------------------------------------
@@ -254,27 +311,51 @@ for (const b of ROUNDS) {
   tracks[`props.${b.id}.x`] = sampled((t) => at(t, fwd(t), b.side, b.up).x, 4.8, 13.2);
   tracks[`props.${b.id}.y`] = sampled((t) => at(t, fwd(t), b.side, b.up).y, 4.8, 13.2);
   // Pointing the way it flies (the tail and its rings behind), foreshortened as it turns end-on.
-  tracks[`props.${b.id}.scale`] = sampled((t) => Math.max(0.3, Math.abs(at(t, fwd(t), b.side, b.up).along)), 4.8, 13.2);
+  tracks[`props.${b.id}.scale`] = sampled((t) => { const p = at(t, fwd(t), b.side, b.up); return 1.5 * p.s * Math.max(0.3, Math.abs(p.along)); }, 4.8, 13.2);
   tracks[`props.${b.id}.rotation`] = sampled((t) => (at(t, fwd(t), b.side, b.up).along >= 0 ? 0 : 180), 4.8, 13.2);
   // In front of her when it is between her and the camera.
   tracks[`props.${b.id}.z`] = sampled((t) => (at(t, fwd(t), b.side, b.up).depth > 0 ? 12 : 5), 4.8, 13.2, 0.1).map(([t, v]) => [t, v, "step"]) as never;
 }
 
-// Floor marks: a ring of glowing dashes round her feet, fixed to the world, turning with the camera.
-const MARKS = 18, RING = 430;
-for (let k = 0; k < MARKS; k++) {
-  const id = `mark${k}`, phi = (k / MARKS) * 2 * Math.PI;
-  const fwd = RING * Math.cos(phi), side = RING * Math.sin(phi);
-  props.push({ id, art: `<rect x="-16" y="-3" width="32" height="6" rx="3" fill="#3dff6e"/>`, x: X, y: GROUND, z: 4, opacity: 0, filter: { glow: { radius: 6, color: "#3dff6e", strength: 0.9 } } });
-  tracks[`props.${id}.x`] = sampled((t) => at(t, fwd, side, 0).x, ORBIT_AT - 0.5, ORBIT_END + 0.5);
-  tracks[`props.${id}.y`] = sampled((t) => at(t, fwd, side, 0).y, ORBIT_AT - 0.5, ORBIT_END + 0.5);
-  // Nearer marks brighter and in front of her feet; the far ones dim, behind her.
-  const near = (t: number) => at(t, fwd, side, 0).depth / RING;
-  tracks[`props.${id}.opacity`] = sampled((t) => {
-    const fade = Math.min(1, Math.max(0, (t - (ORBIT_AT - 1.2)) / 0.8)) * Math.min(1, Math.max(0, (ORBIT_END + 1.4 - t) / 0.8));
-    return fade * (0.45 + 0.55 * (near(t) + 1) / 2);
-  }, ORBIT_AT - 1.4, ORBIT_END + 1.6);
-  tracks[`props.${id}.z`] = sampled((t) => (near(t) > 0 ? 13 : 4), ORBIT_AT - 0.5, ORBIT_END + 0.5, 0.1).map(([t, v]) => [t, v, "step"]) as never;
+// The world round her, fixed in place while the camera turns: what sells the orbit is parallax —
+// near things sweeping past fast and large, far ones crawling the other way, small and dim.
+const inOrbit = (t: number) => smooth(ORBIT_AT - 1.0, ORBIT_AT - 0.2, t) * (1 - smooth(ORBIT_END + 0.2, ORBIT_END + 1.0, t));
+const WORLD_FROM = ORBIT_AT - 1.1, WORLD_TO = ORBIT_END + 1.1;
+const placed = (id: string, fwd: number, side: number, up: number, base: number, near: number, far: number) => {
+  tracks[`props.${id}.x`] = sampled((t) => at(t, fwd, side, up).x, WORLD_FROM, WORLD_TO);
+  tracks[`props.${id}.y`] = sampled((t) => at(t, fwd, side, up).y, WORLD_FROM, WORLD_TO);
+  tracks[`props.${id}.scale`] = sampled((t) => base * at(t, fwd, side, up).s, WORLD_FROM, WORLD_TO);
+  const r = Math.hypot(fwd, side);
+  tracks[`props.${id}.opacity`] = sampled((t) => inOrbit(t) * (0.3 + 0.7 * (at(t, fwd, side, up).depth / r + 1) / 2), WORLD_FROM, WORLD_TO);
+  tracks[`props.${id}.opacity`].unshift([0, 0]);
+  tracks[`props.${id}.z`] = sampled((t) => (at(t, fwd, side, up).depth > 0 ? near : far), WORLD_FROM, WORLD_TO, 0.1).map(([t, v]) => [t, v, "step"]) as never;
+};
+// A glowing disc on the floor under her (round, so the turn leaves it as it is) …
+props.push({ id: "floor", art: `<ellipse cx="0" cy="0" rx="760" ry="${760 * TILT}" fill="#0b3d18" opacity="0.55"/><ellipse cx="0" cy="0" rx="760" ry="${760 * TILT}" fill="none" stroke="#3dff6e" stroke-width="3" opacity="0.6"/><ellipse cx="0" cy="0" rx="420" ry="${420 * TILT}" fill="none" stroke="#3dff6e" stroke-width="2" opacity="0.35"/>`, x: X, y: GROUND, z: 2, opacity: 0 });
+tracks["props.floor.opacity"] = sampled((t) => inOrbit(t), WORLD_FROM, WORLD_TO);
+tracks["props.floor.opacity"].unshift([0, 0]);
+// … and marks on it that turn: dashes on the two rings, and the spokes' ends between them.
+const TICK = `<rect x="-22" y="-4" width="44" height="8" rx="4" fill="#7dffa0"/>`;
+[[420, 16, 0], [760, 24, 0.5]].forEach(([ring, n, off], ri) => {
+  for (let k = 0; k < n; k++) {
+    const id = `tick${ri}_${k}`, phi = ((k + off) / n) * 2 * Math.PI;
+    props.push({ id, art: TICK, x: X, y: GROUND, z: 3, opacity: 0 });
+    placed(id, ring * Math.cos(phi), ring * Math.sin(phi), 0, 1, 13, 3);
+  }
+});
+// Pillars of code standing round her at a distance: the near ones pass in front of the camera.
+const PILLARS = 10, PILLAR_R = 1250, PILLAR_ROWS = 22;
+for (let k = 0; k < PILLARS; k++) {
+  const id = `pillar${k}`, phi = ((k + between(-0.25, 0.25)) / PILLARS) * 2 * Math.PI, r = PILLAR_R * between(0.85, 1.15);
+  const glyphs = Array.from({ length: PILLAR_ROWS }, () => pick(GLYPHS));
+  const ys = glyphs.map((_, i) => -i * 44 - 6).join(" ");
+  props.push({
+    id, x: X, y: GROUND, z: 1, opacity: 0,
+    art: `<defs><linearGradient id="pg${k}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#eaffee"/><stop offset="0.15" stop-color="#3dff6e"/><stop offset="1" stop-color="#0a5a22" stop-opacity="0.1"/></linearGradient></defs><text x="${xs(0, PILLAR_ROWS)}" y="${ys}" fill="url(#pg${k})" font-family="${FONT_FAMILY}" font-size="40" font-weight="600" text-anchor="middle">${glyphs.join("")}</text>`,
+  });
+  placed(id, r * Math.cos(phi), r * Math.sin(phi), 0, 1, 15, 1);
+  // (A near pillar passes between her and the camera: seen through, not a wall over her.)
+  tracks[`props.${id}.opacity`] = tracks[`props.${id}.opacity`].map(([t, v]) => [t, at(Number(t), r * Math.cos(phi), r * Math.sin(phi), 0).depth > 0.3 * r ? Math.round(Number(v) * 0.55 * 100) / 100 : v]) as never;
 }
 
 // Title -------------------------------------------------------------------------------------
