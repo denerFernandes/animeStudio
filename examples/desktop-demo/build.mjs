@@ -114,9 +114,49 @@ const endCard = await render("end", `
   <div style="position:absolute;inset:0;background:${BACKDROP};display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff">
     <img src="${LOGO}" style="width:720px">
     <div style="margin-top:46px;font-size:46px;font-weight:600">Free and open source</div>
+    <div style="margin-top:14px;font-size:26px;color:rgba(255,255,255,.78)">A library · agent skills · a desktop app</div>
     <div style="margin-top:22px;font-size:32px;color:#ffb35c">${REPO}</div>
     <div style="margin-top:14px;font-size:24px;color:rgba(255,255,255,.7)">Download: ${REPO}/releases/latest</div>
     <div style="margin-top:30px;font-size:24px;color:rgba(255,255,255,.7);letter-spacing:1px">macOS · Windows · Linux</div>
+  </div>`);
+
+// The library with AI: a prompt, the agent skills the repository ships, how they are installed.
+const SKILLS = ["animestudio", "characters", "sets", "script", "animation"];
+const aiCard = await render("ai", `
+  <div style="position:absolute;inset:0;background:${BACKDROP};display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff">
+    <div style="font-size:19px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#ffb35c">The library · with AI</div>
+    <div style="margin-top:20px;font-size:64px;font-weight:600;letter-spacing:.3px">Made to work with AI</div>
+    <div style="margin-top:18px;font-size:28px;color:rgba(255,255,255,.72)">animeStudio is also a library. An AI agent writes the cast, the sets and the scenes.</div>
+    <div style="margin-top:54px;display:flex;align-items:center;gap:18px">
+      <div style="font-size:17px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.55)">You</div>
+      <div style="padding:20px 30px;border-radius:22px 22px 22px 6px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);font-size:30px;color:#f4f2f8">${esc(demo.prompt ?? "“Make a short cartoon.”")}</div>
+    </div>
+    <div style="margin-top:50px;display:flex;align-items:center;gap:14px">
+      <div style="font-size:24px;color:rgba(255,255,255,.72);margin-right:8px">${SKILLS.length} agent skills</div>
+      ${SKILLS.map((s) => `<div style="padding:10px 20px;border-radius:999px;border:1px solid rgba(255,179,92,.55);background:rgba(255,179,92,.10);font-size:24px;color:#ffd9a8">${s}</div>`).join("")}
+    </div>
+    <div style="margin-top:34px;padding:12px 24px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.10);font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:23px;color:#d9d6df">npx skills add ${REPO.replace("github.com/", "")}</div>
+  </div>`);
+// The app with an agent or without one: both work on the same project files.
+const tile = (head, title, lines) => `
+  <div style="width:560px;padding:34px 38px;border-radius:20px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)">
+    <div style="font-size:16px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:#ffb35c">${head}</div>
+    <div style="margin-top:12px;font-size:38px;font-weight:600;display:flex;align-items:center;gap:14px">${title}</div>
+    ${lines.map((l) => `<div style="margin-top:14px;font-size:25px;line-height:1.3;color:rgba(255,255,255,.78)">${l}</div>`).join("")}
+  </div>`;
+const togetherCard = await render("together", `
+  <div style="position:absolute;inset:0;background:${BACKDROP};display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff">
+    <div style="font-size:19px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#ffb35c">One project</div>
+    <div style="margin-top:20px;font-size:64px;font-weight:600;letter-spacing:.3px">Together, or all by hand</div>
+    <div style="margin-top:56px;display:flex;align-items:center;gap:30px">
+      ${tile("With AI", "An agent and the library", ["Writes the project from a prompt:", "the cast, the sets, the scenes, the episode."])}
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;width:230px">
+        <div style="font-size:20px;color:rgba(255,255,255,.72);text-align:center;line-height:1.25">the same<br>project files</div>
+        <svg width="150" height="44" viewBox="0 0 150 44"><path d="M14 22 H136 M30 8 L14 22 L30 36 M120 8 L136 22 L120 36" fill="none" stroke="#ffb35c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      ${tile("By hand", `<img src="${ICON}" style="width:40px;height:40px">animeStudio Desktop`, ["Opens them as they are:", "restage, retime and render in a window."])}
+    </div>
+    <div style="margin-top:52px;font-size:28px;color:rgba(255,255,255,.72)">Use the app together with an agent — or make everything by hand.</div>
   </div>`);
 
 // ---------------------------------------------------------------- parts
@@ -126,13 +166,16 @@ const enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "
 const parts = []; // { file, dur, audio: [{ file, at, gain?, from?, len? }] }
 const SPEAK_AT = 0.4; // narration starts this long into a part
 
-/** A still card with an optional narration line. */
-function card(name, png, key, minDur) {
-  const l = key ? line(key) : null;
-  const dur = Math.max(minDur, l ? SPEAK_AT + l.speech + 0.7 : 0);
+/** A still card with its narration lines, one after the other (a missing one is left out). */
+function card(name, png, keys, minDur) {
+  const said = [keys].flat().map(line).filter(Boolean);
+  const audio = [];
+  let at = SPEAK_AT;
+  for (const l of said) { audio.push({ file: l.mp3, at }); at += l.speech + 0.45; }
+  const dur = Math.max(minDur, said.length ? at - 0.45 + 0.7 : 0);
   const file = join(WORK, `${name}.mp4`);
   ff(["-loop", "1", "-framerate", String(FPS), "-i", png, "-t", dur.toFixed(3), ...enc, file]);
-  parts.push({ name, file, dur, audio: l ? [{ file: l.mp3, at: SPEAK_AT }] : [] });
+  parts.push({ name, file, dur, audio });
 }
 
 /** A part of the film, full frame, with its own sound and the repository link. */
@@ -197,9 +240,13 @@ card("title", titleCard, "title", 3);
 // b. the app
 const LABELS = demo.labels ?? {};
 for (const seg of take.segments) await chapter(seg, LABELS[seg.id] ?? seg.id);
-// c. the film
+// c. the library: with AI and its agent skills; the app with an agent or by hand. The last card
+// also announces the film.
+card("ai", aiCard, "ai", 5);
+card("together", togetherCard, ["together", "film"], 5);
+// d. the film
 film("film", 0);
-// d. the end card
+// e. the end card
 card("end", endCard, "end", 4);
 await browser.close();
 

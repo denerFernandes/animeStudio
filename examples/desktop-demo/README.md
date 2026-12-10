@@ -4,6 +4,19 @@
 city short (`project/`, made by the generator in `story/`), with an English narration, and ends
 with the film the project makes. `poster.jpg` is its poster.
 
+What it shows, in order:
+
+1. A cold open from the film and the title card.
+2. The app, chapter by chapter: the **project**, the **cast** (a look changed live), the
+   **character** editor, the **sets**, a **scene** staged and played, how one **animates** (on
+   another scene, a gesture and an emotion are added to an actor's row of the timeline from its
+   `+` list, the gesture's block is shortened by its right edge, and the stretch is played), the
+   **episode**, and the **export** to MP4.
+3. Two cards about the library: that it is made to work with AI and ships agent skills (a prompt,
+   the skills' names, how to install them), and that an agent and the app work on the same project
+   files — so the app is used together with an agent, or everything is made by hand.
+4. The film, then the end card.
+
 ## How it is recorded
 
 - **The app's real UI.** The desktop app's web UI (`apps/desktop`, the same code the Tauri app
@@ -21,9 +34,13 @@ with the film the project makes. `poster.jpg` is its poster.
   `record.mjs` checks the text of every chapter (visible text, field values, titles) for paths and
   user names and fails the take if it finds one.
 - **Post-production** (`build.mjs`): the window frame, the backdrop, the chapter labels and the
-  title and end cards are drawn by Chrome from HTML (with the logo from `docs/images/`) and put
-  together with ffmpeg. The app's UI is never drawn or changed in post. Waits (the project
-  loading, a look's preview rebuilding, the export running) are time-lapsed.
+  cards (the title, the two about the library with AI, the end) are drawn by Chrome from HTML
+  (with the logo from `docs/images/`) and put together with ffmpeg. The app's UI is never drawn
+  or changed in post. Waits (the project loading, a look's preview rebuilding, the export
+  running) are time-lapsed.
+- **The project is left as it is.** What a chapter changes to show how it is done (an actor
+  nudged on the stage, the gesture and the emotion of the Animate chapter) is undone before the
+  next one, so the episode the Export chapter renders is the film as written.
 - **The film** at the end and the cold open come from `story/out/film.mp4`, the generator's CLI
   render of the same project, with its own sound mix (`demo.json`'s `film`). The Export chapter
   still renders the whole episode in the app, through the bridge and the real ffmpeg, and shows
@@ -94,9 +111,14 @@ node --env-file=.env examples/desktop-demo/narration.mjs
 | `POSTER` | `examples/desktop-demo/poster.jpg` | the poster |
 | `DEMO_PROJECT_SRC` | `demo.json`'s `project` | the project folder to show (copied, never changed) |
 | `HEADED` | unset | `1` shows the browser while recording |
+| `DEMO_CHAPTERS` | unset (all) | a partial take, to check a chapter without recording the others: `DEMO_CHAPTERS=animate` (ids: `cast`, `character`, `sets`, `scenes`, `animate`, `sequence`, `export`; the project is always opened). Not for `build.mjs` |
 
 `demo.json` names what each chapter touches (the character and the look fields to change, the
 set's layers, the scene and the moment to play, the sequence's cut, the export settings, the
-film's cold-open moment). `record.mjs` refuses to record with less than 4 GB free. Record when
+film's cold-open moment). Its `animate` block is the Animate chapter: the `scene` and the `actor`
+whose row gets the actions, the moment they are added `at`, the `gesture` (a clip of the
+character) and how long it is left to play (`gestureFor`, seconds: the block's right edge is
+dragged there), the `emotion` (a pose of its `emotion` control), and the stretch played afterwards
+(`from`, for `play` seconds). `prompt` is the request shown on the AI card. `record.mjs` refuses to record with less than 4 GB free. Record when
 the machine is otherwise idle: the screencast only gets the frames the browser manages to paint. `ffmpeg`, `ffprobe` and Google Chrome are needed;
 `playwright-core` and `fflate` come from `apps/desktop`'s dependencies.

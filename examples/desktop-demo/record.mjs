@@ -41,6 +41,10 @@ const speech = (key) => {
   const f = join(here, "audio", `${key}.json`);
   return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")).speech ?? 0 : 0;
 };
+// A partial take, to check a chapter without recording the others (DEMO_CHAPTERS=scenes,animate):
+// the project is always opened; the character editor is reached through the cast.
+const ONLY = process.env.DEMO_CHAPTERS?.split(",").map((s) => s.trim()).filter(Boolean);
+const want = (id) => !ONLY || ONLY.includes(id);
 const VIEW = { width: 1600, height: 900 }; // CSS pixels; build.mjs shows them 1:1 in the window frame
 
 // A take needs a few hundred MB: refuse to start on a nearly full disk.
@@ -232,15 +236,14 @@ async function click(locator, opts = {}) {
   await page.mouse.up();
   await page.waitForTimeout(opts.after ?? 350);
 }
-async function drag(x1, y1, x2, y2, ms = 900) {
+async function drag(x1, y1, x2, y2, ms = 900, steps = Math.round(ms / 16)) {
   await moveTo(x1, y1);
   await page.waitForTimeout(150);
   await page.mouse.down();
-  const steps = Math.round(ms / 16);
   for (let i = 1; i <= steps; i++) {
     const k = ease(i / steps);
     await page.mouse.move(x1 + (x2 - x1) * k, y1 + (y2 - y1) * k);
-    await page.waitForTimeout(16);
+    await page.waitForTimeout(ms / steps);
   }
   mouse = { x: x2, y: y2 };
   await page.waitForTimeout(120);
@@ -262,6 +265,14 @@ const mod = process.platform === "darwin" ? "Meta" : "Control";
 
 const playButton = () => page.locator(".editor button", { hasText: /^\W*Play$/ }).first();
 const byText = (scope, text) => scope.getByText(new RegExp(`(^|\\s)${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`)).first();
+/** The scene editor's playhead to a moment, by a click on the ruler; returns the moment it lands on. */
+async function scrubTo(t) {
+  const time = page.locator(".editor .timeline-header .time").first();
+  const dur = Number((await time.innerText()).match(/\/\s*([\d.]+)s/)?.[1] ?? 0);
+  if (!dur) return 0;
+  await click(page.locator(".editor .ruler-lane").first(), { dx: Math.min(0.999, Math.max(0, t / dur)), after: 350 });
+  return Number((await time.innerText()).match(/([\d.]+)s\s*\//)?.[1] ?? t);
+}
 /** Points of an element's box (fractions of its width and height). */
 const at = async (locator, fx = 0.5, fy = 0.5) => { const b = await box(locator); return { x: b.x + b.width * fx, y: b.y + b.height * fy }; };
 
@@ -285,212 +296,275 @@ for (const name of (demo.projectHover ?? []).slice(0, 4)) {
 await click(page.getByRole("button", { name: /^Check$/ }).first(), { after: 700 });
 await end(300);
 
-// 2. Cast: the characters, one in detail, its look changed live
-await page.locator(".toast button").first().click().catch(() => {});
-await click(rail("Cast"), { after: 0 });
-await fast(() => page.locator(".cast-card-main").first().waitFor(), 0.4);
-await page.waitForFunction(() => [...document.querySelectorAll(".cast-card-main")].every((c) => c.querySelector("img, svg")), null, { timeout: 90000 }).catch(() => {});
-await settle(1000);
-await begin("cast", "The cast");
-const cards = page.locator(".cast-card-main");
-const nCards = await cards.count();
-for (const i of demo.cast.hover ?? []) {
-  if (i >= nCards) continue;
-  await hover(cards.nth(i), { dy: 0.4 });
-  await page.waitForTimeout(250);
-}
-await click(cards.nth(demo.cast.card), { dy: 0.4, after: 0 });
-await fast(() => page.getByRole("button", { name: /Edit Rig/ }).waitFor(), 0.4);
-await page.waitForTimeout(800);
-if (demo.cast.clip) await click(page.getByText(demo.cast.clip, { exact: true }).first(), { after: demo.cast.clipMs ?? 1300 });
-/** The look dialog's preview rebuilds (a "Building" badge shows after a moment): waits for it to start, then to end. */
-async function previewBuilt() {
-  await page.waitForFunction(() => /Building/.test([...document.querySelectorAll(".ui-dialog")].pop()?.innerText ?? ""), null, { timeout: 2500, polling: 50 }).catch(() => {});
-  await page.waitForFunction(() => {
-    const d = [...document.querySelectorAll(".ui-dialog")].pop();
-    return d && !/Building/.test(d.innerText) && [...d.querySelectorAll("button")].some((b) => /Rebuild Rig/.test(b.textContent) && !b.disabled);
-  }, null, { timeout: 90000, polling: 50 });
-}
-if (demo.cast.look?.length) {
-  await click(page.getByRole("button", { name: /Edit Look/ }).first(), { after: 0 });
-  const dialog = page.locator(".ui-dialog").last();
-  await fast(() => dialog.getByRole("button", { name: /Rebuild Rig/ }).waitFor(), 0.4);
-  await fast(previewBuilt, 0.5);
-  await page.waitForTimeout(700);
-  for (const f of demo.cast.look) {
-    // A field of the look form, by its id (the label's "for"): a colour's hex text, a list, or a
-    // segmented choice.
-    const row = dialog.locator(`.ui-field:has(> label[for="${f.field}"])`).first();
-    await row.scrollIntoViewIfNeeded();
-    if (f.choice) {
-      await click(row.getByRole("radio", { name: f.choice, exact: true }).or(row.getByRole("button", { name: f.choice, exact: true })).first(), { after: 0 });
-    } else if (await row.locator("select").count()) {
-      const sel = row.locator("select").first();
-      await hover(sel);
-      await sel.selectOption(f.value);
-    } else {
-      await click(row.locator(".ui-input input").first(), { dx: 0.4, after: 150 });
-      await key(`${mod}+a`, 60);
-      await type(f.value, 70);
-      await key("Enter", 0);
-    }
-    // The preview rebuilds in a worker: wait for it before the next change.
-    await fast(previewBuilt, 0.5);
-    await page.waitForTimeout(f.hold ?? 900);
+if (want("cast")) {
+  // 2. Cast: the characters, one in detail, its look changed live
+  await page.locator(".toast button").first().click().catch(() => {});
+  await click(rail("Cast"), { after: 0 });
+  await fast(() => page.locator(".cast-card-main").first().waitFor(), 0.4);
+  await page.waitForFunction(() => [...document.querySelectorAll(".cast-card-main")].every((c) => c.querySelector("img, svg")), null, { timeout: 90000 }).catch(() => {});
+  await settle(1000);
+  await begin("cast", "The cast");
+  const cards = page.locator(".cast-card-main");
+  const nCards = await cards.count();
+  for (const i of demo.cast.hover ?? []) {
+    if (i >= nCards) continue;
+    await hover(cards.nth(i), { dy: 0.4 });
+    await page.waitForTimeout(250);
   }
-  await click(dialog.getByRole("button", { name: /Rebuild Rig/ }), { after: 0 });
-  await fast(() => page.locator(".ui-dialog").last().waitFor({ state: "detached", timeout: 90000 }).catch(() => {}), 0.6);
-  if (await page.locator(".ui-dialog").count()) await click(page.locator(".ui-dialog").last().locator("button.is-primary, button[class*=primary]").last(), { after: 0 });
-  await page.waitForTimeout(1200);
+  await click(cards.nth(demo.cast.card), { dy: 0.4, after: 0 });
+  await fast(() => page.getByRole("button", { name: /Edit Rig/ }).waitFor(), 0.4);
+  await page.waitForTimeout(800);
+  if (demo.cast.clip) await click(page.getByText(demo.cast.clip, { exact: true }).first(), { after: demo.cast.clipMs ?? 1300 });
+  /** The look dialog's preview rebuilds (a "Building" badge shows after a moment): waits for it to start, then to end. */
+  async function previewBuilt() {
+    await page.waitForFunction(() => /Building/.test([...document.querySelectorAll(".ui-dialog")].pop()?.innerText ?? ""), null, { timeout: 2500, polling: 50 }).catch(() => {});
+    await page.waitForFunction(() => {
+      const d = [...document.querySelectorAll(".ui-dialog")].pop();
+      return d && !/Building/.test(d.innerText) && [...d.querySelectorAll("button")].some((b) => /Rebuild Rig/.test(b.textContent) && !b.disabled);
+    }, null, { timeout: 90000, polling: 50 });
+  }
+  if (demo.cast.look?.length) {
+    await click(page.getByRole("button", { name: /Edit Look/ }).first(), { after: 0 });
+    const dialog = page.locator(".ui-dialog").last();
+    await fast(() => dialog.getByRole("button", { name: /Rebuild Rig/ }).waitFor(), 0.4);
+    await fast(previewBuilt, 0.5);
+    await page.waitForTimeout(700);
+    for (const f of demo.cast.look) {
+      // A field of the look form, by its id (the label's "for"): a colour's hex text, a list, or a
+      // segmented choice.
+      const row = dialog.locator(`.ui-field:has(> label[for="${f.field}"])`).first();
+      await row.scrollIntoViewIfNeeded();
+      if (f.choice) {
+        await click(row.getByRole("radio", { name: f.choice, exact: true }).or(row.getByRole("button", { name: f.choice, exact: true })).first(), { after: 0 });
+      } else if (await row.locator("select").count()) {
+        const sel = row.locator("select").first();
+        await hover(sel);
+        await sel.selectOption(f.value);
+      } else {
+        await click(row.locator(".ui-input input").first(), { dx: 0.4, after: 150 });
+        await key(`${mod}+a`, 60);
+        await type(f.value, 70);
+        await key("Enter", 0);
+      }
+      // The preview rebuilds in a worker: wait for it before the next change.
+      await fast(previewBuilt, 0.5);
+      await page.waitForTimeout(f.hold ?? 900);
+    }
+    await click(dialog.getByRole("button", { name: /Rebuild Rig/ }), { after: 0 });
+    await fast(() => page.locator(".ui-dialog").last().waitFor({ state: "detached", timeout: 90000 }).catch(() => {}), 0.6);
+    if (await page.locator(".ui-dialog").count()) await click(page.locator(".ui-dialog").last().locator("button.is-primary, button[class*=primary]").last(), { after: 0 });
+    await page.waitForTimeout(1200);
+  }
+  await end(500);
 }
-await end(500);
 
-// 3. Character editor: select a bone, pose it, play a clip
-await click(page.getByRole("button", { name: /Edit Rig/ }).first(), { after: 0 });
-await fast(() => page.locator(".editor svg.viewport circle.joint").first().waitFor(), 0.4);
-await settle(1200);
-await begin("character", "Character editor");
-if (demo.character.bone) await click(byText(page.locator(".editor"), demo.character.bone), { after: 600 });
-// Pose: drag the hand of the near arm (the right-most joint at mid height) up and out.
-const joints = await page.locator(".editor svg.viewport circle.joint").evaluateAll((els) =>
-  els.map((e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }));
-const vp = await box(page.locator(".editor svg.viewport"));
-const midJoints = joints.filter((j) => j.y > vp.y + vp.height * 0.3 && j.y < vp.y + vp.height * 0.75);
-if (demo.character.drag && midJoints.length) {
-  const hand = midJoints.reduce((a, b) => (b.x > a.x ? b : a), midJoints[0]);
-  await drag(hand.x, hand.y, hand.x + (demo.character.drag?.[0] ?? 60), hand.y + (demo.character.drag?.[1] ?? -110), 1100);
-  await page.waitForTimeout(900);
+if (want("cast") && want("character")) {
+  // 3. Character editor: select a bone, pose it, play a clip
+  await click(page.getByRole("button", { name: /Edit Rig/ }).first(), { after: 0 });
+  await fast(() => page.locator(".editor svg.viewport circle.joint").first().waitFor(), 0.4);
+  await settle(1200);
+  await begin("character", "Character editor");
+  if (demo.character.bone) await click(byText(page.locator(".editor"), demo.character.bone), { after: 600 });
+  // Pose: drag the hand of the near arm (the right-most joint at mid height) up and out.
+  const joints = await page.locator(".editor svg.viewport circle.joint").evaluateAll((els) =>
+    els.map((e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }));
+  const vp = await box(page.locator(".editor svg.viewport"));
+  const midJoints = joints.filter((j) => j.y > vp.y + vp.height * 0.3 && j.y < vp.y + vp.height * 0.75);
+  if (demo.character.drag && midJoints.length) {
+    const hand = midJoints.reduce((a, b) => (b.x > a.x ? b : a), midJoints[0]);
+    await drag(hand.x, hand.y, hand.x + (demo.character.drag?.[0] ?? 60), hand.y + (demo.character.drag?.[1] ?? -110), 1100);
+    await page.waitForTimeout(900);
+  }
+  if (demo.character.clip) {
+    const clipSelect = page.locator(".editor select").filter({ has: page.locator(`option[value="${demo.character.clip}"]`) }).first();
+    await hover(clipSelect);
+    await clipSelect.selectOption(demo.character.clip);
+    await page.waitForTimeout(600);
+  }
+  await click(playButton(), { after: demo.character.playMs ?? 2400 });
+  await page.keyboard.press("Space");
+  await end(300);
 }
-if (demo.character.clip) {
-  const clipSelect = page.locator(".editor select").filter({ has: page.locator(`option[value="${demo.character.clip}"]`) }).first();
-  await hover(clipSelect);
-  await clipSelect.selectOption(demo.character.clip);
+
+if (want("sets")) {
+  // 4. Sets: the layers, one moved on the stage, the parallax preview
+  await click(rail("Sets"), { after: 0 });
+  await fast(() => page.locator(".sets-card-main").first().waitFor(), 0.4);
+  await page.locator(".sets-card-main").nth(demo.sets.card ?? 0).click();
+  await fast(() => page.locator(".sets-stage .ui-stage").first().waitFor(), 0.4);
+  await settle(1500);
+  await begin("sets", "Sets");
+  for (const name of demo.sets.select ?? []) await click(byText(page.locator(".sets-layers, .sets-outline, body"), name), { after: 500 });
+  if (demo.sets.move) {
+    await click(byText(page.locator("body"), demo.sets.move), { after: 600 });
+    // Drag it on the stage from the middle of its selection box, then put it back.
+    const sel = page.locator(".sets-stage polygon.sets-sel").first();
+    const p = (await sel.count()) ? await at(sel) : null;
+    if (p) {
+      const [dx, dy] = demo.sets.moveBy ?? [-80, 0];
+      await drag(p.x, p.y, p.x + dx, p.y + dy, 800);
+      await page.waitForTimeout(500);
+    }
+  }
+  await click(page.getByRole("button", { name: /^Preview/ }).first(), { after: 500 });
+  await page.keyboard.press(`${mod}+Shift+Space`);
+  await page.waitForTimeout(demo.sets.previewMs ?? 3200);
+  await page.keyboard.press(`${mod}+Shift+Space`);
+  await end(300);
+  await page.getByRole("button", { name: /^Preview/ }).first().click();
+}
+
+if (want("scenes")) {
+  // 5. Scenes: the stage, an actor moved by hand, the action timeline, a strong stretch played
+  await click(rail("Scenes"), { after: 0 });
+  await fast(() => page.locator(".scenes-card-open").first().waitFor(), 0.4);
+  await settle(1500);
+  await begin("scenes", "Scenes");
+  const sceneCard = page.locator(".scenes-card").filter({ hasText: demo.scene.name }).locator(".scenes-card-open").first();
+  await click(sceneCard, { after: 0 });
+  await fast(async () => { await playButton().waitFor(); await page.waitForTimeout(1200); }, 0.8);
   await page.waitForTimeout(600);
+  if (demo.scene.actor) {
+    // Select an actor in the list, nudge it on the stage, then undo.
+    await click(byText(page.locator(".editor"), demo.scene.actor), { after: 600 });
+    const handle = page.locator(".editor g.stage-selection").first();
+    if (await handle.count()) {
+      const p = await at(handle);
+      await drag(p.x, p.y, p.x + 90, p.y, 700);
+      await page.waitForTimeout(450);
+      await key(`${mod}+z`, 350);
+    }
+  }
+  if (demo.scene.block) await click(page.locator(".editor").getByText(demo.scene.block).first(), { after: 900 });
+  await key("Escape", 200);
+  // From the chosen moment: rewind, step there, play.
+  await page.locator(".editor button", { hasText: "⏮" }).first().click().catch(() => {});
+  if (demo.scene.from) await scrubTo(demo.scene.from);
+  await click(playButton(), { after: 0 });
+  await page.waitForTimeout((demo.scene.play ?? 8) * 500);
+  await auditText("scenes (playing)");
+  await page.waitForTimeout((demo.scene.play ?? 8) * 500);
+  await page.keyboard.press("Space");
+  await end(600);
 }
-await click(playButton(), { after: demo.character.playMs ?? 2400 });
-await page.keyboard.press("Space");
-await end(300);
 
-// 4. Sets: the layers, one moved on the stage, the parallax preview
-await click(rail("Sets"), { after: 0 });
-await fast(() => page.locator(".sets-card-main").first().waitFor(), 0.4);
-await page.locator(".sets-card-main").nth(demo.sets.card ?? 0).click();
-await fast(() => page.locator(".sets-stage .ui-stage").first().waitFor(), 0.4);
-await settle(1500);
-await begin("sets", "Sets");
-for (const name of demo.sets.select ?? []) await click(byText(page.locator(".sets-layers, .sets-outline, body"), name), { after: 500 });
-if (demo.sets.move) {
-  await click(byText(page.locator("body"), demo.sets.move), { after: 600 });
-  // Drag it on the stage from the middle of its selection box, then put it back.
-  const sel = page.locator(".sets-stage polygon.sets-sel").first();
-  const p = (await sel.count()) ? await at(sel) : null;
-  if (p) {
-    const [dx, dy] = demo.sets.moveBy ?? [-80, 0];
-    await drag(p.x, p.y, p.x + dx, p.y + dy, 800);
+// 6. Animate: on another scene, a gesture and an emotion added to an actor's row at the playhead
+// (the row's + list), the gesture's block shortened by its right edge, the choice of emotion made
+// in the action's form, then the stretch played. The scene is put back afterwards (undone, outside
+// the chapter).
+const an = demo.animate;
+if (an && want("animate")) {
+  await rail("Scenes").click();
+  await page.locator(".scenes-card-open").first().or(playButton()).waitFor();
+  if (await page.locator(".scenes-card-open").count()) await page.locator(".scenes-card").filter({ hasText: an.scene }).locator(".scenes-card-open").first().click();
+  else await page.locator(".editor select").filter({ has: page.locator("option", { hasText: an.scene }) }).first().selectOption({ label: an.scene });
+  await playButton().waitFor();
+  await page.waitForFunction((id) => !!document.querySelector(`.editor .scene-row .row-label[title="actor:${id}"]`), an.actor, { timeout: 60000 });
+  await page.locator(".editor button", { hasText: "⏮" }).first().click().catch(() => {});
+  await page.evaluate(() => document.activeElement?.blur());
+  await settle(1500);
+  const durAn = Number((await page.locator(".editor .timeline-header .time").first().innerText()).match(/\/\s*([\d.]+)s/)?.[1] ?? 6);
+  await begin("animate", "Animate");
+  const headAt = await scrubTo(an.at);
+  await page.waitForTimeout(400);
+  const row = page.locator(".editor .scene-row").filter({ has: page.locator(`.row-label[title="actor:${an.actor}"]`) }).first();
+  const add = row.locator("select.add-action");
+  const field = (name) => page.locator(".editor .inspector label.field").filter({ has: page.locator("span", { hasText: new RegExp(`^${name}`) }) }).locator("select").first();
+  const choose = async (sel, value, after = 800) => { await hover(sel); await page.waitForTimeout(260); await sel.selectOption(value); await page.waitForTimeout(after); };
+  // A gesture: a `play` of a clip — the rig's wave by default, any of its clips from the form.
+  await choose(add, "play", 900);
+  if (an.gesture && (await field("clip").inputValue()) !== an.gesture) await choose(field("clip"), an.gesture, 700);
+  // It loops to the end of the scene: its right edge sets how long it lasts.
+  const handle = page.locator(".editor .block.selected .block-resize").first();
+  if (an.gestureFor && (await handle.count())) {
+    // (The lane has no height of its own: its blocks are placed in it.)
+    const lane = await row.locator(".lane").evaluate((el) => { const b = el.getBoundingClientRect(); return { x: b.x, width: b.width }; });
+    const h = await at(handle);
+    await drag(h.x, h.y, lane.x + lane.width * ((headAt + an.gestureFor) / durAn), h.y, 900, 9);
     await page.waitForTimeout(500);
   }
-}
-await click(page.getByRole("button", { name: /^Preview/ }).first(), { after: 500 });
-await page.keyboard.press(`${mod}+Shift+Space`);
-await page.waitForTimeout(demo.sets.previewMs ?? 3200);
-await page.keyboard.press(`${mod}+Shift+Space`);
-await end(300);
-await page.getByRole("button", { name: /^Preview/ }).first().click();
-
-// 5. Scenes: the stage, an actor moved by hand, the action timeline, a strong stretch played
-await click(rail("Scenes"), { after: 0 });
-await fast(() => page.locator(".scenes-card-open").first().waitFor(), 0.4);
-await settle(1500);
-await begin("scenes", "Scenes");
-const sceneCard = page.locator(".scenes-card").filter({ hasText: demo.scene.name }).locator(".scenes-card-open").first();
-await click(sceneCard, { after: 0 });
-await fast(async () => { await playButton().waitFor(); await page.waitForTimeout(1200); }, 0.8);
-await page.waitForTimeout(600);
-if (demo.scene.actor) {
-  // Select an actor in the list, nudge it on the stage, then undo.
-  await click(byText(page.locator(".editor"), demo.scene.actor), { after: 600 });
-  const handle = page.locator(".editor g.stage-selection").first();
-  if (await handle.count()) {
-    const p = await at(handle);
-    await drag(p.x, p.y, p.x + 90, p.y, 700);
-    await page.waitForTimeout(450);
-    await key(`${mod}+z`, 350);
-  }
-}
-if (demo.scene.block) await click(page.locator(".editor").getByText(demo.scene.block).first(), { after: 900 });
-await key("Escape", 200);
-// From the chosen moment: rewind, step there, play.
-await page.locator(".editor button", { hasText: "⏮" }).first().click().catch(() => {});
-if (demo.scene.from) {
-  const fpsScene = Number((await page.locator("body").innerText()).match(/(\d+) fps/)?.[1] ?? 60);
+  // An emotion: a `pose` of the face.
+  await choose(add, "pose", 900);
+  if (an.emotion && (await field("value").inputValue()) !== an.emotion) await choose(field("value"), an.emotion, 800);
+  else { await hover(field("value")); await page.waitForTimeout(700); }
+  await auditText("animate (edited)");
+  // Back a little, and play it.
+  await key("Escape", 150);
   await page.evaluate(() => document.activeElement?.blur());
-  for (let i = 0; i < Math.round((demo.scene.from * fpsScene) / 10); i++) await key("Shift+ArrowRight", 40);
+  await scrubTo(an.from ?? Math.max(0, an.at - 0.8));
+  await page.waitForTimeout(300);
+  await click(playButton(), { after: 0 });
+  await page.waitForTimeout((an.play ?? 3) * 1000);
+  await page.keyboard.press("Space");
+  await end(600);
+  // The project is left as it was: the edits undone (the app's render is the film as written).
+  await page.evaluate(() => document.activeElement?.blur());
+  for (let i = 0; i < 6; i++) await key(`${mod}+z`, 150);
+  await page.waitForTimeout(800);
 }
-await click(playButton(), { after: 0 });
-await page.waitForTimeout((demo.scene.play ?? 8) * 500);
-await auditText("scenes (playing)");
-await page.waitForTimeout((demo.scene.play ?? 8) * 500);
-await page.keyboard.press("Space");
-await end(600);
 
-// 6. Sequence: the episode's shots, played across a cut
-await click(rail("Sequence"), { after: 0 });
-// The list's row (the project, a tab or the title bar may carry the same name).
-const seqRow = page.getByText(demo.sequence.name, { exact: true }).last();
-await seqRow.waitFor();
-await seqRow.click();
-await fast(() => page.locator(".seq-shot").first().waitFor({ timeout: 90000 }), 0.4);
-await page.waitForFunction(() => document.querySelectorAll(".seq-shot img, .seq-shot canvas, .seq-shot svg").length > 0, null, { timeout: 60000 }).catch(() => {});
-await settle(2000);
-await begin("sequence", "The episode");
-const shots = page.locator(".seq-shot");
-const nShots = await shots.count();
-for (let i = 0; i < Math.min(nShots, demo.sequence.hover ?? 0); i++) await hover(shots.nth(i), { dx: 0.5, ms: 380 });
-await click(shots.nth(Math.min(demo.sequence.cut ?? 1, nShots - 1)), { dx: 0.3, after: 500 });
-// To the chosen cut (↓ goes to the next cut), back a little, and play through it.
-await key("Home", 100);
-for (let i = 0; i < (demo.sequence.cut ?? 1); i++) await key("ArrowDown", 120);
-const fpsSeq = Number((await page.locator("body").innerText()).match(/(\d+) fps/)?.[1] ?? 60);
-for (let i = 0; i < Math.round((fpsSeq * (demo.sequence.before ?? 2)) / 10); i++) await key("Shift+ArrowLeft", 30);
-await page.waitForTimeout(400);
-await page.keyboard.press("Space");
-await page.waitForTimeout((demo.sequence.play ?? 4) * 1000);
-await page.keyboard.press("Space");
-await end(500);
+if (want("sequence")) {
+  // 7. Sequence: the episode's shots, played across a cut
+  await click(rail("Sequence"), { after: 0 });
+  // The list's row (the project, a tab or the title bar may carry the same name).
+  const seqRow = page.getByText(demo.sequence.name, { exact: true }).last();
+  await seqRow.waitFor();
+  await seqRow.click();
+  await fast(() => page.locator(".seq-shot").first().waitFor({ timeout: 90000 }), 0.4);
+  await page.waitForFunction(() => document.querySelectorAll(".seq-shot img, .seq-shot canvas, .seq-shot svg").length > 0, null, { timeout: 60000 }).catch(() => {});
+  await settle(2000);
+  await begin("sequence", "The episode");
+  const shots = page.locator(".seq-shot");
+  const nShots = await shots.count();
+  for (let i = 0; i < Math.min(nShots, demo.sequence.hover ?? 0); i++) await hover(shots.nth(i), { dx: 0.5, ms: 380 });
+  await click(shots.nth(Math.min(demo.sequence.cut ?? 1, nShots - 1)), { dx: 0.3, after: 500 });
+  // To the chosen cut (↓ goes to the next cut), back a little, and play through it.
+  await key("Home", 100);
+  for (let i = 0; i < (demo.sequence.cut ?? 1); i++) await key("ArrowDown", 120);
+  const fpsSeq = Number((await page.locator("body").innerText()).match(/(\d+) fps/)?.[1] ?? 60);
+  for (let i = 0; i < Math.round((fpsSeq * (demo.sequence.before ?? 2)) / 10); i++) await key("Shift+ArrowLeft", 30);
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout((demo.sequence.play ?? 4) * 1000);
+  await page.keyboard.press("Space");
+  await end(500);
+}
 
-// 7. Export: the episode to MP4 with the real ffmpeg, through the queue to Done
-await click(rail("Export"), { after: 0 });
-await fast(() => page.getByText(/ffmpeg \d/).first().waitFor({ timeout: 30000 }), 0.4);
-await settle(1000);
-await begin("export", "Export");
-const source = page.getByLabel("Scene or sequence to render");
-await hover(source);
-await source.selectOption({ label: (await source.locator("option").allInnerTexts()).find((o) => o.includes(demo.export.source)) });
-await page.waitForTimeout(500);
-await click(page.getByRole("radio", { name: /^MP4/ }).first(), { after: 400 });
-if (demo.export.size && demo.export.size !== "document") {
-  const size = page.getByLabel("Size", { exact: true });
-  await hover(size);
-  await size.selectOption(demo.export.size);
+if (want("export")) {
+  // 8. Export: the episode to MP4 with the real ffmpeg, through the queue to Done
+  await click(rail("Export"), { after: 0 });
+  await fast(() => page.getByText(/ffmpeg \d/).first().waitFor({ timeout: 30000 }), 0.4);
+  await settle(1000);
+  await begin("export", "Export");
+  const source = page.getByLabel("Scene or sequence to render");
+  await hover(source);
+  await source.selectOption({ label: (await source.locator("option").allInnerTexts()).find((o) => o.includes(demo.export.source)) });
   await page.waitForTimeout(500);
+  await click(page.getByRole("radio", { name: /^MP4/ }).first(), { after: 400 });
+  if (demo.export.size && demo.export.size !== "document") {
+    const size = page.getByLabel("Size", { exact: true });
+    await hover(size);
+    await size.selectOption(demo.export.size);
+    await page.waitForTimeout(500);
+  }
+  for (const [label, value] of [["From (seconds)", demo.export.from], ["To (seconds)", demo.export.to]]) {
+    if (value == null) continue;
+    const field = page.getByLabel(label);
+    await click(field, { dx: 0.6, after: 150 });
+    await key(`${mod}+a`, 80);
+    await type(String(value), 120);
+    await key("Enter", 300);
+  }
+  await page.waitForTimeout(400);
+  await click(page.getByRole("button", { name: /^Render$/ }), { after: 0 });
+  // The render runs as fast as the machine renders: its middle is time-lapsed in the video.
+  await page.waitForTimeout(1600);
+  await fast(() => page.waitForFunction(() => /\bDone\b|Failed/.test(document.body.innerText.match(/FINISHED[\s\S]{0,400}/i)?.[0] ?? ""), null, { timeout: 900000 }), 2.5);
+  await auditText("export (rendered)");
+  await page.waitForTimeout(1200);
+  await moveTo(VIEW.width * 0.8, VIEW.height * 0.33);
+  await end(800);
 }
-for (const [label, value] of [["From (seconds)", demo.export.from], ["To (seconds)", demo.export.to]]) {
-  if (value == null) continue;
-  const field = page.getByLabel(label);
-  await click(field, { dx: 0.6, after: 150 });
-  await key(`${mod}+a`, 80);
-  await type(String(value), 120);
-  await key("Enter", 300);
-}
-await page.waitForTimeout(400);
-await click(page.getByRole("button", { name: /^Render$/ }), { after: 0 });
-// The render runs as fast as the machine renders: its middle is time-lapsed in the video.
-await page.waitForTimeout(1600);
-await fast(() => page.waitForFunction(() => /\bDone\b|Failed/.test(document.body.innerText.match(/FINISHED[\s\S]{0,400}/i)?.[0] ?? ""), null, { timeout: 900000 }), 2.5);
-await auditText("export (rendered)");
-await page.waitForTimeout(1200);
-await moveTo(VIEW.width * 0.8, VIEW.height * 0.33);
-await end(800, { lines: ["film"] });
 
 await cdp.send("Page.stopScreencast");
 while (pending) await new Promise((r) => setTimeout(r, 50));

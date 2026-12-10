@@ -56,6 +56,16 @@ change defaults and drawings; documents written for an earlier version keep vali
   left behind. His coffee is a cup the size of his hand. Its
   sound effects and music are generated with ElevenLabs (`story/sound.ts`) instead of
   synthesized, and the demo video is recorded again with it.
+- **The desktop demo video** also shows how one animates and how the library and the app go
+  together: a new Animate chapter (a gesture and an emotion added to an actor's row of the
+  timeline, the gesture's block shortened, the stretch played) and two cards before the film —
+  the library is made to work with AI and ships agent skills; an agent and the app work on the
+  same project files, so the app is used together with an agent or everything is made by hand.
+  `record.mjs` takes `DEMO_CHAPTERS` for a partial take.
+- **Editor, a new `pose` action starts on the face**: the `pose` entry of an actor row's `+`
+  list made a pose of the rig's first pose control on its second pose (on a kit character, a
+  sad face). It now takes the `emotion` control when the rig has one, on `happy` when it has
+  that.
 
 ### Fixed
 

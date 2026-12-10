@@ -46,7 +46,7 @@ animeStudio is two things, and each works without the other:
     <img src="examples/desktop-demo/poster.jpg" alt="animeStudio Desktop: the scene editor with a bus stop scene open — the stage, the actors and the timeline of actions" width="820">
   </a>
   <br>
-  <sub>animeStudio Desktop, the scene editor. <a href="examples/desktop-demo/animestudio-desktop.mp4">▶ Watch the two-minute demo</a> · <a href="#download">Download</a></sub>
+  <sub>animeStudio Desktop, the scene editor. <a href="examples/desktop-demo/animestudio-desktop.mp4">▶ Watch the demo (under three minutes)</a> · <a href="#download">Download</a></sub>
 </p>
 
 A project made in the app is a folder of plain `toon.json`, `scene.json` and `sequence.json`
@@ -60,7 +60,7 @@ reference of every package, the agent skills and a gallery of runnable examples.
 
 ## animeStudio Desktop
 
-▶ **[Watch the demo](examples/desktop-demo/animestudio-desktop.mp4)** — two minutes through the app with "The Queue", a city short made in it. It is the app's own UI, recorded with a script ([source](examples/desktop-demo)).
+▶ **[Watch the demo](examples/desktop-demo/animestudio-desktop.mp4)** — under three minutes through the app with "The Queue", a city short made in it: the cast, the sets, a scene staged, a gesture and an emotion added on the timeline, the episode and its export, then how the library, its agent skills and the app go together (the app with an agent, or everything by hand). It is the app's own UI, recorded with a script ([source](examples/desktop-demo)).
 
 animeStudio Desktop is a visual editor for whole productions (Tauri 2: macOS, Windows, Linux): a
 project folder holding the cast, the sets, the scenes and the episodes, edited with the same

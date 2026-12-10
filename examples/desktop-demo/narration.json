@@ -11,8 +11,11 @@
     "character": "Open its rig to pose the bones, set keys and refine its clips.",
     "sets": "Build the world in layers with depth, so the camera gets real parallax.",
     "scenes": "Stage a scene by hand. Place the actors, lay actions on the timeline, and press play.",
+    "animate": "Animate on the timeline: add a gesture, an emotion, a walk or a line. Each action is a block to move and stretch.",
     "sequence": "Cut the scenes into an episode.",
     "export": "Then render it to video in one click.",
+    "ai": "animeStudio is also a library, made to work with AI. Agent skills teach your agent to write the characters, the sets and the scenes.",
+    "together": "The desktop app opens the same project. Use it together with an agent, or do everything by hand.",
     "film": "Here is the short this project makes.",
     "end": "animeStudio. Free and open source, for macOS, Windows and Linux."
   }

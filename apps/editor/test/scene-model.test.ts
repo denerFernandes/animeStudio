@@ -140,6 +140,20 @@ describe("scene timeline model", () => {
     expect(actionTemplate(hello, "actor:pip", "play", 0, { characters })).toMatchObject({ actor: "pip", clip: "wave" });
   });
 
+  it("starts a new pose on the face: the emotion control, on happy when the rig has it", () => {
+    expect(actionTemplate(hello, "actor:pip", "pose", 0, { characters })).toMatchObject({ actor: "pip", control: "emotion", value: "happy" });
+    // A rig whose first pose control is not the face, and whose emotions have no happy one.
+    const emotion = pip.controls!.emotion as { type: "pose"; poses: Record<string, unknown> };
+    const { happy: _, ...others } = emotion.poses;
+    const odd = { ...pip, controls: { view: { type: "pose", poses: { front: {}, side: {} } }, ...pip.controls, emotion: { ...emotion, poses: others } } } as unknown as ToonDoc;
+    const made = actionTemplate(hello, "actor:pip", "pose", 0, { characters: { pip: odd } }) as { control: string; value: string };
+    expect(made.control).toBe("emotion");
+    expect(made.value).toBe(Object.keys(others)[1]);
+    // No emotion control at all: the first pose control, its second pose.
+    const { emotion: __, ...rest } = odd.controls!;
+    expect(actionTemplate(hello, "actor:pip", "pose", 0, { characters: { pip: { ...odd, controls: rest } as ToonDoc } })).toMatchObject({ control: "view", value: "side" });
+  });
+
   it("finds the actions an issue points at", () => {
     expect(issueActions("script[12] (pose)")).toEqual([12]);
     expect(issueActions("script[3].x")).toEqual([3]);

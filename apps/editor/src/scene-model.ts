@@ -281,10 +281,13 @@ export function actionTemplate(doc: SceneDoc, row: string, action: string, at: n
       base.duration = 1.5;
       break;
     case "pose": {
-      const control = Object.entries(ch?.controls ?? {}).find(([, c]) => c.type === "pose");
+      // The face first: the `emotion` control when the rig has one (else its first pose control),
+      // on `happy` when it has that (else the first pose that is not the neutral one).
+      const controls = Object.entries(ch?.controls ?? {}).filter(([, c]) => c.type === "pose");
+      const control = controls.find(([id]) => id === "emotion") ?? controls[0];
       base.control = control?.[0] ?? "emotion";
       const poses = control && control[1].type === "pose" ? Object.keys(control[1].poses) : [];
-      base.value = poses[1] ?? poses[0] ?? "happy";
+      base.value = poses.find((p) => p === "happy") ?? poses[1] ?? poses[0] ?? "happy";
       break;
     }
     case "say":
