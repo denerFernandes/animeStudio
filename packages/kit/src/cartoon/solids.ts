@@ -51,6 +51,8 @@ export function torsoOccluder(m: Model, look: CartoonLook): Record<string, unkno
       { from: shoulderEnd(m, -1).point, to: shoulderEnd(m, 1).point, r: shoulderEnd(m, 1).r },
       // (Heavy: the roll over the waistband — the drawing's own.)
       ...(m.roll ? m.roll.slabs.map((s) => ({ from: at(s.c[1], s.c[2]), box: s.half.map((v) => r(v * k)), round: r(s.round * k) })) : []),
+      // (A suit jacket's skirt over the hips: the drawing's own.)
+      ...(m.coat ? [{ from: at(m.coat.c[1], m.coat.c[2]), box: m.coat.half.map((v) => r(v * k)), round: r(m.coat.round * k) }] : []),
     ],
   };
 }
@@ -78,7 +80,15 @@ export function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, cal
   const [, gk, ga] = m.girth.leg;
   const thigh: [number, number] = tv ? [r(R0), r(R0 * (bare ? 0.7 + heavy * 0.04 : 0.88 - heavy * 0.1))] : [r(m.thigh), r(b.leg[0] * 0.6 * gk)];
   const shin: [number, number] = tv ? (bare ? [r(R0 * (0.6 + heavy * 0.04)), r(b.leg[1] * 0.5 * ga)] : [r(R0 * (0.88 - heavy * 0.1)), r(R0 * (0.78 - heavy * 0.2))]) : [r(b.leg[0] * 0.52 * gk), r(b.leg[1] * 0.5 * ga)];
-  if (tv && !bare) calf = 1;
+  // Trousers in the other proportions: cloth hanging from the hips, not the leg's own shape under it
+  // (the knee, the calf's swell and a slim ankle drawn in the trouser colour read as tights) — a
+  // leg that narrows only a little from the seat to a hem as wide as the shoe's top.
+  if (!tv && !bare) {
+    const top = Math.max(m.thigh, b.leg[0] * 0.6 * gk);
+    thigh[0] = r(top); thigh[1] = r(top * (0.93 - heavy * 0.05));
+    shin[0] = thigh[1]; shin[1] = r(Math.max(top * (0.86 - heavy * 0.08), b.leg[1] * 0.62 * ga));
+  }
+  if (!bare) calf = 1;
   const pt = (bone: string, t = 0, at?: V3) => ({ bone, ...(t ? { t } : {}), ...(at ? { at: at.map(r) } : {}) });
   const paint = (key: string) => ({ fill: `palette(${key})`, ...(m.shade ? { shade: `palette(${key}Shade)` } : {}), stroke: `palette(${key}Line)`, strokeWidth: lw(SW), join: [key] });
   const bodies: Record<string, unknown>[] = [];

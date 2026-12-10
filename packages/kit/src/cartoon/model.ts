@@ -71,6 +71,11 @@ export interface Model {
    * `cloth`: the half width and half depth of the thighs' tops it holds.
    */
   roll?: { slabs: { c: V3; half: V3; round: number }[]; bottom: number; cloth: [number, number] };
+  /**
+   * A suit jacket's skirt (a blazer): the jacket hanging below the waist over the hips and the tops of
+   * the thighs, a slab with round edges (part of `torso`, which is then drawn uncut down to its hem).
+   */
+  coat?: { c: V3; half: V3; round: number };
   /** The thigh's radius at the hip, as the legs' solid draws it. */
   thigh: number;
   /** How `heavy` fills the figure out (`Girth`): the torso's sizes as drawn and the limbs' factors. */
@@ -629,7 +634,19 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   // (TV proportions: drawn a little lower than the hips' volume — the trousers, drawn over it and a
   // line's half width narrower, leave its side lines showing down to where their own start.)
   const cutY = -L + 5 + (natural(style) ? 5 : 0);
-  const torsoCut: Sdf = roll ? body : (x, yy, z) => Math.max(body(x, yy, z), yy - cutY);
+  const cutBody: Sdf = roll ? body : (x, yy, z) => Math.max(body(x, yy, z), yy - cutY);
+  // A suit jacket hangs below the waist, over the hips and the tops of the thighs (to the crotch):
+  // cut at the waist it read as a waistcoat over the trousers.
+  let coat: Model["coat"];
+  if (look.top === "blazer") {
+    const top = -L - T * 0.12, hem = Math.max(-L + T * 0.3, roll ? roll.bottom + T * 0.1 : -Infinity);
+    const half: V3 = [Math.max(hipsR[0] * 1.03, roll ? roll.slabs[0].half[0] * 1.02 : 0) + 1.5, (hem - top) / 2, Math.max(hipsR[2] * 0.98, roll ? roll.slabs[1].half[2] : 0)];
+    coat = { c: [0, (top + hem) / 2, hipsFwd + (roll ? heavy * b.D * 0.12 : 0)], half, round: half[2] * 0.45 };
+  }
+  // (Drawn as an elliptic column cut straight at the hem — a rounded box's round bottom made two
+  // lobes either side of the fronts' parting; the occluder is the rounded box, which lies inside it
+  // where the thighs are.)
+  const torsoCut: Sdf = coat ? blend(T * 0.06, cutBody, taper(coat.c[1] - coat.half[1], coat.c[1] + coat.half[1], [coat.half[0], coat.half[2]], [coat.half[0] * 1.02, coat.half[2] * 1.02], coat.c[2])) : cutBody;
   // The inside of the collar behind the neck: a darker tone (TV proportions: flat, the neck's
   // outline is the collar's line).
   const collar = natural(style) ? "top" : "topDark";
@@ -662,10 +679,28 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
         if (Math.abs(Math.abs(x) - b.S * 0.42) < b.S * 0.1) return "bottom";
         return nearNeck ? collar : "top";
       case "blazer": {
-        // A closed suit jacket: a V opening showing the shirt, lapels along it.
-        const v = (yy - torsoTop) * 0.34 + neckR * 0.6;
-        if (z > 0 && yy < torsoTop + T * 0.55 && Math.abs(x) < v) return "top";
-        if (z > 0 && yy < torsoTop + T * 0.6 && Math.abs(x) < v + b.S * 0.16) return "lapel";
+        // A closed suit jacket: the collar round the neck, a V opening showing the shirt that closes
+        // at the button (widest at the collar, not a bib widening downwards), notched lapels along
+        // it, the fronts parting below the button, flap pockets at the hips and a breast pocket.
+        const yb = torsoTop + T * 0.6, ax = Math.abs(x);
+        if (z <= 0) return nearNeck ? "lapel" : "top2";
+        if (Math.hypot(x, yy - (yb + T * 0.05)) < b.S * 0.05) return "lapel";
+        if (yy < yb) {
+          const f = (yb - yy) / (yb - torsoTop);
+          const open = neckR * 1.15 * f;
+          if (ax < open) return "top";
+          // The lapel: from the collar it widens to the notch, then narrows to the button.
+          const yn = torsoTop + T * 0.22;
+          const outer = yy < yn ? neckR * 1.5 + (b.S * 0.3 - neckR * 0.4) * ((yy - torsoTop) / (yn - torsoTop)) : open + (b.S * 0.3 + neckR * 1.1 - open) * ((yb - yy) / (yb - yn)) * 0.85;
+          // (The notch: a small step out of the lapel's top corner.)
+          const notch = yy > yn - T * 0.07 && yy < yn - T * 0.02 && ax > open + b.S * 0.13;
+          if (ax < outer && !notch) return "lapel";
+        } else {
+          // The fronts part below the button (a cutaway), the shirt then the trousers between them.
+          if (ax < (yy - yb) * 0.09) return yy > waist ? "bottom" : "top";
+        }
+        if (yy > waist + T * 0.06 && yy < waist + T * 0.1 && ax > b.S * 0.3 && ax < b.S * 0.72) return "lapel";
+        if (M * x > b.S * 0.42 && M * x < b.S * 0.72 && yy > torsoTop + T * 0.36 && yy < torsoTop + T * 0.39) return "lapel";
         return "top2";
       }
       case "jacket":
@@ -707,7 +742,8 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   const extras = (p: V3, k: string): string => {
     const [x, yy, z] = p;
     if (sweater && sweater(x, yy, z) < 0.8) return "sweater";
-    if (look.tie && z > 0 && yy > torsoTop + T * 0.06 && yy < -L - T * 0.12) {
+    // (Under a buttoned jacket the tie ends at the button.)
+    if (look.tie && z > 0 && yy > torsoTop + T * 0.06 && yy < (look.top === "blazer" ? torsoTop + T * 0.6 : -L - T * 0.12)) {
       const w = yy < torsoTop + T * 0.13 ? b.S * 0.07 : b.S * (0.06 + 0.06 * Math.min(1, (yy - torsoTop) / T));
       if (Math.abs(x) < w && k !== "top2" && k !== "lapel") return "tie";
     }
@@ -728,7 +764,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     if (item && item(p[0], p[1], p[2]) < 0.8) return p[1] > pocketTop ? "pocket" : p[1] < pocketTop - T * 0.032 ? "band" : "item";
     if (look.apron && p[2] > 0 && Math.abs(p[0]) < b.S * 0.72 && p[1] > torsoTop + T * 0.28) return "apron";
     // (Heavy: the shirt hangs over the waistband, down to the roll's underside.)
-    if (look.top !== "dress" && !roll && p[1] > waist + heavy * T * 0.16) return "bottom";
+    if (look.top !== "dress" && !roll && !coat && p[1] > waist + heavy * T * 0.16) return "bottom";
     return printed(p, topKey(p));
   };
 
@@ -754,7 +790,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     if (look.stubble && z > -u * 0.1 && nose(x, yy, z) > u * 0.02 && (yy > y.mouth + u * 0.1 || (yy > y.nose + u * 0.16 && yy < y.mouth - u * 0.06 && Math.abs(x) < u * 0.34))) return "stubble";
     return "skin";
   };
-  return { shade, sh, chest, belly, hipsZ, girth, roll, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, face: skullFace, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
+  return { shade, sh, chest, belly, hipsZ, girth, roll, coat, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, face: skullFace, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
 }
 
 /** How far above the shoulders' ends the shoulder line starts at the neck (anime proportions), as a fraction of the torso's length. */

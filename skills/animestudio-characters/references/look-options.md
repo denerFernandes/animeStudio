@@ -67,7 +67,7 @@ What `topColor` and `top2` paint, per `top` (read from `topKey` in `cartoon/mode
 | `jersey` | base | vertical bands and the V neck |
 | `polo` `shirt` | body | collar / placket (`shirt` also gets a breast pocket) |
 | `overalls` | the shirt under it | — (the bib and straps are `bottomColor`) |
-| `jacket` `cardigan` `blazer` | **the shirt in the opening** | **the jacket and its long sleeves** |
+| `jacket` `cardigan` `blazer` | **the shirt in the opening** | **the jacket and its long sleeves** (`blazer`: a suit jacket — notched lapels, a button, pockets, hanging over the hips to the crotch; give `bottomColor` the same colour for a suit) |
 
 ## Accessories (optional)
 

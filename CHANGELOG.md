@@ -6,6 +6,20 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Changed
+
+- **Kit, the suit jacket (`top: "blazer"`)**: it reads as a suit, not a waistcoat. The V opening
+  is widest at the collar and closes at a button (it widened downwards into a bib cut straight
+  across), with notched lapels along it, a collar round the back of the neck, the fronts parting a
+  little below the button, flap pockets at the hips and a breast pocket welt; the tie ends at the
+  button. The jacket hangs below the waist over the hips and the tops of the thighs, to the
+  crotch, with a straight hem (it stopped at the waist), part of the torso's drawing and its
+  occluder (`Model.coat`), so the thighs come out from under it in a walk, a run or a raised knee.
+- **Kit, trousers in the `painted`, `flat` and `cartoon` proportions**: cloth hanging from the
+  hips, narrowing only a little to a hem as wide as the top of the shoe — no knee, no calf swell,
+  no slim ankle (the leg's own shape in the trouser colour read as tights). The `tv` and `anime`
+  proportions keep their straight tubes.
+
 ## [0.6.2] — 2026-12-10
 
 ### Added
