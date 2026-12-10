@@ -643,10 +643,15 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     const half: V3 = [Math.max(hipsR[0] * 1.03, roll ? roll.slabs[0].half[0] * 1.02 : 0) + 1.5, (hem - top) / 2, Math.max(hipsR[2] * 0.98, roll ? roll.slabs[1].half[2] : 0)];
     coat = { c: [0, (top + hem) / 2, hipsFwd + (roll ? heavy * b.D * 0.12 : 0)], half, round: half[2] * 0.45 };
   }
-  // (Drawn as an elliptic column cut straight at the hem — a rounded box's round bottom made two
-  // lobes either side of the fronts' parting; the occluder is the rounded box, which lies inside it
-  // where the thighs are.)
-  const torsoCut: Sdf = coat ? blend(T * 0.06, cutBody, taper(coat.c[1] - coat.half[1], coat.c[1] + coat.half[1], [coat.half[0], coat.half[2]], [coat.half[0] * 1.02, coat.half[2] * 1.02], coat.c[2])) : cutBody;
+  // (Drawn as the occluder's own rounded box and blend — `torsoOccluder` — so an arm behind it is
+  // hidden only where the jacket is drawn: an elliptic column, narrower at the corners, left a gap
+  // in the far arm. Its bottom is let down by the rounding and cut straight at the hem: a round
+  // bottom made two lobes either side of the fronts' parting.)
+  const torsoCut: Sdf = coat ? ((c, half, rd) => {
+    const hemY = c[1] + half[1];
+    const long = box([c[0], c[1] + rd / 2, c[2]], [half[0], half[1] + rd / 2, half[2]], rd);
+    return blend(T * 0.12, cutBody, (x, yy, z) => Math.max(long(x, yy, z), yy - hemY));
+  })(coat.c, coat.half, coat.round) : cutBody;
   // The inside of the collar behind the neck: a darker tone (TV proportions: flat, the neck's
   // outline is the collar's line).
   const collar = natural(style) ? "top" : "topDark";
