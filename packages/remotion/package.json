@@ -59,9 +59,9 @@
     "remotion": ">=4"
   },
   "devDependencies": {
-    "@remotion/media": "4.0.548",
+    "@remotion/media": "4.0.549",
     "@types/react": "^19.3.3",
     "react": "19.3.1",
-    "remotion": "4.0.548"
+    "remotion": "4.0.549"
   }
 }
