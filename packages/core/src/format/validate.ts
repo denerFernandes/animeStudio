@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { unknownKeyLight } from "../lighting";
 import { compileRig } from "../rig";
+import { checksDocIssues } from "../check";
 import { compileScene, type SceneAssets, SceneError } from "../scene";
 import { MigrationError, migrateDocument } from "./migrate";
 import { type SceneDoc, SceneSchema, type SequenceDoc, SequenceSchema, type ToonDoc, ToonSchema } from "./schema";
@@ -89,6 +90,7 @@ export function validateScene(input: unknown, assets?: SceneAssets): ValidationR
       issues.push({ path: `actors[${i}].character`, message: `"${a.character}" is not declared in "characters"`, severity: "error" });
     }
   }
+  for (const c of checksDocIssues(doc, assets?.characters as never)) issues.push({ path: c.path, message: c.message, severity: "error" });
   const keyLight = unknownKeyLight(doc.lighting);
   if (keyLight) issues.push({ path: "lighting.shading.light", message: keyLight, severity: "error" });
   if (issues.some((i) => i.severity === "error")) return { ok: false, issues };

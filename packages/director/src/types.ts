@@ -164,6 +164,12 @@ export interface Block {
   furniture?: FurnitureEntry[];
   camera?: { type: string; who?: string | string[]; mark?: string };
   beats?: Beat[];
+  /**
+   * Expectations and ignored checks for this block's scene (its `checks`, FORMAT §3.11), verified
+   * by `check()` with the engine's `checkScene`: times are seconds from the block's start; refer to
+   * the cast by their ids and to props by theirs.
+   */
+  checks?: import("@anime-studio/core").ChecksDef;
 }
 
 export interface Cut {

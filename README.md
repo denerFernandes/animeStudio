@@ -146,6 +146,12 @@ from [code](#using-the-core-directly) and from the [command line](#cli).
 - **Deformers and driven keys**: warp whole drawings — a free-form lattice (a head turned without a
   new drawing), bend, bulge/pinch, squash/taper, a curve carrying a one-piece tail along its bones —
   and correctives driven by bones (an elbow's angle swelling the bicep), as plain SVG paths.
+- **Checks the animation, not just the JSON**: `toon check` measures every frame — feet skating on
+  the floor, hands stopping short of what they reach for, looks behind the back, speakers out of
+  shot — and verifies expectations written from the script (`contact`, `facing`, `holding`,
+  Allen's relations between actions), each finding with its span, the measured value and the
+  action to fix; appeal hints flag dead starts, missing anticipation and twinned arms. `toon sheet`
+  makes a labelled contact sheet and a yes/no acting rubric for a vision model.
 - **Fluid by default**: smooth monotone splines between keys, eased cross-fades between clips,
   accelerate/decelerate locomotion, smooth look-at transitions, cross-faded morph mouths.
 - **Cartoon timing**: characters on twos (or threes) over a smooth camera, per-actor overrides,
@@ -433,6 +439,9 @@ toon render examples/scenes/hello.scene.json --time 3 -o frame.png   # the same 
 toon video examples/scenes/hello.scene.json -o hello.mp4             # the whole video with its audio mix, no browser (needs ffmpeg)
 toon video my.sequence.json -o clip.webm --transparent --width 1280  # also .mov (ProRes), .gif, or a folder of PNG frames
 toon schema --out schemas
+toon check my.scene.json                            # the animation measured: feet sliding, reaches missing, checks.expect…
+toon check my.sequence.json --no-hints --json       # every scene of a film, as JSON (exit 1 on errors)
+toon sheet my.scene.json -o sheet.png --rubric rubric.json   # contact sheet + yes/no rubric for a vision model
 toon debug my.sequence.json                         # library-side diagnostics (refs, ids, pops…)
 toon doctor out/video.mp4 my.sequence.json          # flickers / unpainted nodes in a render
 ```
@@ -456,6 +465,13 @@ blurred (≥ 2px) elements cannot be verified and are counted as skipped instead
 boiled element's sentinel is drawn outside its boil, so it is still verified).
 Flickers with stable library output are browser capture glitches; they are usually
 nondeterministic, so re-rendering the reported frames fixes them.
+
+`toon check doc.json` checks the animation itself on the evaluated frames (FORMAT §3.11): feet
+sliding on the floor, reaches that stop short, looks behind the back, speakers out of shot, the
+scene's `checks.expect`, and appeal hints — each finding with its span, measured value, limit and
+the path of the action to repair. `pnpm bench:check` runs it over fixed cases
+(`scripts/check-bench`) and fails on a regression; `--prompts` / `--dir` score scenes an agent
+wrote from the same prompts (pass@1, pass@k).
 
 `toon debug doc.json` runs library-side checks without rendering: invalid numbers, broken
 references, duplicate ids, nodes present for a single frame, camera/position jumps.

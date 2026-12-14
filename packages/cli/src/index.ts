@@ -4,6 +4,7 @@
  * agent skills).
  * Importing this module runs nothing; the command line itself is `bin.ts`.
  */
+export { type FileCheck, checkDocument, parseIgnore, sheetOf } from "./check";
 export { describeCharacter } from "./describe";
 export { type DoctorReport, type Evaluable, debugDocument, doctor, loadEvaluable } from "./doctor";
 export { loadSceneAssets, readJson } from "./load";

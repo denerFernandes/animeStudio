@@ -51,6 +51,7 @@ Zod schemas are exported for every document part, each with a matching inferred 
 | Documents | `ToonSchema` (`ToonDoc`), `SceneSchema` (`SceneDoc`), `SequenceSchema` (`SequenceDoc`), `LipsyncSchema` (`LipsyncDoc`), `MouthCueSchema` (`MouthCue`) |
 | Character | `BoneSchema`, `PartSchema` (`RigidPartSchema`, `SwitchPartSchema`, `SkinnedPartSchema`, `HosePartSchema`, `MorphPartSchema`), `AnchorSchema`, `IkSchema`, `PhysicsSchema` (`SpringPhysicsSchema`, `JigglePhysicsSchema`), `ColliderSchema`, `ControlSchema` (`VisemeControlSchema`, `AimControlSchema`, `PoseControlSchema`), `BehaviorSchema`, `ClipSchema`, `DeformerSchema` (`DeformerDef`: `LatticeDeformerSchema`, `BendDeformerSchema`, `BulgeDeformerSchema`, `SquashDeformerSchema`, `CurveDeformerSchema`), `DriverSchema` (`DriverDef`) |
 | Scene | `ActorSchema`, `PropSchema`, `CordSchema` (a prop's cord or string), `BodySchema`, `LayerSchema`, `ActionSchema`, `ParticlesActionSchema` (the `particles` action), `LightingSchema`, `LightSchema`, `SurfaceSchema` (`SurfaceDef`), `HangSchema` (`HangDef`: a `grab`'s `hang`) |
+| Checks | `ChecksSchema` (`ChecksDef`: a scene's `checks`), `ExpectationSchema` (`Expectation`), `ExpectWhenSchema`, `CheckIgnoreSchema`; `EXPECT_PREDICATES` (`ExpectPredicate`), `INTERVAL_RELATIONS` (`IntervalRelation`: Allen's thirteen relations) |
 | Sequence | `ShotTransitionSchema` (`ShotTransitionDef`) |
 | Values | `ValueSchema` (`Value`), `Vec2Schema`, `KeyframeSchema` (`Keyframe`), `TracksSchema` (`Tracks`), `EaseSchema` |
 
@@ -370,6 +371,22 @@ Remotion components.
 
 Types: `Diagnostic`, `DiagnosticKind`, `DiagnoseOptions`, `DebugOverlayOptions`, `Sentinel`, `Raster`, `StripReading`.
 
+### Checking the animation — `check.ts`, `sheet.ts`
+
+What validation cannot see: the animation measured on its evaluated frames (posed skeletons,
+anchors, props, camera — not pixels). Used by `toon check`, `toon sheet` and the director's
+`check()`. See FORMAT §3.11.
+
+| Function | Description |
+|---|---|
+| `checkScene(scene, { from?, to?, every?, lints?, ignore?, expect?, faceClips? }): CheckReport` | Checks a compiled scene. **Automatic checks** derived from the script: `foot-slide` (a foot flat on the floor under a standing body moving along it faster than 0.2 heights/s, over 4% of the height; an error past 15% or a jump of 8% in one frame — the feet of a sitting, kneeling or lying body, a turn-round and a fall are not counted), `reach-miss` (a `reach` tip more than max(6 px, 4% of the height) from its target for 0.1 s after the blend; says when the target is out of the limb's length), `look-behind` (a `lookAt` target more than 0.3 heights behind an actor facing a side, for 0.4 s), `speaker-off-frame` / `speaker-hidden` (the head out of the frame, or the actor invisible, for over half a line), `hand-on-face` (a hand within 6% of the height of the face for 0.25 s, outside the face gestures in `faceClips`, holding nothing, reaching for nothing). The scene's **`checks.expect`** and `expect` (predicates over spans, FORMAT §3.11). **Appeal lints** (hints, `lints: false` to skip): `abrupt-start` / `abrupt-stop` (from rest to over 0.6 heights/s in one frame, or back; a landing is not one), `no-anticipation` (most big hand moves of an actor with no counter-move in the 0.35 s before), `twinning` (both hands moving as one, or mirrored, for 0.75 s), `dead-hold` (a character on screen whose head and hands stay within 0.8% of its height for 4 s), `unison` (three actors starting big moves within two frames). `ignore` (and the scene's `checks.ignore`) drops codes, for an actor and a span. `every` samples every n frames (default 1). Deterministic |
+| `actionSpans(scene): ActionSpan[]` | Every script action's span as the checks use it: a walk until it arrives, a `say` while spoken, a `play` while the clip plays, a `lookAt` / `reach` until the next one of the actor (chain), a `grab` until the release, a `fall` until it settles; others their `duration` |
+| `checksDocIssues(doc, rigs?)` | Static problems of a scene's `checks` (duplicate action ids, unknown actions, actors, anchors, props or clips, missing fields); `validateScene` reports them as errors |
+| `formatCheckReport(report, { hints? })` | The report as text: one block per finding (severity, code, span, path, message, fix), then each expectation, then a summary line |
+| `contactSheet(scene, { times?, count?, from?, to?, cols?, tileWidth?, crops? }): ContactSheet` | A contact sheet (`svg`, `width`, `height`): labelled frames (index, time, frame, the line spoken, what each actor does) with close-ups of up to three faces under each, at key moments (each line, gesture and emotion) filled evenly to `count` (12); plus `tiles`, a yes/no `rubric` of acting, expression, staging and appeal questions tied to tiles and actions, and `instructions` for a vision model (judge meaning and appeal only; contact, facing, feet and framing are `checkScene`'s) |
+
+Types: `CheckReport` (`ok`, `issues`, `expectations`, `counts`, `from`, `to`, `fps`, `every`), `CheckIssue` (`code`, `severity`, `message`, `actor?`, `prop?`, `from`, `to`, `frames`, `measured?`, `limit?`, `unit?`, `path?`, `fix?`), `CheckSeverity`, `ExpectationResult` (`pass`, `message`, `sampled`, `held`, `failing?`, `measured?`, `path`…), `CheckOptions`, `CheckIgnore`, `ActionSpan`, `ContactSheetOptions`, `ContactSheet`, `SheetTile`, `RubricQuestion`.
+
 ### Rendering — `render.ts`
 
 | Function | Description |
@@ -625,7 +642,7 @@ See [DIRECTOR.md](DIRECTOR.md).
 |---|---|
 | `direct(staging, lines, kit)` | `{ sequence, scenes, overlays, issues }`: one continuous scene per block, cuts/replays, texts |
 | `photoMarkup(frame, style, id)`, `sideMarkup(side, page, left, photos, id)`, `pictureMarkup(markup, size, at?)`, `luminance(hex)`, `HANDWRITING`, `Album`, `AlbumPhoto`, `AlbumSide`, `PhotoStyle`, `PhotoFrame`, `PhotoLook` | A frozen frame as a photo on paper (cropped, aged — colours towards sepia, a warm yellow, a vignette, or a flash — on a print with photo corners or a Polaroid, a handwritten caption kept within the picture's width) and an album page side with its photos, clipped to the page; `luminance` (0…1) picks an ink that shows on a paper; `pictureMarkup` turns markup into a still `<image>` (an SVG data URI) the browser decodes once instead of rebuilding it every frame — the album's photos are drawn so; the director's `album` uses them |
-| `check(staging, lines, kit, { strict? })`, `CheckOptions` | Issues from directing, the continuity checklist and scene/sequence validation, and the picture and motion checks sampled over every block (`strict`: every frame — run it before a render): a live shot laid out off the dialogue (its scene's time 0 not on the block's start: a transition pulling what follows early), someone appearing inside the frame, walking backwards (not when carried: lifted onto or set down from someone) or with the head turned, a speaker standing still for more than 2 s, a limb going round (faster than ~2500°/s), a held object jumping in the hands, a hand over the face outside a face gesture, someone standing across the set's edge, a face covered by scenery |
+| `check(staging, lines, kit, { strict? })`, `CheckOptions` | Issues from directing, the continuity checklist and scene/sequence validation, and the picture and motion checks sampled over every block (`strict`: every frame — run it before a render): a live shot laid out off the dialogue (its scene's time 0 not on the block's start: a transition pulling what follows early), someone appearing inside the frame, walking backwards (not when carried: lifted onto or set down from someone) or with the head turned, a speaker standing still for more than 2 s, a limb going round (faster than ~2500°/s), a held object jumping in the hands, a hand over the face outside a face gesture, someone standing across the set's edge, a face covered by scenery; it also runs the engine's `checkScene` on each block's scene (feet sliding, reaches missing, looks behind the back, the block's `checks.expect`; every 2 frames, every frame with `strict`) |
 | `describeKit(kit)` | Catalogue of cast (clips, emotions, views, `canFly`, wardrobe `wear: { control: [poses] }`), sets (marks, depth, fixture values, `seats`, set `furniture`), props, vehicles, `rides` (rideable vehicles and their wardrobe), `furniture` (sit / lie), fx, cameras, actions, light moods; `sets[id].fixtureClips: { [fixtureId]: string[] }` — the clips a `fixture` beat can play on each fixture (every clip of its rig except the one it loops by itself); `actions` includes `press`. Types: `Kit.props[kind].hang?: PropHang` (`{ point?, length?, damping?, limit? }`), `Staging.camera?: { style?: "dynamic" | "conversation", cut?: "blend" | "hard" }` (hard: every framing a cut to a locked-off shot), `Kit.props[kind].tray?: PropTray` (`{ point?, reach?, drop?, hand?: "near" | "far" }`: carried level on one hand, offered by `hold`), `Kit.props[kind].pull?: PropPull` (`{ handle?, wheel?, tilt? }`: pulled along the floor behind its holder), `Line.audio?` / `Line.volume?` (the line's voice, spoken by the scene), `Music.embed?` (the bed written into the scenes as a looping, ducking sound); `actions` includes `freeze`, `cameras` includes `reaction` |
 | `lineCues(line)` | Mouth cues from a line's word timings |
 | `Timeline` | Line/word → seconds |
@@ -641,7 +658,12 @@ See [DIRECTOR.md](DIRECTOR.md).
 Commands: `validate`, `describe`, `schema`, `lipsync`, `import` (a layered drawing → character: `.svg` through `import-svg`, `.psd` / `.psb` / `.ora` through `import-psd`; `--name`, `-o`), `import-svg`, `lottie` (`toon lottie <scene|character> -o out.json`: a scene, rigid bodies simulated, or one clip of a character as Lottie JSON; `--clip`, `--from` / `--to`, `--fps`, `--width` / `--height` for characters; warnings on stderr), `render` (one frame: SVG, or a
 PNG when `-o` ends in `.png`, rasterised with resvg at `--width`), `video` (below), `skills`
 (`skills list` / `skills install [name…] [--project] [--dir d]`: the agent skills shipped with the
-package, copied to `~/.claude/skills`, `./.claude/skills` or `d`), `debug`
+package, copied to `~/.claude/skills`, `./.claude/skills` or `d`), `check` (`checkScene` on a
+scene, or on every scene a sequence shows over the span its shots use: `--from` / `--to`,
+`--every n`, `--no-hints`, `--ignore code[:actor[:from-to]]` (repeatable), `--json`; exit 1 on an
+error or a failed error expectation), `sheet` (`contactSheet`: `-o sheet.png|.svg`, `--count`,
+`--times 1,2.5`, `--from` / `--to`, `--cols`, `--width` (tile px), `--no-crops`, `--rubric
+rubric.json` — else the rubric goes to stdout), `debug`
 (library-side diagnostics over a frame range) and `doctor` (analyzes a rendered video: flickers,
 whether the library output was stable at those frames, and — for `debug` renders — exactly which
 nodes the browser did not paint; transparent or strongly blurred nodes are counted as
@@ -665,7 +687,9 @@ drawn with the fonts a frame names, found once with fontconfig (`fc-list`); with
 every system font is loaded per frame (slow, warned). A missing audio file fails before any frame
 is rendered; ffmpeg's errors are quoted.
 
-Library (`import … from "@anime-studio/cli"`, runs nothing): `debugDocument(path, from?, to?)`,
+Library (`import … from "@anime-studio/cli"`, runs nothing): `checkDocument(path, opts?)` →
+`FileCheck[]` (`{ scene, file, report }` per scene checked), `parseIgnore("code:actor:1-2")`,
+`sheetOf(path, opts?)` (a scene's `ContactSheet`), `debugDocument(path, from?, to?)`,
 `doctor(video, docPath)`, `loadEvaluable(path)`, `describeCharacter(doc)` (AI-friendly summary of
 a character's animatable surface), `loadSceneAssets(scenePath, scene)`, `readJson(path)`, `listSkills()` (each skill's `name`,
 `description`, `dir`), `installSkills({ dir?, project?, only? })` (returns the installed folders;

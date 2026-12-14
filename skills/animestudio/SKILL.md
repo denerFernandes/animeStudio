@@ -60,8 +60,11 @@ Which package does what, and when to reach for each: [references/packages.md](re
 3. **Scene.** Write the `*.scene.json` (or build the same object in TS): size, fps, duration,
    `characters`, `layers`, `actors`, `props`, `script`. Essentials and the action catalogue:
    [references/scene-format.md](references/scene-format.md).
-4. **Validate** with `toon validate` until it prints ✓, then `toon debug` (see below).
-5. **Look at frames** before rendering a video: one still at each key beat.
+4. **Validate** with `toon validate` until it prints ✓, then **check** with `toon check` until it
+   says `ok` (see below): it measures the frames — feet sliding, reaches stopping short, looks
+   behind the back, speakers out of shot — and the scene's `checks.expect`.
+5. **Look at frames** before rendering a video: `toon sheet` (a labelled contact sheet with face
+   close-ups) and answer its rubric about the acting.
 6. **Render** the video: browserless (frames → ffmpeg) or Remotion.
 
 Runnable versions of every step are in [examples/](examples/) (run from anywhere with
@@ -109,6 +112,8 @@ const svg = frameToSVG(evaluateScene(scene, 1.2));            // standalone SVG 
 toon validate my.scene.json            # schema → assets → full compile; every error has a JSON path
 toon describe hero.toon.json           # the character's real controls, clips, anchors, channels
 toon render my.scene.json --time 2.5 -o f.png   # one frame (rigid bodies simulated), SVG or PNG by extension
+toon check my.scene.json [--no-hints] [--json]  # the animation measured: feet, reaches, looks, speakers, checks.expect
+toon sheet my.scene.json -o sheet.png --rubric rubric.json   # contact sheet + yes/no acting rubric (look at it)
 toon debug my.scene.json [--from s --to s]      # frame-by-frame library checks: NaN, broken refs, pops, jumps
 toon doctor video.mp4 my.scene.json    # after a render: flickers / unpainted nodes (Remotion debug strip)
 ```

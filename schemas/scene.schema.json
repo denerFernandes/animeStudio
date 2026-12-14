@@ -1628,6 +1628,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "actor": {
                 "type": "string"
               },
@@ -1693,6 +1697,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "actor": {
                 "type": "string"
@@ -1810,6 +1818,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "actor": {
                 "type": "string"
               },
@@ -1905,6 +1917,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "actor": {
                 "type": "string"
               },
@@ -1990,6 +2006,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "actor": {
                 "type": "string"
               },
@@ -2020,6 +2040,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "actor": {
                 "type": "string"
@@ -2093,6 +2117,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "actor": {
                 "type": "string"
               },
@@ -2127,6 +2155,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "actor": {
                 "type": "string"
@@ -2197,6 +2229,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "actor": {
                 "type": "string"
@@ -2303,6 +2339,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "actor": {
                 "type": "string"
               },
@@ -2354,6 +2394,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "actor": {
                 "type": "string"
@@ -2446,6 +2490,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "actor": {
                 "type": "string"
@@ -2670,6 +2718,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "actor": {
                 "type": "string"
               },
@@ -2716,6 +2768,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "action": {
                 "type": "string",
                 "const": "put"
@@ -2746,6 +2802,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "action": {
                 "type": "string",
@@ -2785,6 +2845,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "action": {
                 "type": "string",
@@ -3046,6 +3110,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "action": {
                 "type": "string",
                 "const": "transition"
@@ -3123,6 +3191,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "action": {
                 "type": "string",
@@ -3295,6 +3367,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "action": {
                 "type": "string",
                 "const": "shake"
@@ -3324,6 +3400,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "action": {
                 "type": "string",
@@ -3381,6 +3461,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "actor": {
                 "type": "string"
               },
@@ -3437,6 +3521,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "actor": {
                 "description": "Only this actor (default: the scene's timing, for every actor without its own)",
                 "type": "string"
@@ -3475,6 +3563,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "actor": {
                 "type": "string"
               },
@@ -3504,6 +3596,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "actor": {
                 "type": "string"
@@ -3548,6 +3644,10 @@
                 "minimum": 0,
                 "description": "Start time in seconds"
               },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "actor": {
                 "type": "string"
               },
@@ -3582,6 +3682,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "action": {
                 "type": "string",
@@ -3635,6 +3739,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
               },
               "action": {
                 "type": "string",
@@ -3748,6 +3856,10 @@
                 "type": "number",
                 "minimum": 0,
                 "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to",
+                "type": "string"
               },
               "action": {
                 "type": "string",
@@ -4204,6 +4316,230 @@
           }
         ]
       }
+    },
+    "checks": {
+      "type": "object",
+      "properties": {
+        "expect": {
+          "description": "Expectations written from the script before animating: verified on every sampled frame",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "A name for the report",
+                "type": "string"
+              },
+              "that": {
+                "type": "string",
+                "enum": [
+                  "contact",
+                  "apart",
+                  "near",
+                  "at",
+                  "facing",
+                  "inFrame",
+                  "outOfFrame",
+                  "visible",
+                  "hidden",
+                  "still",
+                  "moving",
+                  "holding",
+                  "speaking",
+                  "playing",
+                  "order"
+                ],
+                "description": "The predicate (see FORMAT §3.11)"
+              },
+              "subject": {
+                "description": "What the predicate is about (all but `order`)",
+                "type": "string"
+              },
+              "object": {
+                "description": "The other thing or a scene point: contact / apart / near / facing / holding (a prop)",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "What is measured: an actor id (\"ana\": its origin, between the feet; its posed head for `facing` targets and `inFrame`), an actor anchor (\"ana.hand\", \"ana.head\") or a prop id (\"cup\": its placed origin)"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "[x, y]"
+                  }
+                ]
+              },
+              "within": {
+                "description": "Distance (scene px) for contact (default 6% of the subject's height), near and at (default 12%)",
+                "type": "number",
+                "minimum": 0
+              },
+              "min": {
+                "description": "Least distance (scene px) for apart (default 12% of the subject's height)",
+                "type": "number",
+                "minimum": 0
+              },
+              "x": {
+                "description": "`at`: the scene x it must be at",
+                "type": "number"
+              },
+              "y": {
+                "description": "`at`: the scene y (optional)",
+                "type": "number"
+              },
+              "speed": {
+                "description": "still / moving: the speed (scene px/s) that separates them (default 5% of the subject's height per second)",
+                "type": "number",
+                "minimum": 0
+              },
+              "clip": {
+                "description": "`playing`: the clip",
+                "type": "string"
+              },
+              "margin": {
+                "description": "inFrame / outOfFrame: the margin kept inside the frame's edges, as a fraction of its size (default 0.03)",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.5
+              },
+              "mode": {
+                "description": "always (default): on every sampled frame of the span; sometime: on at least one; end: on the span's last frame",
+                "type": "string",
+                "enum": [
+                  "always",
+                  "sometime",
+                  "end"
+                ]
+              },
+              "first": {
+                "description": "`order`: an action (id or #index)",
+                "type": "string"
+              },
+              "relation": {
+                "description": "`order`: how `first`'s span relates to `second`'s (Allen's relations; spans within one frame count as touching)",
+                "type": "string",
+                "enum": [
+                  "before",
+                  "after",
+                  "meets",
+                  "metBy",
+                  "overlaps",
+                  "overlappedBy",
+                  "during",
+                  "contains",
+                  "starts",
+                  "startedBy",
+                  "finishes",
+                  "finishedBy",
+                  "equals"
+                ]
+              },
+              "second": {
+                "description": "`order`: another action (id or #index)",
+                "type": "string"
+              },
+              "when": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "description": "One moment (seconds)",
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "from": {
+                    "description": "Start of the span (seconds; default the scene's start, or the action's)",
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "to": {
+                    "description": "End of the span (seconds; default the scene's end, or the action's)",
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "during": {
+                    "description": "The time span of an action: its `id`, or \"#<index>\" in the script",
+                    "type": "string"
+                  },
+                  "after": {
+                    "description": "From the end of this action (its id or #index) to `to` (default the scene's end)",
+                    "type": "string"
+                  },
+                  "before": {
+                    "description": "From `from` (default 0) to the start of this action",
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "description": "When it must hold (default: the whole scene)"
+              },
+              "severity": {
+                "description": "How a failure is reported (default error)",
+                "type": "string",
+                "enum": [
+                  "error",
+                  "warning"
+                ]
+              },
+              "note": {
+                "description": "Why it matters (repeated in the report)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "that"
+            ],
+            "additionalProperties": false,
+            "description": "An expectation about the animation, verified on the evaluated frames by `checkScene` / `toon check`"
+          }
+        },
+        "ignore": {
+          "description": "Automatic checks to skip (a slide on ice that is meant): a code, or a code for one actor and span",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "A check code to skip everywhere"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "actor": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "to": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "What `checkScene` / `toon check` verifies besides its automatic checks (FORMAT §3.11). Rendering ignores it"
     }
   },
   "required": [

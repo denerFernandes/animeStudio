@@ -586,6 +586,12 @@ plays (at least 1.6 s), or `until` a moment.
 
 ## Checks
 
+`check()` also runs the engine's `checkScene` on every block's scene (FORMAT §3.11): feet sliding
+along the floor, reaches stopping short of their target, looks behind the back, and the block's
+own `checks` — a block may carry `checks: { expect, ignore }` (times in seconds from the block's
+start, the cast and props by id), copied into its scene. These findings say `block <id>
+script[i]` (the directed scene's action) and end with the check's code.
+
 `check()` returns `{ severity, where, message }`: anyone acting in a block they are not in (with
 who is present), characters standing on top of each other for more than half a second (not hand
 in hand, not walking past; depth-aware), a character **walking through another** on the same ground

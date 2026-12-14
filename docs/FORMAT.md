@@ -814,7 +814,7 @@ and is gone; `z` (default just behind the prop or whoever holds it).
 
 ### 3.3 Script actions
 
-Every action has `at` (seconds). Actor actions have `actor`.
+Every action has `at` (seconds) and may have an `id` (unique in the scene: named by `checks`, 3.11). Actor actions have `actor`.
 Actions are compiled into clip instances and tracks before rendering. Every action is checked
 against the characters: an unknown actor, clip, pose value or view, prop, anchor… is an error at
 the action's path (`script[12] (pose)`) naming the valid choices, and validation reports every bad
@@ -1437,6 +1437,97 @@ glow (from the art's measured size for layers and props, else half the item's bo
 and colours from the document are sanitized like art. All of it draws the same in resvg (`toon video`)
 and browsers; in the React renderer, which splits a frame into stacked SVG layers, a blend mode only
 mixes with what is in its own layer.
+
+### 3.11 Checks: verifying the animation (`checks`)
+
+A scene that validates can still be wrong on screen: a foot skating over the floor, a hand stopping
+short of the cup, someone looking at a thing behind their back, the speaker out of the frame.
+`checkScene` (API) and `toon check` evaluate the scene frame by frame — the posed skeletons,
+anchors, props and the camera, not pixels — and report what they find with its span, the measured
+value, the limit and the path of the action to repair (`script[12]`). Rendering ignores `checks`.
+
+```jsonc
+"script": [
+  { "at": 0.2, "id": "walk", "actor": "ana", "action": "walkTo", "x": 1150 },
+  { "at": 2.85, "id": "take", "actor": "ana", "action": "grab", "prop": "cup", "anchor": "hand" },
+  { "at": 3.1, "id": "line", "actor": "ana", "action": "say", "text": "Coffee!" }
+],
+"checks": {
+  "expect": [
+    { "that": "near", "subject": "ana", "object": [1150, 900], "when": { "after": "walk" } },
+    { "that": "contact", "subject": "ana.hand", "object": "cup", "when": { "during": "line" } },
+    { "that": "order", "first": "take", "relation": "before", "second": "line" }
+  ],
+  "ignore": [{ "code": "foot-slide", "actor": "ana", "from": 5, "to": 6 }]
+}
+```
+
+**Action ids.** Every script action may have an `id` (unique in the scene) for expectations to
+name; `"#12"` names script[12] without one. An action's **span**: a `walkTo` until it arrives, a
+`say` while the line is spoken (its audio, `duration`, cues or text), a `play` while the clip plays,
+a `lookAt` until the actor's next `lookAt`, a `grab` until the prop is released, a `reach` until
+the chain's next `reach`, a `mount` until the next one, a `fall` until it settles (0.6 s after
+landing), a `getUp` its `duration`; any other its `duration` (0: an instant).
+
+**Automatic checks** (no `checks` needed):
+
+| Code | Severity | What |
+|---|---|---|
+| `foot-slide` | warning; error past 15% of the height or with a jump of 8% in one frame | A foot flat on the floor (within 0.4% of the height of the lowest it stands) under a standing body (the hip at least ¾ of its rest height above the foot) moving along the floor faster than 0.2 heights/s, over more than 4% of the height. Legs are the IK chains resting on the floor — a quadruped's front legs too. Not counted: a turn-round, a `fall` until its `getUp`, riding, a held drawing on twos, a rotated or invisible actor |
+| `reach-miss` | error | A `reach` whose chain tip stays more than max(6 px, 4% of the height) from its target for 0.1 s after the blend; the message says when the target is beyond the limb's length |
+| `look-behind` | warning | A `lookAt` target more than 0.3 heights behind an actor facing a side, for 0.4 s (after the 0.35 s blend). A 2.5D rig seen from the front or the back faces no side |
+| `speaker-off-frame`, `speaker-hidden` | error | The speaker's posed head out of the frame (or within 4% of its sides), or the actor invisible, for more than half of a `say` |
+| `hand-on-face` | warning | A hand within 6% of the height of the face anchor for 0.25 s, holding nothing, reaching for nothing, outside a face gesture clip (think, facepalm, cry, drink, phone, smoke, scared, laugh, texting, eat, shush, yawn, sneeze, blowKiss) |
+
+**Appeal lints** (hints; `toon check --no-hints` drops them): `abrupt-start` / `abrupt-stop`
+(an actor going from rest to over 0.6 heights/s in one frame, or back — a landing is not one:
+ease the move), `no-anticipation` (most of an actor's big hand moves — 0.3 heights within 0.8 s —
+with no counter-move in the 0.35 s before), `twinning` (both hands moving as one or mirrored for
+0.75 s), `dead-hold` (a character on screen whose head and hands stay within 0.8% of its height for
+4 s), `unison` (three actors starting big moves within two frames).
+
+**Expectations** (`checks.expect[]`), written from the script before animating:
+
+| Field | Meaning |
+|---|---|
+| `that` | The predicate (below) |
+| `subject`, `object` | References: an actor id (its origin, between the feet; its posed head as a `facing` target and for `inFrame`), `"actor.anchor"`, a prop id (its placed origin); `object` may also be a scene point `[x, y]` |
+| `within`, `min` | Distances (scene px). Defaults from the subject's height on screen: `contact` 6%, `near` 60%, `at` 12%; `apart` at least 12% |
+| `x`, `y` | `at`: where (either or both) |
+| `speed` | `still` / `moving`: px/s (default 5% of the height per second) |
+| `clip` | `playing`: the clip |
+| `margin` | `inFrame` / `outOfFrame`: fraction of the frame kept inside its edges (0.03) |
+| `when` | `{ at }` one moment; `{ from?, to? }` a span (seconds); `{ during: action }` its span; `{ after: action, to? }` from its end; `{ before: action, from? }` until its start. Default: the whole scene |
+| `mode` | `always` (default: every sampled frame), `sometime` (one), `end` (the last) |
+| `first`, `relation`, `second` | `order`: Allen's relation between two actions' spans — `before`, `after`, `meets`, `metBy`, `overlaps`, `overlappedBy`, `during`, `contains`, `starts`, `startedBy`, `finishes`, `finishedBy`, `equals` (ends within one frame count as touching) |
+| `severity` | `error` (default) or `warning` |
+| `id`, `note` | Named in the report |
+
+| `that` | Holds when |
+|---|---|
+| `contact` / `near` | `subject` within `within` of `object` |
+| `apart` | at least `min` from `object` |
+| `at` | the subject within `within` of `x` (and `y`) |
+| `facing` | the subject actor faces the object's side (front and back views count as facing it) |
+| `inFrame` / `outOfFrame` | the subject's head (an anchor's or prop's point) inside the frame and visible / the whole actor's box outside it (or invisible) |
+| `visible` / `hidden` | opacity above / at most 0.05 |
+| `still` / `moving` | its speed at most / above `speed` |
+| `holding` | the subject actor holds the `object` prop (a `grab` under way) |
+| `speaking` | the subject actor is in a `say` |
+| `playing` | the subject actor plays `clip` |
+| `order` | `first`'s span stands in `relation` to `second`'s |
+
+`validateScene` reports duplicate ids, unknown actions, actors, anchors, props and clips, and
+missing fields as errors at `checks.expect[i]`. A failed expectation reports the frames where it
+failed, how many held and the worst measured value; a report is `ok` with no errors and no failed
+`error` expectation. Verifying predicates over the evaluated frames and handing back which one
+failed, where and by how much follows MoVer (Ma et al., SIGGRAPH 2025), whose detailed reports let
+an LLM repair far more animations than a pass/fail answer.
+
+**Contact sheet.** `toon sheet` (`contactSheet`, API) lays out labelled frames with close-ups of
+the faces and writes a yes/no rubric of acting, expression, staging and appeal questions for a
+vision model — what geometry cannot measure; the rubric tells the model to leave contact, facing,
+feet and framing to the checks.
 
 ---
 

@@ -1,7 +1,7 @@
 /**
  * `check()`: direct() plus document validation, continuity and motion checks.
  */
-import { validateScene, validateSequence, layoutShots, compileScene, screenPoint, multiply as multiplyMat, viewMatrix, cameraAt, actorPlacement, apply, actorPose, anchorPosition, type Rig3dValues, propPlacement } from "@anime-studio/core";
+import { checkScene, validateScene, validateSequence, layoutShots, compileScene, screenPoint, multiply as multiplyMat, viewMatrix, cameraAt, actorPlacement, apply, actorPose, anchorPosition, type Rig3dValues, propPlacement } from "@anime-studio/core";
 import type { Staging, Line, Kit, Issue, Directed, Block } from "../types";
 import { direct, blocks0 } from "./episode";
 import { pictureIssues } from "./pictures";
@@ -91,6 +91,7 @@ export function check(staging: Staging, lines: Line[], kit: Kit, opts: CheckOpti
       if (!compiled.has(block.id)) compiled.set(block.id, compileScene(doc, assets as never));
       issues.push(...pictureIssues(compiled.get(block.id)!, block, kit, time, blocks0(staging, time, block)));
       issues.push(...motionIssues(compiled.get(block.id)!, block, kit, time, blocks0(staging, time, block), opts.strict ? 1 / (kit.fps ?? 30) : 0.1));
+      issues.push(...engineChecks(compiled.get(block.id)!, block, opts));
     } catch {
       // validation already reports scenes that do not compile
     }
@@ -242,6 +243,22 @@ function motionIssues(sc: ReturnType<typeof compileScene>, block: Block, kit: Ki
     }
   }
   return issues;
+}
+
+/**
+ * The engine's checks of the block's scene (`checkScene`): feet sliding, reaches that miss, looks
+ * behind the back, and the block's `checks.expect`. (Speakers in frame and hands over the face are
+ * checked above with the staging's own knowledge; appeal hints are left to `toon check`.)
+ */
+function engineChecks(sc: ReturnType<typeof compileScene>, block: Block, opts: CheckOptions): Issue[] {
+  const r = checkScene(sc, { every: opts.strict ? 1 : 2, lints: false, ignore: ["speaker-off-frame", "speaker-hidden", "hand-on-face"] });
+  const out: Issue[] = [];
+  for (const i of r.issues) {
+    if (i.severity === "hint") continue;
+    out.push({ severity: i.severity, where: `block ${block.id} ${i.path ?? ""}`.trimEnd(), message: `t ${i.from.toFixed(2)}–${i.to.toFixed(2)} (scene): ${i.message} [${i.code}]${i.fix ? ` — ${i.fix}` : ""}` });
+  }
+  for (const e of r.expectations) if (!e.pass) out.push({ severity: e.severity, where: `block ${block.id} ${e.path}`, message: e.message });
+  return out;
 }
 
 /** Channel values blended (each angle the short way from `a` towards `b`). */

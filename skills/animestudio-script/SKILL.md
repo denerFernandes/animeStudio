@@ -27,13 +27,19 @@ marks, lighting), `animestudio-animation` (clips, poses, props in hands, motion 
      [references/director.md](references/director.md).
 3. **Know the cast**: `npx tsx packages/cli/src/bin.ts describe <char>.toon.json` (`toon describe`
    once installed) lists the exact clips, emotions, views and controls. Never invent a name.
-4. **Write the documents**, keying every time to named constants taken from the shot list and
-   the dialogue timings.
-5. **Validate and debug** every file:
-   `npx tsx packages/cli/src/bin.ts validate <files>` then `... debug <scene|sequence>`.
-   Fix every error; `info` "jump" findings at your camera cuts are expected.
-6. **Look at it**: render a contact sheet, one frame per beat (see `examples/sheet.ts`), and read
-   it with the sound off. The gag must read from poses, emotions, open mouths on lines. If it does
+4. **Write the expectations, then the documents**, coarse to fine: from the beats, write what
+   must be true in each scene's `checks.expect` (who holds what during which line, who faces
+   whom, which line comes first — FORMAT §3.11); then block it (marks, facing, entrances and
+   exits, timing), check, then act it (gestures, emotions, looks), check again. Key every time to
+   named constants taken from the shot list and the dialogue timings, and give the actions the
+   expectations name an `id`.
+5. **Validate and check** every file:
+   `npx tsx packages/cli/src/bin.ts validate <files>`, then `... check <scene|sequence>` until it
+   says `ok` (it measures feet, reaches, looks, speakers in shot and your expectations, naming the
+   action to repair), then `... debug <scene|sequence>`. Fix every error; `info` "jump" findings at
+   your camera cuts are expected.
+6. **Look at it**: `toon sheet <scene> -o sheet.png --rubric rubric.json` (one tile per line and
+   gesture, face close-ups) and answer its rubric; read it with the sound off. The gag must read from poses, emotions, open mouths on lines. If it does
    not, fix the staging, not the frame.
 
 ## Script → documents (hand-written)

@@ -14,8 +14,12 @@ before handing a document to someone else.
 3. `toon debug doc.json [--from s] [--to s] [--json]` — evaluates frames and reports library-side
    problems: invalid numbers, broken references, duplicate ids, nodes present for a single frame,
    camera / position jumps. Exit 1 on `error` findings. `info` jumps at sequence cuts are expected.
-4. Render stills at the key beats and look at them (see `rendering.md`).
-5. After a Remotion render: `toon doctor video.mp4 doc.json` finds A→B→A flickers and, for a
+4. `toon check doc.json [--json]` — the animation measured on its evaluated frames (below). Exit 1
+   on an error or a failed expectation. Repair from the report and run it again.
+5. `toon sheet doc.json -o sheet.png --rubric rubric.json` — look at the sheet and answer the
+   rubric (acting, expressions, staging, appeal); render more stills at doubtful beats (see
+   `rendering.md`).
+6. After a Remotion render: `toon doctor video.mp4 doc.json` finds A→B→A flickers and, for a
    `debug` render, which nodes the browser failed to paint. Flickers with stable library output
    are capture glitches: re-render those frames.
 
@@ -23,6 +27,49 @@ In code: `validateToon(doc)`, `validateScene(doc, assets)`, `validateSequence(do
 `{ ok, value?, issues: [{ path, message, severity }] }`; `parseToon` / `parseScene` throw one
 error listing all issues. `validateScene` **without assets checks only the schema** — pass
 `{ characters, lipsync }` to compile the script too.
+
+## Checking the animation (`toon check`)
+
+Validation proves the document is well formed; `toon check` proves the animation does what the
+script says. It evaluates every frame (`--every n` to sample) and reports, per finding, the code,
+the span in seconds, the JSON path of the action to repair, what it measured against what limit,
+and a fix:
+
+```
+error   reach-miss         2.85–3.40 s    script[6]
+        ana's handF stops 141 px short of its reach target (2.85–3.40 s): the target is out of the limb's reach
+        fix: Bring the actor (walkTo) or the target closer before the reach
+```
+
+| Code | Usual cause | Repair |
+|---|---|---|
+| `foot-slide` | A `set` of `x` (or a tween of the actor) under planted feet; a clip's own feet skating; a walk played far off its stride | Move actors with `walkTo` (stride-matched); keep the actor still while the feet are down; a slide meant (ice) → `checks.ignore` |
+| `reach-miss` | The target is beyond the arm (the message says so), or the actor is not where you think | `walkTo` closer first; measure with `anchorPosition`; reach a nearer point |
+| `look-behind` | `lookAt` something behind an actor seen from the side | `face` it first, or look elsewhere |
+| `speaker-off-frame` / `speaker-hidden` | Camera framed elsewhere, the speaker walked out, opacity 0 | Frame / follow the speaker, give the line to someone in shot |
+| `hand-on-face` | A pose or reach putting a hand over the face | Use a face gesture clip if meant (think, facepalm…), else change it |
+| hints (`abrupt-start`, `no-anticipation`, `twinning`, `dead-hold`, `unison`) | Linear tweens, gestures with no lead-in, both arms identical, a frozen character, everyone moving on one frame | `ease`, anticipation, offset one arm, an idle or a look, stagger 2–6 frames |
+
+**Write expectations before animating.** From the script, write what must be true in
+`checks.expect` — then animate until `toon check` passes. Give the actions you refer to an `id`:
+
+```jsonc
+{ "that": "contact", "subject": "ana.hand", "object": "cup", "when": { "during": "line" } },
+{ "that": "facing", "subject": "bo", "object": "ana", "when": { "during": "wave" } },
+{ "that": "order", "first": "take", "relation": "before", "second": "line" }
+```
+
+Predicates: `contact`, `near`, `apart`, `at`, `facing`, `inFrame`, `outOfFrame`, `visible`,
+`hidden`, `still`, `moving`, `holding`, `speaking`, `playing`, and `order` with Allen's relations.
+Full table: FORMAT §3.11. Repair loop: fix what the report names (its path), run again; stop after
+3–5 rounds and rethink the staging if the same check keeps failing — the same fix twice means the
+plan is wrong, not the numbers.
+
+**The contact sheet is for what geometry cannot tell.** `toon sheet` writes the sheet and a rubric
+(`instructions` + `questions`). Look at the image and answer each question yes / no with a reason:
+whether the acting reads, the expression fits the line, the staging is clear. Do not use the sheet
+to judge contact, facing, feet or framing — `toon check` measures those exactly, and vision models
+are unreliable at them.
 
 ## Errors you will meet (real messages)
 

@@ -27,6 +27,8 @@ export { type LyingOptions, type LyingPose, groundParts, hipBone, lyingPose } fr
 export * from "./transitions";
 export * from "./sequence";
 export * from "./debug";
+export * from "./check";
+export * from "./sheet";
 export * from "./preview";
 export * from "./sanitize";
 export * from "./bounds";

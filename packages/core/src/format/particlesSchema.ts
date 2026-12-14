@@ -7,6 +7,7 @@ const Range = z.union([z.number(), z.tuple([z.number(), z.number()])]);
 /** The `particles` script action (FORMAT §3.4b). */
 export const ParticlesActionSchema = z.strictObject({
   at: z.number().min(0).describe("Start time in seconds"),
+  id: z.string().optional().describe("A name for this action, for the scene's `checks.expect` to refer to"),
   action: z.literal("particles"),
   preset: z.enum(PARTICLE_PRESETS).optional().describe("Start from a preset (dustTrail, sparks, debris, rain, snow, leaves, confetti, smoke, bubbles); every other field overrides it"),
   duration: z.number().min(0).optional().describe("Seconds it emits (default: to the end of the scene with a rate, 0 for a burst alone); its particles then live out their lifetime"),

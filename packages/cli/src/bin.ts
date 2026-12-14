@@ -15,6 +15,7 @@ import {
   validateSequence,
   validateToon,
   migrateDocument,
+  formatCheckReport,
 } from "@anime-studio/core";
 import { prepareScene } from "@anime-studio/rigid";
 import { importSvg } from "@anime-studio/import-svg";
@@ -22,6 +23,7 @@ import { importLayered } from "@anime-studio/import-psd";
 import { lottieFromCharacter, lottieFromScene } from "@anime-studio/lottie";
 import { type LipsyncEngine, lipsyncFile } from "@anime-studio/lipsync/node";
 import { describeCharacter } from "./describe";
+import { checkDocument, parseIgnore, sheetOf } from "./check";
 import { debugDocument, doctor } from "./doctor";
 import { loadSceneAssets, readJson, tryLoadSceneAssets } from "./load";
 import { Rasterizer } from "./raster";
@@ -47,6 +49,13 @@ Usage:
              [--width px] [--height px] [--workers n] [--crf n] [--transparent] [--mute] [--fonts dir]
                                                       Export a video with its audio mix, without a browser (needs ffmpeg)
   toon debug <scene|sequence> [--from s] [--to s] [--json]   Diagnose library output frame by frame (exit 1 on errors)
+  toon check <scene|sequence> [--from s] [--to s] [--every n] [--no-hints] [--ignore code[:actor[:from-to]]]... [--json]
+                                                      Check the animation on its evaluated frames: feet sliding, reaches
+                                                      missing, looks behind the back, speakers out of shot, the scene's
+                                                      checks.expect, appeal hints (exit 1 on errors or failed expectations)
+  toon sheet <scene> -o sheet.png|.svg [--count n] [--times 1,2.5] [--from s] [--to s] [--cols n] [--width px] [--no-crops]
+             [--rubric rubric.json]                   A contact sheet (labelled frames, face close-ups) and a yes/no
+                                                      rubric of acting and staging for a vision model to answer
   toon doctor <video.mp4> <scene|sequence> [--json]           Find flickers / unpainted nodes in a render
   toon skills list                                    The agent skills shipped with animeStudio
   toon skills install [name...] [--project] [--dir d] Install them for Claude Code (~/.claude/skills; --project: ./.claude/skills)
@@ -124,6 +133,14 @@ async function main() {
       transparent: { type: "boolean" },
       mute: { type: "boolean" },
       fonts: { type: "string", multiple: true },
+      every: { type: "string" },
+      ignore: { type: "string", multiple: true },
+      "no-hints": { type: "boolean" },
+      count: { type: "string" },
+      times: { type: "string" },
+      cols: { type: "string" },
+      "no-crops": { type: "boolean" },
+      rubric: { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -307,6 +324,44 @@ async function main() {
         }
       }
       process.exit(issues.some((d) => d.severity === "error") ? 1 : 0);
+    }
+    case "check": {
+      if (!positionals[0]) throw new Error("toon check <scene|sequence>");
+      const files = await checkDocument(positionals[0], {
+        ...(values.from ? { from: num(values.from, "--from") } : {}),
+        ...(values.to ? { to: num(values.to, "--to") } : {}),
+        ...(values.every ? { every: num(values.every, "--every") } : {}),
+        ...(values["no-hints"] ? { lints: false } : {}),
+        ...(values.ignore?.length ? { ignore: values.ignore.map(parseIgnore) } : {}),
+      });
+      if (values.json) out(values.out, JSON.stringify(files.length === 1 ? files[0].report : files, null, 2));
+      else
+        out(
+          values.out,
+          files.map((f) => (files.length > 1 ? `── ${f.scene} (${f.file})\n` : "") + formatCheckReport(f.report)).join("\n\n"),
+        );
+      process.exit(files.every((f) => f.report.ok) ? 0 : 1);
+    }
+    case "sheet": {
+      if (!positionals[0] || !values.out) throw new Error("toon sheet <scene> -o sheet.png|sheet.svg");
+      const sheet = await sheetOf(positionals[0], {
+        ...(values.count ? { count: num(values.count, "--count") } : {}),
+        ...(values.times ? { times: values.times.split(",").map((x) => num(x, "--times")) } : {}),
+        ...(values.from ? { from: num(values.from, "--from") } : {}),
+        ...(values.to ? { to: num(values.to, "--to") } : {}),
+        ...(values.cols ? { cols: num(values.cols, "--cols") } : {}),
+        ...(values.width ? { tileWidth: num(values.width, "--width") } : {}),
+        ...(values["no-crops"] ? { crops: false } : {}),
+      });
+      if (values.out.toLowerCase().endsWith(".png")) writeFileSync(values.out, new Rasterizer({ width: sheet.width, height: sheet.height, fonts: values.fonts, onWarning: (m) => console.error(`warn ${m}`) }).png(sheet.svg));
+      else writeFileSync(values.out, sheet.svg);
+      console.error(`wrote ${values.out} (${sheet.tiles.length} tiles)`);
+      const rubric = { instructions: sheet.instructions, tiles: sheet.tiles, questions: sheet.rubric };
+      if (values.rubric) {
+        writeFileSync(values.rubric, JSON.stringify(rubric, null, 2));
+        console.error(`wrote ${values.rubric} (${sheet.rubric.length} questions)`);
+      } else process.stdout.write(JSON.stringify(rubric, null, 2) + "\n");
+      return;
     }
     case "doctor": {
       const report = await doctor(positionals[0], positionals[1]);

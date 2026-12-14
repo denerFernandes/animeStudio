@@ -741,7 +741,10 @@ export const HangSchema = z
   .describe("Hang the prop from the hand by its handle: it swings like a pendulum with the holder's walk and settles hanging straight down (draw it hanging at rest). Not with `fit`; the anchor's `turn` is ignored");
 export type HangDef = z.infer<typeof HangSchema>;
 
-const At = { at: z.number().min(0).describe("Start time in seconds") };
+const At = {
+  at: z.number().min(0).describe("Start time in seconds"),
+  id: z.string().optional().describe("A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene"),
+};
 const ActorRef = { actor: z.string() };
 
 export const ActionSchema = z.discriminatedUnion("action", [
@@ -1097,6 +1100,74 @@ export const ActionSchema = z.discriminatedUnion("action", [
   ParticlesActionSchema,
 ]);
 
+// ---------------------------------------------------------------------------
+// Checks (expectations about the animation, verified by `checkScene`)
+// ---------------------------------------------------------------------------
+
+/** Allen's interval relations, for `order` expectations. */
+export const INTERVAL_RELATIONS = ["before", "after", "meets", "metBy", "overlaps", "overlappedBy", "during", "contains", "starts", "startedBy", "finishes", "finishedBy", "equals"] as const;
+export type IntervalRelation = (typeof INTERVAL_RELATIONS)[number];
+
+export const EXPECT_PREDICATES = ["contact", "apart", "near", "at", "facing", "inFrame", "outOfFrame", "visible", "hidden", "still", "moving", "holding", "speaking", "playing", "order"] as const;
+export type ExpectPredicate = (typeof EXPECT_PREDICATES)[number];
+
+const ExpectRefSchema = z
+  .string()
+  .describe('What is measured: an actor id ("ana": its origin, between the feet; its posed head for `facing` targets and `inFrame`), an actor anchor ("ana.hand", "ana.head") or a prop id ("cup": its placed origin)');
+
+export const ExpectWhenSchema = z
+  .strictObject({
+    at: z.number().min(0).optional().describe("One moment (seconds)"),
+    from: z.number().min(0).optional().describe("Start of the span (seconds; default the scene's start, or the action's)"),
+    to: z.number().min(0).optional().describe("End of the span (seconds; default the scene's end, or the action's)"),
+    during: z.string().optional().describe('The time span of an action: its `id`, or "#<index>" in the script'),
+    after: z.string().optional().describe("From the end of this action (its id or #index) to `to` (default the scene's end)"),
+    before: z.string().optional().describe("From `from` (default 0) to the start of this action"),
+  })
+  .describe("When it must hold (default: the whole scene)");
+
+export const ExpectationSchema = z
+  .strictObject({
+    id: z.string().optional().describe("A name for the report"),
+    that: z.enum(EXPECT_PREDICATES).describe("The predicate (see FORMAT §3.11)"),
+    subject: ExpectRefSchema.optional().describe("What the predicate is about (all but `order`)"),
+    object: z.union([ExpectRefSchema, Vec2Schema]).optional().describe("The other thing or a scene point: contact / apart / near / facing / holding (a prop)"),
+    within: z.number().min(0).optional().describe("Distance (scene px) for contact (default 6% of the subject's height), near and at (default 12%)"),
+    min: z.number().min(0).optional().describe("Least distance (scene px) for apart (default 12% of the subject's height)"),
+    x: z.number().optional().describe("`at`: the scene x it must be at"),
+    y: z.number().optional().describe("`at`: the scene y (optional)"),
+    speed: z.number().min(0).optional().describe("still / moving: the speed (scene px/s) that separates them (default 5% of the subject's height per second)"),
+    clip: z.string().optional().describe("`playing`: the clip"),
+    margin: z.number().min(0).max(0.5).optional().describe("inFrame / outOfFrame: the margin kept inside the frame's edges, as a fraction of its size (default 0.03)"),
+    mode: z.enum(["always", "sometime", "end"]).optional().describe("always (default): on every sampled frame of the span; sometime: on at least one; end: on the span's last frame"),
+    first: z.string().optional().describe("`order`: an action (id or #index)"),
+    relation: z.enum(INTERVAL_RELATIONS).optional().describe("`order`: how `first`'s span relates to `second`'s (Allen's relations; spans within one frame count as touching)"),
+    second: z.string().optional().describe("`order`: another action (id or #index)"),
+    when: ExpectWhenSchema.optional(),
+    severity: z.enum(["error", "warning"]).optional().describe("How a failure is reported (default error)"),
+    note: z.string().optional().describe("Why it matters (repeated in the report)"),
+  })
+  .describe("An expectation about the animation, verified on the evaluated frames by `checkScene` / `toon check`");
+export type Expectation = z.infer<typeof ExpectationSchema>;
+
+export const CheckIgnoreSchema = z.union([
+  z.string().describe("A check code to skip everywhere"),
+  z.strictObject({
+    code: z.string(),
+    actor: z.string().optional(),
+    from: z.number().min(0).optional(),
+    to: z.number().min(0).optional(),
+  }),
+]);
+
+export const ChecksSchema = z
+  .strictObject({
+    expect: z.array(ExpectationSchema).optional().describe("Expectations written from the script before animating: verified on every sampled frame"),
+    ignore: z.array(CheckIgnoreSchema).optional().describe("Automatic checks to skip (a slide on ice that is meant): a code, or a code for one actor and span"),
+  })
+  .describe("What `checkScene` / `toon check` verifies besides its automatic checks (FORMAT §3.11). Rendering ignores it");
+export type ChecksDef = z.infer<typeof ChecksSchema>;
+
 export const SceneSchema = z.strictObject({
   $schema: z.string().optional(),
   format: z.literal("toon-scene"),
@@ -1147,6 +1218,7 @@ export const SceneSchema = z.strictObject({
   props: z.array(PropSchema).optional(),
   tracks: TracksSchema.optional(),
   script: z.array(ActionSchema).optional(),
+  checks: ChecksSchema.optional(),
 });
 
 // ---------------------------------------------------------------------------

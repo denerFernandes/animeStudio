@@ -1,0 +1,54 @@
+{
+  "pick-up-cup": {
+    "errors": 0,
+    "warnings": 0,
+    "held": [
+      "at the table",
+      "holds the cup",
+      "cup in hand",
+      "speaks in shot",
+      "speaks"
+    ]
+  },
+  "wave-hello": {
+    "errors": 0,
+    "warnings": 0,
+    "held": [
+      "ana faces bo",
+      "bo faces ana",
+      "waves",
+      "answer after the wave",
+      "both in shot"
+    ]
+  },
+  "walk-off": {
+    "errors": 0,
+    "warnings": 1,
+    "held": [
+      "starts off screen",
+      "crosses",
+      "ends off screen",
+      "keeps walking"
+    ]
+  },
+  "conversation": {
+    "errors": 0,
+    "warnings": 0,
+    "held": [
+      "question first",
+      "ana in shot",
+      "bo in shot",
+      "ana faces bo",
+      "bo faces ana"
+    ]
+  },
+  "chase": {
+    "errors": 0,
+    "warnings": 0,
+    "held": [
+      "ana ahead",
+      "both run",
+      "gone"
+    ]
+  }
+}

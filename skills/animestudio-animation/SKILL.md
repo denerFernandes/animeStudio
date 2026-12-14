@@ -26,9 +26,12 @@ angles). Every clip, emotion and view name used here exists on them; check other
 1. Give every actor a base: `{ action: "play", clip: "idle", loop: true, layer: -1 }` at `at: 0`.
 2. Give every channel you will change a value at `t = 0` (`view`, `emotion`): a track holds its
    first key *before* it, so a `view` set at 40 s would otherwise apply from frame 0.
-3. Write the actions (below), one clear action at a time per character.
-4. Render a contact sheet of key frames and **look at it** (`examples/sheet.ts` → `contactSheet`):
-   feet on the floor, hands on the prop, the back on the floor after a fall, nobody nose to nose.
+3. Write what must be true as `checks.expect` (hand on the cup during the line, facing the one
+   spoken to, the answer after the question — FORMAT §3.11), giving those actions an `id`; then
+   write the actions (below), one clear action at a time per character.
+4. `toon check` until `ok`: it measures feet sliding, reaches stopping short, looks behind the
+   back, speakers out of shot and your expectations, naming the action to fix. Then `toon sheet`
+   and **look at it**: the acting, the expressions, the staging (answer its rubric).
 5. Fix by changing actions or timing — never by hand-keying bones or rotations to fake an action.
 
 ## Clips: `play`
@@ -180,7 +183,9 @@ Nobody walks while seated: `getUp` first (the director does it for you). See
 - **Unlisted names**: an unknown `view` value (or a mirrored one, `"~half"`: flip the actor
   instead) is a validation error listing the valid views. Use only the names listed above (or
   from `toon describe`).
-- **Not looking.** A script that validates can still have floating feet or a hand off the prop.
+- **Not looking.** A script that validates can still have floating feet or a hand off the prop:
+  `toon check` measures those; `toon sheet` shows the rest.
+- **Moving an actor with `set x`** under planted feet: `toon check` reports `foot-slide`. Use `walkTo`.
 
 ## Examples (run from the repo root; output in `examples/out/`)
 

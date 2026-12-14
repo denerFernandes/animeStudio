@@ -130,6 +130,7 @@ export function build(this: BlockScene): SceneDoc {
     ...(this.setDef.lighting ? { lighting: this.sceneLighting() } : {}),
     ...this.sceneAnimation(),
     script: [...this.script].sort((a, b) => a.at - b.at),
+    ...(this.block.checks ? { checks: this.block.checks } : {}),
   } as unknown as SceneDoc;
   if (this.pendingGestures.length) {
     this.resolveGestures(doc);

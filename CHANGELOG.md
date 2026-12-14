@@ -8,6 +8,27 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Added
 
+- **`checkScene` / `toon check`: the animation checked on its evaluated frames** (FORMAT §3.11).
+  Automatic checks derived from the script — `foot-slide` (a planted foot under a standing body
+  moving along the floor; quadrupeds' front legs too), `reach-miss` (a reach stopping short of its
+  target, saying when it is out of the limb's length), `look-behind`, `speaker-off-frame` /
+  `speaker-hidden`, `hand-on-face` — each with its span, the measured value, the limit, the path
+  of the action to repair and a fix. **`checks.expect`** in a scene: predicates written from the
+  script (`contact`, `near`, `apart`, `at`, `facing`, `inFrame`, `outOfFrame`, `visible`, `hidden`,
+  `still`, `moving`, `holding`, `speaking`, `playing`) over a moment, a span or an action's span,
+  and Allen's relations between actions (`order`); every script action may have an `id`;
+  `checks.ignore` skips a check for an actor and a span. **Appeal lints** (hints): dead starts and
+  stops, big gestures without anticipation, twinned arms, dead holds, unison starts.
+  `formatCheckReport`, `actionSpans`, `checksDocIssues` (run by `validateScene`).
+- **`contactSheet` / `toon sheet`**: a labelled contact sheet (time, frame, the line, what each
+  actor does, face close-ups) and a yes/no rubric of acting, expression, staging and appeal
+  questions for a vision model, which is told to leave contact, facing, feet and framing to the
+  checks.
+- **Director**: `check()` also runs the engine's checks on every block's scene, and a block's
+  `checks` (expectations, ignored checks) go into its scene.
+- **`pnpm bench:check`**: the checks over fixed cases with reference scenes and a baseline (exit 1
+  on a regression); `--prompts` and `--dir` score scenes an agent writes from the same prompts.
+
 - **Kit, the `dodge` clip** (every human character, `humanClips`): bending back from something
   coming at the face — the knees give and the body bends back from the hips in a quarter of a
   second (the pelvis tips a third of the lean, the torso the rest: a back bent at one hinge at the
