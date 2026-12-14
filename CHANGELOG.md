@@ -22,6 +22,8 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Added
 
+- **Motion-quality video** (`examples/motion-0.7`): foot locking before and after, spring easing
+  and `toon check` catching a backwards walk, in 30 s.
 - **Spring easing**: `ease: { spring: { damping, response } }` on keys and actions — a second-order
   spring settling by the end of the segment: overshoot and bounce from `damping`, anticipation from
   a negative `response` (`springEasing`).

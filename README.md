@@ -374,6 +374,12 @@ anime clash with afterimages and a silhouette impact frame to the anime faces an
 falls, lip sync, props in hand, rigid bodies, the effects library, the creature parade, deformers,
 compositing, `toon video`, the tools and the end card. `pnpm promo:0.4` renders it with `renderVideo`.
 
+[`examples/motion-0.7`](examples/motion-0.7) is a 30-second video of the motion-quality work
+([mp4](examples/motion-0.7/motion.mp4)): foot locking shown as the same slow dog walk before and
+after, with a print left where each paw comes down; spring easing next to a plain `easeOut`; and
+`toon check` catching a dog that turns round mid-walk, its real report on screen.
+`npx tsx examples/motion-0.7/build.ts video` renders it.
+
 [`examples/promo`](examples/promo) is the first promo, a 16:9 promo (1920 × 1080, 29 s) of the engine's main features,
 one shot each: characters built from a short description (`cartoonCharacter`) turning through their
 drawn angles, emotions and lip sync from an ElevenLabs voice's timestamps, personality walks, rigid
