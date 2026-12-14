@@ -25,7 +25,7 @@
     "@anime-studio/kit": "workspace:*",
     "@anime-studio/lipsync": "workspace:*",
     "@anime-studio/rigid": "workspace:*",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "react": "19.3.1",
     "tsx": "^4.23.15",
