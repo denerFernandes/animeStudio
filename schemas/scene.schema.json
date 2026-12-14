@@ -730,6 +730,10 @@
               }
             ]
           },
+          "footLock": {
+            "description": "Hold planted feet where they were put down (default true): a foot flat on the floor under a standing body does not slide while the clip and the actor's travel disagree. `false`: the clip's feet as they are",
+            "type": "boolean"
+          },
           "holds": {
             "description": "Moving-hold drift for this actor, overriding the scene's `animation.holds` (0: a clock, a parked car, furniture)",
             "type": "number",
@@ -1504,9 +1508,37 @@
                       "items": false,
                       "minItems": 4,
                       "maxItems": 4
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "spring": {
+                          "type": "object",
+                          "properties": {
+                            "damping": {
+                              "description": "ζ (default 0.5): 1 arrives without overshoot, lower overshoots and bounces, higher creeps in",
+                              "type": "number",
+                              "minimum": 0.05,
+                              "maximum": 4
+                            },
+                            "response": {
+                              "description": "r (default 0): 0 eases out of the start, > 1 overshoots at once, < 0 first goes the other way (anticipation)",
+                              "type": "number",
+                              "minimum": -3,
+                              "maximum": 3
+                            }
+                          },
+                          "additionalProperties": false,
+                          "description": "A second-order spring settling by the end of the segment"
+                        }
+                      },
+                      "required": [
+                        "spring"
+                      ],
+                      "additionalProperties": false
                     }
                   ],
-                  "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
+                  "description": "Easing name, cubic-bezier [x1, y1, x2, y2], or { spring: { damping, response } }. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
                 }
               ],
               "items": false,
@@ -1599,9 +1631,37 @@
                       "items": false,
                       "minItems": 4,
                       "maxItems": 4
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "spring": {
+                          "type": "object",
+                          "properties": {
+                            "damping": {
+                              "description": "ζ (default 0.5): 1 arrives without overshoot, lower overshoots and bounces, higher creeps in",
+                              "type": "number",
+                              "minimum": 0.05,
+                              "maximum": 4
+                            },
+                            "response": {
+                              "description": "r (default 0): 0 eases out of the start, > 1 overshoots at once, < 0 first goes the other way (anticipation)",
+                              "type": "number",
+                              "minimum": -3,
+                              "maximum": 3
+                            }
+                          },
+                          "additionalProperties": false,
+                          "description": "A second-order spring settling by the end of the segment"
+                        }
+                      },
+                      "required": [
+                        "spring"
+                      ],
+                      "additionalProperties": false
                     }
                   ],
-                  "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
+                  "description": "Easing name, cubic-bezier [x1, y1, x2, y2], or { spring: { damping, response } }. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
                 }
               },
               "required": [
@@ -1796,9 +1856,37 @@
                     "items": false,
                     "minItems": 4,
                     "maxItems": 4
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "spring": {
+                        "type": "object",
+                        "properties": {
+                          "damping": {
+                            "description": "ζ (default 0.5): 1 arrives without overshoot, lower overshoots and bounces, higher creeps in",
+                            "type": "number",
+                            "minimum": 0.05,
+                            "maximum": 4
+                          },
+                          "response": {
+                            "description": "r (default 0): 0 eases out of the start, > 1 overshoots at once, < 0 first goes the other way (anticipation)",
+                            "type": "number",
+                            "minimum": -3,
+                            "maximum": 3
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "A second-order spring settling by the end of the segment"
+                      }
+                    },
+                    "required": [
+                      "spring"
+                    ],
+                    "additionalProperties": false
                   }
                 ],
-                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
+                "description": "Easing name, cubic-bezier [x1, y1, x2, y2], or { spring: { damping, response } }. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
               }
             },
             "required": [
@@ -1895,9 +1983,37 @@
                     "items": false,
                     "minItems": 4,
                     "maxItems": 4
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "spring": {
+                        "type": "object",
+                        "properties": {
+                          "damping": {
+                            "description": "ζ (default 0.5): 1 arrives without overshoot, lower overshoots and bounces, higher creeps in",
+                            "type": "number",
+                            "minimum": 0.05,
+                            "maximum": 4
+                          },
+                          "response": {
+                            "description": "r (default 0): 0 eases out of the start, > 1 overshoots at once, < 0 first goes the other way (anticipation)",
+                            "type": "number",
+                            "minimum": -3,
+                            "maximum": 3
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "A second-order spring settling by the end of the segment"
+                      }
+                    },
+                    "required": [
+                      "spring"
+                    ],
+                    "additionalProperties": false
                   }
                 ],
-                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
+                "description": "Easing name, cubic-bezier [x1, y1, x2, y2], or { spring: { damping, response } }. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
               }
             },
             "required": [
@@ -1985,9 +2101,37 @@
                     "items": false,
                     "minItems": 4,
                     "maxItems": 4
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "spring": {
+                        "type": "object",
+                        "properties": {
+                          "damping": {
+                            "description": "ζ (default 0.5): 1 arrives without overshoot, lower overshoots and bounces, higher creeps in",
+                            "type": "number",
+                            "minimum": 0.05,
+                            "maximum": 4
+                          },
+                          "response": {
+                            "description": "r (default 0): 0 eases out of the start, > 1 overshoots at once, < 0 first goes the other way (anticipation)",
+                            "type": "number",
+                            "minimum": -3,
+                            "maximum": 3
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "A second-order spring settling by the end of the segment"
+                      }
+                    },
+                    "required": [
+                      "spring"
+                    ],
+                    "additionalProperties": false
                   }
                 ],
-                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
+                "description": "Easing name, cubic-bezier [x1, y1, x2, y2], or { spring: { damping, response } }. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
               }
             },
             "required": [
@@ -2911,9 +3055,37 @@
                     "items": false,
                     "minItems": 4,
                     "maxItems": 4
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "spring": {
+                        "type": "object",
+                        "properties": {
+                          "damping": {
+                            "description": "ζ (default 0.5): 1 arrives without overshoot, lower overshoots and bounces, higher creeps in",
+                            "type": "number",
+                            "minimum": 0.05,
+                            "maximum": 4
+                          },
+                          "response": {
+                            "description": "r (default 0): 0 eases out of the start, > 1 overshoots at once, < 0 first goes the other way (anticipation)",
+                            "type": "number",
+                            "minimum": -3,
+                            "maximum": 3
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "A second-order spring settling by the end of the segment"
+                      }
+                    },
+                    "required": [
+                      "spring"
+                    ],
+                    "additionalProperties": false
                   }
                 ],
-                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
+                "description": "Easing name, cubic-bezier [x1, y1, x2, y2], or { spring: { damping, response } }. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
               },
               "follow": {
                 "description": "Actor id to follow from `at` (for `duration`, or until the next follow/frame); null stops",
@@ -3836,9 +4008,37 @@
                     "items": false,
                     "minItems": 4,
                     "maxItems": 4
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "spring": {
+                        "type": "object",
+                        "properties": {
+                          "damping": {
+                            "description": "ζ (default 0.5): 1 arrives without overshoot, lower overshoots and bounces, higher creeps in",
+                            "type": "number",
+                            "minimum": 0.05,
+                            "maximum": 4
+                          },
+                          "response": {
+                            "description": "r (default 0): 0 eases out of the start, > 1 overshoots at once, < 0 first goes the other way (anticipation)",
+                            "type": "number",
+                            "minimum": -3,
+                            "maximum": 3
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "A second-order spring settling by the end of the segment"
+                      }
+                    },
+                    "required": [
+                      "spring"
+                    ],
+                    "additionalProperties": false
                   }
                 ],
-                "description": "Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
+                "description": "Easing name, cubic-bezier [x1, y1, x2, y2], or { spring: { damping, response } }. Shapes the segment arriving at this key; \"hold\" instead holds this key's value until the next key (which snaps in), the key itself reached by the default spline"
               }
             },
             "required": [

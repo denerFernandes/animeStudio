@@ -16,8 +16,16 @@ export const EaseSchema = z
   .union([
     z.enum(EASING_NAMES as [string, ...string[]]),
     z.tuple([z.number(), z.number(), z.number(), z.number()]),
+    z.strictObject({
+      spring: z
+        .strictObject({
+          damping: z.number().min(0.05).max(4).optional().describe("ζ (default 0.5): 1 arrives without overshoot, lower overshoots and bounces, higher creeps in"),
+          response: z.number().min(-3).max(3).optional().describe("r (default 0): 0 eases out of the start, > 1 overshoots at once, < 0 first goes the other way (anticipation)"),
+        })
+        .describe("A second-order spring settling by the end of the segment"),
+    }),
   ])
-  .describe('Easing name or cubic-bezier [x1, y1, x2, y2]. Shapes the segment arriving at this key; "hold" instead holds this key\'s value until the next key (which snaps in), the key itself reached by the default spline');
+  .describe('Easing name, cubic-bezier [x1, y1, x2, y2], or { spring: { damping, response } }. Shapes the segment arriving at this key; "hold" instead holds this key\'s value until the next key (which snaps in), the key itself reached by the default spline');
 
 export const ValueSchema = z.union([
   z.number(),
@@ -677,6 +685,7 @@ export const ActorSchema = z.strictObject({
   palette: z.record(z.string(), z.string()).optional(),
   seed: z.union([z.number(), z.string()]).optional(),
   twos: Twos.optional().describe("Frames per drawing for this actor, overriding the scene's `animation.twos` (`false` / 1 = smooth: a clock, a car)"),
+  footLock: z.boolean().optional().describe("Hold planted feet where they were put down (default true): a foot flat on the floor under a standing body does not slide while the clip and the actor's travel disagree. `false`: the clip's feet as they are"),
   holds: z.number().min(0).max(1).optional().describe("Moving-hold drift for this actor, overriding the scene's `animation.holds` (0: a clock, a parked car, furniture)"),
   ...Look,
   ...Placement,

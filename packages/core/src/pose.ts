@@ -257,6 +257,12 @@ function trackCentre(track: { v: unknown }[]): number {
 
 const smooth = getEasing("sineInOut");
 
+/** Half-life (seconds) of the speed a fading clip carries on with (see `evaluatePose`). */
+export const RELEASE_HALFLIFE = 0.05;
+const RELEASE_DECAY = Math.LN2 / RELEASE_HALFLIFE;
+/** The step over which a fading clip's speed is measured. */
+const RELEASE_DT = 1 / 60;
+
 export function clipInstanceWeight(inst: ClipInstance, t: number): number {
   if (t < inst.start || t > inst.end) return 0;
   const fi = inst.fadeIn > 0 ? clamp((t - inst.start) / inst.fadeIn, 0, 1) : 1;
@@ -610,13 +616,32 @@ export function evaluatePose(
     .sort((a, b) => a.inst.layer - b.inst.layer || a.inst.start - b.inst.start || a.order - b.order);
   for (const { inst, w } of active) {
     const clip = rig.clips[inst.clip];
-    const lt = clipLocalTime(inst, clip.duration, t);
     const k = inst.stride ?? 1;
-    for (const tr of clip.tracks) {
-      let v = sampleTrack(tr.track, lt);
+    const at = (tt: number, tr: (typeof clip.tracks)[number]) => {
+      let v = sampleTrack(tr.track, clipLocalTime(inst, clip.duration, tt));
       if (k !== 1 && tr.ref.kind === "ik" && tr.ref.prop === "x" && typeof v === "number") {
         const c = trackCentre(tr.track as never);
         v = c + (v - c) * k;
+      }
+      return v;
+    };
+    // Fading out, a clip is let go (dead blending, Holden 2023): from where its fade starts it
+    // carries on the way it was moving, slowing to a stop (`RELEASE_HALFLIFE`), while its weight
+    // falls — it is not played on underneath: a wave ending mid-swing follows through and settles
+    // into the next pose instead of swinging on as it fades, and two moving cycles never mix. (Not a
+    // locomotion cycle — a clip with a `stride`: its steps keep to the ground still being covered
+    // while it fades, as the actor slows.)
+    // Only a clip cut short — a loop, or one ended before its last key — is let go: one played to
+    // its end fades out on its own last motion, as drawn.
+    let from = Number.isFinite(inst.end) && inst.fadeOut > 0 && !(clip.stride > 0) ? Math.max(inst.start, inst.end - inst.fadeOut) : Infinity;
+    if (from < Infinity && (from < inst.start + RELEASE_DT || (!inst.loop && clipLocalTime(inst, clip.duration, inst.end) >= clip.duration - 1e-3))) from = Infinity;
+    const released = t > from;
+    const glide = released ? (1 - Math.exp(-RELEASE_DECAY * (t - from))) / RELEASE_DECAY : 0;
+    for (const tr of clip.tracks) {
+      let v = at(released ? from : t, tr);
+      if (released && typeof v === "number") {
+        const before = at(from - RELEASE_DT, tr);
+        if (typeof before === "number") v += ((v - before) / RELEASE_DT) * glide;
       }
       applyChannel(s, tr.ref, v, w, inst.blend);
     }

@@ -150,6 +150,17 @@ anchor) and `reach` (an IK chain — `footF`, `footB`, `handF`, `handB` — to a
 Nobody walks while seated: `getUp` first (the director does it for you). See
 [references/director-beats.md](references/director-beats.md).
 
+## Springs, anticipation and follow-through
+
+- Any key or action `ease` may be a spring: `{ "spring": { "damping": 0.4, "response": -1.5 } }`
+  goes the other way first (anticipation), overshoots and settles (follow-through) — one ease for a
+  head snap, a jump's take-off, a camera move with weight. `damping` 1 arrives without overshoot.
+- A clip cut short (a looping gesture given a `duration`) is let go when it fades: it carries on and
+  stops by itself, so ending a wave mid-swing reads as a follow-through, not a ghost swing.
+- Planted feet are held where they came down (foot locking, on by default): a slow sneak, a sit or a
+  lie-down no longer slides the feet. It cannot hold a straight standing leg while the body travels:
+  move actors with `walkTo`, not `set x`, and `toon check` tells you when a foot still slides.
+
 ## Cartoon timing: smooth by default
 
 - Scene `animation`: `twos`, `holds`, `smear`, `arcs`, `boil`. Director staging adds
@@ -186,6 +197,8 @@ Nobody walks while seated: `getUp` first (the director does it for you). See
 - **Not looking.** A script that validates can still have floating feet or a hand off the prop:
   `toon check` measures those; `toon sheet` shows the rest.
 - **Moving an actor with `set x`** under planted feet: `toon check` reports `foot-slide`. Use `walkTo`.
+- **Turning round mid-walk** (`face` during a `walkTo`): it walks backwards (`walk-backward`). Turn
+  when the walk ends.
 
 ## Examples (run from the repo root; output in `examples/out/`)
 

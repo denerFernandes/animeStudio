@@ -6,7 +6,8 @@ import { applyPhysicsSample, type CharacterInput, type EvaluatedPose, evaluatePo
 import type { FaceCarry, FaceClear } from "../pose3d";
 import { RigError } from "../rig";
 import { SceneError } from "./errors";
-import { actorPlacement, drawnAt, inSmoothTime, resolvingMount } from "./placement";
+import { FOOT_LOCK_RATE, type FootLockBake, bakeFootLock, footLockAt } from "./footLock";
+import { actorPlacement, actorPlacementState, drawnAt, inSmoothTime, resolvingMount } from "./placement";
 import { carryHolds } from "./props";
 import { aimTargets, groundFeet, reachTargets } from "./targets";
 import type { CompiledActor, CompiledScene } from "./types";
@@ -53,7 +54,14 @@ function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, c
   // each other) depends on this very pose: inside such a cycle the pose is evaluated without aim.
   let aim: ReturnType<typeof aimTargets> | undefined;
   let reach: ReturnType<typeof reachTargets>;
-  const ikOffset = actor.mounts ? undefined : groundFeet(actor, placement);
+  const ground = actor.mounts ? undefined : groundFeet(actor, placement);
+  // Planted feet held where they were put down (`footLock.ts`).
+  const lock = locking.has(actor) ? undefined : footLockAt(actorFootLock(scene, actor), t);
+  let ikOffset = ground;
+  if (lock) {
+    ikOffset = { ...ground };
+    for (const [id, x] of Object.entries(lock)) ikOffset[id] = [(ground?.[id]?.[0] ?? 0) + x, ground?.[id]?.[1] ?? 0];
+  }
   const faceFree = armsAtTheFace(scene, actor, t);
   const input = (): CharacterInput => ({
     time: t,
@@ -87,6 +95,47 @@ function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, c
   const carrying = carryHolds(scene, actor, t);
   if (carrying) for (const [chain, h] of Object.entries(carrying)) if (!reach?.[chain]?.weight) (reach ??= {})[chain] = h;
   return evaluatePose(actor.rig, { ...input(), ikTarget: reach });
+}
+
+/** Actors whose foot locking bake is running (their poses meanwhile are the clips' own). */
+const locking = new Set<CompiledActor>();
+
+/**
+ * The foot locking bake of an actor (`footLock.ts`), computed once: the scene stepped in smooth time
+ * at `FOOT_LOCK_RATE`, the poses without locking and without the face clearance's carry (which
+ * moves arms only), with the aim and mount guards as empty as at the start of a render. None for an
+ * actor with `footLock: false` or without legs.
+ */
+function actorFootLock(scene: CompiledScene, actor: CompiledActor): FootLockBake | undefined {
+  if (actor.footLock !== undefined) return actor.footLock ?? undefined;
+  if (actor.def.footLock === false || !actor.rig.ik.length) {
+    actor.footLock = null;
+    return undefined;
+  }
+  if (locking.has(actor)) return undefined;
+  const aimOuter = [...resolvingAim];
+  const mountOuter = [...resolvingMount];
+  resolvingAim.clear();
+  resolvingMount.clear();
+  locking.add(actor);
+  try {
+    const count = Math.ceil(scene.duration * FOOT_LOCK_RATE) + 1;
+    actor.footLock =
+      inSmoothTime(() =>
+        bakeFootLock(actor, count, (t) => {
+          const placement = actorPlacement(actor, t);
+          const st = actorPlacementState(actor, t);
+          return { pose: prePhysicsPose(scene, actor, t, null), placement, rotation: st.rotation ?? 0, opacity: st.opacity ?? 1, ground: actor.mounts ? undefined : groundFeet(actor, placement) };
+        }),
+      ) ?? null;
+  } finally {
+    locking.delete(actor);
+    resolvingAim.clear();
+    resolvingMount.clear();
+    for (const a of aimOuter) resolvingAim.add(a);
+    for (const a of mountOuter) resolvingMount.add(a);
+  }
+  return actor.footLock ?? undefined;
 }
 
 /** Seconds over which an arm is handed over between the face clearance and a prop held at the face. */

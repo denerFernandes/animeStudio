@@ -101,7 +101,7 @@ export function CurveEditor({
 
   const path = samples.map(([t, v], i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join("");
   const zero = lo < 0 && hi > 0 ? y(0) : null;
-  const easeName = selKey ? (selKey[2] === undefined ? "(auto)" : Array.isArray(selKey[2]) ? "(bezier)" : selKey[2]) : "";
+  const easeName = selKey ? (selKey[2] === undefined ? "(auto)" : Array.isArray(selKey[2]) ? "(bezier)" : typeof selKey[2] === "object" ? "(spring)" : selKey[2]) : "";
 
   return (
     <div className="curves">
@@ -142,6 +142,7 @@ export function CurveEditor({
                   <option key={n}>{n}</option>
                 ))}
                 <option>(bezier)</option>
+                {easeName === "(spring)" ? <option disabled>(spring)</option> : null}
               </select>
             </label>
             {bez ? <span className="hint mono">cubic-bezier({bez.join(", ")})</span> : null}

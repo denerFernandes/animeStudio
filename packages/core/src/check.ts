@@ -29,6 +29,7 @@ import { actorPose, anchorPosition } from "./scene/actorPose";
 import { cameraAt, viewMatrix } from "./scene/camera";
 import { actorPlacement, actorPlacementState, placementMatrix } from "./scene/placement";
 import { propPlacement } from "./scene/props";
+import { limbChains, restHeight } from "./scene/footLock";
 import { screenBox } from "./scene/targets";
 import { sampleTrack } from "./keyframes";
 
@@ -330,16 +331,6 @@ class Frame {
   }
 }
 
-/** Setup-space standing height of an actor: its `top` anchor, else its head anchor, else its bones. */
-function restHeight(actor: CompiledActor): number {
-  const an = actor.rig.anchors;
-  const a = an.top ?? an.head;
-  if (a) return Math.max(20, Math.abs(a.at[1]));
-  let lo = 0;
-  for (const b of actor.rig.bones) lo = Math.min(lo, b.setupWorld[5], apply(b.setupWorld, [b.length, 0])[1]);
-  return Math.max(20, -lo);
-}
-
 const scaleOf = (m: Mat) => Math.hypot(m[0], m[1]) || 1;
 const mirrored = (m: Mat) => m[0] * m[3] - m[1] * m[2] < 0;
 
@@ -406,10 +397,7 @@ export function checkScene(scene: CompiledScene, opts: CheckOptions = {}): Check
   const info = scene.actors.map((actor) => {
     // Limbs by where they rest: a chain whose tip stands on the floor is a leg (a quadruped's front
     // legs too, whatever their names), one whose tip hangs well above it is an arm.
-    const h = restHeight(actor);
-    const limb = (k: (typeof actor.rig.ik)[number]) => /^(foot|hand|leg|arm|paw)/i.test(k.id) || k.bones.some((b) => /^(leg|arm|shin)/i.test(actor.rig.bones[b].id));
-    const legs = actor.rig.ik.filter((k) => limb(k) && k.restTarget[1] >= -0.1 * h);
-    const hands = actor.rig.ik.filter((k) => limb(k) && k.restTarget[1] < -0.15 * h);
+    const { legs, arms: hands, height: h } = limbChains(actor);
     const reachedChains = new Set(Object.keys(actor.reach ?? {}));
     return { actor, h, legs, hands, reachedChains, character: isCharacter(actor) };
   });
@@ -487,6 +475,42 @@ export function checkScene(scene: CompiledScene, opts: CheckOptions = {}): Check
         finish: close,
       });
     }
+  }
+
+  // Walking backwards: turned round (`face`, a flip) against the way a walk is going.
+  for (const sp of spans) {
+    if (sp.action !== "walkTo" || !sp.actor || sp.end - sp.start < 0.3) continue;
+    const actor = scene.actors.find((a) => a.id === sp.actor);
+    if (!actor) continue;
+    const startX = actorPlacementState(actor, sp.start).x, endX = actorPlacementState(actor, sp.end).x;
+    if (Math.abs(endX - startX) < 1) continue;
+    const way = Math.sign(endX - startX);
+    // Which way the walk faces it: as it sets off (`walkTo` turns the actor towards where it goes).
+    const facing0 = mirrored(actorPlacement(actor, Math.min(sp.end, sp.start + 0.1))) ? -1 : 1;
+    let run: { a: number; b: number } | undefined;
+    const close = () => {
+      if (run && run.b - run.a >= 0.3) {
+        issue({
+          code: "walk-backward",
+          severity: "warning",
+          actor: actor.id,
+          from: run.a,
+          to: run.b,
+          path: pathAt(actor.id, run.a, ["face"]) ?? `script[${sp.index}]`,
+          message: `${actor.id} faces away from where it walks (${run.a.toFixed(2)}–${run.b.toFixed(2)} s, walking ${way > 0 ? "right" : "left"}): it walks backwards, its feet sliding the wrong way`,
+          fix: `Turn it (face) when the walk ends (script[${sp.index}] ends at ${sp.end.toFixed(2)} s), or walk it the other way`,
+        });
+      }
+      run = undefined;
+    };
+    for (let t = sp.start + 0.1; t <= sp.end - 0.05; t += 1 / fps) {
+      const f = mirrored(actorPlacement(actor, t)) ? -1 : 1;
+      if (f !== facing0) {
+        run ??= { a: t, b: t };
+        run.b = t;
+      } else close();
+    }
+    close();
   }
 
   // Reaches that do not arrive.

@@ -6,7 +6,27 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Changed
+
+- **Foot locking** (FORMAT §3.1): a planted foot stays where it was put down. Every actor whose legs
+  are IK chains (a quadruped's front legs too) is stepped once through the scene: while a leg stands
+  with its foot on the floor, the ball of the foot is held at the x where it came down until it
+  lifts, the difference from the clip's place added to the leg's IK target (a 2.5D leg: along its
+  side plane). The hold goes no further than the leg reaches and eases out in the air.
+  Measured with `toon check` on the story-0.5 scenes: planted-foot slides 61 → 37, their total
+  length −42%. `"footLock": false` on an actor turns it off.
+- **Dead blending** (FORMAT §2.11): a clip cut short — a loop given a `duration`, or a clip ended
+  before its last key — is let go as it fades out: its channels carry on the way they were moving
+  and slow to a stop, instead of the clip playing on underneath its falling weight. A clip played to
+  its end and a locomotion cycle fade as before.
+
 ### Added
+
+- **Spring easing**: `ease: { spring: { damping, response } }` on keys and actions — a second-order
+  spring settling by the end of the segment: overshoot and bounce from `damping`, anticipation from
+  a negative `response` (`springEasing`).
+- **`toon check`: `walk-backward`** — an actor turned round against the way a `walkTo` is taking it
+  (a `face` mid-walk: it walks backwards, its feet sliding the wrong way), naming the turn.
 
 - **`checkScene` / `toon check`: the animation checked on its evaluated frames** (FORMAT §3.11).
   Automatic checks derived from the script — `foot-slide` (a planted foot under a standing body

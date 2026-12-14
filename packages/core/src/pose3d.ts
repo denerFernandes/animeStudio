@@ -282,7 +282,8 @@ const FACE_SHELL = 0.982;
  * `computeWorld` reproduces the projection. `world` is the current world (for the hips' place).
  * Leg chains (`r3.sideIk`) with IK on and no absolute target are solved in the side plane first
  * and listed in the frame's `sideIk` for the 2D pass to skip; their mix is left as it is (springs
- * on a placed leg give way). `ikOffset` (the ground under a foot) counts by its vertical part.
+ * on a placed leg give way). `ikOffset` (the ground under a foot, a held foot) moves the target: its
+ * vertical part as a height, its horizontal part along the side plane's forward axis (by 1 / sin yaw).
  *
  * A two-bone chain of 3D bones held on a target (`ikTargets`, not a leg) is solved in 3D and listed
  * in the frame's `ik3d` for the 2D pass to skip: the target (character space) is put on the plane
@@ -328,7 +329,11 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     // (Under a scaled root: the hip's move in the root's units, the root's own move included.)
     const hipDy = K === 1 ? world[a][5] - rig.bones[a].setupWorld[5]
       : (world[a][5] - world[R0][5]) / K - (rig.bones[a].setupWorld[5] - rig.bones[R0].setupWorld[5]) + (world[R0][5] - rig.bones[R0].setupWorld[5]) / K;
-    const tz = end[2] - A.from[2] + s.ikX[c], ty = end[1] - A.from[1] + s.ikY[c] + (ikOffset?.[k.id]?.[1] ?? 0) - hipDy;
+    // A horizontal `ikOffset` (a planted foot held in place: `footLock`) is a move in the picture,
+    // made by moving the target along the side plane's forward axis (drawn at sin yaw of its length).
+    const ox = ikOffset?.[k.id]?.[0] ?? 0, sinYaw = Math.sin(yaw);
+    const fwd = ox && Math.abs(sinYaw) > 0.2 ? ox / (K * sinYaw) : 0;
+    const tz = end[2] - A.from[2] + s.ikX[c] + fwd, ty = end[1] - A.from[1] + s.ikY[c] + (ikOffset?.[k.id]?.[1] ?? 0) - hipDy;
     // Soft IK: near full reach the foot eases out to it (the reach approaches the leg's length
     // exponentially over the last `SOFT_IK` of it) instead of the knee snapping straight the frame
     // the target comes within reach — a planted leg straightening in a walk no longer pops.

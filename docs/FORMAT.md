@@ -567,7 +567,21 @@ when a blink closes the eyes.
 
 **Easings:** `linear`, `step`, `hold`, `easeIn`, `easeOut`, `easeInOut` (cubic), `sineIn`, `sineOut`,
 `sineInOut`, `backIn`, `backOut`, `backInOut` (anticipation / overshoot), `elasticOut`,
-`bounceOut`, or `[x1, y1, x2, y2]` (CSS cubic-bezier).
+`bounceOut`, `[x1, y1, x2, y2]` (CSS cubic-bezier), or a spring:
+`{ "spring": { "damping": 0.5, "response": 0 } }` — the motion of a mass on a damped spring pulled to
+the new value (a second-order system's step response), settling on it by the end of the segment.
+`damping` (ζ, 0.05–4, default 0.5): 1 arrives without overshooting, lower overshoots and bounces
+more, higher creeps in. `response` (r, −3–3, default 0): 0 eases out of the start, above 1
+overshoots at once, below 0 first goes the other way — anticipation (−1 slight, −2 clear). A spring
+with `damping` 0.4 and `response` −1.5 gives a move its anticipation and its follow-through in one
+ease.
+
+**Fading out.** A clip cut short — a loop given a `duration`, or a clip ended before its last key —
+is let go when it fades: from where its fade starts, its channels carry on the way they were moving,
+slowing to a stop (half their speed every 0.05 s), while its weight falls ("dead blending"). It is not
+played on underneath: a wave ending mid-swing follows through and settles into the next pose instead
+of swinging on as it fades. A clip played to its end, and a locomotion cycle (a clip with a `stride`,
+whose steps keep to the ground covered), fade on their own motion.
 
 ### 2.11b `deformers`
 
@@ -778,10 +792,24 @@ All three share placement fields: `x`, `y`, `rotation`, `scale` (number or `[sx,
 | Kind | Extra fields |
 |---|---|
 | Layer | `id`, `art`, `tile?` and `scroll?` (a looping, sliding background: 3.9) |
-| Actor | `id`, `character`, `flip` (face left), `palette` overrides, `seed`, `shading` (receive cel shading, default true), `ground?` (3.6), `twos?` and `holds?` (its own cartoon timing, overriding the scene's; 3.8) |
+| Actor | `id`, `character`, `flip` (face left), `palette` overrides, `seed`, `shading` (receive cel shading, default true), `ground?` (3.6), `twos?` and `holds?` (its own cartoon timing, overriding the scene's; 3.8), `footLock?` (default true: planted feet are held where they were put down — below) |
 | Prop | `id`, `art`, `back?` (its other side, drawn as seen from behind: shown while a `fit` with `face` turns the front away), `body?`, `ground?` (3.6), `cord?` |
 
 All three also take `blend`, `filter`, `clip` and `mask`: how the item is composited (3.10).
+
+**Foot locking.** A foot planted on the floor stays where it was put down. A clip's stance and the
+actor's travel never agree exactly — a walk a little off its stride, a slow sneak, a body lowering
+into a sit or lying down, a clip blending into another as the actor moves — and the planted foot
+would slide. Every actor whose legs are IK chains (chains resting on the floor: a quadruped's front
+legs too) is stepped through the scene once: while a leg stands (the hip at least ¾ of its rest
+height above the foot) with its foot on the floor, the foot is held at the x where it came down,
+until it lifts — by the ball of the foot (70% along a foot bone on the leg's tip: a foot rolling
+onto its toes keeps the ball still while the heel rises), or the leg's tip where there is no foot
+bone; the hold eases out over 0.12 s in the air. It goes no further than the leg
+reaches — a straight standing leg cannot be held while the body moves on, and a long skate across
+the floor still slides (`toon check` reports it) — and at most about 20% of the height. A walk
+`walkTo` plays stride-matched needs little of it. `"footLock": false` on an actor turns it off (a
+character meant to glide).
 
 A prop in a hand (`grab`) is as visible as its holder: its own `opacity` is multiplied by the
 holder's, so it fades in and out with them and is not drawn while they are not (someone waiting
@@ -1475,6 +1503,7 @@ landing), a `getUp` its `duration`; any other its `duration` (0: an instant).
 |---|---|---|
 | `foot-slide` | warning; error past 15% of the height or with a jump of 8% in one frame | A foot flat on the floor (within 0.4% of the height of the lowest it stands) under a standing body (the hip at least ¾ of its rest height above the foot) moving along the floor faster than 0.2 heights/s, over more than 4% of the height. Legs are the IK chains resting on the floor — a quadruped's front legs too. Not counted: a turn-round, a `fall` until its `getUp`, riding, a held drawing on twos, a rotated or invisible actor |
 | `reach-miss` | error | A `reach` whose chain tip stays more than max(6 px, 4% of the height) from its target for 0.1 s after the blend; the message says when the target is beyond the limb's length |
+| `walk-backward` | warning | An actor turned round (`face`, a flip) against the way a `walkTo` is taking it, for 0.3 s: it walks backwards, the feet sliding the wrong way. The path names the turn |
 | `look-behind` | warning | A `lookAt` target more than 0.3 heights behind an actor facing a side, for 0.4 s (after the 0.35 s blend). A 2.5D rig seen from the front or the back faces no side |
 | `speaker-off-frame`, `speaker-hidden` | error | The speaker's posed head out of the frame (or within 4% of its sides), or the actor invisible, for more than half of a `say` |
 | `hand-on-face` | warning | A hand within 6% of the height of the face anchor for 0.25 s, holding nothing, reaching for nothing, outside a face gesture clip (think, facepalm, cry, drink, phone, smoke, scared, laugh, texting, eat, shush, yawn, sneeze, blowKiss) |

@@ -18,6 +18,8 @@ import type { TransitionMode, TransitionType, WipeDirection } from "../transitio
 import type { SceneWarning } from "./errors";
 
 /** Placement channels; `flip` and `z` are stepped (a side, a depth order: nothing in between). */
+import type { FootLockBake } from "./footLock";
+
 export const PLACEMENT = ["x", "y", "rotation", "scale", "opacity", "flip", "z"] as const;
 export type PlacementProp = (typeof PLACEMENT)[number];
 
@@ -61,6 +63,8 @@ export interface CompiledActor {
    * arm at each step of the scene (`rate` Hz; undefined where it moved none).
    */
   faceBake?: { rate: number; arms: (FaceClear[] | undefined)[] };
+  /** The foot locking bake (`footLock.ts`), once computed; `null`: none (no legs, or `footLock: false`). */
+  footLock?: FootLockBake | null;
 }
 
 /** An actor down after a `fall` (compile time): what `getUp` needs to bring it back up. */

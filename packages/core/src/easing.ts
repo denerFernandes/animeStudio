@@ -14,8 +14,20 @@ export type EasingName =
   | "elasticOut"
   | "bounceOut";
 
-/** An easing name or CSS-style cubic-bezier control points `[x1, y1, x2, y2]`. */
-export type Ease = EasingName | [number, number, number, number];
+/**
+ * A second-order spring (`{ spring: { damping?, response? } }`): the motion of a mass on a damped
+ * spring pulled from the start value to the end value (the step response of
+ * y + k1·y′ + k2·y″ = x + k3·x′, after t3ssel8r's "procedural animation" filter), settling by the end
+ * of the segment. `damping` (ζ, default 0.5): 1 arrives without overshooting, lower overshoots and
+ * bounces more, higher creeps in. `response` (r, default 0): how it sets off — 0 eases out of the
+ * start, above 1 overshoots at once, below 0 first goes the other way (anticipation).
+ */
+export interface SpringEase {
+  spring: { damping?: number; response?: number };
+}
+
+/** An easing name, CSS-style cubic-bezier control points `[x1, y1, x2, y2]`, or a spring. */
+export type Ease = EasingName | [number, number, number, number] | SpringEase;
 
 export const EASING_NAMES: EasingName[] = [
   "linear",
@@ -111,9 +123,42 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t:
 
 const bezierCache = new Map<string, (t: number) => number>();
 
+/**
+ * The normalised step response of a second-order spring over a segment (0 → 1 on [0, 1]). Its natural
+ * frequency is chosen so that the envelope has fallen to 1% at the end; the 1% left is taken out by
+ * the end (· u⁴), so the segment lands exactly on its value.
+ */
+export function springEasing(damping = 0.5, response = 0): (t: number) => number {
+  const z = Math.min(4, Math.max(0.05, damping)), r = response;
+  // e^{−ζωT} = 1% at T = 1 (an overdamped spring: its slow root −ω(ζ − √(ζ²−1)) instead).
+  const slow = z > 1 ? z - Math.sqrt(z * z - 1) : z;
+  const w = Math.log(100) / slow;
+  const v0 = r * z * w; // y′(0⁺) = k3 / k2 = r·ζ·ω
+  let err: (u: number) => number; // y − 1, from −1 at 0
+  if (z < 1 - 1e-6) {
+    const wd = w * Math.sqrt(1 - z * z), b = (v0 - z * w) / wd;
+    err = (u) => Math.exp(-z * w * u) * (-Math.cos(wd * u) + b * Math.sin(wd * u));
+  } else if (z <= 1 + 1e-6) {
+    const b = v0 - w;
+    err = (u) => (-1 + b * u) * Math.exp(-w * u);
+  } else {
+    const q = Math.sqrt(z * z - 1), s1 = -w * (z - q), s2 = -w * (z + q);
+    const c1 = (v0 + s2) / (s1 - s2), c2 = -1 - c1;
+    err = (u) => c1 * Math.exp(s1 * u) + c2 * Math.exp(s2 * u);
+  }
+  const end = err(1);
+  return (u) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 + err(u) - end * u * u * u * u);
+}
+
 export function getEasing(ease: Ease | undefined): (t: number) => number {
   if (ease === undefined) return named.linear;
   if (typeof ease === "string") return named[ease] ?? named.linear;
+  if (!Array.isArray(ease)) {
+    const key = `spring:${ease.spring.damping ?? 0.5},${ease.spring.response ?? 0}`;
+    let fn = bezierCache.get(key);
+    if (!fn) bezierCache.set(key, (fn = springEasing(ease.spring.damping, ease.spring.response)));
+    return fn;
+  }
   const key = ease.join(",");
   let fn = bezierCache.get(key);
   if (!fn) {
