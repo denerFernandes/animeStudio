@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { type ToonDoc, compileRig, evaluatePose, makeTrack, matAngle, parsePath, pathPoints, renderCharacter, resolveChannel, validateToon, type RenderNode } from "@anime-studio/core";
 import * as kit from "../src";
-import { type CartoonLook, type HumanLook, THIGH_R, cartoonAnatomy, cartoonCharacter, cartoonInfo, checkAnatomy, furnitureRig, humanClassic, sofaModel, withTones, withViews } from "../src";
+import { type CartoonLook, type HumanLook, THIGH_R, cartoonAnatomy, cartoonInfo, checkAnatomy, furnitureRig, humanClassic, sofaModel, withTones, withViews } from "../src";
+import { cartoonCharacter } from "./built";
 
 type Doc = Record<string, any>;
 type Bone = { id: string; from: [number, number]; to?: [number, number] };

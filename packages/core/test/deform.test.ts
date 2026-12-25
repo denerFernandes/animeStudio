@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  createPoseState,
+  morphOf,
   type DeformerDef,
 
   type RigTrack,
@@ -245,6 +247,18 @@ describe("drivers", () => {
     expect(at(0)).toBe(0);
     expect(at(-60)).toBeCloseTo(0.5, 6);
     expect(at(-200)).toBe(1); // held past the last key
+  });
+
+  it("a pose's morph weights are its own: written in one, they show in no other pose and on no other part", () => {
+    const rig = withDrivers([{ driver: "bones.fore.rotation", target: "parts.elbow.morph.flex", map: [[0, 0], [-120, 1, "linear"]] }]);
+    const flexed = evaluatePose(rig, { time: 0, tracks: tracks(rig, { "bones.fore.rotation": -120 }) }).state;
+    const empty = createPoseState(rig);
+    expect(flexed.morph.map((m) => Object.keys(m).length)).toEqual(rig.parts.map((_, i) => (i === 2 ? 1 : 0)));
+    expect(empty.morph.every((m) => Object.keys(m).length === 0)).toBe(true);
+    morphOf(empty, 0).flex = 1;
+    expect(empty.morph[0]).toEqual({ flex: 1 });
+    expect(empty.morph[1]).toEqual({});
+    expect(createPoseState(rig).morph[0]).toEqual({});
   });
 
   it("a pose weight drives a deformer channel; drivers chain in order", () => {

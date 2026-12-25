@@ -190,9 +190,17 @@ const rz = (a: number): M3 => {
 const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add3 = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
+/** The view `viewPoint` was last asked for, with its sines and cosines. */
+const SEEN = { yaw: 0, pitch: 0, cy: 1, sy: 0, cp: 1, sp: 0 };
+
 /** View space of a body-space point: screen x, screen y, depth (larger = nearer). */
 export function viewPoint(p: V3, yaw: number, pitch: number): V3 {
-  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  // (Every point of a pose is seen from the same angle: its sines are kept from the call before.)
+  if (!Object.is(yaw, SEEN.yaw) || !Object.is(pitch, SEEN.pitch)) {
+    SEEN.yaw = yaw; SEEN.pitch = pitch;
+    SEEN.cy = Math.cos(yaw); SEEN.sy = Math.sin(yaw); SEEN.cp = Math.cos(pitch); SEEN.sp = Math.sin(pitch);
+  }
+  const { cy, sy, cp, sp } = SEEN;
   const X = p[0] * cy + p[2] * sy, Z = -p[0] * sy + p[2] * cy;
   return [X, p[1] * cp + Z * sp, -p[1] * sp + Z * cp];
 }
@@ -304,12 +312,12 @@ const FACE_SHELL = 0.982;
  * off it, scaled by 1 − `faceExempt[i]` (per `r3.clear` entry: the weight of a playing clip that
  * moves that arm and is not marked `clear` — authored motion is left as authored), the way and the
  * turn carried from the frame before (`faceFrom`, a scene's bake: the frame's `face`), then kept out
- * of the head in 3D again.
+ * of the head in 3D again. `clearArms` false: none of these clearances (a step that looks at the legs).
  */
 /** The last fraction of a leg's length over which its side-plane IK eases to full reach (soft IK). */
 const SOFT_IK = 0.012;
 
-export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat[], ikTargets: Record<string, IkHold> | undefined, ikOffset?: Record<string, Vec2>, faceExempt?: number[], faceFrom?: FaceCarry): Rig3dFrame {
+export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat[], ikTargets: Record<string, IkHold> | undefined, ikOffset?: Record<string, Vec2>, faceExempt?: number[], faceFrom?: FaceCarry, clearArms = true): Rig3dFrame {
   // The view control holds a name or (while blending) weights per name: the heaviest wins.
   const vc = s.controls.view as unknown;
   const view = typeof vc === "string" ? vc : vc && typeof vc === "object" && !Array.isArray(vc) ? Object.entries(vc as Record<string, number>).sort((x, y) => y[1] - x[1])[0]?.[0] ?? "profile" : "profile";
@@ -548,7 +556,7 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     set(ia, ib, v);
     fk();
   };
-  r3.clear.forEach((cl, ci) => {
+  if (clearArms) r3.clear.forEach((cl, ci) => {
     clearBody3d(cl);
     clear3d(cl);
     const strength = 1 - clamp(faceExempt?.[ci] ?? 0, 0, 1);
@@ -565,7 +573,7 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   // of it peeking out as a crescent, a stump of forearm cut off at the waist): it swings out or in,
   // the least that shows it clear of the torso or tucks it behind, wherever it is along it.
   // (An arm held on a target — a reach, a grip — goes where it is held.)
-  if (r3.torso.length && r3.torsoGap) for (const cl of r3.clear) if (!held.has(cl.lower) && clearTorso(rig, r3, s, rot, pos, cl, yaw, pitch)) fk();
+  if (clearArms && r3.torso.length && r3.torsoGap) for (const cl of r3.clear) if (!held.has(cl.lower) && clearTorso(rig, r3, s, rot, pos, cl, yaw, pitch)) fk();
   const depth = new Map<number, number>(), tipDepth = new Map<number, number>(), tipView = new Map<number, V3>();
   const volumes = new Set(r3.foreshorten);
   // (The body scaled about the first joint: `K`.)
@@ -1079,6 +1087,21 @@ function clearTorso(rig: Rig, r3: CompiledRig3d, s: PoseState, rot: M3[], pos: V
     const n11 = C / det, n12 = -B / det, n22 = A / det, w11 = Math.sqrt(n11), w12 = n12 / w11, w22 = Math.sqrt(Math.max(1e-12, n22 - n12 * w12));
     return { c, w11, w12, w22 };
   };
+  const P = Ub.parent < 0 ? I3 : rig.bones[Ub.index].inheritRotation ? rot[r3.byIndex.get(Ub.parent)!] : rot[0];
+  const r0 = s.brot[Ub.index], sp0 = s.bspread[Ub.index], t0 = s.bturn[Ub.index] * DEG;
+  const local2 = mul(mul(ry(s.bturn[Lb.index] * DEG), rz(s.bspread[Lb.index] * DEG)), rx(s.brot[Lb.index] * DEG));
+  const e1 = sub3(Lb.from, Ub.from), e2 = sub3(Lb.to, Lb.from), S = pos[ia];
+  const samples = (sp: number): V3[] => {
+    const R1 = mul(P, mul(ry(t0), mul(rz(sp * DEG), rx(r0 * DEG))));
+    const E = add3(S, mv(R1, e1));
+    const H = add3(E, mv(mul(rig.bones[Lb.index].inheritRotation ? R1 : rot[0], local2), e2));
+    // (The hand too, past the wrist: wider than the arm, it would peek out first.)
+    return [lerp3(S, E, 0.5), E, lerp3(E, H, 0.5), lerp3(E, H, 0.9), lerp3(E, H, 1.15)];
+  };
+  const pts = samples(sp0);
+  // (Only an arm hanging down — the wrist below the elbow, y down: a hand at the face, raised or
+  // brought up to the chest is left as it is.)
+  if (!(pts[3][1] > pts[1][1] + 0.25 * Math.hypot(...e2))) return false;
   const shapes = r3.torso.map((k) => {
     const j = r3.byIndex.get(k.bone)!, R = rot[j];
     return {
@@ -1095,21 +1118,6 @@ function clearTorso(rig: Rig, r3: CompiledRig3d, s: PoseState, rot: M3[], pos: V
     const clear = shapes.every((sh) => norm(sh.grown, v) >= 1), covered = shapes.some((sh) => norm(sh.shrunk, v) <= 1);
     return !clear && !covered;
   };
-  const P = Ub.parent < 0 ? I3 : rig.bones[Ub.index].inheritRotation ? rot[r3.byIndex.get(Ub.parent)!] : rot[0];
-  const r0 = s.brot[Ub.index], sp0 = s.bspread[Ub.index], t0 = s.bturn[Ub.index] * DEG;
-  const local2 = mul(mul(ry(s.bturn[Lb.index] * DEG), rz(s.bspread[Lb.index] * DEG)), rx(s.brot[Lb.index] * DEG));
-  const e1 = sub3(Lb.from, Ub.from), e2 = sub3(Lb.to, Lb.from), S = pos[ia];
-  const samples = (sp: number): V3[] => {
-    const R1 = mul(P, mul(ry(t0), mul(rz(sp * DEG), rx(r0 * DEG))));
-    const E = add3(S, mv(R1, e1));
-    const H = add3(E, mv(mul(rig.bones[Lb.index].inheritRotation ? R1 : rot[0], local2), e2));
-    // (The hand too, past the wrist: wider than the arm, it would peek out first.)
-    return [lerp3(S, E, 0.5), E, lerp3(E, H, 0.5), lerp3(E, H, 0.9), lerp3(E, H, 1.15)];
-  };
-  const pts = samples(sp0);
-  // (Only an arm hanging down — the wrist below the elbow, y down: a hand at the face, raised or
-  // brought up to the chest is left as it is.)
-  if (!(pts[3][1] > pts[1][1] + 0.25 * Math.hypot(...e2))) return false;
   const middle = shapes.reduce((a, sh) => a + sh.grown.c[2], 0) / shapes.length;
   // (Clearly behind: an arm level with the torso — at its side, seen from the front — is not.)
   if (!(viewPoint(pts[0], yaw, pitch)[2] < middle - 2 * gap)) return false;

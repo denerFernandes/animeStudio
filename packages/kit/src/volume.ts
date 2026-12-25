@@ -28,6 +28,12 @@ export const smoothstep = (a: number, b: number, v: number) => {
 
 // ------------------------------------------------------------------ primitives
 
+/**
+ * A length. (`Math.hypot` guards against overflow, which these never come near, at several times the
+ * cost, and its last digit is up to the JavaScript engine; a square root's is not.)
+ */
+const len = (x: number, y: number, z = 0) => Math.sqrt(x * x + y * y + z * z);
+
 export function ellipsoid(c: V3, rad: V3): Sdf {
   const [cx, cy, cz] = c, [rx, ry, rz] = rad;
   return (x, y, z) => {
@@ -39,7 +45,7 @@ export function ellipsoid(c: V3, rad: V3): Sdf {
 }
 
 export function sphere(c: V3, rad: number): Sdf {
-  return (x, y, z) => Math.hypot(x - c[0], y - c[1], z - c[2]) - rad;
+  return (x, y, z) => len(x - c[0], y - c[1], z - c[2]) - rad;
 }
 
 /** A rounded cylinder from a to b (radius `ra` at a, `rb` at b). */
@@ -49,7 +55,7 @@ export function capsule(a: V3, b: V3, ra: number, rb = ra): Sdf {
   return (x, y, z) => {
     const px = x - a[0], py = y - a[1], pz = z - a[2];
     const h = clamp((px * bx + py * by + pz * bz) / ll, 0, 1);
-    return Math.hypot(px - bx * h, py - by * h, pz - bz * h) - (ra + (rb - ra) * h);
+    return len(px - bx * h, py - by * h, pz - bz * h) - (ra + (rb - ra) * h);
   };
 }
 
@@ -57,7 +63,7 @@ export function capsule(a: V3, b: V3, ra: number, rb = ra): Sdf {
 export function box(c: V3, h: V3, round = 0): Sdf {
   return (x, y, z) => {
     const qx = Math.abs(x - c[0]) - h[0] + round, qy = Math.abs(y - c[1]) - h[1] + round, qz = Math.abs(z - c[2]) - h[2] + round;
-    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - round;
+    return len(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - round;
   };
 }
 
@@ -69,7 +75,7 @@ export function taper(y0: number, y1: number, top: P2, bottom: P2, fwd = 0, cx =
   return (x, y, z) => {
     const t = clamp((y - y0) / (y1 - y0), 0, 1);
     const a = top[0] + (bottom[0] - top[0]) * t, b = top[1] + (bottom[1] - top[1]) * t;
-    const k = Math.hypot((x - cx) / a, (z - fwd) / b);
+    const k = len((x - cx) / a, (z - fwd) / b);
     const side = (k - 1) * Math.min(a, b);
     return Math.max(side, y0 - y, y - y1);
   };

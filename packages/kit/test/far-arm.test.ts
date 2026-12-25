@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileRig, evaluatePose } from "@anime-studio/core";
+import { applyPhysicsSample, compileRig, evaluatePose } from "@anime-studio/core";
 import { cartoonCharacter } from "../src";
 
 // The far arm is its own solid (`armsB`, like a cut-out animator's far-arm layer): while its upper
@@ -29,6 +29,24 @@ describe("far arm layer", () => {
       expect(ids.indexOf("armsB")).toBeLessThan(torso);
     });
   }
+  it("the order is the frame's as posed, whenever it is read (it is worked out then, for the frames that are drawn)", () => {
+    const pose = () => evaluatePose(rig, { time: 0.4, controls: { view: "half" } } as never);
+    const first = pose(), later = pose();
+    const ids = first.drawOrder!.map((p) => p.id);
+    // (The springs move the bones afterwards: the order stays.)
+    applyPhysicsSample(rig, later, { values: rig.physics.map((p) => (p.type === "spring" ? p.bones.map(() => 20) : [5, 5, 0])) });
+    expect(later.drawOrder!.map((p) => p.id)).toEqual(ids);
+    expect(later.drawOrder).toBe(later.drawOrder);
+  });
+  it("`clearArms` false leaves the legs where they are (the foot locking's steps look at nothing else)", () => {
+    const legs = rig.ik.filter((k) => /^foot/.test(k.id)).flatMap((k) => k.bones);
+    expect(legs.length).toBeGreaterThan(3);
+    for (const clip of ["walk", "facepalm", "think"]) for (const view of ["half", "side"]) {
+      const at = (clearArms: boolean) => evaluatePose(rig, { time: 0.3, clearArms, controls: { view }, clips: [{ clip, start: 0, end: Infinity, speed: 1, loop: true, fadeIn: 0, fadeOut: 0, layer: 0, weight: 1 }] } as never);
+      const a = at(true), b = at(false);
+      for (const l of legs) expect(b.world[l], `${clip} ${view}`).toEqual(a.world[l]);
+    }
+  });
   it("front: level with the torso, it keeps its place after it", () => {
     const ids = order("front");
     const torso = ids.findIndex((id) => /^torso/.test(id));

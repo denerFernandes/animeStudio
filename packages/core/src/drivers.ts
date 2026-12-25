@@ -106,6 +106,15 @@ export function driverValue(s: PoseState, src: DriverSource): number {
   }
 }
 
+/** No weights: what a part's `morph` is until one is written (`morphOf`); few of a character's hundreds of parts ever get any. */
+export const NO_MORPH: Record<string, number> = Object.freeze({});
+
+/** The morph weights of a part, to write to. */
+export function morphOf(s: PoseState, part: number): Record<string, number> {
+  const m = s.morph[part];
+  return m === NO_MORPH ? (s.morph[part] = {}) : m;
+}
+
 /** Adds `delta` to a numeric target channel. */
 function addTo(s: PoseState, ref: ChannelRef, delta: number): void {
   switch (ref.kind) {
@@ -118,7 +127,7 @@ function addTo(s: PoseState, ref: ChannelRef, delta: number): void {
       return;
     }
     case "morph": {
-      const m = s.morph[ref.index];
+      const m = morphOf(s, ref.index);
       m[ref.shape] = (m[ref.shape] ?? 0) + delta;
       return;
     }

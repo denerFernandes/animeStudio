@@ -44,9 +44,10 @@ function holdingVariants(scene: CompiledScene, actor: CompiledActor, t: number):
 
 /**
  * `face`: the face clearance carried from the step before (`actorFaceBake` passes it while it steps
- * through the scene; `null`: none); left out, it is taken from the actor's bake.
+ * through the scene; `null`: none); left out, it is taken from the actor's bake. `clearArms` false: the
+ * arms stay where the clips put them (the foot locking's bake looks at the legs only).
  */
-function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, carry?: FaceCarry | null): EvaluatedPose {
+function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, carry?: FaceCarry | null, clearArms = true): EvaluatedPose {
   const placement = actorPlacement(actor, t);
   const face = carry === undefined ? faceCarryAt(scene, actor, t) : (carry ?? undefined);
   const toChar = invert(placement);
@@ -75,6 +76,7 @@ function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, c
     ...(actor.rig.controls.side ? { controls: { side: placement[0] * placement[3] - placement[1] * placement[2] < 0 ? "left" : "right" } } : {}),
     // A hand holding a prop closes around it (its `grip` variant, or the one named after the anchor).
     variants: holdingVariants(scene, actor, t),
+    ...(clearArms ? {} : { clearArms }),
     // An arm moved off the face stays on the side of the head it went to, and moves smoothly.
     ...(face ? { face } : {}),
     // (Unless its hand holds something at the face: a cup at the lips, a phone at the ear.)
@@ -125,7 +127,7 @@ function actorFootLock(scene: CompiledScene, actor: CompiledActor): FootLockBake
         bakeFootLock(actor, count, (t) => {
           const placement = actorPlacement(actor, t);
           const st = actorPlacementState(actor, t);
-          return { pose: prePhysicsPose(scene, actor, t, null), placement, rotation: st.rotation ?? 0, opacity: st.opacity ?? 1, ground: actor.mounts ? undefined : groundFeet(actor, placement) };
+          return { pose: prePhysicsPose(scene, actor, t, null, false), placement, rotation: st.rotation ?? 0, opacity: st.opacity ?? 1, ground: actor.mounts ? undefined : groundFeet(actor, placement) };
         }),
       ) ?? null;
   } finally {

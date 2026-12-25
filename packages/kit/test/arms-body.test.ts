@@ -1,6 +1,7 @@
 import { type ClipInstance, type EvaluatedPose, type Rig, type V3, compileRig, evaluatePose, frameToSVG, reach3d, renderCharacter, rig3dPoint, rig3dPose, viewPoint } from "@anime-studio/core";
 import { describe, expect, it } from "vitest";
-import { type CartoonLook, cartoonCharacter } from "../src";
+import { type CartoonLook } from "../src";
+import { cartoonCharacter } from "./built";
 
 // An arm lies on the body, never in it (the body clearance), for the heavy builds whose bellies the
 // clips' hands were made without; it comes out of the shoulder with no line across; and a phone call

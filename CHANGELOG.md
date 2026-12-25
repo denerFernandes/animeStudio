@@ -34,6 +34,13 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Changed
 
+- **The first frame of a scene comes in less than half the time** (a minute with two cartoon characters:
+  5.9 s → 2.7 s), and so does every process that renders a part of it: the springs' and the foot
+  locking's bakes step through the whole scene without working out what only a drawing needs
+  (`EvaluatedPose.drawOrder` is made when read), without clearing the arms where only the legs are
+  looked at (`CharacterInput.clearArms`), and without making an object per part per step. The frames
+  are the same to the last digit. Whoever writes to `PoseState.morph` goes through `morphOf`.
+- Building a character is a little faster (about 7 %); the drawings are the same.
 - A `seamless` body keeps its outline where it passes well in front of an occluder (more than 9 rig
   units); it was left out whatever the depth. `fieldStroke`'s `core` may return a number: how many
   points that one counts for.

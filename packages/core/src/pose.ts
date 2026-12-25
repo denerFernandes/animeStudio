@@ -22,7 +22,7 @@ import {
 } from "./math";
 import { type ChannelRef, type Rig, type RigBone, type RigPart, type RigTrack, boneLocalMatrix, composeWorld, visemeVariant } from "./rig";
 import { type FaceCarry, type Rig3dFrame, applyRig3d, carryRig3d, rig3dDrawOrder } from "./pose3d";
-import { applyDrivers } from "./drivers";
+import { NO_MORPH, applyDrivers, morphOf } from "./drivers";
 
 /** Mutable per-frame state of all character channels. */
 export interface PoseState {
@@ -58,6 +58,7 @@ export interface PoseState {
   bhang: Float64Array;
   variant: (string | undefined)[];
   opacity: Float64Array;
+  /** Morph weights per part (a shared, frozen empty object where none was written: write through `morphOf`). */
   morph: Record<string, number>[];
   ikX: Float64Array;
   ikY: Float64Array;
@@ -72,35 +73,50 @@ export interface PoseState {
 }
 
 export function createPoseState(rig: Rig): PoseState {
-  const nb = rig.bones.length;
-  const np = rig.parts.length;
+  const nb = rig.bones.length, np = rig.parts.length, ni = rig.ik.length;
+  // (One block of numbers cut into the channels: a pose is made for every step of a scene's bakes,
+  // and this many small arrays made one by one cost more than the pose.)
+  const size = 15 * nb + np + 4 * ni + rig.behaviors.length + rig.physics.length + rig.deformers.reduce((n, d) => n + d.defaults.length, 0);
+  const all = new Float64Array(size);
+  let at = 0;
+  const cut = (n: number, value = 0) => {
+    const out = new Float64Array(all.buffer, at * 8, n);
+    at += n;
+    if (value) for (let i = 0; i < n; i++) out[i] = value;
+    return out;
+  };
+  const copy = (n: number, value: (i: number) => number) => {
+    const out = cut(n);
+    for (let i = 0; i < n; i++) out[i] = value(i);
+    return out;
+  };
   return {
-    bx: new Float64Array(nb),
-    by: new Float64Array(nb),
-    brot: new Float64Array(nb),
-    bsx: new Float64Array(nb).fill(1),
-    bsy: new Float64Array(nb).fill(1),
-    bsq: new Float64Array(nb),
-    bfs: new Float64Array(nb),
-    bfk: new Float64Array(nb),
-    bfw: new Float64Array(nb),
-    brotMix: new Float64Array(nb).fill(1),
-    bturn: new Float64Array(nb),
-    bspread: new Float64Array(nb),
-    bsway: new Float64Array(nb),
-    bsurge: new Float64Array(nb),
-    bhang: new Float64Array(nb),
+    bx: cut(nb),
+    by: cut(nb),
+    brot: cut(nb),
+    bsx: cut(nb, 1),
+    bsy: cut(nb, 1),
+    bsq: cut(nb),
+    bfs: cut(nb),
+    bfk: cut(nb),
+    bfw: cut(nb),
+    brotMix: cut(nb, 1),
+    bturn: cut(nb),
+    bspread: cut(nb),
+    bsway: cut(nb),
+    bsurge: cut(nb),
+    bhang: cut(nb),
     variant: new Array(np).fill(undefined),
-    opacity: new Float64Array(np).fill(1),
-    morph: Array.from({ length: np }, () => ({})),
-    ikX: new Float64Array(rig.ik.length),
-    ikY: new Float64Array(rig.ik.length),
-    ikMix: Float64Array.from(rig.ik.map((k) => k.mix)),
-    ikBend: new Float64Array(rig.ik.length).fill(1),
+    opacity: cut(np, 1),
+    morph: new Array(np).fill(NO_MORPH),
+    ikX: cut(ni),
+    ikY: cut(ni),
+    ikMix: copy(ni, (i) => rig.ik[i].mix),
+    ikBend: cut(ni, 1),
     controls: {},
-    behaviorMix: new Float64Array(rig.behaviors.length).fill(1),
-    physicsMix: Float64Array.from(rig.physics.map((p) => p.mix)),
-    deform: rig.deformers.map((d) => Float64Array.from(d.defaults)),
+    behaviorMix: cut(rig.behaviors.length, 1),
+    physicsMix: copy(rig.physics.length, (i) => rig.physics[i].mix),
+    deform: rig.deformers.map((d) => copy(d.defaults.length, (i) => d.defaults[i])),
   };
 }
 
@@ -182,7 +198,7 @@ export function applyChannel(state: PoseState, ref: ChannelRef, value: Value | u
       return;
     case "morph": {
       if (typeof value !== "number") return;
-      const m = state.morph[ref.index];
+      const m = morphOf(state, ref.index);
       m[ref.shape] = blendNumber(m[ref.shape] ?? 0, value, w, mode, false);
       return;
     }
@@ -620,6 +636,11 @@ export interface CharacterInput {
    * ear: that hand is in front of the face on purpose.
    */
   faceFree?: number[];
+  /**
+   * `false`: the arms of a 2.5D rig are left where the clips put them, out of nothing — no body, face
+   * or torso clearance. For a step that only looks at the legs (the foot locking's bake).
+   */
+  clearArms?: boolean;
 }
 
 export interface EvaluatedPose {
@@ -780,7 +801,7 @@ export function evaluatePose(
           const variant = best ? visemeVariant(control, part, best) : undefined;
           if (variant !== undefined) s.variant[index] = variant;
         } else if (part.type === "morph") {
-          const m = s.morph[index];
+          const m = morphOf(s, index);
           for (const [v, w] of Object.entries(weights)) {
             const shape = visemeVariant(control, part, v);
             if (shape !== undefined && w > 0) m[shape] = (m[shape] ?? 0) + w;
@@ -856,7 +877,7 @@ export function evaluatePose(
       });
     }
     if (input.faceFree?.some((w) => w > 0)) faceExempt = rig.rig3d.clear.map((_, i) => Math.max(faceExempt?.[i] ?? 0, clamp(input.faceFree![i] ?? 0, 0, 1)));
-    frame3d = applyRig3d(rig, rig.rig3d, s, world, input.ikTarget, input.ikOffset, faceExempt, input.face);
+    frame3d = applyRig3d(rig, rig.rig3d, s, world, input.ikTarget, input.ikOffset, faceExempt, input.face, input.clearArms);
     computeWorld(rig, s, world);
   }
   // 6c. Hanging bones (`hang`): turned towards straight down in the picture.
@@ -933,9 +954,23 @@ export function evaluatePose(
   }
 
   // 7c. Driven keys (correctives) on the solved pose.
-  const out: EvaluatedPose = { state: s, world, ...(frame3d ? { drawOrder: rig3dDrawOrder(rig, rig.rig3d!, frame3d), frame3d } : {}) };
+  const out: EvaluatedPose = frame3d ? inOrder(rig, { state: s, world, frame3d }, frame3d) : { state: s, world };
   if (applyDrivers(rig, out)) computeWorld(rig, s, world);
   return out;
+}
+
+/**
+ * A 2.5D pose with its draw order, worked out when it is first read (from the frame as posed, whatever
+ * the springs do to the pose afterwards): only a drawing needs it, and the bakes that step through a
+ * whole scene never draw.
+ */
+function inOrder(rig: Rig, pose: EvaluatedPose, frame: Rig3dFrame): EvaluatedPose {
+  let order: { parts: RigPart[] | undefined } | undefined;
+  return Object.defineProperty(pose, "drawOrder", {
+    enumerable: true,
+    configurable: true,
+    get: () => (order ??= { parts: rig3dDrawOrder(rig, rig.rig3d!, frame) }).parts,
+  });
 }
 
 // ---------------------------------------------------------------------------
