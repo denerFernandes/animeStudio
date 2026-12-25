@@ -2,7 +2,7 @@
  * Model sheets for the cast in cast.ts: render them, then LOOK at the PNGs before using the cast.
  *
  * Run from the repo root:  npx tsx skills/animestudio-characters/examples/turnaround.ts [style] [views]
- *   style  modern (default) | painted | flat
+ *   style  cartoon (default) | modern | painted | flat
  *   views  comma list of drawn views (default front,half,profile,side,away,back; "all" = the twelve)
  * Needs `rsvg-convert` (librsvg) on PATH; `magick` (ImageMagick) is optional and stacks the sheets.
  *
@@ -23,7 +23,7 @@ import { type CartoonOptions, cartoonInfo } from "@anime-studio/kit";
 import { LOOKS, cast } from "./cast";
 
 const ALL = ["front", "half", "q24", "profile", "q50", "q64", "q77", "side", "q112", "away", "q158", "back"];
-const style = (process.argv[2] ?? "modern") as CartoonOptions["style"];
+const style = (process.argv[2] ?? "cartoon") as CartoonOptions["style"];
 const views = !process.argv[3] ? ["front", "half", "profile", "side", "away", "back"] : process.argv[3] === "all" ? ALL : process.argv[3].split(",");
 const EMOTIONS = ["neutral", "happy", "sad", "angry", "surprised", "scared"];
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "out");

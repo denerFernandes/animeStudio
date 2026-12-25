@@ -114,6 +114,12 @@
             "type": "number",
             "exclusiveMinimum": 0
           },
+          "hang": {
+            "description": "How much it hangs from its joint at rest (0: as posed, 1: straight down): hair, an earring. The `bones.<id>.hang` channel adds to it",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
           "limits": {
             "type": "object",
             "properties": {
@@ -951,6 +957,47 @@
                         "type": "string"
                       }
                     },
+                    "joinAt": {
+                      "description": "It flows into other pieces (`join`) only within `r` (rig units, in the picture) of this point; further off it keeps its outline over them: a bare arm out of a vest",
+                      "type": "object",
+                      "properties": {
+                        "bone": {
+                          "type": "string",
+                          "description": "A bone of the rig3d"
+                        },
+                        "t": {
+                          "description": "Along the 3D bone: 0 = its joint (default), 1 = its tip",
+                          "type": "number"
+                        },
+                        "at": {
+                          "description": "Offset [x, y, z] in body space (rest pose), turned with the bone",
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 3,
+                          "maxItems": 3
+                        },
+                        "r": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "bone",
+                        "r"
+                      ],
+                      "additionalProperties": false
+                    },
                     "margin": {
                       "description": "An occluder: also hides what is behind it this far (rig units) past its edge in the picture (the drawing it stands for is a little larger than its volume: no sliver of a far limb along its outline)",
                       "type": "number",
@@ -1477,6 +1524,12 @@
                 "minimum": 0,
                 "maximum": 1
               },
+              "limit": {
+                "description": "The most each bone swings away from its pose, degrees (default: no limit)",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 180
+              },
               "mix": {
                 "type": "number",
                 "minimum": 0,
@@ -1593,6 +1646,18 @@
                 "additionalProperties": {
                   "type": "string"
                 }
+              },
+              "yield": {
+                "description": "Shapes of the mouth that give way while it speaks, and how much of each (0..1): an emotion's wide-open smile under the visemes",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
               }
             },
             "required": [
@@ -1707,6 +1772,16 @@
                       }
                     ]
                   }
+                }
+              },
+              "take": {
+                "description": "Channels added half way from one pose to another (none at either end): the head giving for an instant as a face changes",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "number"
                 }
               },
               "override": {

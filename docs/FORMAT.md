@@ -140,6 +140,7 @@ other way):
 | `scaleX`, `scaleY` | number | 1 | Rest scale |
 | `mass` | number | 1 | Used by physics (heavier = more inertia, slower response) |
 | `limits.rotation` | `[min, max]` | none | Clamp of the rotation offset (degrees) after clips, tracks, pose controls and behaviors — before IK, `aim` and physics, which may still turn the bone past it (step 6 of 2.13) |
+| `hang` | 0..1 | 0 | How much the bone hangs from its joint at rest, whatever the pose (0: as posed, 1: straight down, within `limits.rotation`): hair, an earring. The `bones.<id>.hang` channel adds to it |
 | `inheritRotation` | boolean | true | |
 | `inheritScale` | boolean | true | |
 
@@ -201,7 +202,9 @@ larger than its occluder), kept where the edge runs alongside the occluder's edg
 side under the torso's). `join` (tags, e.g. the material's palette key) leaves out the outline where
 the body meets another body sharing a tag at nearly the same depth — a sleeve out of a shirt, a
 trouser leg out of the seat, one cloth with no seam; an occluder's `join` names the materials of the
-drawing it stands for. Drawn bodies that share a `join` tag and an ink (the same `stroke` and
+drawing it stands for. `joinAt` (`{ bone, t?, at?, r }`) keeps that to within `r` of a point: a bare arm
+out of a vest is one skin with the shoulder, and keeps its line over the cloth of the belly below.
+Drawn bodies that share a `join` tag and an ink (the same `stroke` and
 `strokeWidth`) are one **piece**: they are outlined together, one line round what is seen of them
 all (an upper arm and its forearm: no line and no notch at the elbow, however it bends), and painted
 whole underneath when they share a `fill` too, so no hairline shows between them. Inside a piece a
@@ -321,7 +324,8 @@ A rig whose bones are posed in 3D and drawn from any angle:
 z towards the viewer). Every frame, before IK, the bones are posed in 3D — a bone's `rotation` turns
 it about the body's sideways axis (the plane of a side view: what a clip authored in profile means),
 `turn` about the vertical axis (+ turns the front towards +x), `spread` about the forward axis
-(+ swings a hanging limb towards −x: to the viewer's left in the front view) — and projected with the yaw of the
+(+ swings a hanging limb towards −x: to the viewer's left in the front view), `sway` and `surge` move
+its joint sideways (+x) and forwards (px, body space) — and projected with the yaw of the
 current `view` (`views`, degrees: 0 faces the camera) and `pitch`; the 2D bones are set to match
 (place, direction, and for the chains' bones — limbs — foreshortening as a squash; a torso or a
 head is a drawing of a volume and is never squashed, except the bones listed in `foreshorten` —
@@ -333,7 +337,11 @@ nothing more; the bones' 2D scales — rest, channels, a scaled
 parent — are composed as in the 2D pipeline, so a scaled rig projects where its 3D skeleton says). A scaled parent of the 3D skeleton (the root's `scaleX` / `scaleY`: the kit's chibi swap) scales the 3D body uniformly, by the square root of the parent's world scale determinant: the pose is solved at rest size (leg IK measured in the parent's units, so planted feet stay on the ground) and scaled about the first 3D bone's joint before the projection, and `solid` parts scale their shapes — offsets, radii, sizes — with it (`Rig3dFrame.k`). A bone that does not inherit its parent's
 rotation (`inheritRotation: false`: a foot staying level) turns with the body, not its parent. Leg IK (feet planted while walking) is solved in the
 side plane first — forward and height from the chain's `ik.<id>.x` / `.y`, folding the way `ik.<id>.bend` says, the
-ground under the foot by its height — so walks foreshorten from the front. A leg is a two-bone IK chain of 3D bones
+ground under the foot by its height — so walks foreshorten from the front. The foot's target stays where it is while
+the hips move over it: hips that shift (`sway`, `surge`), tip (`spread`), turn or bob leave a planted foot in its place and
+level, the leg leaning sideways to it (a weight shift is hips keyed over one foot, nothing else). On a bone that is not
+part of a limb (the torso, the head) `squash` is a move of the skeleton too — what hangs from a stretched torso rises
+with it — and so is `y` above the hips (a shrug's shoulders). A leg is a two-bone IK chain of 3D bones
 that hangs (mostly vertical at rest, pointing down) and ends at the bottom of the 3D skeleton (its rest tip within a
 tenth of the skeleton's height of the lowest 3D point); arms hang too but end at the hips and are solved in the
 picture, as is a leg held on an absolute target (a pedal). A placed leg keeps its IK mix: springs on it give way.
@@ -450,7 +458,7 @@ Secondary motion, simulated at a fixed rate (default 120 Hz) and baked — fully
 
 | `type` | Fields | Use |
 |---|---|---|
-| `spring` | `bones` (chain), `stiffness` (0..1, 0.5), `damping` (0..1, 0.3), `gravity` (`[x,y]` px/s², `[0,0]`), `inertia` (0..1, 1), `mix` (0..1, 1) | Tails, ears, hair, antennae |
+| `spring` | `bones` (chain), `stiffness` (0..1, 0.5), `damping` (0..1, 0.3), `gravity` (`[x,y]` px/s², `[0,0]`), `inertia` (0..1, 1), `mix` (0..1, 1), `limit` (degrees, none: the most each bone swings away from its pose) | Tails, ears, hair, antennae, a coat's or a skirt's hem |
 | `jiggle` | `bone`, `stiffness`, `damping`, `translate` (0..1, 0.5), `squash` (0..1, 0.3), `mix` | Bellies, cheeks — follow-through with volume-preserving squash & stretch |
 
 Each bone's `mass` scales the response: heavier bones lag more and settle slower.
@@ -459,6 +467,9 @@ parts); `damping` maps to a damping ratio of 0.04–1. Jiggle squash only reacts
 bone's own axis**, so sideways motion (walking, stopping) never deforms the bone. When an actor
 flips (`face`, `walkTo` turning around), the simulation restarts at rest: an instant turn is a
 cartoon cut, not a physical motion, so tails and ears don't whip across the screen.
+A limb placed by IK stays where it was put while the body it hangs from bounces: the front paws of a
+quadruped keep their place on the floor under a jiggling body, a hand stays on what it holds. On a
+2.5D rig the solids posed on the 3D bones move with the springs (a skirt with its hem's bone).
 
 ### 2.8b `colliders`
 
@@ -476,9 +487,9 @@ is the main interface for AI-driven animation.
 
 | `type` | Fields | Channel value |
 |---|---|---|
-| `viseme` | `part` (switch **or morph** part id, or a list of them — e.g. one mouth per view, all driven together), `map?` (viseme → variant/shape) | Viseme letter `A B C D E F G H X`, or a weight blend `{ "C": 0.3, "D": 0.7 }` |
+| `viseme` | `part` (switch **or morph** part id, or a list of them — e.g. one mouth per view, all driven together), `map?` (viseme → variant/shape), `yield?` (mouth shape → 0..1: shapes that give way while it speaks, and how much — an emotion's wide-open smile under the visemes, back when the line ends) | Viseme letter `A B C D E F G H X`, or a weight blend `{ "C": 0.3, "D": 0.7 }` |
 | `aim` | `targets: [{ bone, weight=1, mode="rotate", forward=0, maxAngle=60, radius=0 }]` | `[x, y]` setup-space point, an actor/prop id (in scenes), or `null` (off) |
-| `pose` | `poses: { name → { channel → value } }` | Pose name, or `{ name → weight }` blend |
+| `pose` | `poses: { name → { channel → value } }`, `take?` (`{ channel → value }`: added half way from one pose to another, none at either end — the head giving for an instant as a face changes) | Pose name, or `{ name → weight }` blend |
 
 `aim` modes: `rotate` turns the bone so its `forward` direction (degrees, added to the bone's world
 angle: for a head bone drawn pointing up (−90°) on a profile facing right, `forward` is +90)
@@ -664,6 +675,7 @@ are renamed or deleted.
 | `bones.<id>.clipMix` | how much of the clips' motion the bone keeps (1 by default; a direct track only — a scene's `set`): at 0 the clips do not move it at all and the direct tracks pose it alone (an arm held under a tray while the walk clip swings the other) |
 | `bones.<id>.rotationMix` | multiplier of the bone's rotation offset and aim (rest 1; e.g. `-0.85` in a pose keeps a head nearly straight) |
 | `bones.<id>.turn`, `bones.<id>.spread` | 2.5D rigs (`rig3d`) only: degrees about the vertical axis (+ turns the front towards +x) and about the forward axis (+ swings a hanging limb towards −x: to the viewer's left in the front view); `rotation` is about the body's sideways axis (+ swings a hanging limb backwards) |
+| `bones.<id>.sway`, `bones.<id>.surge` | 2.5D rigs (`rig3d`) only: px the bone's joint moves sideways (+x in the front view) and forwards (towards the viewer in it), in body space — so a shift of the weight reads from every angle. Planted feet stay |
 | `bones.<id>.hang` | 0..1: the bone hangs from its joint under gravity — turned in the picture from where the pose points it towards straight down (character space), the shorter way, by this share of the angle and at most 95° (a limp wrist folds about a right angle). Done on the posed, projected skeleton, so a hand hangs down from every angle a 2.5D rig is drawn from (a wrist keyed with `rotation` bends one way in the picture whatever the view). A bone without a length (a hand at the end of a forearm) hangs as the continuation of its parent. Within 10° of pointing straight up the bend fades out (it could fall either way), so it never flips |
 | `bones.<id>.squash` | volume-preserving, relative to the bone: `> 0` stretches along the bone (`×(1+v)`) and thins it (`÷(1+v)`), `< 0` squashes. **Local:** it deforms the bone's own art and moves where children attach, but never scales or shears children |
 | `parts.<id>.variant` | variant name (switch) |
@@ -797,6 +809,10 @@ All three share placement fields: `x`, `y`, `rotation`, `scale` (number or `[sx,
 
 All three also take `blend`, `filter`, `clip` and `mask`: how the item is composited (3.10).
 
+**Walking backwards.** An actor turned round (`face`) against the way a `walkTo` is taking it steps
+backwards: the clip runs the other way for as long as it faces away, its planted feet still under it.
+(`toon check` still names it, `walk-backward`: it is usually a `face` too early.)
+
 **Foot locking.** A foot planted on the floor stays where it was put down. A clip's stance and the
 actor's travel never agree exactly — a walk a little off its stride, a slow sneak, a body lowering
 into a sit or lying down, a clip blending into another as the actor moves — and the planted foot
@@ -804,11 +820,16 @@ would slide. Every actor whose legs are IK chains (chains resting on the floor: 
 legs too) is stepped through the scene once: while a leg stands (the hip at least ¾ of its rest
 height above the foot) with its foot on the floor, the foot is held at the x where it came down,
 until it lifts — by the ball of the foot (70% along a foot bone on the leg's tip: a foot rolling
-onto its toes keeps the ball still while the heel rises), or the leg's tip where there is no foot
-bone; the hold eases out over 0.12 s in the air. It goes no further than the leg
-reaches — a straight standing leg cannot be held while the body moves on, and a long skate across
-the floor still slides (`toon check` reports it) — and at most about 20% of the height. A walk
-`walkTo` plays stride-matched needs little of it. `"footLock": false` on an actor turns it off (a
+onto its toes keeps the ball still while the heel rises), by the heel while only that is down, or by
+the leg's tip where there is no foot bone; the hold eases out over 0.12 s in the air. It goes no
+further than the leg reaches, and at most about 20% of the height: a long skate across the floor
+still slides (`toon check` reports it). Seen from the front or the back a foot is held sideways.
+**A foot whose place changes takes a step**: when the body has come to a halt (under 0.35 of its
+height a second) and the clips put a planted foot elsewhere — a walk stopping with one foot behind, a
+wide stance let go —, it is held until its new place is 2.5% of the height away, then lifts and comes
+down there in 0.2 s, one leg at a time (two of a quadruped's four). So does a foot the leg can hold no
+longer when the clip is about to lift it or the body to stop: it is picked up early, not dragged. A walk
+`walkTo` plays stride-matched needs little of all this. `"footLock": false` on an actor turns it off (a
 character meant to glide).
 
 A prop in a hand (`grab`) is as visible as its holder: its own `opacity` is multiplied by the
@@ -1503,7 +1524,7 @@ landing), a `getUp` its `duration`; any other its `duration` (0: an instant).
 |---|---|---|
 | `foot-slide` | warning; error past 15% of the height or with a jump of 8% in one frame | A foot flat on the floor (within 0.4% of the height of the lowest it stands) under a standing body (the hip at least ¾ of its rest height above the foot) moving along the floor faster than 0.2 heights/s, over more than 4% of the height. Legs are the IK chains resting on the floor — a quadruped's front legs too. Not counted: a turn-round, a `fall` until its `getUp`, riding, a held drawing on twos, a rotated or invisible actor |
 | `reach-miss` | error | A `reach` whose chain tip stays more than max(6 px, 4% of the height) from its target for 0.1 s after the blend; the message says when the target is beyond the limb's length |
-| `walk-backward` | warning | An actor turned round (`face`, a flip) against the way a `walkTo` is taking it, for 0.3 s: it walks backwards, the feet sliding the wrong way. The path names the turn |
+| `walk-backward` | warning | An actor turned round (`face`, a flip) against the way a `walkTo` is taking it, for 0.3 s: it steps backwards. The path names the turn. Meant (backing away from something)? `checks.ignore` it |
 | `look-behind` | warning | A `lookAt` target more than 0.3 heights behind an actor facing a side, for 0.4 s (after the 0.35 s blend). A 2.5D rig seen from the front or the back faces no side |
 | `speaker-off-frame`, `speaker-hidden` | error | The speaker's posed head out of the frame (or within 4% of its sides), or the actor invisible, for more than half of a `say` |
 | `hand-on-face` | warning | A hand within 6% of the height of the face anchor for 0.25 s, holding nothing, reaching for nothing, outside a face gesture clip (think, facepalm, cry, drink, phone, smoke, scared, laugh, texting, eat, shush, yawn, sneeze, blowKiss) |

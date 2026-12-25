@@ -6,6 +6,7 @@
  * flow with every movement. `rigInfo(doc, { extent: { front: 85, back: 75 }, height: 470, depth: 26 })`
  * measures it for the director.
  */
+import { act } from "./acting";
 import type { ToonDoc } from "@anime-studio/core";
 import { frontView } from "./humanFront";
 import { withProportions } from "./proportions";
@@ -414,7 +415,7 @@ export function humanClassic(look: HumanLook): ToonDoc {
       { type: "blink", id: "blink", part: "eyes", open: "open", closed: "closed", interval: [2.2, 4.8], duration: 0.12 },
       { type: "breathe", id: "breathe", bone: "body", amount: 0.012, period: 3.4 },
     ],
-    clips: {
+    clips: act({
       ...characterClips({
         walk: { a: 30, lift: 18, dur: 0.66, bob: 4, lean: 2, armSwing: 26 },
         // A cartoon run (`gait` flight, the leg's fractions of 188 px): a third of the cycle in the
@@ -427,7 +428,7 @@ export function humanClassic(look: HumanLook): ToonDoc {
         foot: 26,
       }),
       ...humanClips(),
-    },
+    }, { leg: 188 }),
   };
   // Anime proportions: a big head, a slightly shorter body.
   return withProportions(frontView(doc as unknown as ToonDoc, look, eye), { head: 1.32, torso: 0.94, legs: 0.92 });
@@ -472,7 +473,7 @@ export function humanClips() {
       tracks: {
         "bones.body.rotation": [[0, 0], [0.18, -10, "easeOut"], [0.28, 16, "easeIn"], [0.6, 14], [0.9, 0]],
         "bones.hips.y": [[0, 0], [0.18, 10], [0.28, 6], [0.9, 0]],
-        "bones.armF1.rotation": [[0, 0], [0.18, 50, "easeOut"], [0.28, -84, "easeIn"], [0.6, -82], [0.9, 0]],
+        "bones.armF1.rotation": [[0, 0], [0.18, 50, "easeOut"], [0.28, -104, "easeIn"], [0.6, -96], [0.9, 0]],
         "bones.armF2.rotation": [[0, 0], [0.18, -120, "easeOut"], [0.28, -4, "easeIn"], [0.6, -4], [0.9, 0]],
         "bones.armB1.rotation": [[0, 0], [0.28, 40], [0.9, 0]],
         "bones.armB2.rotation": [[0, 0], [0.28, -100], [0.9, 0]],

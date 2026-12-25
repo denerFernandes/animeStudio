@@ -8,8 +8,8 @@ from rendering and looking at the examples in this skill.
 
 - **Flat colours**, at most a soft gradient on the sky or a back wall. No textures, no noise.
 - **One ink, one weight.** Use the characters' ink colour and their line weight *as it appears on
-  screen*. The kit's default `modern` characters use ink `#2b2238` and line 2.4 at scale 1, so a
-  set for actors at scale 1 is inked at ~2.4–3 px; for actors at scale 1.4 use ~3.5–4 px.
+  screen*. The kit's default `cartoon` characters use ink `#1f1b2e` and line 3.4 at scale 1 (`modern`: `#2b2238`, 2.4), so a
+  set for actors at scale 1 is inked at ~3.4–4 px; for actors at scale 1.4 use ~5 px.
   (Painted-style characters ink in a dark tone of each fill: do the same in the set.)
 - **Outline objects, not areas.** Furniture, props, doors and windows get the ink line; big walls,
   sky and floors do not (one ink line where wall meets floor is enough).

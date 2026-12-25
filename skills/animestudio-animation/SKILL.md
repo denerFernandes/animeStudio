@@ -158,8 +158,11 @@ Nobody walks while seated: `getUp` first (the director does it for you). See
 - A clip cut short (a looping gesture given a `duration`) is let go when it fades: it carries on and
   stops by itself, so ending a wave mid-swing reads as a follow-through, not a ghost swing.
 - Planted feet are held where they came down (foot locking, on by default): a slow sneak, a sit or a
-  lie-down no longer slides the feet. It cannot hold a straight standing leg while the body travels:
-  move actors with `walkTo`, not `set x`, and `toon check` tells you when a foot still slides.
+  lie-down no longer slides the feet, and a character that stops with a foot out of place takes a small
+  step to stand. Move actors with `walkTo`, not `set x`; `toon check` tells you when a foot still slides.
+- Gestures move the whole body by themselves (weight, lean, head, face: `cartoonCharacter`'s `acting`).
+  Do not add your own `bones.hips` / `bones.torso` tracks under them. To shift the weight in a pose of
+  your own, key `bones.hips.sway` (px, + towards the far leg): the feet stay planted.
 
 ## Cartoon timing: smooth by default
 
@@ -197,8 +200,8 @@ Nobody walks while seated: `getUp` first (the director does it for you). See
 - **Not looking.** A script that validates can still have floating feet or a hand off the prop:
   `toon check` measures those; `toon sheet` shows the rest.
 - **Moving an actor with `set x`** under planted feet: `toon check` reports `foot-slide`. Use `walkTo`.
-- **Turning round mid-walk** (`face` during a `walkTo`): it walks backwards (`walk-backward`). Turn
-  when the walk ends.
+- **Turning round mid-walk** (`face` during a `walkTo`): it steps backwards (`walk-backward`). Turn
+  when the walk ends, unless it is backing away from something.
 
 ## Examples (run from the repo root; output in `examples/out/`)
 

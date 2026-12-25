@@ -15,7 +15,7 @@ import { type Grab, type GrabHang, PLACEMENT, type PlacementProp, type ReachKey 
 
 /** Compiles one script action into the context's key buffers and lists (actions compile in time order). */
 export function compileAction(ctx: CompileContext, a: ActionDef, path: string): void {
-  const { doc, assets, rigCache, walkClips, actorIds, propIds, props, channelBuffer, audioEvent, walksIn3d, walkSpans } = ctx;
+  const { doc, assets, rigCache, walkClips, actorIds, propIds, props, channelBuffer, audioEvent, walksIn3d, walkSpans, strides } = ctx;
   switch (a.action) {
     case "play": {
       const { buffers, rig } = requireActor(ctx, a.actor, path);
@@ -148,6 +148,7 @@ export function compileAction(ctx: CompileContext, a: ActionDef, path: string): 
       };
       buffers.clips.push(walk);
       walkClips.add(walk);
+      if (clip.stride > 0 && Math.abs(a.x - x0) > 1e-6) strides.push({ actor: a.actor, walk, left: a.x < x0 });
       // (A 2.5D rig's steps are matched to its view once the whole script is in: see `drawnStride`.)
       if (rig.rig3d && clip.stride > 0) walksIn3d.push({ actor: a.actor, walk, from: a.at + ramp, to: a.at + duration - ramp });
       return;

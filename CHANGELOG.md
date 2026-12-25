@@ -8,6 +8,25 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Changed
 
+- **The default look of `cartoonCharacter` is a broader cartoon**: `style: "cartoon"` — a big head on a
+  short, chunky body, a little over three heads tall, big eyes with glints, noodle arms with big
+  hands, big shoes, a thicker ink line. Characters built without a `style` are drawn this way; pass
+  **`style: "modern"`** to keep the previous default. Saved `.toon.json` files do not change.
+- **The whole body acts** (`act`): in every gesture, the idle, walks and runs the weight goes onto a
+  leg, the pelvis tips, the trunk leans, the head counters and the face joins in, one after the other.
+  `CartoonOptions.acting` scales it (0: the arms alone).
+- **A spine that curves, hair and clothes that follow**: the trunk bends along its line of action, long
+  hair hangs and swings from two joints, skirts, coats and capes trail from their hem.
+- **Broad cartoon emotions** (every style but `anime`): mouths of their own (a toothy beam, bared
+  teeth, a wail, a pout, an ooh), slanted lids, eyes that widen and narrow, stronger brows, and a give
+  of the head as the face changes; while the character speaks they give way to the visemes.
+- **Feet step instead of sliding** (FORMAT §3.1): under a halted body a foot whose place has changed
+  lifts and comes down there; a foot the leg can hold no longer is picked up early; a foot is held by
+  its heel while only the heel is down, and sideways from the front. A quadruped's front paws stay put
+  while its body bounces on its springs. An actor turned against the way it walks steps backwards.
+  Planted-foot slides over eleven example scenes: 40 → 2.
+- `pointUp` raises the finger beside a big head instead of in front of the chest; the `bald` fringe of
+  the cartoon figure is rounded.
 - **Foot locking** (FORMAT §3.1): a planted foot stays where it was put down. Every actor whose legs
   are IK chains (a quadruped's front legs too) is stepped once through the scene: while a leg stands
   with its foot on the floor, the ball of the foot is held at the x where it came down until it
@@ -28,15 +47,29 @@ change defaults and drawings; documents written for an earlier version keep vali
   round a few levels of 255 apart), and any other gets a layer reaching from its drawing to the
   middle of the canvas (`guardOpacity`).
 
+### Fixed
+
+- `toon render`, `toon video` and contact sheets: what was clipped or faded inside a nested `<svg>`
+  could go missing. A nested svg now has a viewport of its own in the rasteriser and is cut to it.
+- A bare arm held in against a heavy body in a vest (`top: "tank"`) keeps its outline.
+- Director: arm in arm or hand in hand, the arm no longer jumps across the partner who turns round
+  into the row; seated, a character with short arms rests the hands nearer the hips, elbows bent.
+- `phone` holds the phone a hair off the cheek; `carry` keeps what is carried level.
+
 ### Added
 
+- **`bones.<id>.sway` / `.surge`** (2.5D rigs): a joint moved sideways and forwards in body space;
+  planted feet stay under hips that shift, tip and turn. `squash` on a torso or a head moves what hangs
+  from it. Bones have a `hang` at rest, springs a `limit`, `viseme` controls `yield` and `pose`
+  controls `take`. A solid's body has `joinAt`: where alone it flows into others (`join`).
+- `carryRig3d`, `act`, `actingTracks`, `hasActing`, `ActingSize`, `ClipInstance.backward`.
 - **Motion-quality video** (`examples/motion-0.7`): foot locking before and after, spring easing
   and `toon check` catching a backwards walk, in 30 s.
 - **Spring easing**: `ease: { spring: { damping, response } }` on keys and actions — a second-order
   spring settling by the end of the segment: overshoot and bounce from `damping`, anticipation from
   a negative `response` (`springEasing`).
 - **`toon check`: `walk-backward`** — an actor turned round against the way a `walkTo` is taking it
-  (a `face` mid-walk: it walks backwards, its feet sliding the wrong way), naming the turn.
+  (a `face` mid-walk: it steps backwards), naming the turn.
 
 - **`checkScene` / `toon check`: the animation checked on its evaluated frames** (FORMAT §3.11).
   Automatic checks derived from the script — `foot-slide` (a planted foot under a standing body

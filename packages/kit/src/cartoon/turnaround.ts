@@ -7,7 +7,7 @@ import { type ViewSpec, withViews } from "../views";
 import { type P2 } from "../volume";
 import { type ViewKey, lw, Q, r, SUFFIX, SW, VIEWS } from "./draw";
 import { faceView } from "./face";
-import { fxGate, fxId, fxParts, IRIS } from "./expressions";
+import { fxGate, fxId, fxParts, irisOf } from "./expressions";
 import { animeEyeParts } from "./animeEyes";
 
 /** The jaw's parts of a view (`gapeView`): the skin of the dropped lower head, then its outline. */
@@ -57,7 +57,11 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
       doc.art[`pupils${s}`] = F.pupils;
       doc.art[`lids${s}`] = F.lids;
       list.push(
-        before("arms", { id: `pupils${s}`, type: "rigid", bone: "pupils", art: `pupils${s}`, visibleWhen: { part: "eyes", variant: [...IRIS] } }),
+        before("arms", { id: `pupils${s}`, type: "rigid", bone: "pupils", art: `pupils${s}`, visibleWhen: { part: "eyes", variant: irisOf(F.eyeVariants) } }),
+        ...Object.entries(F.pupilVariants).map(([k, art]) => {
+          doc.art[`pupils${s}_${k}`] = art;
+          return before("arms", { id: `pupils${s}_${k}`, type: "rigid", bone: "pupils", art: `pupils${s}_${k}`, visibleWhen: { part: "eyes", variant: k } });
+        }),
         ...Object.entries(F.lashVariants).map(([k, art]) => {
           doc.art[`lash${s}_${k}`] = art;
           return before("arms", { id: `lash${s}_${k}`, type: "rigid", bone: "head", art: `lash${s}_${k}`, visibleWhen: { part: "eyes", variant: k } });
@@ -84,7 +88,7 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
     list.push(...fxParts(F.fxs, s).map((p) => before("arms", p)));
     return list;
   };
-  const face = ["eyes", "pupils", "lids", "mouth", "teeth", "tongue", "jaw", "jawShade", "jawLine", "brows", ...doc.parts.map((p: { id: string }) => p.id).filter((id: string) => /^(lash|fx[A-Z][a-z]+)_/.test(id))].filter((id) => doc.parts.some((p: { id: string }) => p.id === id));
+  const face = ["eyes", "pupils", "lids", "mouth", "teeth", "tongue", "jaw", "jawShade", "jawLine", "brows", ...doc.parts.map((p: { id: string }) => p.id).filter((id: string) => /^(lash|pupils|fx[A-Z][a-z]+)_/.test(id))].filter((id) => doc.parts.some((p: { id: string }) => p.id === id));
   // Where an angle puts the shoulders and hips (relative to the three-quarter skeleton).
   const move = (theta: number, v: ViewKey) => {
     const c = Math.cos(theta);
@@ -93,8 +97,9 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
   };
   const jaws = ["jaw", "jawShade", "jawLine"].filter((id) => doc.parts.some((p: { id: string }) => p.id === id));
   const spec: ViewSpec = {
-    eyes: { center: [0, 0], parts: [] },
-    mouth: { center: [0, 0], parts: [] },
+    // (On the face, not at the ground: a head that stretches carries them where it carries the face.)
+    eyes: { center: [r(headPoints.profile.eye[0]), r(headPoints.profile.eye[1])], parts: [] },
+    mouth: { center: [r(headPoints.profile.mouth[0]), r(headPoints.profile.mouth[1])], parts: [] },
     profileOnly: ["hairBack", "neck", "torso", "earsBack", "head", "earsFront", "nose", "over", "hairFront", ...(tail ? ["tailBack", "tailFront"] : [])],
     hide: Object.fromEntries(others.map((v) => [v, face])),
     parts: Object.fromEntries(others.map((v) => [v, viewParts(v)])),
@@ -170,6 +175,7 @@ function withHeadTurn(out: Record<string, any>, others: ViewKey[]) {
   const added: Record<string, any>[] = [];
   const morphMirrors: Record<string, string> = {};
   const gate = (v: string) => ({ part: "headView", variant: v });
+  const iris = irisOf(out.parts.find((p: { id?: string }) => p.id === "eyes").variants);
   for (const p of out.parts) {
     const m = HEAD_PART.exec(p.id ?? "");
     if (!m) continue;
@@ -177,7 +183,7 @@ function withHeadTurn(out: Record<string, any>, others: ViewKey[]) {
     const kind = m[1];
     const eyeVariant = kind === "eye" ? m[3] : undefined;
     // Gate on the head view (eye drawings also on the eyes' variant: blinks, emotions).
-    const face = kind === "eye" || kind === "lash" ? { part: "eyes", variant: m[3]! } : kind === "pupils" ? { part: "eyes", variant: [...IRIS] } : kind === "lids" ? { part: "eyes", variant: "half" } : kind.startsWith("fx") ? fxGate(kind, m[3]!) : undefined;
+    const face = kind === "eye" || kind === "lash" || (kind === "pupils" && m[3]) ? { part: "eyes", variant: m[3]! } : kind === "pupils" ? { part: "eyes", variant: iris } : kind === "lids" ? { part: "eyes", variant: "half" } : kind.startsWith("fx") ? fxGate(kind, m[3]!) : undefined;
     p.visibleWhen = face ? { ...face, and: gate(v) } : gate(v);
     if (!mirrorable(v)) continue;
     const id = `${p.id}~`;

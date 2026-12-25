@@ -6,8 +6,10 @@
  * a rotation about the vertical axis and `spread` one about the forward axis. Each frame, before
  * IK, the posed 3D skeleton is projected with the view's yaw (the `view` control → `rig3d.views`)
  * and the rig's pitch, and the 2D bones are set to match: their place, their direction and their
- * foreshortening (a squash). Leg IK (feet planted while walking) is solved in the side plane before
- * projecting, so walks foreshorten correctly from the front (which chains are legs: `sideIk`).
+ * foreshortening (a squash). `sway` and `surge` move a bone's joint sideways and forwards. Leg IK
+ * (feet planted while walking) is solved in the side plane — leaning sideways to the foot when the
+ * hips move over it — before projecting, so walks foreshorten correctly from the front (which chains
+ * are legs: `sideIk`).
  * A two-bone chain of 3D bones held on a target (`ikTarget`: a scene `reach`) is solved in 3D too,
  * on the plane through its root parallel to the picture, so the drawn limb (a solid posed on the 3D
  * bones) and its 2D bones agree. After that, every arm (a `chains` entry that is not a leg) is kept
@@ -313,27 +315,87 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   // is solved at rest size and scaled about the first bone's joint at the projection.
   const R0 = rig.bones[r3.bones[0].index].parent;
   const K = R0 >= 0 ? Math.sqrt(Math.abs(world[R0][0] * world[R0][3] - world[R0][1] * world[R0][2])) || 1 : 1;
-  // Leg IK in the side plane (forward = the 2D target's x, down = its y).
+  // 3D FK.
+  const n = r3.bones.length;
+  const rot: M3[] = new Array(n), pos: V3[] = new Array(n);
+  // The squash & stretch the pose gives a bone that is not part of a limb (a torso breathing, a head
+  // squashed by a landing): what hangs from it moves with it (a limb's is its foreshortening, below).
+  const limbs = new Set(r3.chains.flatMap((c) => (c.limb === false ? [] : c.bones)));
+  const inLimb = new Set([...limbs, ...rig.ik.flatMap((k) => k.bones), ...r3.clear.flatMap((c) => [c.upper, c.lower])]);
+  const legs = new Set(r3.sideIk.flatMap((c) => rig.ik[c].bones));
+  const own = r3.bones.map((B) => (inLimb.has(B.index) ? 0 : clamp(s.bsq[B.index], -0.8, 2)));
+  /** An offset from a bone's joint (body space, at rest) as its squash puts it: longer along the bone, narrower across it. */
+  const squashed = (i: number, d: V3): V3 => {
+    if (!own[i]) return d;
+    const ax = sub3(r3.bones[i].to, r3.bones[i].from), l2 = ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2];
+    if (l2 < 1e-9) return d;
+    const t = (d[0] * ax[0] + d[1] * ax[1] + d[2] * ax[2]) / l2, k = 1 + own[i];
+    return [0, 1, 2].map((j) => ax[j] * t * k + (d[j] - ax[j] * t) / k) as V3;
+  };
+  // How much each leg's IK holds its foot (by the leg's last bone): a held foot stays level whatever
+  // the hips do.
+  const planted = new Map<number, number>();
+  const fk = () => {
+    for (let i = 0; i < n; i++) {
+      const B = r3.bones[i];
+      const local = mul(mul(ry(s.bturn[B.index] * DEG), rz(s.bspread[B.index] * DEG)), rx(s.brot[B.index] * DEG));
+      // (`y` of the bones above the hips — a shoulder raised in a shrug, a chin tucked — is a height.
+      // The hips' own is a move of the whole drawing: the anchor of the projection.)
+      const shift: V3 = [s.bsway[B.index], B.parent < 0 || legs.has(B.index) ? 0 : s.by[B.index], s.bsurge[B.index]];
+      if (B.parent < 0) {
+        rot[i] = local;
+        pos[i] = add3(B.from, shift);
+      } else {
+        const P = r3.byIndex.get(B.parent)!;
+        // A bone that does not inherit its parent's rotation (a foot staying level) turns with the
+        // body (the first 3D bone) only — on a planted leg, not even with that.
+        const m = planted.get(B.parent) ?? 0, H = r3.bones[0].index;
+        const body = m > 0 ? mul(mul(ry(s.bturn[H] * (1 - m) * DEG), rz(s.bspread[H] * (1 - m) * DEG)), rx(s.brot[H] * (1 - m) * DEG)) : rot[0];
+        rot[i] = mul(rig.bones[B.index].inheritRotation ? rot[P] : body, local);
+        pos[i] = add3(pos[P], mv(rot[P], add3(squashed(P, sub3(B.from, r3.bones[P].from)), shift)));
+      }
+    }
+  };
+  fk();
+  // Leg IK: the foot's target in the side plane (forward = the 2D target's x, down = its y) stays
+  // where it is while the hips move, tilt or turn over it — the leg leans sideways to it.
   const sideIk: number[] = [];
+  const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
   for (const c of r3.sideIk) {
     const k = rig.ik[c];
     if (s.ikMix[c] <= 0 || ikTargets?.[k.id]) continue;
     const [a, b] = k.bones;
-    const A = r3.bones[r3.byIndex.get(a)!], B = r3.bones[r3.byIndex.get(b)!];
+    const ia = r3.byIndex.get(a)!, A = r3.bones[ia], B = r3.bones[r3.byIndex.get(b)!];
     const end: V3 = B.to;
-    // Plane coordinates (z forward, y down), relative to the hip joint. The ground under the foot
-    // (`ikOffset`: a slope) is a height, which the plane shares with the picture.
+    const ip = A.parent >= 0 ? r3.byIndex.get(A.parent)! : -1;
     const l1 = Math.hypot(B.from[1] - A.from[1], B.from[2] - A.from[2]), l2 = Math.hypot(end[1] - B.from[1], end[2] - B.from[2]);
-    // The target is in character space like a 2D chain's (rest tip + offsets): the hip joint moving
-    // (a crouch, the bob of a walk: `bones.hips.y`) does not carry the planted foot with it.
-    // (Under a scaled root: the hip's move in the root's units, the root's own move included.)
-    const hipDy = K === 1 ? world[a][5] - rig.bones[a].setupWorld[5]
-      : (world[a][5] - world[R0][5]) / K - (rig.bones[a].setupWorld[5] - rig.bones[R0].setupWorld[5]) + (world[R0][5] - rig.bones[R0].setupWorld[5]) / K;
-    // A horizontal `ikOffset` (a planted foot held in place: `footLock`) is a move in the picture,
-    // made by moving the target along the side plane's forward axis (drawn at sin yaw of its length).
-    const ox = ikOffset?.[k.id]?.[0] ?? 0, sinYaw = Math.sin(yaw);
-    const fwd = ox && Math.abs(sinYaw) > 0.2 ? ox / (K * sinYaw) : 0;
-    const tz = end[2] - A.from[2] + s.ikX[c] + fwd, ty = end[1] - A.from[1] + s.ikY[c] + (ikOffset?.[k.id]?.[1] ?? 0) - hipDy;
+    // The target is in character space like a 2D chain's (rest tip + offsets): the hips moving in the
+    // picture (a crouch, the bob of a walk: `bones.hips.y`) do not carry the planted foot with them.
+    // (Under a scaled root: the hips' move in the root's units, the root's own move included.)
+    const W = ip >= 0 ? r3.bones[0].index : a;
+    const moved = (o: 4 | 5) => (K === 1 ? world[W][o] - rig.bones[W].setupWorld[o]
+      : (world[W][o] - world[R0][o]) / K - (rig.bones[W].setupWorld[o] - rig.bones[R0].setupWorld[o]) + (world[R0][o] - rig.bones[R0].setupWorld[o]) / K);
+    // A move in the picture — the hips', undone; a horizontal `ikOffset` (a planted foot held in place:
+    // `footLock`) — made in the body's space: the hips' along the picture, the foot's along the side
+    // plane's forward axis (drawn at sin yaw of its length), sideways where that axis points at the viewer.
+    // (The ground under the foot, `ikOffset`'s y, is a height, which the body's space shares with the picture.)
+    const dx = moved(4), ox = (ikOffset?.[k.id]?.[0] ?? 0) / K, along = Math.abs(sinYaw) > 0.2;
+    const T: V3 = [
+      end[0] - dx * cosYaw + (ox && !along ? ox / cosYaw : 0),
+      end[1] + s.ikY[c] + (ikOffset?.[k.id]?.[1] ?? 0) - moved(5),
+      end[2] - dx * sinYaw + s.ikX[c] + (ox && along ? ox / sinYaw : 0),
+    ];
+    // Relative to the hip joint, in the space of the bone the leg hangs from.
+    const v = ip >= 0 ? mv(T3(rot[ip]), sub3(T, pos[ia])) : sub3(T, pos[ia]);
+    // Sideways: the leg's plane leans about the forward axis (the foot's own offset from the hip kept).
+    const side = end[0] - A.from[0];
+    let ty = v[1], lean = 0;
+    if (Math.abs(v[0] - side) > 1e-6) {
+      const down = Math.sqrt(Math.max(1e-6, v[0] * v[0] + v[1] * v[1] - side * side));
+      lean = clamp(wrapAngle((Math.atan2(v[1], v[0]) - Math.atan2(down, side)) / DEG), -70, 70);
+      ty = down;
+    }
+    const tz = v[2];
     // Soft IK: near full reach the foot eases out to it (the reach approaches the leg's length
     // exponentially over the last `SOFT_IK` of it) instead of the knee snapping straight the frame
     // the target comes within reach — a planted leg straightening in a walk no longer pops.
@@ -352,35 +414,22 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     // In the side plane a rotation + swings the limb backwards: the plane angle grows with it.
     s.brot[a] += wrapAngle((thigh - restThigh) / DEG) * m;
     s.brot[b] += wrapAngle((shin - thigh - (restShin - restThigh)) / DEG) * m;
+    // A roll the pose gives the leg goes on top, but for the part that undoes the hips' (a gait made to
+    // keep its feet under rolling hips): the foot is kept there already.
+    const roll = s.bspread[a], hips = s.bspread[r3.bones[0].index];
+    const extra = roll * hips < 0 ? Math.sign(roll) * Math.max(0, Math.abs(roll) - Math.abs(hips)) : roll;
+    s.bspread[a] = roll + (lean + extra - roll) * m;
+    planted.set(b, m);
     sideIk.push(c);
   }
-  // 3D FK.
-  const n = r3.bones.length;
-  const rot: M3[] = new Array(n), pos: V3[] = new Array(n);
-  const fk = () => {
-    for (let i = 0; i < n; i++) {
-      const B = r3.bones[i];
-      const local = mul(mul(ry(s.bturn[B.index] * DEG), rz(s.bspread[B.index] * DEG)), rx(s.brot[B.index] * DEG));
-      if (B.parent < 0) {
-        rot[i] = local;
-        pos[i] = B.from;
-      } else {
-        const P = r3.byIndex.get(B.parent)!;
-        // A bone that does not inherit its parent's rotation (a foot staying level) turns with the
-        // body (the first 3D bone) only.
-        rot[i] = mul(rig.bones[B.index].inheritRotation ? rot[P] : rot[0], local);
-        pos[i] = add3(pos[P], mv(rot[P], sub3(B.from, r3.bones[P].from)));
-      }
-    }
-  };
-  fk();
+  if (sideIk.length) fk();
   // Projection, anchored on the first 3D bone's current 2D place (the hips). (The first bone sits
-  // at its rest joint whatever the pose: the reaches below do not move the anchor.)
+  // at its rest joint whatever the pose, but for its `sway` and `surge`: the reaches below do not move the anchor.)
   const first = r3.bones[0];
   const anchor: Vec2 = [world[first.index][4], world[first.index][5]];
-  const p0 = viewPoint(pos[0], yaw, pitch);
+  const p0 = viewPoint(first.from, yaw, pitch);
   const off: Vec2 = [anchor[0] - p0[0], anchor[1] - p0[1]];
-  const tipOf = (i: number): V3 => add3(pos[i], mv(rot[i], sub3(r3.bones[i].to, r3.bones[i].from)));
+  const tipOf = (i: number): V3 => add3(pos[i], mv(rot[i], squashed(i, sub3(r3.bones[i].to, r3.bones[i].from))));
   const set = (ia: number, ib: number, v: [number, number, number, number]) => {
     const U = r3.bones[ia].index, L = r3.bones[ib].index;
     s.brot[U] = v[0];
@@ -500,10 +549,9 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   const held = new Set(rig.ik.flatMap((k, c) => (ik3d.includes(c) || ikTargets?.[k.id] ? k.bones : [])));
   if (r3.torso.length && r3.torsoGap) for (const cl of r3.clear) if (!held.has(cl.lower) && clearTorso(rig, r3, s, rot, pos, cl, yaw, pitch)) fk();
   const depth = new Map<number, number>(), tipDepth = new Map<number, number>(), tipView = new Map<number, V3>();
-  const limbs = new Set(r3.chains.flatMap((c) => (c.limb === false ? [] : c.bones)));
   const volumes = new Set(r3.foreshorten);
   // (The body scaled about the first joint: `K`.)
-  const P0 = pos[0];
+  const P0 = first.from;
   const scaled = (q: V3): V3 => (K === 1 ? q : [P0[0] + (q[0] - P0[0]) * K, P0[1] + (q[1] - P0[1]) * K, P0[2] + (q[2] - P0[2]) * K]);
   const posS = K === 1 ? pos : pos.map(scaled);
   // Desired world (unsquashed basis + squash) of each 3D bone, set into the 2D state in rig order.
@@ -511,7 +559,8 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   let drawn: Rig3dFrame["drawn"];
   for (let i = 0; i < n; i++) {
     const B = r3.bones[i], bone = rig.bones[B.index];
-    const tip = scaled(tipOf(i));
+    // (Its own squash is drawn as one, over the rest: the projection is measured without it.)
+    const tip = scaled(own[i] ? add3(pos[i], mv(rot[i], sub3(B.to, B.from))) : tipOf(i));
     const a = viewPoint(posS[i], yaw, pitch), t = viewPoint(tip, yaw, pitch);
     // Depth for the draw order: towards the camera horizontally (the pitch would rank by height).
     const hz = (q: V3) => -q[0] * Math.sin(yaw) + q[2] * Math.cos(yaw);
@@ -561,7 +610,8 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     // (Bounded only against degenerate values: a limb seen end-on squashes to a tenth, a limb drawn
     // inside a strongly squashed parent may need to stretch many times to reach its projected length.)
     const stretch = Math.hypot(bm[0], bm[1]) || 1;
-    const sq = rest > 1e-6 && limbs.has(B.index) ? clamp(len / (rest * stretch), 0.1, 20) : 1;
+    // (Any other bone keeps the squash its pose gives it.)
+    const sq = rest > 1e-6 && limbs.has(B.index) ? clamp(len / (rest * stretch), 0.1, 20) : 1 + own[i];
     s.bsq[B.index] = sq - 1;
     let fs = 1, fk = 0, fw = 1;
     if (volumes.has(B.index)) {
@@ -620,6 +670,63 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     }
   }
   return { depth, tipDepth, tipView, pos: posS, rot, yaw, pitch, off, sideIk, ik3d, face, ...(K === 1 ? {} : { k: K }), ...(drawn ? { drawn } : {}) };
+}
+
+/**
+ * The 3D bones moved the way something later in the pipeline moved their drawings — the springs, a
+ * bone that hangs —, so what is posed on them (the solids: a forearm, a skirt's hem) stays with what
+ * hangs from the drawn bones (a hand). `before` and `after` are the bones' world matrices around that
+ * step. Each joint moves in the picture as its bone's did, and the bone turns in the picture plane as
+ * its drawing did; the depth is the pose's. Returns the same frame when no 3D bone moved.
+ */
+export function carryRig3d(r3: CompiledRig3d, frame: Rig3dFrame, before: Mat[], after: Mat[]): Rig3dFrame {
+  let pos: V3[] | undefined, rot: number[][] = frame.rot, tipView = frame.tipView, drawn = frame.drawn;
+  const { yaw, pitch } = frame;
+  r3.bones.forEach((B, i) => {
+    const m = before[B.index], w = after[B.index];
+    if (m === w) return;
+    const dx = w[4] - m[4], dy = w[5] - m[5];
+    const cross = m[0] * w[1] - m[1] * w[0], dot = m[0] * w[0] + m[1] * w[1];
+    const turn = Math.atan2(cross, dot), moved = Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6, turned = Math.abs(turn) > 1e-7;
+    if (!moved && !turned) return;
+    if (!pos) {
+      pos = [...frame.pos];
+      rot = [...frame.rot];
+      tipView = new Map(frame.tipView);
+      if (drawn) drawn = new Map(drawn);
+    }
+    const q = viewPoint(frame.pos[i], yaw, pitch);
+    pos[i] = fromView([q[0] + dx, q[1] + dy], q[2], yaw, pitch);
+    const c = Math.cos(turn), n = Math.sin(turn);
+    if (turned) {
+      // Each axis of the bone turned about the line of sight.
+      const R = frame.rot[i], out = new Array<number>(9);
+      for (let k = 0; k < 3; k++) {
+        const v = viewPoint([R[k], R[3 + k], R[6 + k]], yaw, pitch);
+        const t = fromView([v[0] * c - v[1] * n, v[0] * n + v[1] * c], v[2], yaw, pitch);
+        out[k] = t[0];
+        out[3 + k] = t[1];
+        out[6 + k] = t[2];
+      }
+      rot[i] = out;
+    }
+    const tip = frame.tipView.get(B.index);
+    if (tip) {
+      const tx = tip[0] - m[4], ty = tip[1] - m[5];
+      tipView.set(B.index, [w[4] + tx * c - ty * n, w[5] + tx * n + ty * c, tip[2]]);
+    }
+    const d = frame.drawn?.get(i);
+    if (d) {
+      // (A volume's drawing: its map goes on through the bone's own change, its squash included.)
+      const det = m[0] * m[3] - m[1] * m[2];
+      if (Math.abs(det) > 1e-12) {
+        const l0 = (w[0] * m[3] - w[2] * m[1]) / det, l1 = (w[1] * m[3] - w[3] * m[1]) / det, l2 = (w[2] * m[0] - w[0] * m[2]) / det, l3 = (w[3] * m[0] - w[1] * m[2]) / det;
+        const [a, b, e, f] = d.A;
+        drawn!.set(i, { o: [w[4], w[5]], A: [l0 * a + l2 * b, l1 * a + l3 * b, l0 * e + l2 * f, l1 * e + l3 * f] });
+      }
+    }
+  });
+  return pos ? { ...frame, pos, rot, tipView, ...(drawn ? { drawn } : {}) } : frame;
 }
 
 /** Body space of a view-space point (`viewPoint` inverted): screen x, y (without the offset) and depth. */

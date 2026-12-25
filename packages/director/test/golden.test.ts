@@ -119,12 +119,12 @@ describe("director golden outputs", () => {
     };
     expect(digest).toMatchInlineSnapshot(`
       {
-        "check": "b5f7987b34a13ad6",
-        "rest": "cbf267855b9fbf9b",
+        "check": "32c594477f0eb3fd",
+        "rest": "15a6c05948147a8a",
         "scenes": {
-          "bench": "911c846aaf0438da",
-          "park": "2b5295c8581c3123",
-          "play": "3edf0e83a98f7c8a",
+          "bench": "6de91724fa43f505",
+          "park": "01e3b08a64095794",
+          "play": "aa2157aaf5da491d",
         },
         "sequence": "8e1e28d6fb88440f",
       }

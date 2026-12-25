@@ -6,18 +6,18 @@
 import type { ClipInstance, CompiledRig3d, EvaluatedPose, Rig, Rig3dFrame, RigTrack, SolidBody, ToonDoc, V3 } from "../src";
 import { apply, compileRig, evaluatePose, hashString, makeTrack, occluderDepthAt, resolveChannel, viewPoint } from "../src";
 
-/** The repro look (a big-headed boy with spiky hair) and the kit's default kid. */
-export async function cartoonDocs(): Promise<Record<"tito" | "kid", ToonDoc>> {
+/** The repro look (a big-headed boy with spiky hair) and the kit's default kid; `acting`: how much their bodies act. */
+export async function cartoonDocs(acting = 1): Promise<Record<"tito" | "kid", ToonDoc>> {
   const kit = await import("../../kit/src");
   const tito = kit.cartoonCharacter(
     { name: "Tito", build: "child", skin: "#f6d3b8", hair: "spiky", hairColor: "#c8612e", top: "stripes", topColor: "#f2b544", top2: "#fbf3df", bottom: "shorts", bottomColor: "#4f6fa8", shoes: "sneakers", shoeColor: "#e2584a", socks: "#ffffff", freckles: true, nose: "button" },
-    { style: { ink: "#3a2824", shade: false, line: 2.8, limbs: "tube", hands: "open", eyes: "wide", proportions: "bigHead" } },
+    { style: { ink: "#3a2824", shade: false, line: 2.8, limbs: "tube", hands: "open", eyes: "wide", proportions: "bigHead" }, acting },
   );
   const kid = kit.cartoonCharacter({
     name: "kid", build: "kid", skin: "#f6d3b5", hair: "ponytail", hairColor: "#5a3a22", accent: "#ff4fa0",
     top: "shirt", topColor: "#ffffff", pattern: "pinstripes", pocketItem: { color: "#ffffff" }, earItem: "cigarette",
     bottom: "bermuda", bottomColor: "#3a62b0", shoes: "sneakers", glasses: "sun", hat: "capBack", tie: "#a8202f",
-  } as never, { style: "painted" });
+  } as never, { style: "painted", acting });
   return { tito, kid };
 }
 

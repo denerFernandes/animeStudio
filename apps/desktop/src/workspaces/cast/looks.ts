@@ -198,7 +198,7 @@ const BACKPACK_SHAPES = values<NonNullable<NonNullable<CartoonLook["backpack"]>[
 
 /** `CartoonOptions.style` as a name (the custom `CartoonStyle` object is not offered by the form). */
 type StyleName = Extract<NonNullable<CartoonOptions["style"]>, string>;
-export const CARTOON_STYLES = values<StyleName>()(["modern", "painted", "flat", "anime"]);
+export const CARTOON_STYLES = values<StyleName>()(["cartoon", "modern", "painted", "flat", "anime"]);
 export const ANIME_REGISTERS_OPTIONS = values<AnimeRegister>()(["tv", "adventure", "film"], { tv: "TV", adventure: "Adventure", film: "Film" });
 const VISEMES = values<NonNullable<CartoonOptions["visemes"]>>()(["preston", "japanese"], { preston: "Preston Blair", japanese: "Japanese vowels" });
 
@@ -249,7 +249,7 @@ const isAnime = (_l: Look, o: BuildOptions) => o.style === "anime";
 /** The `cartoonCharacter` / `humanCharacter` build options (the style group). */
 function styleFields(defaultStyle: StyleName): LookField[] {
   return [
-    enumF("style", "Style", "style", CARTOON_STYLES, { target: "options", segmented: true, hint: defaultStyle === "anime" ? "How it is inked and painted (anime is the human builder's own)." : "How it is inked and painted: modern TV cartoon, painted, flat, or anime." }),
+    enumF("style", "Style", "style", CARTOON_STYLES, { target: "options", segmented: true, hint: defaultStyle === "anime" ? "How it is inked and painted (anime is the human builder's own)." : "How it is drawn: a broad cartoon, a natural modern figure, painted, flat, or anime." }),
     optEnum("anime", "Anime register", "style", ANIME_REGISTERS_OPTIONS, "TV", { target: "options", when: isAnime, segmented: true, defaultValue: "tv" }),
     optEnum("visemes", "Mouth shapes", "style", VISEMES, "The style's", { target: "options", hint: "The lip-sync mouths: Preston Blair letters or Japanese vowels." }),
     num("pitch", "Camera pitch", "style", 0, 45, 1, 0, { target: "options", unit: "°", hint: "How far above the camera sees the character (a room camera's pitch)." }),
@@ -341,10 +341,10 @@ const cartoon: BuilderDesc = {
       initial: { shape: "pack", color: "#4f8fd8" },
       fields: [optEnum("shape", "Shape", "accessories", BACKPACK_SHAPES, "Backpack", { segmented: true, defaultValue: "pack" }), color("color", "Colour", "accessories", "#4f8fd8"), optColor("trim", "Straps", "accessories", "#2d3e74"), optColor("emblem", "Emblem", "accessories", "#ffffff")],
     },
-    ...styleFields("modern"),
+    ...styleFields("cartoon"),
   ],
   defaultLook: { build: "kid", skin: "#f1c9a5", hair: "sidePart", hairColor: "#3a2a20", top: "tee", topColor: "#4f8fd8", bottom: "pants", bottomColor: "#2d3e74", shoes: "sneakers", shoeColor: "#ffffff" },
-  defaultOptions: { style: "modern" },
+  defaultOptions: { style: "cartoon" },
   presets: [
     { id: "nib", label: "Kid with a ponytail", look: { build: "kid", female: true, skin: "#f3c9a5", hair: "ponytail", hairColor: "#3a2440", accent: "#ffc93c", top: "tee", topColor: "#ff6b5b", bottom: "shorts", bottomColor: "#2d3e74", shoes: "sneakers", shoeColor: "#ffc93c", socks: "#ffffff", earItem: "pencil", freckles: true, eyeColor: "#3f7fd0" } },
     { id: "rosa", label: "Woman in a blazer", look: { build: "woman", female: true, tall: 1.05, skin: "#d9a07a", hair: "bob", hairColor: "#1c1a2e", top: "blazer", topColor: "#f3efe6", top2: "#2f7f8f", bottom: "skirt", bottomColor: "#22414a", shoes: "heels", shoeColor: "#c0392b", earrings: true, lipstick: "#b8343c", nose: "button" } },

@@ -245,6 +245,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
   const walksIn3d: { actor: string; walk: ClipInstance; from: number; to: number }[] = [];
 
   /** The time span of each actor's walks (`walkTo`), for the overlap warning. */
+  const strides: { actor: string; walk: ClipInstance; left: boolean }[] = [];
   const walkSpans: { actor: string; path: string; start: number; end: number }[] = [];
   const ctx: CompileContext = {
     doc,
@@ -276,6 +277,7 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
     timings,
     walksIn3d,
     walkSpans,
+    strides,
   };
   // Every action is compiled, so a script with several mistakes reports them all (one error per
   // action, in script order); the scene still does not compile.
@@ -333,6 +335,20 @@ export function compileScene(doc: SceneDoc, assets: SceneAssets): CompiledScene 
     const need = walk.speed / (sum / 9), rate = Math.min(need, Math.max(WALK_RATE_MAX, walk.speed));
     walk.speed = rate;
     if (need / rate > 1.001) walk.stride = Math.min(WALK_STRIDE_MAX, need / rate);
+  }
+  // Turned (`face`) against the way a walk goes, once it has turned to it: the steps run backwards.
+  for (const { actor, walk, left } of strides) {
+    const flip = actorBuffers.get(actor)!.placement.flip, end = Math.min(walk.end, walk.start + 1e6);
+    const at = [walk.start, ...flip.keys.map((k) => k.t).filter((t) => t > walk.start && t < end), end];
+    let turned = false;
+    const back: [number, number][] = [];
+    for (let i = 0; i + 1 < at.length; i++) {
+      if (at[i + 1] - at[i] < 1e-9) continue;
+      const against = !!flip.valueAt((at[i] + at[i + 1]) / 2) !== left;
+      if (!against) turned = true;
+      else if (turned) back.push([at[i], at[i + 1]]);
+    }
+    if (back.length) walk.backward = back;
   }
   // Cartoon timing changed by `timing` actions: each actor's frames per drawing over time, from its
   // own changes, else its own `twos`, else the scene's (both at whole frames).

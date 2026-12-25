@@ -112,7 +112,7 @@ export function withViews(base: ToonDoc, spec: ViewSpec): ToonDoc {
       else doc.parts.splice(at, 0, def);
     }
   }
-  if (spec.mouths?.length) doc.controls.mouth = { type: "viseme", part: ["mouth", ...spec.mouths] };
+  if (spec.mouths?.length) doc.controls.mouth = { ...doc.controls.mouth, type: "viseme", part: ["mouth", ...spec.mouths] };
   // The view pose control.
   const poses: Record<string, Record<string, unknown>> = { profile: { "parts.view.variant": "profile" } };
   for (const view of names) {

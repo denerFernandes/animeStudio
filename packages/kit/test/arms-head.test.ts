@@ -69,8 +69,11 @@ function arms(rig: Rig, pose: EvaluatedPose): { q3: number; qp: number }[] {
   });
 }
 
-for (const style of ["painted", "flat", "modern"] as const)
+for (const style of ["painted", "flat", "cartoon", "modern"] as const)
   describe(`arms and the head (${style})`, () => {
+    // (A big cartoon head comes down over the tops of the shoulders of a body leaning back: the upper
+    // arm starts a little inside its outline there, wherever the hand goes.)
+    const least = style === "cartoon" ? 0.92 : 1;
     for (const [build, look] of Object.entries(LOOKS))
       it(`${build}: every clip in every view keeps its arms out of the head, and a \`clear\` clip's off it in the picture`, () => {
         const doc = cartoonCharacter(look, { style }) as never as { controls: { view: { poses: Record<string, unknown> } } };
@@ -87,7 +90,7 @@ for (const style of ["painted", "flat", "modern"] as const)
               arms(rig, evaluatePose(rig, { time: t, clips: [inst], controls: { view } })).forEach(({ q3, qp }, a) => {
                 const at = `${name} ${view} t=${t.toFixed(2)} arm ${a ? "B" : "F"}`;
                 if (q3 < 0.97) bad3.push(`${at} q=${q3.toFixed(2)}`);
-                if (clip.clear && qp < 1) badP.push(`${at} q=${qp.toFixed(2)}`);
+                if (clip.clear && qp < least) badP.push(`${at} q=${qp.toFixed(2)}`);
               });
             }
         }

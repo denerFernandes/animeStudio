@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type ToonDoc, type V3, actorPlacement, actorPose, apply, compileRig, compileScene, evaluatePose, makeTrack, multiply, sampleTrack, validateToon, viewPoint } from "@anime-studio/core";
-import { type CartoonLook, type HumanLook, cartoonCharacter, gait, humanClassic, personalityGaits, skirtRun } from "../src";
+import { type CartoonLook, type HumanLook, actingTracks, cartoonCharacter, gait, humanClassic, personalityGaits, skirtRun } from "../src";
 
 type Keys = (number | string)[][];
 type Clip = { duration: number; loop: boolean; stride: number; clear?: boolean; tracks: Record<string, Keys> };
@@ -243,18 +243,28 @@ describe.each(builders)("personality walks (%s)", (_name, build, view) => {
   });
 });
 
+// The limbs' part of the gaits: the body's (`act`) left out.
 describe("walk and run are unchanged", () => {
   const snap = JSON.parse(readFileSync(new URL("./fixtures/walk-snapshot.json", import.meta.url), "utf8"));
-  const docs: Record<string, ToonDoc> = { cartoonKid: cartoonCharacter(kid, { style: "painted" }), cartoonMan: cartoonCharacter(man, { style: "painted" }), human: humanClassic(ana) };
+  const docs: Record<string, ToonDoc> = { cartoonKid: cartoonCharacter(kid, { style: "painted", acting: 0 }), cartoonMan: cartoonCharacter(man, { style: "painted", acting: 0 }), human: humanClassic(ana) };
   it.each(Object.keys(docs))("%s", (k) => {
     const clips = clipsOf(docs[k]);
+    // (The classic human takes no options: the channels its body acts on are left out of the comparison.)
+    if (k === "human") {
+      for (const name of ["walk", "run"]) {
+        const acted = Object.keys(actingTracks(name, 1, { leg: 1 } as never));
+        const limbs = (tracks: Record<string, unknown>) => Object.fromEntries(Object.entries(tracks).filter(([ch]) => !acted.includes(ch)));
+        expect(JSON.parse(JSON.stringify(limbs(clips[name].tracks)))).toEqual(limbs(snap[k][name].tracks));
+      }
+      return;
+    }
     // The walk's tracks byte for byte as they were (the clip now marked `clear`).
     expect(JSON.parse(JSON.stringify(clips.walk))).toEqual({ ...snap[k].walk, clear: true });
     expect(JSON.parse(JSON.stringify(clips.run))).toEqual(snap[k].run);
   });
 });
 
-for (const style of ["painted", "modern"] as const)
+for (const style of ["painted", "cartoon", "modern"] as const)
 describe(`the run's and the scared run's arms read from every side (2.5D, ${style})`, () => {
   const mv = (R: number[], v: V3): V3 => [R[0] * v[0] + R[1] * v[1] + R[2] * v[2], R[3] * v[0] + R[4] * v[1] + R[5] * v[2], R[6] * v[0] + R[7] * v[1] + R[8] * v[2]];
   const mtv = (R: number[], v: V3): V3 => [R[0] * v[0] + R[3] * v[1] + R[6] * v[2], R[1] * v[0] + R[4] * v[1] + R[7] * v[2], R[2] * v[0] + R[5] * v[1] + R[8] * v[2]];

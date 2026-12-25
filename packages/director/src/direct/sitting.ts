@@ -150,7 +150,7 @@ export function sit3d(this: BlockScene, actor: string, seatH: number, at: number
   this.pose3d.set(actor, v);
   this.handsOnLegs(actor, at, v, (P, side) => {
     // In the lap, on the knees (arms out straight) or, at rest, on the thighs (elbows bent).
-    return lap ? P.on(`leg${side}1`, 0.55, side === "F" ? 0.45 : -0.45) : how.hands === "knees" ? P.on(`leg${side}1`, 0.85, 0) : P.on(`leg${side}1`, 0.58, side === "F" ? 0.15 : -0.15);
+    return lap ? P.on(`leg${side}1`, 0.55, side === "F" ? 0.45 : -0.45) : how.hands === "knees" ? P.on(`leg${side}1`, 0.85, 0) : P.rest(side, 0.58, side === "F" ? 0.15 : -0.15);
   });
 }
 
@@ -191,10 +191,12 @@ export function sitFloor3d(this: BlockScene, actor: string, at: number, legs: st
  * Puts a 2.5D rig's hands on its legs in a pose (`values`: the legs and the body's lean): arms
  * reached in 3D (`reach3d`) to points the callback picks — `on(bone, t, inward)`: the top of a
  * thigh at `t` of its length, moved towards the middle by `inward` of the hips' half width;
+ * `rest(side, t, inward)`: the same on that side's thigh, nearer the hip for an arm too short to be
+ * there with its elbow bent;
  * `around(side)`: in front of the shins (hugging the knees); `behind(side)`: on the floor behind
  * the hips. Elbows go back and out, unless `pole` says otherwise.
  */
-export function handsOnLegs(this: BlockScene, actor: string, at: number, values: Rig3dValues, pick: (P: { on: (bone: string, t: number, inward: number) => [number, number, number]; around: (side: string) => [number, number, number]; behind: (side: string) => [number, number, number] }, side: string) => [number, number, number], pole?: (side: string) => [number, number, number]) {
+export function handsOnLegs(this: BlockScene, actor: string, at: number, values: Rig3dValues, pick: (P: { on: (bone: string, t: number, inward: number) => [number, number, number]; rest: (side: string, t: number, inward: number) => [number, number, number]; around: (side: string) => [number, number, number]; behind: (side: string) => [number, number, number] }, side: string) => [number, number, number], pole?: (side: string) => [number, number, number]) {
   const doc = this.kit.characters[this.characterOf(actor)] as unknown as Parameters<typeof rig3dPose>[0];
   const bones = doc.rig3d?.bones;
   if (!bones?.armF1 || !bones.armF2 || !bones.legF1 || !bones.legF2) return;
@@ -206,6 +208,13 @@ export function handsOnLegs(this: BlockScene, actor: string, at: number, values:
       const b = pose[bone];
       const q = [0, 1, 2].map((k) => b.from[k] + (b.to[k] - b.from[k]) * t);
       return [q[0] + inward * hx, q[1] - rr, q[2]];
+    },
+    rest: (side: string, t: number, inward: number): [number, number, number] => {
+      const S = pose[`arm${side}1`].from, len = (b: { from: number[]; to: number[] }) => Math.hypot(b.to[0] - b.from[0], b.to[1] - b.from[1], b.to[2] - b.from[2]);
+      const reach = len(pose[`arm${side}1`]) + len(pose[`arm${side}2`]);
+      let p = P.on(`leg${side}1`, t, inward);
+      while (t > 0.2 && Math.hypot(p[0] - S[0], p[1] - S[1], p[2] - S[2]) > 0.93 * reach) p = P.on(`leg${side}1`, (t -= 0.04), inward);
+      return p;
     },
     around: (side: string): [number, number, number] => {
       const a = pose.legF2, b = pose.legB2;

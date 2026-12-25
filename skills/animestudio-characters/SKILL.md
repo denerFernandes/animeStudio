@@ -38,7 +38,7 @@ const rosa: CartoonLook = {
   bottom: "skirt", bottomColor: "#22414a", shoes: "heels", shoeColor: "#c0392b",
   earrings: true, lipstick: "#b8343c",
 };
-const doc = cartoonCharacter(rosa);                       // style "modern" by default
+const doc = cartoonCharacter(rosa);                       // style "cartoon" by default
 const info = cartoonInfo(doc, rosa);                      // height, extent, depth… for staging
 ```
 
@@ -67,15 +67,18 @@ Traps the types do not show:
 
 `cartoonCharacter(look, { style })`:
 
-- `"modern"` (default): natural TV-cartoon figure about five heads tall, big round eyes with dot
-  pupils, one thin even ink line, flat colours. Emotions here are subtle (brows and mouth): pair
-  them with a gesture clip or an `fx` when they must read at a distance.
+- `"cartoon"` (default): a broad TV cartoon a little over three heads tall — big head, big eyes with
+  glints, noodle arms, big hands and shoes, one thick even ink line, flat colours. Emotions read at a
+  distance (eyes, lids, brows and a mouth of their own).
+- `"modern"` (the default before 0.7): a natural figure about five heads tall, big round eyes with dot
+  pupils, one thin even ink line, flat colours. Pass it to keep the look of an older cast.
 - `"painted"`: the look's own proportions, lines in a dark tone of each colour, cel shadows, fists.
 - `"flat"`: one near-black ink, one line weight, no shadows, tube arms ending in one-silhouette hands (open at rest), bigger heads.
 - a `CartoonStyle` object `{ ink, shade, line, limbs, hands, eyes, posture, proportions, blush }`
   refining `painted` (e.g. `{ proportions: "cartoon", eyes: "big", blush: true }`).
 
-Use one style for the whole cast. `pitch` (degrees) matches a room camera looking down.
+Use one style for the whole cast. `acting` (1) scales how much the body joins in the gestures: 0.5 for
+a restrained character, 1.4 for a broad one, 0 for the arms alone. `pitch` (degrees) matches a room camera looking down.
 
 ### What the built rig gives you
 
@@ -94,10 +97,10 @@ style's proportions are lost:
 
 ```ts
 import { cartoonAnatomy, styledAnatomy, checkAnatomy, cartoonCharacter } from "@anime-studio/kit";
-const a = structuredClone(styledAnatomy(cartoonAnatomy(look), "modern", look));
+const a = structuredClone(styledAnatomy(cartoonAnatomy(look), "cartoon", look));
 a.body.head *= 1.15;                         // bigger head
 console.log(checkAnatomy(a));                // [] or { severity, rule, message } per broken rule
-const doc = cartoonCharacter(look, { style: "modern", anatomy: a });  // throws on errors
+const doc = cartoonCharacter(look, { style: "cartoon", anatomy: a });  // throws on errors
 ```
 
 `body` (hip, torso, neck, head, shoulders, waist, hips, depth, arm), `limbs`, `face` (in head

@@ -49,10 +49,54 @@ export function torsoOccluder(m: Model, look: CartoonLook): Record<string, unkno
       ell(G.belly.y, G.belly.z, G.belly.r),
       ell(-L + 5 - hipR, b.D * (m.hipsZ[0] - G.seat * 0.5), [Math.max(W * 0.98, H * 0.95), hipR, b.D * (m.hipsZ[1] + G.seat)]),
       { from: shoulderEnd(m, -1).point, to: shoulderEnd(m, 1).point, r: shoulderEnd(m, 1).r },
+      // (Cartoon proportions: at its full width nearly down to the drawn hem — the round tops of their
+      // thick thighs came out over it at the sides. A little short of it: the trousers' own side lines
+      // start there, under the drawing.)
+      ...(m.style.proportions === "cartoon" && !m.roll ? [{ from: at(m.cutY - T * 0.14 - 14, b.D * m.hipsZ[0]), box: [r(Math.max(W * 0.98, H * 0.95) * k), r(T * 0.14), r(b.D * m.hipsZ[1] * k)], round: r(T * 0.05) }] : []),
       // (Heavy: the roll over the waistband — the drawing's own.)
       ...(m.roll ? m.roll.slabs.map((s) => ({ from: at(s.c[1], s.c[2]), box: s.half.map((v) => r(v * k)), round: r(s.round * k) })) : []),
     ],
   };
+}
+
+/** How far down the thigh (a short skirt) or the shin (a long one) the hem is. */
+const HEM = { short: 0.9, long: 0.42 };
+
+/**
+ * The bones of loose cloth, each hung from the bone it goes with and swinging after it (a spring):
+ * the two sides of a skirt's hem (`hemF`, `hemB`: along the thigh, or the shin under a long one) and a
+ * cape (`cape`, from the shoulders). `joints`: the hips, the knees and the ankles, in 3D.
+ */
+export function clothBones(m: Model, look: CartoonLook, joints: Record<string, V3>): { id: string; parent: string; from: V3; to: V3; stiffness: number; damping: number; limit: number }[] {
+  const { b } = m, out: ReturnType<typeof clothBones> = [];
+  const mix = (p: V3, q: V3, t: number): V3 => [r(p[0] + (q[0] - p[0]) * t), r(p[1] + (q[1] - p[1]) * t), r(p[2] + (q[2] - p[2]) * t)];
+  if (look.bottom === "skirt" || look.bottom === "longSkirt") {
+    const long = look.bottom === "longSkirt";
+    for (const s of ["F", "B"] as const) {
+      const [from, end] = long ? [joints[`knee${s}`], joints[`foot${s}`]] : [joints[`hip${s}`], joints[`knee${s}`]];
+      out.push({ id: `hem${s}`, parent: `leg${s}${long ? 2 : 1}`, from, to: mix(from, end, long ? HEM.long : HEM.short), stiffness: 0.5, damping: 0.3, limit: long ? 16 : 11 });
+    }
+  }
+  if (look.cape) {
+    const z = r(-b.D * (1 + m.girth.heavy * 0.6) - b.D * CAPE * 1.4);
+    out.push({ id: "cape", parent: "body", from: [0, r(m.y.hip - b.T * 0.9), z], to: [0, r(m.y.hip + b.L * 0.55), z], stiffness: 0.38, damping: 0.28, limit: 26 });
+  }
+  return out;
+}
+
+/** How thick a cape is, of the body's depth. */
+const CAPE = 0.12;
+
+/**
+ * A cape from the shoulders down the back to the knees: a sheet of cloth a little behind the back,
+ * wider than the shoulders, on its own bone (`clothBones`). Its drawing (`cape`) is behind the whole
+ * body from the front and the sides, over it from behind; `occluder` hides the arms behind it.
+ */
+export function capeBodies(m: Model, look: CartoonLook): { cape: Record<string, unknown>[]; occluder: Record<string, unknown>[] } | undefined {
+  if (!look.cape) return undefined;
+  const { b } = m, t = b.D * CAPE;
+  const shapes = [{ from: { bone: "cape", t: 0.5 }, box: [r(b.S * 1.12), r((b.T * 0.9 + b.L * 0.55) / 2), r(t)], round: r(t * 0.9) }];
+  return { cape: [{ fill: "palette(cape)", ...(m.shade ? { shade: "palette(capeShade)" } : {}), stroke: "palette(capeLine)", strokeWidth: lw(SW), blend: 4, shapes }], occluder: [{ blend: 4, shapes }] };
 }
 
 /**
@@ -212,15 +256,6 @@ export function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, cal
     // the skirt's lines either side of it are its own, so none of its own — `seamless`.)
     bodies.push({ ...paint("bottom"), seamless: true, shapes: [{ from: at(0, top - lap, hem, deep.c[2] + deep.half[2] / 2 - 1.5), box: [r(slit + 1), r((hem - top + lap) / 2), r(deep.half[2] / 2)] }] });
   }
-  if (look.cape) {
-    // A cape from the shoulders down the back to the knees, wider at the hem: on the torso's bone,
-    // hanging behind it.
-    // (Thin: a sheet of cloth a little behind the back, wider than the shoulders.)
-    const top = -b.T * 0.9, bottom = b.L * 0.55, t = b.D * 0.12;
-    bodies.push({ ...paint("cape"), blend: 4, shapes: [
-      { from: pt("body", 0, [0, r((top + bottom) / 2), r(-b.D * (1 + heavy * 0.6) - t * 1.4)]), box: [r(b.S * 1.12), r((bottom - top) / 2), r(t)], round: r(t * 0.9) },
-    ] });
-  }
   if (skirted) {
     // Cloth from the hips over both thighs (the torso drawing has its top), wider at the hem: an
     // A-line standing, over the lap seated.
@@ -238,27 +273,37 @@ export function legsSolid(m: Model, look: CartoonLook, j: Record<string, P>, cal
     const bandAt = (s: number) => pt("hips", 0, [s * (m.roll!.cloth[0] - m.roll!.cloth[1]), r(m.roll!.bottom - m.y.hip), 0]);
     const band = m.roll ? { from: bandAt(-1), to: bandAt(1), r: [r(m.roll.cloth[1] + 5.5), r(m.roll.cloth[1] + 5.5)] } : undefined;
     const hipHalf = hipHalf0;
+    // (Cartoon thighs are as wide as the torso already: the cloth over them no wider, or it stepped
+    // out at the waist.)
+    const over = m.style.proportions === "cartoon" ? 2.5 : 5;
     const topD = D * 0.78, topZ = heavy * b.D * 0.3;
     // TV proportions, long: the hem is flat — the cloth's round ends stop at it (`hemT` along the
     // shin) and a slab round each shin squares it off, following the legs.
-    const hemR = kneeR + b.H * 0.16, hemT = 0.42, shinLen = b.L * 0.5;
+    const hemR = kneeR + b.H * 0.16, hemT = HEM.long, shinLen = b.L * 0.5;
     const flat = tv && long, endT = flat ? Math.max(0.02, hemT - hemR / shinLen) : hemT, slab = hemR * 0.45;
     // (TV: a small blend — a simple A-line, not swelling at the knees.)
     bodies.push({ ...paint(look.top === "dress" ? "top" : "bottom"), blend: r(tv ? Math.min(6, b.H * 0.3) : b.H * 0.3), seamless, shapes: [
       band ?? { from: pt("hips", 0, [0, r(b.H * 0.1), topZ]), box: [r(hipHalf * 0.88), r(b.H * 0.12), r(topD)], round: r(D * 0.4) },
       ...(["F", "B"] as const).flatMap((side) => [
-        { from: pt(`leg${side}1`, 0.05), to: pt(`leg${side}1`, long ? 1 : 0.9), r: [r(thigh[0] + 5), r(kneeR)] },
+        { from: pt(`leg${side}1`, 0.05), to: pt(`leg${side}1`, long ? 1 : HEM.short), r: [r(thigh[0] + over), r(kneeR)] },
         // (Long: to mid-calf, the hem's round end still above the ankles — the shoes and a bit of
         // leg show under it, never inside the cloth.)
         ...(long ? [{ from: pt(`leg${side}2`), to: pt(`leg${side}2`, r(endT)), r: [r(kneeR), r(hemR)] }] : []),
         ...(flat ? [{ from: pt(`leg${side}2`, r(hemT - slab / shinLen)), box: [r(hemR), r(slab), r(hemR * 0.92)], round: 3 }] : []),
+        // The same cloth on its own bone, swinging after the leg (`clothBones`): at rest it is the
+        // cloth on the leg; moving, the skirt trails and the leg stays covered.
+        ...(flat
+          ? [{ from: pt(`hem${side}`, r(1 - slab / (hemT * shinLen))), box: [r(hemR), r(slab), r(hemR * 0.92)], round: 3 }, { from: pt(`hem${side}`), to: pt(`hem${side}`, r(endT / hemT)), r: [r(kneeR), r(hemR)] }]
+          : [{ from: pt(`hem${side}`), to: pt(`hem${side}`, 1), r: long ? [r(kneeR), r(hemR)] : [r(thigh[0] + over), r(kneeR)] }]),
       ]),
       // One cloth, not two trouser legs: it spans the gap between the legs as they part (a stride,
       // a step to the side) — across the thighs, at the knees and, long, at the hem.
       ...[
-        [`legF1`, `legB1`, 0.5, thigh[0] + 5],
-        [`legF1`, `legB1`, long ? 1 : 0.9, kneeR],
-        ...(long ? (flat ? [[`legF2`, `legB2`, endT, hemR]] : [[`legF2`, `legB2`, 0.25, kneeR + b.H * 0.08], [`legF2`, `legB2`, 0.42, hemR]]) : []),
+        [`legF1`, `legB1`, 0.5, thigh[0] + over],
+        // (No hole between that one and the hem's, however far apart the knees.)
+        [`legF1`, `legB1`, 0.72, thigh[0] + over],
+        ...(long ? [[`legF1`, `legB1`, 0.88, kneeR], [`legF1`, `legB1`, 1, kneeR]] : [[`hemF`, `hemB`, 1, kneeR]]),
+        ...(long ? (flat ? [[`hemF`, `hemB`, endT / hemT, hemR]] : [[`hemF`, `hemB`, 0.6, kneeR + b.H * 0.08], [`hemF`, `hemB`, 1, hemR]]) : []),
       ].map(([a, c, t, rad]) => ({ from: pt(a as string, t as number), to: pt(c as string, t as number), r: [r(rad as number), r(rad as number)] })),
     ] });
   }

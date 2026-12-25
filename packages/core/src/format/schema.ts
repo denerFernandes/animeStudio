@@ -79,6 +79,7 @@ export const BoneSchema = z
     scaleX: z.number().optional(),
     scaleY: z.number().optional(),
     mass: z.number().positive().optional().describe("Physics mass (default 1)"),
+    hang: z.number().min(0).max(1).optional().describe("How much it hangs from its joint at rest (0: as posed, 1: straight down): hair, an earring. The `bones.<id>.hang` channel adds to it"),
     limits: z.strictObject({ rotation: z.tuple([z.number(), z.number()]).optional() }).optional(),
     inheritRotation: z.boolean().optional(),
     inheritScale: z.boolean().optional(),
@@ -191,6 +192,7 @@ export const SolidPartSchema = z.strictObject({
         seamless: z.boolean().optional().describe("No outline where it meets an occluder: cloth continuing the drawing under it (a dress's skirt out of the torso)"),
         over: z.number().min(0).optional().describe("An occluder drawn over the shapes marked `under` by this much (rig units), whatever their depth: a cartoon head over its shoulders; other shapes keep their true depth"),
         join: z.array(z.string()).optional().describe("Materials this body flows into: no outline where its surface meets a body (or occluder) sharing one of them at the same depth — a limb growing out of the torso, a thigh out of the hips, with no seam — while one passing in front of the other is still outlined"),
+        joinAt: SolidPointSchema.extend({ r: z.number().positive() }).optional().describe("It flows into other pieces (`join`) only within `r` (rig units, in the picture) of this point; further off it keeps its outline over them: a bare arm out of a vest"),
         margin: z.number().min(0).optional().describe("An occluder: also hides what is behind it this far (rig units) past its edge in the picture (the drawing it stands for is a little larger than its volume: no sliver of a far limb along its outline)"),
         open: z
           .array(
@@ -261,6 +263,7 @@ export const SpringPhysicsSchema = z.strictObject({
   damping: Unit.optional(),
   gravity: Vec2Schema.optional(),
   inertia: Unit.optional(),
+  limit: z.number().min(0).max(180).optional().describe("The most each bone swings away from its pose, degrees (default: no limit)"),
   mix: Unit.optional(),
 });
 
@@ -285,6 +288,7 @@ export const VisemeControlSchema = z.strictObject({
     .union([z.string(), z.array(z.string()).min(1)])
     .describe("Switch part (mouth variants) or morph part (mouth shapes, smooth blending); a list drives several mouths at once (e.g. one per view)"),
   map: z.record(z.string(), z.string()).optional().describe("Viseme → variant name"),
+  yield: z.record(z.string(), z.number().min(0).max(1)).optional().describe("Shapes of the mouth that give way while it speaks, and how much of each (0..1): an emotion's wide-open smile under the visemes"),
 });
 
 export const AimControlSchema = z.strictObject({
@@ -306,6 +310,7 @@ export const AimControlSchema = z.strictObject({
 export const PoseControlSchema = z.strictObject({
   type: z.literal("pose"),
   poses: z.record(z.string(), z.record(z.string(), ValueSchema)),
+  take: z.record(z.string(), z.number()).optional().describe("Channels added half way from one pose to another (none at either end): the head giving for an instant as a face changes"),
   override: z.boolean().optional().describe("Numbers set their channels instead of adding to them (a later control placing points a former one also moved)"),
 });
 

@@ -2,7 +2,7 @@
  * A small original cast built with the fast path, `cartoonCharacter(look)`.
  *
  * Run from the repo root:  npx tsx skills/animestudio-characters/examples/cast.ts [style]
- * (style: modern — the default —, painted or flat). Writes one `<id>.toon.json` per character to
+ * (style: cartoon — the default —, modern, painted or flat). Writes one `<id>.toon.json` per character to
  * skills/animestudio-characters/examples/out/ and prints each one's measurements and anatomy issues.
  *
  * The cast is designed for contrast: four heights and builds, four hair silhouettes, one dominant

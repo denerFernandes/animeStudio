@@ -137,9 +137,12 @@ export function linkPair(this: BlockScene, far: string, near: string, at: number
   this.armHeld(far, "F", bent ? [armF * 0.42, armF * 0.5] : [-armF * 0.06, armF * 0.9], at - 0.45, 0.45);
   const busyF = { actor: far, side: "F", t0: at - 0.45, t1: Infinity }, busyB = { actor: near, side: "B", t0: at - 0.45, t1: Infinity };
   this.armBusy.push(busyF, busyB);
-  // The near one's far hand follows it every frame, whatever the two bodies do.
-  this.reach(near, "handB", { actor: far, anchor: bent ? "elbow" : "hand" }, at - 0.45, 0.45);
-  for (const b of ["armB1", "armB2"]) if (this.hasBone(near, b)) this.set(near, `bones.${b}.clipMix`, 0, at - 0.45, 0.45, "sineInOut");
+  // The near one's far hand follows it every frame, whatever the two bodies do — from when both face
+  // the way they go: one still coming the other way has that arm on the other side of the body.
+  const turning = [far, near].some((id) => this.facing(id, at - 0.45) !== this.facing(id, at));
+  const from = turning ? at : at - 0.45;
+  this.reach(near, "handB", { actor: far, anchor: bent ? "elbow" : "hand" }, from, 0.45);
+  for (const b of ["armB1", "armB2"]) if (this.hasBone(near, b)) this.set(near, `bones.${b}.clipMix`, 0, from, 0.45, "sineInOut");
   for (const id of [far, near]) if (!this.holds.some((h) => h.actor === id && h.t1 === Infinity)) this.holds.push({ actor: id, t0: at, t1: Infinity });
   this.handPairs.push({ a: far, b: near, t0: at, t1: Infinity, beside: true, linked: bent, busy: [busyF, busyB] });
   // Whoever holds something in the near hand passes it to the other hand (a "heldHand" switch: near | far).

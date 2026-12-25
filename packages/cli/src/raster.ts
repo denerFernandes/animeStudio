@@ -192,6 +192,39 @@ function canvasOf(svg: string): Box | undefined {
   return Object.values(box).every(Number.isFinite) && box.width > 0 && box.height > 0 ? box : undefined;
 }
 
+/** The size a percentage is of: the view box of an svg, or its width and height. */
+function viewSize(attrs: string, own?: [number, number]): [number, number] | undefined {
+  const view = attrOf(attrs, "viewBox")?.trim().split(/[\s,]+/).map(Number);
+  const [w, h] = view ? [view[2], view[3]] : (own ?? ["width", "height"].map((k) => Number.parseFloat(attrOf(attrs, k) ?? "")));
+  return w > 0 && h > 0 ? [w, h] : undefined;
+}
+
+/**
+ * The viewport of an svg inside another (`size`: what its percentages are of): where it is, and the
+ * matrix of what it holds. Undefined when that is not said plainly.
+ */
+function viewportOf(attrs: string, size: [number, number] | undefined): { box: Box; m: Mat } | undefined {
+  if (OTHER_TRANSFORM.test(attrs) || TRANSFORM_ATTR.test(attrs) || /\sstyle\s*=/.test(attrs)) return undefined;
+  const length = (name: string, i: number, otherwise: string) => {
+    const [, v, unit] = /^\s*(-?[\d.]+(?:e-?\d+)?)(px|%)?\s*$/.exec(attrOf(attrs, name) ?? otherwise) ?? [];
+    return v === undefined ? NaN : unit === "%" ? (Number(v) / 100) * (size?.[i] ?? NaN) : Number(v);
+  };
+  const box = { x: length("x", 0, "0"), y: length("y", 1, "0"), width: length("width", 0, "100%"), height: length("height", 1, "100%") };
+  if (!Object.values(box).every(Number.isFinite) || !(box.width > 0 && box.height > 0)) return undefined;
+  const view = attrOf(attrs, "viewBox")?.trim().split(/[\s,]+/).map(Number);
+  if (!view) return { box, m: [1, 0, 0, 1, box.x, box.y] };
+  const [x, y, w, h] = view;
+  if (view.length !== 4 || !view.every(Number.isFinite) || !(w > 0 && h > 0)) return undefined;
+  const aspect = (attrOf(attrs, "preserveAspectRatio") ?? "").trim();
+  let kx = box.width / w, ky = box.height / h;
+  if (aspect === "none") return { box, m: [kx, 0, 0, ky, box.x - x * kx, box.y - y * ky] };
+  const [, ax, ay, fit] = /^x(Min|Mid|Max)Y(Min|Mid|Max)(?:\s+(meet|slice))?$/.exec(aspect || "xMidYMid") ?? [];
+  if (!ax) return undefined;
+  kx = ky = fit === "slice" ? Math.max(kx, ky) : Math.min(kx, ky);
+  const part = { Min: 0, Mid: 0.5, Max: 1 } as Record<string, number>;
+  return { box, m: [kx, 0, 0, ky, box.x + (box.width - w * kx) * part[ax] - x * kx, box.y + (box.height - h * ky) * part[ay] - y * ky] };
+}
+
 const num = (v: number) => String(Number(v.toPrecision(9)) || 0);
 
 /** Is the drawing flattened to a line or a point by this matrix? resvg leaves such a group out. */
@@ -537,6 +570,12 @@ class FilterAreas {
 const reachesOut = (b: Box, c: Box) =>
   b.x < c.x - c.width / 2 || b.x + b.width > c.x + 1.5 * c.width || b.y < c.y - c.height / 2 || b.y + b.height > c.y + 1.5 * c.height;
 
+/** The part two boxes share. */
+function overlap(a: Box, b: Box): Box {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
+  return { x, y, width: Math.max(0, Math.min(a.x + a.width, b.x + b.width) - x), height: Math.max(0, Math.min(a.y + a.height, b.y + b.height) - y) };
+}
+
 const apart = (a: Box, b: Box) => a.x + a.width < b.x || a.x > b.x + b.width || a.y + a.height < b.y || a.y > b.y + b.height;
 
 /**
@@ -595,7 +634,7 @@ function readLayers(svg: string): { holders: Set<number>; defined: Paint } {
  * - A group whose layer holds other layers is cut to the canvas (`cutToCanvas`).
  * - A filter that covers nothing near the canvas is taken off: nothing of it shows. One on a group with
  *   other layers in it that reaches far out has its area written out, near the canvas (`FilterAreas`).
- * - Where the place on the canvas is not known (a style sheet, a nested svg, a `transform` in a style)
+ * - Where the place on the canvas is not known (a style sheet, a `transform` in a style)
  *   a shape larger than any frame takes the point's place: safe, and slow.
  *
  * Nothing is added inside definitions, clips or masks, nor under a filter whose area is that of its
@@ -604,7 +643,8 @@ function readLayers(svg: string): { holders: Set<number>; defined: Paint } {
  */
 export function guardOpacity(svg: string): string {
   const clips = !/(?:clipPathUnits|maskContentUnits)\s*=\s*["']objectBoundingBox/.test(svg);
-  if (!/opacity|mix-blend-mode|isolation|filter/.test(svg) && !(clips && (svg.includes("clip-path") || svg.includes("mask")))) return svg;
+  const nested = svg.indexOf("<svg", svg.indexOf("<svg") + 1) > 0;
+  if (!nested && !/opacity|mix-blend-mode|isolation|filter/.test(svg) && !(clips && (svg.includes("clip-path") || svg.includes("mask")))) return svg;
   if (svg.includes("<!--")) svg = svg.replace(/<!--[\s\S]*?-->/g, "");
   const canvas = canvasOf(svg);
   const { holders, defined } = readLayers(svg);
@@ -613,8 +653,9 @@ export function guardOpacity(svg: string): string {
   let cut = false;
   let cutAround = false;
   // For each open element: may its content be padded, its matrix to the root (when known), what
-  // closes with it, before and after its closing tag, and the paint its shapes take from it.
-  const open: { pads: boolean; hidden: boolean; blurred: boolean; m: Mat | undefined; lost: boolean; end: string; after: string; paint: Paint }[] = [];
+  // closes with it, before and after its closing tag, the paint its shapes take from it, and the part
+  // of the canvas it is drawn in (all of it, but inside a nested svg).
+  const open: { pads: boolean; hidden: boolean; blurred: boolean; m: Mat | undefined; lost: boolean; end: string; after: string; paint: Paint; size?: [number, number]; view: Box | undefined }[] = [];
   const out = svg.replace(TAG, (tag, closing: string, name: string, attrs: string, self: string, offset: number) => {
     if (closing) {
       const e = open.pop();
@@ -622,6 +663,7 @@ export function guardOpacity(svg: string): string {
     }
     const parent = open.at(-1);
     const from = parent ? parent.m : identity();
+    const view = parent ? parent.view : canvas;
     const paint = parent?.paint ?? PLAIN;
     const allowed = parent?.pads ?? true;
     // The x and y of a `use` move its clip and its mask too: they go into its transform.
@@ -632,28 +674,48 @@ export function guardOpacity(svg: string): string {
         tag = `<${name}${attrs}${self}>`;
       }
     }
-    // An svg inside the root has a viewport of its own: not followed.
-    const m = name === "svg" && parent ? undefined : within(from, attrs);
+    // An svg inside the root has a viewport of its own.
+    const port = name === "svg" && parent ? viewportOf(attrs, parent.size) : undefined;
+    const m = name === "svg" && parent ? from && port && multiply(from, port.m) : within(from, attrs);
     // In a definition: drawn elsewhere, or not at all.
     const hidden = (parent?.hidden ?? false) || (NO_PAD.has(name) && name !== "text");
     // Under a filter that draws.
     const blurred = parent?.blurred ?? false;
+    if (name === "svg") {
+      // A viewport cuts what it holds on a layer, as a clip does: gone when it is off the canvas (the
+      // layer would panic), or else with a point for the bounds of that layer.
+      const size = viewSize(attrs, port && [port.box.width, port.box.height]);
+      const pads = parent?.pads ?? true;
+      const seen = port && from && boxThrough(from, port.box);
+      const away = seen && view && !hidden && !blurred && apart(seen, view);
+      const inner = seen && view ? overlap(seen, view) : view;
+      // One holding other layers is cut to what is seen of it, as a group is (see `cutToCanvas`).
+      const cell = !self && !away && inner && m && !isFlat(m) && !hidden && !blurred && holders.has(offset) ? widened(inner, 0.01) : undefined;
+      if (!self) open.push({ pads, hidden, blurred, m, lost: parent?.lost ?? false, end: cell ? "</g></g>" : "", after: away ? "</g>" : "", paint: paintOf(paint, attrs), size, view: inner });
+      if (away) return self ? "" : `<g display="none">${tag}`;
+      if (cell && m) {
+        const id = `${CAP}-${filters.length + 1}`;
+        filters.push(capFilter(id, cell));
+        return `${tag}<g${matrix(invert(m))} filter="url(#${id})"><g${matrix(m)}>${pads ? padFor(m, inner!) : ""}`;
+      }
+      return parent && m && inner && pads && !self ? `${tag}${padFor(m, inner)}` : tag;
+    }
     // A filter that covers nothing near the canvas goes: what it draws on is not seen, and its layer would panic.
-    if (canvas && m && !hidden && !isFlat(m) && FILTER_ATTR.test(attrs)) {
+    if (view && m && !hidden && !isFlat(m) && FILTER_ATTR.test(attrs)) {
       const start = offset + tag.length;
       const found = areas.of(name, attrs, start, !!self);
       const area = found?.area;
       const box = area && boxThrough(m, area);
       const id = `${CAP}-${filters.length + 1}`;
-      const rewrite = area && !self && holders.has(offset) && !parent?.lost && (reachesOut(boxThrough(m, area), canvas) || HAS_CLIP.test(svg.slice(start, contentEnd(svg, start))));
-      const near = area && (isAway(area, m, canvas) ? "" : rewrite ? areas.near(attrs, area, m, canvas, id) : undefined);
+      const rewrite = area && !self && holders.has(offset) && !parent?.lost && (reachesOut(boxThrough(m, area), view) || HAS_CLIP.test(svg.slice(start, contentEnd(svg, start))));
+      const near = area && (isAway(area, m, view) ? "" : rewrite ? areas.near(attrs, area, m, view, id) : undefined);
       if (near === "") {
         // (What the area cuts off must not appear.)
         attrs = found?.whole ? attrs.replace(FILTER_ATTR, "") : `${attrs.replace(FILTER_ATTR, "").replace(/\sdisplay\s*=\s*(?:"[^"]*"|'[^']*')/, "")} display="none"`;
         tag = `<${name}${attrs}${self}>`;
       } else if (near) {
         filters.push(near);
-        open.push({ pads: true, hidden, blurred: true, m, lost: false, end: "", after: "", paint: paintOf(paint, attrs) });
+        open.push({ pads: true, hidden, blurred: true, m, lost: false, end: "", after: "", paint: paintOf(paint, attrs), size: parent?.size, view });
         return `<${name}${attrs.replace(FILTER_ATTR, ` filter="url(#${id})"`)}>`;
       }
     }
@@ -669,7 +731,7 @@ export function guardOpacity(svg: string): string {
       if (shell.around) cutAround = true;
       else cut = true;
       if (self) return `${shell.start}<${name}${attrs.match(USE_ATTRS)?.join("") ?? ""}/>${shell.end}</g>${shell.after}`;
-      open.push({ pads: true, hidden, blurred, m, lost: false, end: shell.end, after: shell.after, paint: paintOf(paint, attrs) });
+      open.push({ pads: true, hidden, blurred, m, lost: false, end: shell.end, after: shell.after, paint: paintOf(paint, attrs), size: parent?.size, view });
       return shell.start;
     }
     // A layer holding others that is not cut to the canvas starts nobody knows where: the wide pads,
@@ -679,9 +741,9 @@ export function guardOpacity(svg: string): string {
     const filtered = lost && guarded && padHere && name === "g" && !self && layeredInside(svg, offset + tag.length);
     // A text is wrapped as a self-closing shape is: its own group takes what makes the layer.
     const wrapped = guarded && padHere && !filtered && ((self && LEAVES.has(name)) || name === "text") ? layerAttrs(attrs, clips) : undefined;
-    if (!self) open.push({ pads: padHere && !filtered && name !== "text", hidden, blurred: blurred || HAS_FILTER.test(attrs), m, lost, end: "", after: wrapped ? "</g>" : "", paint: paintOf(allowed && NO_PAD.has(name) && name !== "text" ? defined : paint, attrs) });
+    if (!self) open.push({ pads: padHere && !filtered && name !== "text", hidden, blurred: blurred || HAS_FILTER.test(attrs), m, lost, end: "", after: wrapped ? "</g>" : "", paint: paintOf(allowed && NO_PAD.has(name) && name !== "text" ? defined : paint, attrs), size: parent?.size, view });
     if (!guarded || !padHere || filtered) return tag;
-    const pad = padFor(lost ? undefined : m, canvas);
+    const pad = padFor(lost ? undefined : m, view);
     if (name === "g" && !self) return `${tag}${pad}`;
     if (!wrapped) return tag;
     return `<g${wrapped.moved}>${pad}<${name}${wrapped.rest}${self}>${self ? "</g>" : ""}`;

@@ -60,7 +60,7 @@ function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, c
   let ikOffset = ground;
   if (lock) {
     ikOffset = { ...ground };
-    for (const [id, x] of Object.entries(lock)) ikOffset[id] = [(ground?.[id]?.[0] ?? 0) + x, ground?.[id]?.[1] ?? 0];
+    for (const [id, [x, y]] of Object.entries(lock)) ikOffset[id] = [(ground?.[id]?.[0] ?? 0) + x, (ground?.[id]?.[1] ?? 0) + y];
   }
   const faceFree = armsAtTheFace(scene, actor, t);
   const input = (): CharacterInput => ({

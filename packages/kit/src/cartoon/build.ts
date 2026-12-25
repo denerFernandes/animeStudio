@@ -2,6 +2,7 @@
  * The builder: `cartoonCharacter` puts the model, the views, the parts, the controls and the clips together into a toon document.
  */
 import { type ToonDoc } from "@anime-studio/core";
+import { act } from "../acting";
 import { humanClips } from "../human";
 import { type P, cartoonHands, characterClips, emotions, fluid, limbBones, limbIk } from "../rig";
 import { aimForward, mix, shade } from "../util";
@@ -13,11 +14,13 @@ import { registerEmotions, registerOf, registerPalette, registerTones, teethStro
 import { headKeepOut, model, torsoKeepOut } from "./model";
 import { type HeadView, bodyView, headView, SNUG } from "./piece";
 import { faceView } from "./face";
-import { ANIME_EMOTIONS, ANIME_GAPE, chibiControl, FACE_FX, FACE_FX_CONTROL, fxId, fxParts, IRIS, EMOTION_GAPE, JAW_TURN, jawCones, SHOULDER_UNDER } from "./expressions";
-import { SHOULDER_IN, legsSolid, shoulderEnd, torsoOccluder } from "./solids";
+import { ANIME_EMOTIONS, ANIME_GAPE, chibiControl, FACE_FX, FACE_FX_CONTROL, fxId, fxParts, irisOf, EMOTION_GAPE, JAW_TURN, jawCones, SHOULDER_UNDER } from "./expressions";
+import { SHOULDER_IN, capeBodies, clothBones, legsSolid, shoulderEnd, torsoOccluder } from "./solids";
 import { BACKPACK_BACK_VIEWS, BACKPACK_FRONT_VIEWS, backpackBodies } from "./backpack";
 import { gestures3d } from "./gestures";
 import { jawParts, withTurnaround } from "./turnaround";
+import { CARTOON_EMOTIONS, EMOTION_TAKE, TALK_YIELD, toothInk } from "./emotions";
+import { withSoftBody } from "./soft";
 import { animeEyeBones, animeEyeParts, chibiEyes, withAnimeChibi } from "./animeEyes";
 
 export function cartoonCharacter(look: CartoonLook, opts: CartoonOptions = {}): ToonDoc {
@@ -81,7 +84,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   // out, the hand further out and forward, the arm a little bent.
   // (TV proportions: a little off the body, the hands by the thighs.)
   const loose = style.proportions === "cartoon";
-  let [eOut, hOut, hDrop, hFwd] = loose ? [armLen * 0.05, armLen * 0.16, 0.95, 20] : tv ? [0, 0, 0.97, 14] : [0, 0, slouch ? 0.93 : 0.98, slouch ? 28 : 16];
+  let [eOut, hOut, hDrop, hFwd] = loose ? [armLen * 0.02, armLen * 0.06, 0.95, 20] : tv ? [0, 0, 0.97, 14] : [0, 0, slouch ? 0.93 : 0.98, slouch ? 28 : 16];
   // (Heavy, in any proportions: the same, off a belly and the roll over the waistband.)
   if (tv || G.heavy > 0) {
     // Hanging just clear of the torso as drawn (from a little below the shoulder down), so the arm's
@@ -211,6 +214,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   if (!eyeSides) {
     for (const [k, v] of Object.entries(F.eyeVariants)) art[`eye_${k}`] = v;
     art.pupils = F.pupils;
+    for (const [k, v] of Object.entries(F.pupilVariants)) art[`pupils_${k}`] = v;
     art.lids = F.lids;
     for (const [k, v] of Object.entries(F.lashVariants)) art[`lash_${k}`] = v;
   }
@@ -271,9 +275,12 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     const open = wristPatch
       ? { open: [{ ...pt(lo, 0.96), r: r(Math.hypot(Math.sqrt(rw * rw - across * across) - 0.04 * foreLen - heel, across)), on: { bone: `hand${side}`, at: [r(hx + ((hx - ex) / l2) * heel), r(hy + ((hy - ey) / l2) * heel)] } }] }
       : {};
+    // (Out of a vest the arm is of one skin with the bare shoulder, not with the cloth further down:
+    // held in against a belly it keeps its line there.)
+    const vest = look.top === "tank" ? { joinAt: { ...cap, r: r(capR * 1.7) } } : {};
     const bodies: Record<string, unknown>[] = [
-      { ...arm, blend: 3, shapes: [...upper, { from: pt(up, SHOULDER_UNDER), to: pt(up, 1), r: [mid, elbow] }] },
-      { ...arm, ...open, shapes: [{ from: pt(lo), to: pt(lo, 0.96), r: [elbow, rw] }] },
+      { ...arm, ...vest, blend: 3, shapes: [...upper, { from: pt(up, SHOULDER_UNDER), to: pt(up, 1), r: [mid, elbow] }] },
+      { ...arm, ...vest, ...open, shapes: [{ from: pt(lo), to: pt(lo, 0.96), r: [elbow, rw] }] },
     ];
     if (shortSleeves) bodies.push({ ...key("top"), shapes: [tv || tube ? { from: cap, to: pt(up, hem), r: [capR, hemR], under: true } : { from: pt(up, -0.04), to: pt(up, hem), r: [r(b.arm[0] * 0.5 * G.arm[0] + 5), r(b.arm[0] * 0.5 * G.arm[0] + 6)], under: true }] });
     return bodies;
@@ -314,7 +321,9 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   // place, composited by depth, when it is not.
   // Something on the back (`look.backpack`): it hides the arms behind it (seen from behind).
   const pack = backpackBodies(m, look);
-  const packOccluders = pack?.occluder ?? [];
+  // (And a cape, the same way.)
+  const cape = capeBodies(m, look);
+  const packOccluders = [...(pack?.occluder ?? []), ...(cape?.occluder ?? [])];
   const armsBSolid = { id: "armsB", type: "solid", step: 2, bodies: [torsoOccluder(m, look), headOccluder, jawOccluder, ...legOccluders, ...packOccluders, ...armBodies("F").map(occluder), ...armBodies("B")] };
   const armsSolid = { id: "arms", type: "solid", step: 2, bodies: [torsoOccluder(m, look), headOccluder, jawOccluder, ...legOccluders, ...packOccluders, ...armBodies("B").map(occluder), ...armBodies("F")] };
   // The backpack's solids: from the front and the sides the box is behind the body — drawn first,
@@ -352,6 +361,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     // The face details' states (set by the emotions and the `faceFx` control; their drawings, one per
     // drawn angle, are shown by them).
     ...Object.entries(FACE_FX).map(([id, variants]) => ({ id, type: "switch", bone: "root", variants: Object.fromEntries(["off", ...variants].map((v) => [v, ""])), default: "off" })),
+    ...(cape ? [{ id: "cape", type: "solid", step: 2, visibleWhen: { part: "view", variant: [...BACKPACK_FRONT_VIEWS] }, bodies: cape.cape }] : []),
     ...(packSolids ? [packSolids.under] : []),
     { id: "shadow", type: "rigid", bone: "ground", art: `<ellipse cx="4" cy="2" rx="${r(b.H * 1.6 + 20)}" ry="${r(8 + b.H * 0.08)}" fill="#000" opacity="0.18"/>` },
     ...(tail ? [{ id: "tailBack", type: "rigid", bone: "tail", art: "tailBack" }] : []),
@@ -362,6 +372,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     // (cel shaded, a knee over its shin, one thigh over the other), over the torso only where they
     // are nearer than it.
     legsSolid(m, look, j, anatomy.limbs.calf),
+    ...(cape ? [{ id: "capeBack", type: "solid", step: 2, visibleWhen: { part: "view", variant: [...BACKPACK_BACK_VIEWS] }, bodies: cape.cape }] : []),
     ...(packSolids?.over ?? []),
     { id: "earsBack", type: "rigid", bone: "head", art: "earsBack" },
     { id: "head", type: "rigid", bone: "head", art: "head" },
@@ -372,14 +383,15 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     ...(eyeSides
       ? animeEyeParts(F, "", art)
       : [
-          { id: "pupils", type: "rigid", bone: "pupils", art: "pupils", visibleWhen: { part: "eyes", variant: [...IRIS] } },
+          { id: "pupils", type: "rigid", bone: "pupils", art: "pupils", visibleWhen: { part: "eyes", variant: irisOf(F.eyeVariants) } },
+          ...Object.keys(F.pupilVariants).map((k) => ({ id: `pupils_${k}`, type: "rigid", bone: "pupils", art: `pupils_${k}`, visibleWhen: { part: "eyes", variant: k } })),
           ...Object.keys(F.lashVariants).map((k) => ({ id: `lash_${k}`, type: "rigid", bone: "head", art: `lash_${k}`, visibleWhen: { part: "eyes", variant: k } })),
           { id: "lids", type: "rigid", bone: "head", art: "lids", visibleWhen: { part: "eyes", variant: "half" } },
         ]),
     { id: "mouth", type: "morph", bone: "head", fill: "palette(mouth)", stroke: LIPS, strokeWidth: LIPS_W, attrs: { "stroke-linejoin": "round" }, base: F.mouth.base, shapes: F.mouth.shapes },
     // Inside the mouth: clipped by its shape (never past the lips).
     { id: "tongue", type: "morph", bone: "head", fill: "palette(tongue)", base: F.tongue.base, shapes: F.tongue.shapes, clip: "mouth" },
-    { id: "teeth", type: "morph", bone: "head", fill: "#ffffff", ...teethStroke(style, WEIGHT.w), base: F.teeth.base, shapes: F.teeth.shapes, clip: "mouth" },
+    { id: "teeth", type: "morph", bone: "head", fill: "#ffffff", ...(style.eyes === "anime" ? teethStroke(style, WEIGHT.w) : toothInk(lw(SW))), base: F.teeth.base, shapes: F.teeth.shapes, clip: "mouth" },
     { id: "hairFront", type: "rigid", bone: "hair", art: "hairFront" },
     ...(tail ? [{ id: "tailFront", type: "rigid", bone: "tail", art: "tailFront" }] : []),
     { id: "earsFront", type: "rigid", bone: "head", art: "earsFront" },
@@ -400,13 +412,15 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
 
   // Secondary motion, as in hand-drawn animation: the body jiggles, forearms and the head drag a
   // little behind and settle (follow-through), a ponytail swings, big hair bounces.
+  const cloth = clothBones(m, look, j3);
   const physics: Record<string, unknown>[] = [
     { type: "jiggle", bone: "body", stiffness: anatomy.physics.body[0], damping: anatomy.physics.body[1], translate: 0.04, squash: 0.03 },
     { type: "spring", bones: ["armF2"], stiffness: anatomy.physics.forearms[0], damping: anatomy.physics.forearms[1], gravity: [0, 0], inertia: 0.35 },
     { type: "spring", bones: ["armB2"], stiffness: anatomy.physics.forearms[0], damping: anatomy.physics.forearms[1], gravity: [0, 0], inertia: 0.35 },
     { type: "spring", bones: ["head"], stiffness: anatomy.physics.head[0], damping: anatomy.physics.head[1], gravity: [0, 0], inertia: 0.15 },
     ...(tail ? [{ type: "spring", bones: ["tail"], stiffness: anatomy.physics.tail[0], damping: anatomy.physics.tail[1], gravity: [0, 260], inertia: 0.7 }] : []),
-    ...(m.bouncy ? [{ type: "jiggle", bone: "hair", stiffness: anatomy.physics.hair[0], damping: anatomy.physics.hair[1], translate: 0.05, squash: 0.06 }] : []),
+    ...(m.bouncy ? [{ type: "jiggle", bone: "hair", stiffness: anatomy.physics.hair[0], damping: anatomy.physics.hair[1], translate: 0.012, squash: 0.12 }] : []),
+    ...cloth.map((c) => ({ type: "spring", bones: [c.id], stiffness: c.stiffness, damping: c.damping, gravity: [0, 0], inertia: 0.8, limit: c.limit })),
   ];
 
   const skeleton = [
@@ -426,6 +440,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     ...(eyeSides ? animeEyeBones(views) : []),
     ...(["ear", "earB", "mouth", "eye", "top"] as const).map((k) => ({ id: `${k}Pt`, parent: "head", from: [r(headPoints.profile[k][0]), r(headPoints.profile[k][1])] })),
     ...limbBones({ ...j, toeF: 30 * b.shoe, toeB: 30 * b.shoe }),
+    ...cloth.map((c) => ({ id: c.id, parent: c.parent, from: at(...c.from), to: at(...c.to), mass: 0.5 })),
     // (The wrists: the forearms' ends as drawn, turned with them and never stretched — see `wristArt`.)
     ...(wristPatch ? (["F", "B"] as const).map((side) => ({ id: `wrist${side}`, parent: `arm${side}2`, from: j[`hand${side}`], inheritScale: false })) : []),
   ] as { id: string; from?: P; to?: P; parent?: string }[];
@@ -534,6 +549,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         // The feet point forward (level: they turn with the body, not the shin).
         footF: { from: j3.footF, to: [j3.footF[0], j3.footF[1], r(34 * b.shoe)] },
         footB: { from: j3.footB, to: [j3.footB[0], j3.footB[1], r(34 * b.shoe)] },
+        ...Object.fromEntries(cloth.map((c) => [c.id, { from: c.from, to: c.to }])),
       },
       views: Object.fromEntries((Object.keys(VIEWS) as ViewKey[]).map((v) => [v, r((VIEWS[v] * 180) / Math.PI)])),
       pitch: opts.pitch ?? 0,
@@ -576,7 +592,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     },
     physics,
     controls: {
-      mouth: { type: "viseme", part: "mouth" },
+      mouth: { type: "viseme", part: "mouth", ...(style.eyes === "anime" ? {} : { yield: TALK_YIELD }) },
       // The face looks along +x: `forward` turns the head bone's rest direction (up the neck) there.
       look: { type: "aim", targets: [{ bone: "head", forward: aimForward(skeleton, "head"), maxAngle: 14, weight: 0.35 }, { bone: "pupils", mode: "translate", radius: r(u * (style.eyes === "anime" ? 0.03 : 0.06)) }] },
       emotion: emotions({
@@ -602,7 +618,8 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         },
         // (A register's own: adventure's grin and shout, film's open laugh.)
         ...registerEmotions(style),
-      }),
+        ...(style.eyes === "anime" ? {} : CARTOON_EMOTIONS),
+      }, style.eyes === "anime" ? undefined : EMOTION_TAKE),
       // The jaw on its own: `gape` (weighted: `{ gape: 2 }` unhinges it) or `shut`.
       jaw: { type: "pose", poses: { shut: {}, gape: { "parts.mouth.morph.gape": 1, "bones.jaw.rotation": jawTurn } } },
       // The face details on their own, over any emotion (an emotion may set them too).
@@ -617,12 +634,15 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       { type: "breathe", id: "breathe", bone: "body", amount: 0.012, period: 3.4 },
     ],
     // Gestures with anticipation and overshoot.
-    clips: fluid({
+    clips: act(fluid({
       ...characterClips({
         // (TV proportions: long legs take long steps — the feet a little under half a leg apart at the
         // contact, the hips dropping into each step, the arms swinging wide, the head a touch late.)
         walk: tv
-          ? { a: r(0.23 * b.L), lift: r(0.1 * b.L), dur: 0.84, bob: r(0.028 * b.L), lean: 3, armSwing: 34, headLag: 0.06 }
+          ? loose
+            // (Cartoon proportions: short legs that open wide and lift high, a bouncy body.)
+            ? { a: r(0.29 * b.L), lift: r(0.17 * b.L), dur: 0.72, bob: r(0.05 * b.L), lean: 3, armSwing: 27, headLag: 0.06 }
+            : { a: r(0.23 * b.L), lift: r(0.1 * b.L), dur: 0.84, bob: r(0.028 * b.L), lean: 3, armSwing: 34, headLag: 0.06 }
           : { a: r(26 * (b.L / 200)), lift: r(16 * (b.L / 200)), dur: 0.62, bob: 4, lean: 2, armSwing: 24 },
         // A cartoon run (`gait` flight): a third of the cycle in the air, long steps (0.3 of the leg
         // each way while planted: about two legs of travel a cycle), a deep down, the heel kicked up
@@ -636,7 +656,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         ...(look.bottom === "skirt" ? { skirt: "short" as const } : look.bottom === "longSkirt" ? { skirt: "long" as const } : {}),
       }),
       ...humanClips(),
-    }),
+    }), { leg: legLen }, opts.acting),
   };
   (doc as { palette: Record<string, string> }).palette = registerTones(withTones(registerPalette(doc.palette, style), style.ink ? { ink: style.ink } : {}), style);
   // (The torso's front as drawn at a height — a heavy look's belly — and the forearm's thickness: hands
@@ -646,8 +666,8 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     for (let x = -G.belly.r[0]; x <= G.belly.r[0]; x += Math.max(1, G.belly.r[0] / 12)) z = Math.max(z, surfaceZ(m.torso, x, y) ?? -Infinity);
     return z;
   };
-  gestures3d(doc as never, { u, sh: j3.shoulderF[1], sx: -j3.shoulderF[0], T: b.T, W: b.W, hip: m.y.hip, D: b.D, arm: armLen, front: torsoFront, wrist: b.arm[1] * G.arm[2], ...(style.eyes === "anime" ? { lookDown: m.eye.ry * 0.2 } : {}) });
-  const turned = withTurnaround(doc, views, sx, hx, !!tail, headPoints);
+  gestures3d(doc as never, { u, sh: j3.shoulderF[1], sx: -j3.shoulderF[0], T: b.T, W: b.W, hip: m.y.hip, D: b.D, arm: armLen, front: torsoFront, wrist: b.arm[1] * G.arm[2], leg: legLen, ...(opts.acting === undefined ? {} : { acting: opts.acting }), ...(style.eyes === "anime" ? { lookDown: m.eye.ry * 0.2 } : {}) });
+  const turned = withSoftBody(withTurnaround(doc, views, sx, hx, !!tail, headPoints), { torsoTop: m.y.torsoTop, hip: m.y.hip, head: m.y.head, u, hair: anatomy.physics.hair });
   // (Anime eyes: the chibi switch grows each eye about its middle.)
   if (eyeSides) withAnimeChibi(turned as never, chibiEyes(anatomy.face.eye, u), m.y.brow);
   return turned;

@@ -93,20 +93,24 @@ that the scene sets from the actor's facing every frame. Never animate it yourse
 ## `CartoonOptions` (second argument)
 
 ```ts
-cartoonCharacter(look, { style?, pitch?, anatomy?, visemes? })
+cartoonCharacter(look, { style?, pitch?, anatomy?, visemes?, acting? })
 ```
 
 | Option | Values |
 |---|---|
-| `style` | `"modern"` (the default when omitted), `"painted"`, `"flat"`, `"anime"`, or a `CartoonStyle` object (refines `painted`) |
+| `style` | `"cartoon"` (the default when omitted), `"modern"`, `"painted"`, `"flat"`, `"anime"`, or a `CartoonStyle` object (refines `painted`) |
 | `pitch` | degrees the camera looks down (a room camera's pitch). Heads are drawn at 30% of it so the nose never drops over the mouth |
 | `anatomy` | an edited `CartoonAnatomy` (see SKILL.md, "Tune the anatomy") |
 | `visemes` | `"preston"` (Preston Blair mouths; default) or `"japanese"` (the letters drawn as a i u e o n; the anime default) |
+| `acting` | how much the body joins in the gestures — weight shift, lean, head, face (default 1; 0: the arms alone) |
 | `anime` | with `style: "anime"`: `"tv"` (default), `"adventure"` or `"film"` — the anime register (below) |
 
 Preset styles:
 
-- `modern` — natural figure about five heads tall (`proportions: "tv"`), big round eyes with dot
+- `cartoon` — a little over three heads tall (`proportions: "cartoon"`), a chunky body on short legs,
+  big eyes with a big pupil and two glints (`eyes: "big"`), noodle arms ending in big hands, big
+  shoes, one even ink line `#1f1b2e` at 3.4, flat colours, no blush.
+- `modern` (the default before 0.7) — natural figure about five heads tall (`proportions: "tv"`), big round eyes with dot
   pupils (`eyes: "round"`), one thin even ink line (2.4), flat colours, no blush, four-finger hands
   welded into the forearm.
 - `painted` — the look's own proportions, lines in a dark tone of each colour (2.8 outlines,
@@ -150,8 +154,8 @@ Preset styles:
 | `visemes` | `preston` `japanese` |
 | `anime` | `tv` `adventure` `film` (with `eyes: "anime"`) |
 
-The old "modern" look (big head, big eyes with glints, blush) is
-`{ proportions: "cartoon", eyes: "big", blush: true }`.
+Rosy cheeks on the cartoon figure: `{ proportions: "cartoon", eyes: "big", blush: true }` (over `painted`: coloured
+lines and cel shadows).
 
 ## Builds at a glance (default anatomy, before the style)
 
@@ -166,5 +170,5 @@ The old "modern" look (big head, big eyes with glints, blush) is
 | `big` | 250 | 196 | 47 | very wide, thick limbs |
 | `elder` | 214 | 150 | 48 | shorter |
 
-Measured heights of the example cast (modern style, `cartoonInfo().height`): woman ×1.05 ≈ 550,
-kid ≈ 439, big ≈ 571, elder ≈ 500.
+Measured heights of the example cast (`cartoonInfo().height`): in the default cartoon style woman
+×1.05 ≈ 496, kid ≈ 429, big ≈ 510, elder ≈ 474; in `modern` 550, 439, 571, 500.

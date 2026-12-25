@@ -74,6 +74,38 @@ describe("video export helpers", () => {
     expect(px[3]).toBe(0);
   });
 
+  it("survives a clipped drawing of no size past the top of its cell in a contact sheet (plain resvg aborts)", () => {
+    const d = "M70.907 -285.953C72.253 -286.174 73.532 -285.848 74.745 -284.975C73.49 -285.504 72.211 -285.83 70.907 -285.953Z";
+    const cell = `<svg x="0" y="460" width="230" height="230" viewBox="1048.7104 907.288 66.26364 66.26364"><g transform="matrix(0.694 0 0 0.694 680.421 920.8)"><path d="${d}" fill="#5a1c26" stroke="#290a0e" stroke-width="2.4"/><g><clipPath id="c"><path d="${d}"/></clipPath><path d="M72.979 -286.711C72.979 -286.711 72.979 -286.711 72.979 -286.711Z" fill="#d8606a" clip-path="url(#c)"/></g></g></svg><svg x="230" y="460" width="230" height="230" viewBox="0 0 66 66"><path d="M10 10 h40 v40 h-40 Z" fill="#f00"/></svg>`;
+    const px = new Rasterizer({ width: 460, height: 690 }).rgba(`<svg xmlns="http://www.w3.org/2000/svg" width="460" height="690" viewBox="0 0 460 690"><rect width="460" height="690" fill="#fff"/>${cell}</svg>`);
+    // (The next cell is drawn, and nothing above them.)
+    const inked = (y0: number, y1: number) => { let n = 0; for (let i = y0 * 460; i < y1 * 460; i++) if (px[i * 4 + 1] < 60) n++; return n; };
+    expect(inked(460, 690)).toBeGreaterThan(1000);
+    expect(inked(0, 460)).toBe(0);
+  });
+
+  it("keeps what is clipped or faded inside a nested svg (a contact sheet: it went missing)", () => {
+    const body = `<g transform="translate(20 20)"><clipPath id="c"><circle cx="30" cy="30" r="20"/></clipPath><rect x="10" y="10" width="60" height="60" fill="#f00" clip-path="url(#c)"/></g><g opacity="0.5"><rect x="0" y="0" width="10" height="10" fill="#00f"/><rect x="5" y="5" width="10" height="10" fill="#00f"/></g>`;
+    const page = (nest: string, b = body) => `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100" viewBox="0 0 300 100"><rect width="300" height="100" fill="#fff"/>${nest}${b}</svg></svg>`;
+    const r = new Rasterizer({ width: 300, height: 100 });
+    for (const nest of [
+      `<svg x="100" y="0" width="100" height="100" viewBox="0 0 100 100">`,
+      `<svg x="100" y="0" width="50" height="100" viewBox="0 0 100 100">`,
+      `<svg x="100" y="0" width="80" height="100" viewBox="0 0 100 100" preserveAspectRatio="xMinYMid slice">`,
+      `<svg x="100" width="60" height="100" viewBox="0 0 100 100" preserveAspectRatio="none">`,
+      `<svg x="-40" y="0" width="100" height="100">`,
+      `<svg width="50%" height="100%" viewBox="0 0 100 100">`,
+    ]) {
+      const got = r.rgba(page(nest)), plain = new Resvg(page(nest), { shapeRendering: 2 }).render().pixels;
+      expect([nest, got.filter((v, i) => Math.abs(v - plain[i]) > 24).length]).toEqual([nest, 0]);
+      expect([nest, got.some((v, i) => i % 4 === 1 && v < 10)]).toEqual([nest, true]);
+    }
+    // A viewport off the canvas is left out (its layer panicked).
+    const away = r.rgba(page(`<svg x="-900" y="0" width="100" height="100" viewBox="0 0 100 100">`));
+    expect(away.every((v) => v === 255)).toBe(true);
+    expect(r.rgba(page(`<svg x="-900" y="0" width="100" height="100">`, `<rect width="9" height="9"/>`)).every((v) => v === 255)).toBe(true);
+  });
+
   it("cuts a faded group holding a blurred shape to the canvas (padding it panicked resvg)", () => {
     // An effect fading in (the aura): an opacity group with a blurred shape inside.
     const blurred = `<defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter></defs><path d="M-30 -10 L0 -60 L30 -10 Z" fill="#f80" filter="url(#s)"/><path d="M-20 -10 L0 -40 L20 -10 Z" fill="#fc0" opacity="0.4"/>`;

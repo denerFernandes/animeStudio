@@ -21,7 +21,7 @@ import {
   hashString,
 } from "./math";
 import { type ChannelRef, type Rig, type RigBone, type RigPart, type RigTrack, boneLocalMatrix, composeWorld, visemeVariant } from "./rig";
-import { type FaceCarry, type Rig3dFrame, applyRig3d, rig3dDrawOrder } from "./pose3d";
+import { type FaceCarry, type Rig3dFrame, applyRig3d, carryRig3d, rig3dDrawOrder } from "./pose3d";
 import { applyDrivers } from "./drivers";
 
 /** Mutable per-frame state of all character channels. */
@@ -47,6 +47,13 @@ export interface PoseState {
   /** 3D rigs only: turn around the vertical axis and spread sideways (degrees), see `rig3d`. */
   bturn: Float64Array;
   bspread: Float64Array;
+  /**
+   * The bone moved sideways and forwards (px, in its parent's space; for the hips the body's): 3D rigs
+   * move it in 3D, a planted leg reaching for its foot (a weight shift); a 2D rig, drawn from the
+   * side, only forwards.
+   */
+  bsway: Float64Array;
+  bsurge: Float64Array;
   /** How far each bone hangs from its joint under gravity (0: as posed, 1: limp), see `applyHang`. */
   bhang: Float64Array;
   variant: (string | undefined)[];
@@ -80,6 +87,8 @@ export function createPoseState(rig: Rig): PoseState {
     brotMix: new Float64Array(nb).fill(1),
     bturn: new Float64Array(nb),
     bspread: new Float64Array(nb),
+    bsway: new Float64Array(nb),
+    bsurge: new Float64Array(nb),
     bhang: new Float64Array(nb),
     variant: new Array(np).fill(undefined),
     opacity: new Float64Array(np).fill(1),
@@ -114,6 +123,7 @@ function blendable(a: Value, b: Value): boolean {
   return typeof a === "object" && typeof b === "object" && a !== null && b !== null;
 }
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const isWeights = (v: Value): v is Record<string, number> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Writes a value into a channel, blended with weight `w`. */
 export function applyChannel(state: PoseState, ref: ChannelRef, value: Value | undefined, w: number, mode: BlendMode = "override"): void {
@@ -150,6 +160,12 @@ export function applyChannel(state: PoseState, ref: ChannelRef, value: Value | u
         case "spread":
           state.bspread[i] = blendNumber(state.bspread[i], value, w, mode, false);
           break;
+        case "sway":
+          state.bsway[i] = blendNumber(state.bsway[i], value, w, mode, false);
+          break;
+        case "surge":
+          state.bsurge[i] = blendNumber(state.bsurge[i], value, w, mode, false);
+          break;
         case "hang":
           state.bhang[i] = blendNumber(state.bhang[i], value, w, mode, false);
           break;
@@ -182,6 +198,12 @@ export function applyChannel(state: PoseState, ref: ChannelRef, value: Value | u
     }
     case "control": {
       const cur = state.controls[ref.name];
+      // Weights per name fade in from nothing or from the name shown (a clip's own face, over the
+      // rest face or another clip's).
+      if (w < 1 && isWeights(value) && (cur === undefined || cur === null || typeof cur === "string")) {
+        state.controls[ref.name] = interpolateValue(typeof cur === "string" ? { [cur]: 1 } : {}, value, w);
+        return;
+      }
       // Values that cannot be blended (a pose or view name, a name against weights, null) switch at
       // half weight like variants do; blendable ones (numbers, colours, points, weights) interpolate.
       if (w >= 1 || cur === undefined || cur === null || value === null || !blendable(cur, value)) {
@@ -241,6 +263,11 @@ export interface ClipInstance {
   easeSpan?: number;
   /** Seconds into the clip the instance starts at (default 0): `play.from`. */
   offset?: number;
+  /**
+   * Spans `[from, to]` (seconds) in which the clip's time runs backwards: a `walkTo` whose actor is
+   * turned (`face`) against the way it goes steps backwards, its planted feet still under it.
+   */
+  backward?: [number, number][];
 }
 
 /** The middle of a track's values (where a stride scale is taken about), cached per track. */
@@ -272,7 +299,15 @@ export function clipInstanceWeight(inst: ClipInstance, t: number): number {
 
 export function clipLocalTime(inst: ClipInstance, duration: number, t: number): number {
   const span = inst.easeSpan ?? inst.end - inst.start;
-  const run = inst.ease !== undefined && span > 0 && Number.isFinite(span) ? getEasing(inst.ease)(clamp((t - inst.start) / span, 0, 1)) * span : t - inst.start;
+  const runAt = (at: number) => (inst.ease !== undefined && span > 0 && Number.isFinite(span) ? getEasing(inst.ease)(clamp((at - inst.start) / span, 0, 1)) * span : at - inst.start);
+  let run = runAt(t);
+  if (inst.backward) {
+    for (const [a, b] of inst.backward) if (t > a) run -= 2 * (runAt(Math.min(t, b)) - runAt(a));
+    if (inst.loop) {
+      const local = (run * inst.speed + (inst.offset ?? 0)) % duration;
+      return local < 0 ? local + duration : local;
+    }
+  }
   const local = Math.max(0, run * inst.speed + (inst.offset ?? 0));
   if (inst.loop) return local % duration;
   return Math.min(local, duration);
@@ -339,7 +374,7 @@ function applyHang(rig: Rig, s: PoseState, world: Mat[]): boolean {
     return d - 360 * Math.round(d / 360);
   };
   for (const b of rig.bones) {
-    const h = clamp(s.bhang[b.index], 0, 1);
+    const h = clamp(s.bhang[b.index] + (b.hang ?? 0), 0, 1);
     if (h <= 0) continue;
     const d = toDown(b);
     const up = clamp((180 - Math.abs(d)) / HANG_UP, 0, 1);
@@ -348,11 +383,13 @@ function applyHang(rig: Rig, s: PoseState, world: Mat[]): boolean {
     // Turned in the picture: which way the bone's own rotation goes there depends on the mirroring
     // above it (a flipped parent, a projected limb), so the turn is checked and taken the other way
     // when it led away from down.
+    // (A bone that hangs by itself — `hang` in the skeleton — stays within its own limits.)
+    const within = (v: number) => (b.hang && b.limits ? clamp(v, b.limits[0], b.limits[1]) : v);
     const rest = s.brot[b.index];
-    s.brot[b.index] = rest + turn;
+    s.brot[b.index] = within(rest + turn);
     computeWorld(rig, s, world);
     if (Math.abs(toDown(b)) > Math.abs(d)) {
-      s.brot[b.index] = rest - turn;
+      s.brot[b.index] = within(rest - turn);
       computeWorld(rig, s, world);
     }
     moved = true;
@@ -596,6 +633,30 @@ export interface EvaluatedPose {
   driven?: { ref: ChannelRef; delta: number }[];
 }
 
+/** The bones the legs' IK chains hang from (`hips`): the parents of the chains that stand on the floor. */
+const hipsOf = new WeakMap<Rig, Set<number>>();
+function hipBones(rig: Rig): Set<number> {
+  let out = hipsOf.get(rig);
+  if (!out) {
+    out = new Set(rig.ik.filter((k) => /^(foot|leg|paw)/i.test(k.id)).map((k) => rig.bones[k.bones[0]].parent).filter((b) => b >= 0));
+    hipsOf.set(rig, out);
+  }
+  return out;
+}
+const isHips = (rig: Rig, ref: ChannelRef): boolean => ref.kind === "bone" && hipBones(rig).has(ref.index);
+/** Does a clip pose the legs or move the whole body (a jump, a dance)? */
+const legClips = new WeakMap<object, boolean>();
+function movesLegs(rig: Rig, clip: Rig["clips"][string]): boolean {
+  let out = legClips.get(clip);
+  if (out === undefined) {
+    const legs = new Set(rig.ik.filter((k) => /^(foot|leg|paw)/i.test(k.id)).flatMap((k) => k.bones));
+    const hips = hipBones(rig);
+    out = clip.tracks.some(({ ref }) => (ref.kind === "ik" && /^(foot|leg|paw)/i.test(rig.ik[ref.index].id)) || (ref.kind === "bone" && (legs.has(ref.index) || [...hips].some((h) => rig.bones[h].parent === ref.index))));
+    legClips.set(clip, out);
+  }
+  return out;
+}
+
 /**
  * Evaluates steps 1–7 of the pipeline (everything except baked physics).
  * `resolveAim` converts non-point aim values (e.g. actor ids) into character-space points.
@@ -614,8 +675,14 @@ export function evaluatePose(
     .map((inst, order) => ({ inst, order, w: clipInstanceWeight(inst, t) }))
     .filter((e) => e.w > 0 && rig.clips[e.inst.clip])
     .sort((a, b) => a.inst.layer - b.inst.layer || a.inst.start - b.inst.start || a.order - b.order);
-  for (const { inst, w } of active) {
+  // The hips belong to the walk: a gesture played over a locomotion clip (one with a `stride`) that
+  // leaves the legs alone does not take the hips over (the walk's bob, its weight over the planted foot).
+  const strides = active.map(({ inst }) => (rig.clips[inst.clip].stride ?? 0) > 0);
+  for (const [n, { inst, w }] of active.entries()) {
     const clip = rig.clips[inst.clip];
+    let walking = 0;
+    if (!strides[n]) for (let m = 0; m < n; m++) if (strides[m]) walking = Math.max(walking, active[m].w);
+    const upper = walking > 0 && !movesLegs(rig, clip);
     const k = inst.stride ?? 1;
     const at = (tt: number, tr: (typeof clip.tracks)[number]) => {
       let v = sampleTrack(tr.track, clipLocalTime(inst, clip.duration, tt));
@@ -643,7 +710,7 @@ export function evaluatePose(
         const before = at(from - RELEASE_DT, tr);
         if (typeof before === "number") v += ((v - before) / RELEASE_DT) * glide;
       }
-      applyChannel(s, tr.ref, v, w, inst.blend);
+      applyChannel(s, tr.ref, v, upper && isHips(rig, tr.ref) ? w * (1 - walking) : w, inst.blend);
     }
   }
 
@@ -660,7 +727,7 @@ export function evaluatePose(
     const v = sampleTrack(tr.track, t);
     if (typeof v !== "number" || v >= 1) continue;
     const k = Math.max(0, v), i = tr.ref.index;
-    s.bx[i] *= k; s.by[i] *= k; s.brot[i] *= k; s.bsq[i] *= k; s.bturn[i] *= k; s.bspread[i] *= k; s.bhang[i] *= k;
+    s.bx[i] *= k; s.by[i] *= k; s.brot[i] *= k; s.bsq[i] *= k; s.bturn[i] *= k; s.bspread[i] *= k; s.bsway[i] *= k; s.bsurge[i] *= k; s.bhang[i] *= k;
     s.bsx[i] = 1 + (s.bsx[i] - 1) * k; s.bsy[i] = 1 + (s.bsy[i] - 1) * k;
   }
   for (const tr of input.tracks ?? []) {
@@ -672,12 +739,19 @@ export function evaluatePose(
 
   for (const [k, v] of Object.entries(input.controls ?? {})) if (k in rig.controls) s.controls[k] = v;
   // 4. Pose and viseme controls.
+  const speaking: { parts: number[]; yields: Record<string, number>; w: number }[] = [];
   for (const control of Object.values(rig.controls)) {
     const value = s.controls[control.name];
     if (value === undefined || value === null) continue;
     if (control.type === "pose") {
       const weights: Record<string, number> =
         typeof value === "string" ? { [value]: 1 } : typeof value === "object" && !Array.isArray(value) ? value : {};
+      if (control.take) {
+        // Half way between two poses (what is missing from a whole weight is the rest pose's).
+        const ws = Object.values(weights).map((w) => clamp(w, 0, 1)), sum = ws.reduce((a, w) => a + w, 0), all = Math.max(1, sum);
+        const mixed = 1 - ws.reduce((a, w) => a + (w / all) ** 2, 0) - ((all - sum) / all) ** 2;
+        if (mixed > 1e-6) for (const { ref, value: v } of control.take) applyChannel(s, ref, v, Math.min(1, mixed * 2), "additive");
+      }
       let best: Record<string, number> = {};
       for (const [name, w] of Object.entries(weights)) {
         const entries = control.poses[name];
@@ -713,8 +787,19 @@ export function evaluatePose(
           }
         }
       }
+      if (control.yield) {
+        const w = clamp(Object.entries(weights).reduce((a, [v, x]) => a + (v === "X" || control.map[v] === "X" ? 0 : Math.max(0, x)), 0), 0, 1);
+        if (w > 0) speaking.push({ parts: control.parts, yields: control.yield, w });
+      }
     }
   }
+
+  // An expression's own mouth gives way to speech (whatever the order of the controls).
+  for (const { parts, yields, w } of speaking)
+    for (const index of parts) {
+      const m = s.morph[index];
+      if (m) for (const [shape, y] of Object.entries(yields)) if (m[shape]) m[shape] *= 1 - y * w;
+    }
 
   // 4b. Variants set by the scene (a holding hand), over whatever the clips and controls chose.
   for (const [id, v] of Object.entries(input.variants ?? {})) {
@@ -745,6 +830,8 @@ export function evaluatePose(
   for (const b of rig.bones) {
     if (s.brotMix[b.index] !== 1) s.brot[b.index] *= clamp(s.brotMix[b.index], 0, 1);
     if (b.limits) s.brot[b.index] = clamp(s.brot[b.index], b.limits[0], b.limits[1]);
+    // (A rig drawn from the side only: forwards is to the right.)
+    if (!rig.rig3d) s.bx[b.index] += s.bsurge[b.index];
   }
   const world = computeWorld(rig, s);
   // 6b. A 2.5D rig: its bones posed in 3D and projected for the current view.
@@ -773,7 +860,9 @@ export function evaluatePose(
     computeWorld(rig, s, world);
   }
   // 6c. Hanging bones (`hang`): turned towards straight down in the picture.
-  applyHang(rig, s, world);
+  // (The 3D bones among them take their solids along.)
+  const unhung = frame3d ? world.slice() : world;
+  if (applyHang(rig, s, world) && frame3d) frame3d = carryRig3d(rig.rig3d!, frame3d, unhung, world);
 
   // 7. IK.
   rig.ik.forEach((k, i) => {
@@ -853,6 +942,21 @@ export function evaluatePose(
 // Physics application (step 8)
 // ---------------------------------------------------------------------------
 
+/** The IK chains hanging from a bone physics moves (cached per rig). */
+const onPhysics = new WeakMap<Rig, number[]>();
+function chainsOnPhysics(rig: Rig): number[] {
+  let out = onPhysics.get(rig);
+  if (!out) {
+    const moved = new Set(rig.physics.flatMap((p) => (p.type === "spring" ? p.bones : [p.bone])));
+    out = rig.ik.flatMap((k, i) => {
+      for (let b = rig.bones[k.bones[0]].parent; b >= 0; b = rig.bones[b].parent) if (moved.has(b)) return [i];
+      return [];
+    });
+    onPhysics.set(rig, out);
+  }
+  return out;
+}
+
 /** Per-sample physics output, applied in order on top of the evaluated pose. */
 export interface PhysicsSample {
   /** For each physics entry: spring → rotation deltas per chain bone; jiggle → [dx, dy, squash]. */
@@ -862,6 +966,8 @@ export interface PhysicsSample {
 export function applyPhysicsSample(rig: Rig, pose: EvaluatedPose, sample: PhysicsSample | undefined): void {
   if (!sample) return;
   const { state: s, world } = pose;
+  const placed = chainsOnPhysics(rig).filter((i) => s.ikMix[i] > 0 && !pose.frame3d?.sideIk.includes(i) && !pose.frame3d?.ik3d.includes(i));
+  const still = pose.frame3d || placed.length ? world.slice() : world;
   rig.physics.forEach((p, k) => {
     const v = sample.values[k];
     let mix = clamp(s.physicsMix[k], 0, 1);
@@ -884,6 +990,21 @@ export function applyPhysicsSample(rig: Rig, pose: EvaluatedPose, sample: Physic
       computeWorld(rig, s, world);
     }
   });
+  // A limb IK placed stays there while the body it hangs from bounces: the paws of a quadruped on the
+  // floor, a hand on what it holds.
+  for (const i of placed) {
+    const k = rig.ik[i], last = k.bones[k.bones.length - 1], root = k.bones[0];
+    if (dist(origin(still[root]), origin(world[root])) < 1e-3 && Math.abs(wrapAngle(matAngle(world[root]) - matAngle(still[root]))) < 1e-3) continue;
+    const target = apply(still[last], [rig.bones[last].length, 0]), bend = (s.ikBend[i] < 0 ? -k.bend : k.bend) as 1 | -1, mix = clamp(s.ikMix[i], 0, 1);
+    if (k.zigzag) solveZigzag(rig, s, world, k.bones[0], k.bones[1], k.bones[2], target, bend, mix);
+    else if (k.bones.length === 2) solveTwoBone(rig, s, world, k.bones[0], k.bones[1], target, bend, mix);
+    else solveFabrik(rig, s, world, k.bones, target, mix);
+    // (The foot stays flat on it.)
+    for (const c of rig.bones) if (c.parent === last) rotateWorld(rig, s, world, c.index, wrapAngle(matAngle(still[last]) - matAngle(world[last])) * mix);
+    computeWorld(rig, s, world);
+  }
+  // The solids go with the bones: a forearm with the hand its spring swings, cloth with its hem.
+  if (pose.frame3d && rig.rig3d) pose.frame3d = carryRig3d(rig.rig3d, pose.frame3d, still, world);
   // Drivers read the bones as physics left them.
   if (applyDrivers(rig, pose)) computeWorld(rig, s, world);
 }

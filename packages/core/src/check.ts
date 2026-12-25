@@ -497,7 +497,7 @@ export function checkScene(scene: CompiledScene, opts: CheckOptions = {}): Check
           from: run.a,
           to: run.b,
           path: pathAt(actor.id, run.a, ["face"]) ?? `script[${sp.index}]`,
-          message: `${actor.id} faces away from where it walks (${run.a.toFixed(2)}–${run.b.toFixed(2)} s, walking ${way > 0 ? "right" : "left"}): it walks backwards, its feet sliding the wrong way`,
+          message: `${actor.id} faces away from where it walks (${run.a.toFixed(2)}–${run.b.toFixed(2)} s, walking ${way > 0 ? "right" : "left"}): it steps backwards`,
           fix: `Turn it (face) when the walk ends (script[${sp.index}] ends at ${sp.end.toFixed(2)} s), or walk it the other way`,
         });
       }

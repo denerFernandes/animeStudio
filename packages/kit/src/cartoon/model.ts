@@ -65,6 +65,8 @@ export interface Model {
   belly: [number, number];
   /** The hips ellipsoid's centre forward and half depth, fractions of the body's half depth, and its half height, of the torso's. */
   hipsZ: [number, number, number];
+  /** Where the torso's drawing is cut, a little under the hip joints (without a roll or a coat): its hem. */
+  cutY: number;
   /**
    * A heavy look's roll over the waistband (part of `torso`, which is then drawn uncut): two slabs with
    * round edges crossed — one wide, one deep — that blend into an oval with a flat underside (`bottom`);
@@ -289,9 +291,11 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
       break;
     }
     case "long": {
-      const fall = intersect(taper(hy - u * 0.4, hy + u * 2.1, [u * 1.1, u * 1.05], [u * 1.04, u * 0.6], -u * 0.32), (x, yy, z) => z - u * 0.3);
+      // Off the back of the skull without a corner (as deep as the skull where it leaves it), opening
+      // a little towards the tips.
+      const fall = intersect(taper(hy - u * 0.4, hy + u * 2.1, [u * 1.02, u * 0.84], [u * 1.16, u * 0.62], -u * 0.3), (x, yy, z) => z - u * 0.3);
       const fringe = above(intersect(ellipsoid([0, hy - u * 0.62, u * 0.5], [u * 0.9, u * 0.4, u * 0.56]), shell(u * 0.14)), () => y.brow + u * 0.02);
-      hair = union(above(shell(u * 0.1), line(hy - u * 0.56, u * 0.4, hy + u * 0.6)), fall, fringe);
+      hair = union(blend(u * 0.16, above(shell(u * 0.1), line(hy - u * 0.56, u * 0.4, hy + u * 0.6)), fall), fringe);
       break;
     }
     case "perm":
@@ -345,7 +349,10 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
       break;
     }
     case "bald":
-      hair = intersect(shell(u * 0.08), (x, yy, z) => hy - u * 0.32 - yy, (x, yy) => yy - (hy + u * 0.42), (x, yy, z) => z - u * 0.05);
+      // A fringe round the back, from ear to ear (cartoon proportions: rounded off, no square ends).
+      hair = style.proportions === "cartoon"
+        ? intersect(shell(u * 0.07), ellipsoid([0, hy + u * 0.12, -u * 0.52], [u * 1.6, u * 0.46, u * 0.66]))
+        : intersect(shell(u * 0.08), (x, yy, z) => hy - u * 0.32 - yy, (x, yy) => yy - (hy + u * 0.42), (x, yy, z) => z - u * 0.05);
       break;
     case "bun": {
       const bun = sphere([0, hy - u * 0.98, -u * 0.55], u * 0.42);
@@ -611,8 +618,8 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   // with the arm — no ball shoulders.
   const sh = style.limbs === "tube" ? b.arm[0] * 0.5 : look.top === "blouse" ? b.arm[0] * 1.05 : b.arm[0] * 0.75;
   // The chest's half width (of the shoulders'): TV proportions taper from the shoulders down, so an
-  // arm hangs beside the chest, not into it.
-  const chest = natural(style) ? 0.85 : 1;
+  // arm hangs beside the chest, not into it (cartoon ones, their arms thicker, a little more).
+  const chest = style.proportions === "cartoon" ? 0.78 : natural(style) ? 0.85 : 1;
   // The belly's height and half height (of the torso's): TV proportions keep it above the hips' cut,
   // where the occluder, which has no cut, would hide the top of the legs under the drawing's edge.
   const belly: [number, number] = natural(style) ? [0.37, 0.35] : [0.32, 0.38];
@@ -622,7 +629,9 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   // sticking out behind the trousers in profile).
   const girth = girthOf(look, b, chest, belly);
   const { W, H } = girth;
-  const hipsZ: [number, number, number] = natural(style) ? [0, Math.min(0.92, ((Math.max(W * 0.98, H * 0.95) * 0.5 + 0.5) * 1.12) / b.D), 0.2 + heavy * 0.2] : [0, 0.92, 0.2];
+  // (Cartoon proportions' thighs are as thick as the body is deep: the hips are as deep as them.)
+  const chunky = style.proportions === "cartoon";
+  const hipsZ: [number, number, number] = natural(style) ? [0, Math.min(chunky ? 2 : 0.92, ((Math.max(W * 0.98, H * 0.95) * 0.5 + 0.5) * (chunky ? 1.02 : 1.12)) / b.D), (chunky ? CARTOON_HIPS : 0.2) + heavy * 0.2] : [0, 0.92, 0.2];
   const hipsR: V3 = [Math.max(W * 0.98, H * 0.95), T * hipsZ[2], b.D * (hipsZ[1] + girth.seat)], hipsFwd = b.D * (hipsZ[0] - girth.seat * 0.5);
   const upper: Sdf[] = [
     ellipsoid([0, -L - T * 0.68, girth.chest.z], girth.chest.r),
@@ -848,11 +857,13 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     if (look.stubble && z > -u * 0.1 && nose(x, yy, z) > u * 0.02 && (yy > y.mouth + u * 0.1 || (yy > y.nose + u * 0.16 && yy < y.mouth - u * 0.06 && Math.abs(x) < u * 0.34))) return "stubble";
     return "skin";
   };
-  return { shade, sh, chest, belly, hipsZ, girth, roll, coat, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, face: skullFace, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
+  return { shade, sh, chest, belly, hipsZ, cutY, girth, roll, coat, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, face: skullFace, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
 }
 
 /** How far above the shoulders' ends the shoulder line starts at the neck (anime proportions), as a fraction of the torso's length. */
 export const SHOULDER_SLOPE = 0.075;
+/** Half height of the hips (of the torso's) in cartoon proportions: tall on their short torso, so its side runs into the trousers without a pinch. */
+const CARTOON_HIPS = 0.36;
 
 /**
  * The torso as a hand keeps out of it (body space, at rest): an ellipsoid over the trunk from the

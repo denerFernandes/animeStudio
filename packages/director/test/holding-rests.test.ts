@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rig3dPose } from "@anime-studio/core";
 import { type CartoonLook, cartoonCharacter, cartoonInfo } from "../../kit/src";
 import { type Kit, type Line, type Staging, check, direct } from "../src";
 
@@ -101,10 +102,18 @@ describe("side by side on 2.5D rigs", () => {
 describe("sitting on 2.5D rigs", () => {
   it("rests the hands on the thighs, elbows bent (`hands: \"knees\"` reaches out to the knees)", () => {
     const sit = (hands?: string) => run({ cast: [{ id: "ana", at: "a", facing: "right" }], furniture: [{ id: "c1", kind: "chair", at: "a", facing: "right" }], beats: [{ line: 0, offset: 1, do: "sit", who: "ana", on: "c1", ...(hands ? { hands } : {}) }] });
-    const elbow = (s: Act[]) => Math.abs(last(sets(s, "ana", "bones.armF2.rotation")).value as number);
+    // How far the forearm turns from the upper arm's line, in 3D (degrees).
+    const elbow = (s: Act[]) => {
+      const values: Record<string, Record<string, number>> = {};
+      for (const b of ["armF1", "armF2"]) for (const k of ["rotation", "turn", "spread"]) (values[b] ??= {})[k] = (last(sets(s, "ana", `bones.${b}.${k}`))?.value as number) ?? 0;
+      const pose = rig3dPose(docs.ana as never, values), dir = (b: { from: number[]; to: number[] }) => b.to.map((x, i) => x - b.from[i]);
+      const u = dir(pose.armF1), f = dir(pose.armF2);
+      return (Math.acos(Math.min(1, (u[0] * f[0] + u[1] * f[1] + u[2] * f[2]) / (Math.hypot(...u) * Math.hypot(...f)))) * 180) / Math.PI;
+    };
     const rest = sit(), knees = sit("knees");
     expect(rest.errors).toEqual([]);
     expect(elbow(rest.script)).toBeGreaterThan(elbow(knees.script) + 10);
+    expect(elbow(rest.script)).toBeGreaterThan(35);
   });
   it("gets up in front of one's own seat on a sofa, and off a chair with the legs keyed along the rise", () => {
     const { script, errors } = run({

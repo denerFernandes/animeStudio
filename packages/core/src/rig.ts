@@ -51,6 +51,8 @@ export interface RigBone {
   scaleX: number;
   scaleY: number;
   mass: number;
+  /** How much it hangs from its joint at rest (`applyHang`). */
+  hang?: number;
   limits?: [number, number];
   inheritRotation: boolean;
   inheritScale: boolean;
@@ -107,7 +109,7 @@ export type RigPart =
       clip?: number;
     });
 
-export type BoneProp = "x" | "y" | "rotation" | "scaleX" | "scaleY" | "squash" | "rotationMix" | "turn" | "spread" | "hang" | "clipMix";
+export type BoneProp = "x" | "y" | "rotation" | "scaleX" | "scaleY" | "squash" | "rotationMix" | "turn" | "spread" | "sway" | "surge" | "hang" | "clipMix";
 
 export type ChannelRef =
   | { kind: "bone"; index: number; prop: BoneProp }
@@ -154,18 +156,20 @@ export type RigPhysics =
       damping: number;
       gravity: Vec2;
       inertia: number;
+      /** The most each bone swings away from its pose (degrees). */
+      limit?: number;
       mix: number;
     }
   | { type: "jiggle"; bone: number; stiffness: number; damping: number; translate: number; squash: number; mix: number };
 
 export type RigControl =
-  | { type: "viseme"; name: string; parts: number[]; map: Record<string, string> }
+  | { type: "viseme"; name: string; parts: number[]; map: Record<string, string>; /** Shapes that give way to speech, by how much. */ yield?: Record<string, number> }
   | {
       type: "aim";
       name: string;
       targets: { bone: number; weight: number; mode: "rotate" | "translate"; forward: number; maxAngle: number; radius: number }[];
     }
-  | { type: "pose"; name: string; poses: Record<string, { ref: ChannelRef; value: Value }[]>; override?: boolean };
+  | { type: "pose"; name: string; poses: Record<string, { ref: ChannelRef; value: Value }[]>; override?: boolean; /** Added half way between two poses. */ take?: { ref: ChannelRef; value: number }[] };
 
 /** What a `blink` behaviour is when its rig does not say: seconds between blinks `[min, max]`, seconds closed. */
 export const BLINK_DEFAULTS: { interval: [number, number]; duration: number } = { interval: [2, 5], duration: 0.15 };
@@ -260,7 +264,7 @@ export function composeWorld(b: RigBone, parentWorld: Mat | undefined, local: Ma
 // Channels
 // ---------------------------------------------------------------------------
 
-const BONE_PROPS: BoneProp[] = ["x", "y", "rotation", "scaleX", "scaleY", "squash", "rotationMix", "turn", "spread", "hang", "clipMix"];
+const BONE_PROPS: BoneProp[] = ["x", "y", "rotation", "scaleX", "scaleY", "squash", "rotationMix", "turn", "spread", "sway", "surge", "hang", "clipMix"];
 
 const known = (what: string, keys: Iterable<string>) => {
   const list = [...keys];
@@ -421,6 +425,7 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
       scaleX: def.scaleX ?? 1,
       scaleY: def.scaleY ?? 1,
       mass: def.mass ?? 1,
+      ...(def.hang ? { hang: def.hang } : {}),
       limits: def.limits?.rotation,
       inheritRotation: def.inheritRotation ?? true,
       inheritScale: def.inheritScale ?? true,
@@ -564,6 +569,7 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
           ...(bd.over ? { over: bd.over } : {}),
           ...(bd.margin ? { margin: bd.margin } : {}),
           ...(bd.join?.length ? { join: bd.join } : {}),
+          ...(bd.joinAt ? { joinAt: { at: pt(bd.joinAt), r: bd.joinAt.r } } : {}),
           ...(bd.open?.length ? { open: bd.open.map((o) => ({ at: pt(o), r: o.r, ...(o.on ? { on: { bone: boneRef(o.on.bone, path), at: o.on.at as [number, number] } } : {}) })) } : {}),
           shapes: bd.shapes.map((sh): SolidShape => {
             const u = sh.under ? { under: true } : {};
@@ -646,6 +652,7 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
         damping: def.damping ?? 0.3,
         gravity: def.gravity ?? [0, 0],
         inertia: def.inertia ?? 1,
+        ...(def.limit !== undefined ? { limit: def.limit } : {}),
         mix: def.mix ?? 1,
       };
     }
@@ -714,7 +721,7 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
         if (part.type !== "switch" && part.type !== "morph") throw new RigError(`part "${id}" must be a switch or morph part`, path);
         return part.index;
       });
-      partial.controls[name] = { type: "viseme", name, parts: indices, map: def.map ?? {} };
+      partial.controls[name] = { type: "viseme", name, parts: indices, map: def.map ?? {}, ...(def.yield ? { yield: def.yield } : {}) };
     } else if (def.type === "aim") {
       partial.controls[name] = {
         type: "aim",
@@ -740,7 +747,12 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
         return { ref, value };
       });
     }
-    partial.controls[name] = { type: "pose", name, poses, ...(def.override ? { override: true } : {}) };
+    const take = Object.entries(def.take ?? {}).map(([ch, value]) => {
+      const ref = resolveChannel(partial, ch);
+      if (ref.kind === "control") throw new RigError("a take cannot drive other controls", `controls.${name}.take`);
+      return { ref, value };
+    });
+    partial.controls[name] = { type: "pose", name, poses, ...(def.override ? { override: true } : {}), ...(take.length ? { take } : {}) };
   }
 
   // Clips --------------------------------------------------------------------

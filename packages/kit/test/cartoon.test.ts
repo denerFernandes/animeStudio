@@ -255,7 +255,7 @@ describe("hands going on from the forearm, the neck under the head, a profile's 
   const opens = (d: Doc, id: string) => d.parts.find((p) => p.id === id)!.bodies!.flatMap((b) => b.open ?? []);
 
   it("a bare forearm of one line with its hand is left open at the wrist, centred on the hand's heel", () => {
-    for (const style of ["flat", "modern", "anime"]) {
+    for (const style of ["flat", "cartoon", "modern", "anime"]) {
       const d = doc(style);
       for (const [part, side] of [["arms", "F"], ["armsB", "B"]] as const) {
         const o = opens(d, part);
@@ -291,7 +291,7 @@ describe("hands going on from the forearm, the neck under the head, a profile's 
   });
 
   it("the neck stands in the middle of the shoulders, straight up under the head, in every style", () => {
-    for (const style of ["flat", "painted", "modern", "anime"]) {
+    for (const style of ["flat", "painted", "cartoon", "modern", "anime"]) {
       const n = doc(style).rig3d.bones.neck;
       expect(n.from[2], style).toBe(0);
       expect(n.to[2], style).toBe(0);
@@ -303,7 +303,7 @@ describe("hands going on from the forearm, the neck under the head, a profile's 
   });
 
   it("a face fully side-on keeps its near eye in every style (drawn as from a little in front of the side)", () => {
-    for (const style of ["flat", "painted", "modern", "anime"]) {
+    for (const style of ["flat", "painted", "cartoon", "modern", "anime"]) {
       const st = styleOf(style as never);
       const f = faceView(model(look, false, cartoonAnatomy(look), st), look, { yaw: Math.PI / 2, pitch: 0 });
       const open = Object.entries(f.eyeVariants).filter(([k]) => k.startsWith("open")).map(([, v]) => v).join("");
@@ -319,7 +319,7 @@ describe("hands going on from the forearm, the neck under the head, a profile's 
 
 describe("emotions", () => {
   it("calm keeps the eyes open (a face to wait, listen or sip with); serene is the one that shuts them", () => {
-    for (const style of ["flat", "painted"] as const) {
+    for (const style of ["flat", "painted", "cartoon"] as const) {
       const poses = (cartoonCharacter(kid, { style }).controls!.emotion as unknown as { poses: Record<string, Record<string, unknown>> }).poses;
       expect(poses.calm["parts.eyes.variant"], style).toBe("open");
       expect(poses.serene["parts.eyes.variant"], style).toBe("closed");

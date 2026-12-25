@@ -209,7 +209,7 @@ describe("cartoon gape", () => {
 // of teeth, which reads as a laugh.
 describe("the gape emotion is a shocked face", () => {
   const leo: CartoonLook = { name: "leo", build: "man", tall: 1.1, skin: "#f2d2b6", hair: "sidePart", hairColor: "#4a2e1c", top: "blazer", topColor: "#d8453b", bottom: "pants", bottomColor: "#2f3a5c", shoes: "dress", nose: "long" };
-  for (const style of ["modern", "painted", "flat"] as const) {
+  for (const style of ["cartoon", "modern", "painted", "flat"] as const) {
     for (const [who, look] of [["leo", leo], ["man", man]] as const) {
       describe(`${style} ${who}`, () => {
         const doc = cartoonCharacter(look, { style });

@@ -29,10 +29,10 @@ describe("control channels from clips", () => {
     expect(at(0.49).state.controls.emotion).toBe("calm");
     near(at(0.49).state.brot[head], 0);
   });
-  it("a name against weights switches too; weights on weights still blend", () => {
+  it("weights over a name fade in from it (the name counts as its own weight); weights on weights blend", () => {
     const mixed = evaluatePose(rig, { time: 0, clips: [inst("calm", 0, 1), inst("sadWeights", 1, 0.6)] });
-    expect(mixed.state.controls.emotion).toEqual({ sad: 1 });
-    near(mixed.state.brot[head], 20);
+    expect(mixed.state.controls.emotion).toEqual({ calm: 0.4, sad: 0.6 });
+    near(mixed.state.brot[head], 12);
     const blended = evaluatePose(rig, { time: 0, clips: [inst("noWeights", 0, 1), inst("sadWeights", 1, 0.5)] });
     expect(blended.state.controls.emotion).toEqual({ sad: 0.5 });
     near(blended.state.brot[head], 10);

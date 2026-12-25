@@ -856,6 +856,9 @@ export function characterClips(o: ClipOptions) {
   // Hand shapes over a clip (only for characters with switch hands).
   const hand = (v: string, dur: number, both = false): Tracks =>
     o.hands ? { "parts.handF.variant": [[0, v], [dur, v]], ...(both && B ? { "parts.handB.variant": [[0, v], [dur, v]] } : {}) } : {};
+  const leg = o.leg ?? (o.walk.leg ?? o.walk.a * 7);
+  // The jump's times: the crouch, off the floor, the top, down again, the landing's squash, up.
+  const J = { crouch: 0.21, off: 0.31, top: 0.56, down: 0.82, land: 0.91, end: 1.1 };
   const clips: Record<string, unknown> = {
     // A quick turn (profile ↔ front/back): squeezed for a few frames around the switch, hiding the
     // change of drawing (played centred on the moment the view changes).
@@ -965,6 +968,13 @@ export function characterClips(o: ClipOptions) {
         "bones.armF2.rotation": [[0, -10], [0.4, 10], [0.8, -10]],
         ...farArm({ "bones.armB1.rotation": [[0, k(155)], [0.4, k(165)], [0.8, k(155)]], "bones.armB2.rotation": [[0, 10], [0.4, -10], [0.8, 10]] }),
         "bones.root.y": [[0, 0], [0.12, 0], [0.4, -o.jump * 0.5, "sineOut"], [0.68, 0, "sineIn"], [0.8, 0]],
+        // (The feet leave the floor with the body, the heels kicked up behind, one after the other.)
+        "ik.footF.y": [[0, 0], [0.14, 0], [0.38, r(-o.jump * 0.5 - leg * 0.12)], [0.66, 0, "sineIn"], [0.8, 0]],
+        "ik.footB.y": [[0, 0], [0.16, 0], [0.42, r(-o.jump * 0.5 - leg * 0.17)], [0.68, 0, "sineIn"], [0.8, 0]],
+        "ik.footF.x": [[0, 0], [0.14, 0], [0.38, r(-leg * 0.07)], [0.66, 0], [0.8, 0]],
+        "ik.footB.x": [[0, 0], [0.16, 0], [0.42, r(-leg * 0.12)], [0.68, 0], [0.8, 0]],
+        "bones.footF.rotation": [[0, 0], [0.14, 0], [0.3, 30], [0.5, 22], [0.66, -6], [0.8, 0]],
+        "bones.footB.rotation": [[0, 0], [0.16, 0], [0.32, 34], [0.52, 26], [0.68, -6], [0.8, 0]],
         "bones.head.rotation": [[0, -8], [0.8, -8]],
       },
     },
@@ -979,8 +989,9 @@ export function characterClips(o: ClipOptions) {
         "bones.armF1.rotation": [[0, k(-120)], [0.6, k(-40)], [1.2, k(-120)]],
         "bones.armF2.rotation": [[0, -30], [0.6, -60], [1.2, -30]],
         ...farArm({ "bones.armB1.rotation": [[0, k(40)], [0.6, k(120)], [1.2, k(40)]], "bones.armB2.rotation": [[0, -60], [0.6, -30], [1.2, -60]] }),
-        "ik.footF.y": [[0, 0], [0.3, -10], [0.6, 0], [1.2, 0]],
-        "ik.footB.y": [[0, 0], [0.6, 0], [0.9, -10], [1.2, 0]],
+        // (Each foot taps while the weight is on the other.)
+        "ik.footF.y": [[0, 0], [0.42, 0], [0.6, r(-leg * 0.06)], [0.78, 0], [1.2, 0]],
+        "ik.footB.y": [[0, r(-leg * 0.06)], [0.18, 0], [1.02, 0], [1.2, r(-leg * 0.06)]],
       },
     },
     sing: {
@@ -1086,17 +1097,23 @@ export function characterClips(o: ClipOptions) {
         "bones.hips.y": [[0, 3], [0.24, 3]],
       },
     },
+    // The knees wind up, the legs push off straight, tuck in the air (the far one higher) and take the
+    // landing. (Where the body goes is `act`'s: the crouch, the stretch, the squash.)
     jump: {
-      duration: 0.8,
+      duration: J.end,
       clear: true,
       tracks: {
-        "bones.root.y": [[0, 0], [0.14, 0], [0.4, -o.jump, "sineOut"], [0.66, 0, "sineIn"], [0.8, 0]],
-        "ik.footF.y": [[0, 0], [0.14, 0], [0.4, -12], [0.66, 0], [0.8, 0]],
-        "ik.footB.y": [[0, 0], [0.14, 0], [0.4, -16], [0.66, 0], [0.8, 0]],
-        "bones.hips.y": [[0, 0], [0.12, 8, "easeOut"], [0.24, -3], [0.62, 0], [0.7, 7, "easeOut"], [0.8, 0, "backOut"]],
-        "bones.body.squash": [[0, 0], [0.12, -0.08, "easeOut"], [0.26, 0.08], [0.55, 0], [0.7, -0.07, "easeOut"], [0.8, 0, "backOut"]],
-        "bones.armF1.rotation": [[0, 0], [0.12, 20], [0.34, k(-150)], [0.66, k(-60)], [0.8, 0]],
-        ...farArm({ "bones.armB1.rotation": [[0, 0], [0.12, -20], [0.34, k(150)], [0.66, k(60)], [0.8, 0]] }),
+        "bones.root.y": [[0, 0], [J.off, 0], [J.top, -o.jump, "sineOut"], [J.down, 0, "sineIn"], [J.end, 0]],
+        "ik.footF.y": [[0, 0], [J.off, 0], [0.44, r(-o.jump * 0.55 - leg * 0.03)], [J.top, r(-o.jump - leg * 0.13)], [0.69, r(-o.jump * 0.62 - leg * 0.05)], [J.down, 0, "sineIn"], [J.end, 0]],
+        "ik.footB.y": [[0, 0], [J.off, 0], [0.44, r(-o.jump * 0.6 - leg * 0.05)], [J.top, r(-o.jump - leg * 0.22)], [0.69, r(-o.jump * 0.66 - leg * 0.09)], [J.down + 0.02, 0, "sineIn"], [J.end, 0]],
+        "ik.footF.x": [[0, 0], [J.off, 0], [J.top, r(-leg * 0.08)], [0.72, r(leg * 0.03)], [J.down, 0], [J.end, 0]],
+        "ik.footB.x": [[0, 0], [J.off, 0], [J.top, r(-leg * 0.16)], [0.72, r(leg * 0.02)], [J.down, 0], [J.end, 0]],
+        "bones.footF.rotation": [[0, 0], [0.24, 0], [0.38, 38], [J.top, 26], [0.74, -10], [J.down + 0.03, 0], [J.end, 0]],
+        "bones.footB.rotation": [[0, 0], [0.24, 0], [0.38, 40], [J.top, 34], [0.74, -8], [J.down + 0.05, 0], [J.end, 0]],
+        "bones.hips.y": [[0, 0], [J.crouch, 8, "easeOut"], [J.off, -3], [J.down, 0], [J.land, 7, "easeOut"], [J.end, 0, "sineInOut"]],
+        "bones.body.squash": [[0, 0], [J.crouch, -0.08, "easeOut"], [0.34, 0.08], [0.7, 0], [J.land, -0.07, "easeOut"], [J.end, 0, "sineInOut"]],
+        "bones.armF1.rotation": [[0, 0], [J.crouch, 40], [0.42, k(-150)], [0.86, k(-60)], [J.end, 0]],
+        ...farArm({ "bones.armB1.rotation": [[0, 0], [J.crouch, -40], [0.42, k(150)], [0.86, k(60)], [J.end, 0]] }),
       },
     },
     // Bouncing a ball with the near hand (the scene animates the ball in sync, period 0.6 s).
@@ -1196,7 +1213,7 @@ export function characterClips(o: ClipOptions) {
         ...hand("fist", 0.9, true),
         "bones.body.rotation": [[0, 0], [0.18, -10, "easeOut"], [0.28, 16, "easeIn"], [0.6, 14], [0.9, 0]],
         "bones.hips.y": [[0, 0], [0.18, 6], [0.28, 3], [0.9, 0]],
-        "bones.armF1.rotation": [[0, 0], [0.18, 50, "easeOut"], [0.28, -84, "easeIn"], [0.6, -82], [0.9, 0]],
+        "bones.armF1.rotation": [[0, 0], [0.18, 50, "easeOut"], [0.28, -104, "easeIn"], [0.6, -96], [0.9, 0]],
         "bones.armF2.rotation": [[0, 0], [0.18, -120, "easeOut"], [0.28, -4, "easeIn"], [0.6, -4], [0.9, 0]],
         ...farArm({ "bones.armB1.rotation": [[0, 0], [0.28, 40], [0.9, 0]], "bones.armB2.rotation": [[0, 0], [0.28, -100], [0.9, 0]] }),
       },
@@ -1370,9 +1387,13 @@ export const blinkAndBreathe = (period = 3.2) => [
   { type: "breathe", id: "breathe", bone: "body", amount: 0.012, period },
 ];
 
-/** Emotion poses shared by the cast (mouth/brow morph weights, eye variants, head tilt). */
-export const emotions = (extra: Record<string, Record<string, unknown>> = {}) => ({
+/**
+ * Emotion poses shared by the cast (mouth/brow morph weights, eye variants, head tilt). `take`: what
+ * the head does for an instant half way from one to another (the pose control's `take`).
+ */
+export const emotions = (extra: Record<string, Record<string, unknown>> = {}, take?: Record<string, number>) => ({
   type: "pose" as const,
+  ...(take ? { take } : {}),
   poses: {
     neutral: { "parts.eyes.variant": "open" },
     sleep: { "parts.eyes.variant": "closed", "parts.mouth.morph.smile": 0.3, "bones.head.rotation": 6 },

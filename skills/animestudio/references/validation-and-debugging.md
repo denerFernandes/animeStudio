@@ -45,7 +45,7 @@ error   reach-miss         2.85–3.40 s    script[6]
 |---|---|---|
 | `foot-slide` | A `set` of `x` (or a tween of the actor) under planted feet; a clip's own feet skating; a walk played far off its stride | Move actors with `walkTo` (stride-matched); keep the actor still while the feet are down; a slide meant (ice) → `checks.ignore` |
 | `reach-miss` | The target is beyond the arm (the message says so), or the actor is not where you think | `walkTo` closer first; measure with `anchorPosition`; reach a nearer point |
-| `walk-backward` | A `face` during a `walkTo`: the actor walks backwards | Turn when the walk ends, or walk the other way |
+| `walk-backward` | A `face` during a `walkTo`: the actor steps backwards | Turn when the walk ends, or walk the other way |
 | `look-behind` | `lookAt` something behind an actor seen from the side | `face` it first, or look elsewhere |
 | `speaker-off-frame` / `speaker-hidden` | Camera framed elsewhere, the speaker walked out, opacity 0 | Frame / follow the speaker, give the line to someone in shot |
 | `hand-on-face` | A pose or reach putting a hand over the face | Use a face gesture clip if meant (think, facepalm…), else change it |

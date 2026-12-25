@@ -66,6 +66,12 @@ export interface SolidBody {
    */
   join?: string[];
   /**
+   * The body flows into other pieces (`join`) only within `r` (rig units, in the picture) of this
+   * point; further off it keeps its outline over them, however close the two surfaces are. A bare
+   * arm out of a vest: skin into skin at the shoulder, an arm against the cloth of the belly below.
+   */
+  joinAt?: { at: SolidPoint; r: number };
+  /**
    * Where the outline is left open: no line within `r` (rig units, in the picture) of each point —
    * the end of a limb another drawing goes on from (a hand out of a bare forearm). Closed, the end
    * of the forearm is a line across the wrist wherever the hand is drawn under it (a hand behind
@@ -410,6 +416,13 @@ function poseOpen(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame, at2d?: Soli
   });
 }
 
+/** Where a body flows into others this frame (`SolidBody.joinAt`): [x, y, radius] in view space. */
+function poseJoin(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): number[] | undefined {
+  if (!body.joinAt) return undefined;
+  const p = placer(r3, f)(body.joinAt.at);
+  return [p[0], p[1], body.joinAt.r * (f.k ?? 1)];
+}
+
 function poseShapes(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): ViewShape[] {
   const V = viewMatrix(f.yaw, f.pitch);
   const k = f.k ?? 1;
@@ -474,10 +487,10 @@ const CACHE_SIZE = 256;
  * keys, so a frame is the same drawing whatever was drawn before it (`pose = f(doc, t)`; parallel
  * renders match byte for byte).
  */
-function cacheKey(bodies: SolidBody[], shapes: string[], step: number, opens: number[][][]): string {
+function cacheKey(bodies: SolidBody[], shapes: string[], step: number, opens: number[][][], joinsAt: (number[] | undefined)[]): string {
   const body = (b: SolidBody) => [b.fill ?? "", b.shade ?? "", b.stroke ?? "", b.strokeWidth, b.blend, b.seamless ? 1 : 0, b.over ?? 0, b.margin ?? 0, (b.join ?? []).join(",")].join("\u0001");
   const under = (b: SolidBody) => b.shapes.map((x) => (x.under ? 1 : 0)).join("");
-  return step + "|" + bodies.map((b, i) => body(b) + under(b) + "\u0002" + shapes[i] + (opens[i].length ? "\u0002" + opens[i].map((o) => o.join(",")).join(";") : "")).join("/");
+  return step + "|" + bodies.map((b, i) => body(b) + under(b) + "\u0002" + shapes[i] + (opens[i].length ? "\u0002" + opens[i].map((o) => o.join(",")).join(";") : "") + (joinsAt[i] ? "\u0003" + joinsAt[i]!.join(",") : "")).join("/");
 }
 
 /** A posed shape at full precision, as a key. */
@@ -494,14 +507,15 @@ export function drawSolid(bodies: SolidBody[], step: number, r3: CompiledRig3d, 
   const posed = bodies.map((b) => poseShapes(b, r3, frame));
   const shapes = posed.map((ss) => ss.map(shapeKey).join(";"));
   const opens = bodies.map((b) => poseOpen(b, r3, frame, at2d));
-  const key = cacheKey(bodies, shapes, step, opens);
+  const joinsAt = bodies.map((b) => poseJoin(b, r3, frame));
+  const key = cacheKey(bodies, shapes, step, opens, joinsAt);
   const hit = cache.get(key);
   if (hit) {
     cache.delete(key);
     cache.set(key, hit);
     return hit;
   }
-  const out = castSolid(bodies, posed, step, shapes, opens);
+  const out = castSolid(bodies, posed, step, shapes, opens, joinsAt);
   cache.set(key, out);
   if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
   return out;
@@ -605,7 +619,7 @@ function maxFilter(src: Float32Array, w: number, h: number, r: number, horizonta
   return out;
 }
 
-function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shapes: string[], opens: number[][][]): SolidPath[] {
+function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shapes: string[], opens: number[][][], joinsAt: (number[] | undefined)[]): SolidPath[] {
   const bounds = posed.map((ss) => {
     const b = ss.map(shapeBounds);
     return [Math.min(...b.map((q) => q[0])), Math.min(...b.map((q) => q[1])), Math.max(...b.map((q) => q[2])), Math.max(...b.map((q) => q[3])), Math.min(...b.map((q) => q[4])), Math.max(...b.map((q) => q[5]))];
@@ -866,6 +880,7 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
   };
   /** Whether body k's outline (of `field`) meets an occluder of its material at a point (or a joined body of another piece). */
   const meetsTest = (k: number, field: Float32Array): ((x: number, y: number) => boolean) | undefined => {
+    const near = joinsAt[k];
     const tags = bodies[k].join;
     if (!tags?.length) return undefined;
     const joined = bodies.map((x, i) => i !== k && piece[i] !== piece[k] && !!vals[i] && !!x.join?.some((t) => tags.includes(t)));
@@ -878,6 +893,7 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
     };
     const fv = clamped(field);
     return (x, y) => {
+      if (near && (x - near[0]) ** 2 + (y - near[1]) ** 2 > near[2] * near[2]) return false;
       const fi = (x - g.x0) / step, fj = (y - g.y0) / step, i0 = Math.round(fi), j0 = Math.round(fj);
       let nx = fv(i0 + 1, j0) - fv(i0 - 1, j0), ny = fv(i0, j0 + 1) - fv(i0, j0 - 1);
       const l = Math.hypot(nx, ny);

@@ -11,6 +11,10 @@ import { LIGHT } from "./piece";
 
 /** The eye variants that show the iris (pupils) — and, on anime eyes, the lash line over it. */
 export const IRIS = ["open", "wide", "half", "teary"] as const;
+/** The same for a round eye: under the slanted lids too, but not startled (`wide` has pupils of its own). */
+export const ROUND_IRIS = ["open", "half", "teary", "mad", "droop"] as const;
+/** The variants a face's pupils show in. */
+export const irisOf = (eyeVariants: Record<string, unknown>): string[] => [...("mad" in eyeVariants ? ROUND_IRIS : IRIS)];
 
 /**
  * The face details: a switch per detail (its states besides `off`), each state drawn per angle as

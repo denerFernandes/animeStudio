@@ -214,7 +214,10 @@ from [code](#using-the-core-directly) and from the [command line](#cli).
 - **Characters from volumes**: heads, hair and clothes modelled as simple 3D volumes and drawn
   flat at any angle — turnarounds that always match, cel shading from the volume and coloured
   lines. A TV-cartoon human builder (`cartoonCharacter`) turns through in-between drawings, with
-  follow-through and hand-drawn timing (anticipation, overshoot); its arms are posed in 3D and kept
+  follow-through and hand-drawn timing (anticipation, overshoot); the whole body acts — the weight
+  shifts onto a leg, the spine curves, the head counters, hair and skirts trail —, the default look
+  is a broad cartoon (big head and hands, elastic faces; `style: "modern"` for a natural figure) and
+  its arms are posed in 3D and kept
   out of the head, and off it in the picture from every angle — raised arms go up beside the head
   for any proportions, big hair included.
 - **Animals, creatures and living props**: `animalCharacter` builds a four-legged animal from a

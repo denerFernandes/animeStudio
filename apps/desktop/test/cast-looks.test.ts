@@ -56,7 +56,7 @@ describe("cast look descriptions", () => {
     expect("nose" in n.look).toBe(false); // an optional value that is not valid is dropped
     expect("glasses" in n.look).toBe(false);
     expect(n.look.custom).toBe(1);
-    expect(n.options.style).toBe("modern");
+    expect(n.options.style).toBe("cartoon");
     expect(n.options.pitch).toBe(0);
     expect(n.fixed.sort()).toEqual(["build", "glasses", "heavy", "nose", "pitch", "shoes", "skin", "style"].sort());
   });

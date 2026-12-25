@@ -7,6 +7,7 @@ import { type P2, type V3, type View, cast, gridFor, onSurface, project, surface
 import { type CartoonLook } from "./look";
 import { lw, PROFILE_EYE, pts, r, st, WEIGHT } from "./draw";
 import { type Model, frontHalf } from "./model";
+import { emotionMouths } from "./emotions";
 import { gapeView } from "./expressions";
 import { registerMouths, registerOf, registerTeeth } from "./registers";
 
@@ -114,6 +115,20 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     });
     const cut = [se.point(x + rx * kx, ey - ry * 0.05), se.point(x - rx * kx, ey - ry * 0.05)];
     return `<path d="M${pts([...up, ...cut])} Z" fill="palette(skin)"/><path d="${curve([cut[1], cut[0]])}" fill="none" ${st(3.2)}/>`;
+  });
+  // Lids at a slant, over the pupils (`lash_…`): `mad` down towards the nose, `droop` down to the
+  // outer corners — a rage and a sorrow read in the eyes alone. `inner`, `outer`: the lid's height at
+  // each corner, in eye heights from the middle (up is −).
+  const slant = (inner: number, outer: number) => each((x) => {
+    const o = Math.sign(x || 1), K = 1.2, at = (t: number) => ey + ry * (inner + (outer - inner) * t);
+    // (From the eye's top round to where the lid's edge cuts its sides; `t` across it from the nose outwards.)
+    const edge = Array.from({ length: 9 }, (_, i) => i / 8).map((t) => [x - o * rx * K + o * 2 * rx * K * t, at(t) - ry * 0.1 * Math.sin(Math.PI * t)] as const);
+    const inside = edge.map(([xx, yy]) => { const q = (xx - x) / (rx * K), h = ry * K * Math.sqrt(Math.max(0, 1 - q * q)); return [xx, Math.max(ey - h, Math.min(ey + h, yy))] as const; });
+    const top = Array.from({ length: 15 }, (_, i) => Math.PI + (i / 14) * Math.PI).map((a) => [x + Math.cos(a) * rx * K, ey + Math.sin(a) * ry * K] as const)
+      .map(([xx, yy]) => [xx, Math.min(yy, ey)] as const);
+    const line = o > 0 ? inside : [...inside].reverse();
+    const low = line.filter(([xx, yy]) => yy > ey - ry * K * Math.sqrt(Math.max(0, 1 - ((xx - x) / (rx * K)) ** 2)) - 0.01);
+    return `<path d="M${pts([...top, ...[...line].reverse()].map(([a, b]) => se.point(a, b)))} Z" fill="palette(skin)"/><path d="${curve(low.map(([a, b]) => se.point(a, b)))}" fill="none" ${st(3.4)}/>`;
   });
   const dead = () => each((x) => {
     const a = se.point(x - rx * 0.6, ey - ry * 0.5), b = se.point(x + rx * 0.6, ey + ry * 0.5), c = se.point(x + rx * 0.6, ey - ry * 0.5), d = se.point(x - rx * 0.6, ey + ry * 0.5);
@@ -333,18 +348,20 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
           dot: dots(), squeeze: squeeze(), spiral: spiral(),
         }
       : {
-          open: white(1), wide: white(1.16), half: white(1), teary: white(1.06),
+          open: white(1), wide: white(1.24), half: white(1), teary: white(1.06), mad: white(1), droop: white(1),
           closed: arc(0.1, 0.22), happy: arc(0.2, -0.42), dead: dead(),
           shine: white(1.16) + pupil(1.6),
           sparkle: white(1.16) + pupil(1.7) + sparkleRound,
           dot: dots(), squeeze: squeeze(), spiral: spiral(),
         }) as Record<string, string>,
     // Anime: the lash line over the iris, one drawing per variant that shows the iris.
-    lashVariants: (anime ? { open: aLash(1), wide: aLash(1.12), half: aLash(1), teary: aLash(1.04) } : {}) as Record<string, string>,
+    lashVariants: (anime ? { open: aLash(1), wide: aLash(1.12), half: aLash(1), teary: aLash(1.04) } : { mad: slant(-0.02, -0.72), droop: slant(-0.72, -0.06) }) as Record<string, string>,
+    // (Startled eyes: small pupils in a lot of white.)
+    pupilVariants: (anime ? {} : { wide: pupil(m.style.eyes === "round" || m.style.eyes === "wide" ? 0.8 : 0.58) }) as Record<string, string>,
     pupils: anime ? aIris() : pupil(),
     lids: anime ? aLids() : lidsRound,
   });
-  const { eyeVariants, lashVariants, pupils, lids } = eyeArt();
+  const { eyeVariants, lashVariants, pupilVariants, pupils, lids } = eyeArt();
   // Anime eyes also eye by eye, each with its middle as drawn (the bone it is drawn on: the chibi
   // switch grows each eye about its own middle); an eye left out of this angle is `undefined`.
   const eyeSides = anime
@@ -437,10 +454,11 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   const arch = adv ? u * 0.012 : film ? u * 0.035 : anime ? u * (look.female ? 0.06 : 0.035) : u * 0.08;
   const [bIn, bOut] = adv ? [0.85, 1.05] : film ? [1.5, 1.6] : [0.95, 1.1];
   const [i0, o0] = adv ? [u * 0.035, -u * 0.02] : [0, 0];
-  const brow = (dy: number, inner0: number, outer0: number) =>
+  const brow = (dys: number | [number, number], inners: number | [number, number], outers: number | [number, number]) =>
     eyes
       .map((x, i) => {
-        const inner = inner0 + i0, outer = outer0 + o0;
+        const of = (v: number | [number, number]) => (typeof v === "number" ? v : v[i]);
+        const dy = of(dys), inner = of(inners) + i0, outer = of(outers) + o0;
         // The brow of an eye turned away is collapsed onto the other one (same path commands).
         const shown = vis[i] || !vis[1 - i];
         const xx = shown ? x : eyes[1 - i];
@@ -454,7 +472,11 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
       .join(" ");
   const k = u * (adv ? 0.11 : film ? 0.06 : anime ? 0.08 : 0.1);
   // (Adventure brows are very mobile: anger dives them into the nose.)
-  const brows = { base: brow(0, 0, 0), shapes: { up: brow(-k * 1.2, 0, 0), sad: brow(-k * 0.4, -k * 0.9, k * 0.6), cross: adv ? brow(k * 0.3, k * 1.5, -k * 0.7) : brow(k * 0.4, k * 1.1, -k * 0.5), smug: brow(-k * 0.3, k * 0.5, -k * 0.4) } };
+  const brows = { base: brow(0, 0, 0), shapes: { up: anime ? brow(-k * 1.2, 0, 0) : brow(-k * 1.6, 0, 0),
+    sad: anime ? brow(-k * 0.4, -k * 0.9, k * 0.6) : brow(-k * 0.3, -k * 1.5, k * 0.9),
+    cross: adv ? brow(k * 0.3, k * 1.5, -k * 0.7) : anime ? brow(k * 0.4, k * 1.1, -k * 0.5) : brow(k * 0.5, k * 1.6, -k * 0.9),
+    // (One brow up, the other down: a TV-cartoon face doubts with both.)
+    smug: anime ? brow(-k * 0.3, k * 0.5, -k * 0.4) : brow([k * 0.35, -k * 1.5], [k * 0.6, 0], [-k * 0.1, 0]) } };
 
   // Mouth.
   // Each corner stays on the part of the face turned to the camera (turned away, a mouth seen from
@@ -643,6 +665,17 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   inside.teeth = regTeeth.teeth as typeof inside.teeth;
   inside.teeth.shapes.gape = regTeeth.gape;
   inside.tongue.shapes.gape = gape.tongue;
+  // The mouths of the emotions (`EMOTION_MOUTHS`), held to the same rules; every shape of the teeth
+  // takes the lines between clenched teeth along.
+  if (!anime) {
+    const own = emotionMouths({ mouth: mouth.base, teeth: inside.teeth.base, tongue: inside.tongue.base, corners: [L, R] as [P2, P2], y: se.point(0, my)[1], half: m.mouthW, u }, (p) =>
+      onFace([p[0], p[1] + u * 0.05]) && onFace(p) && !noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap));
+    for (const k of Object.keys(inside.teeth.shapes)) (inside.teeth.shapes as Record<string, string>)[k] += own.rest((inside.teeth.shapes as Record<string, string>)[k]);
+    inside.teeth.base += own.rest(inside.teeth.base);
+    Object.assign(mouth.shapes, own.mouth);
+    Object.assign(inside.teeth.shapes, own.teeth);
+    Object.assign(inside.tongue.shapes, own.tongue);
+  }
 
   // Nostrils (the nose itself is a volume of the head).
   const ny = m.y.nose;
@@ -749,5 +782,5 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     }
   }
   const visible = theta < 1.6;
-  return { eyeVariants, lashVariants, eyeSides, fxs, pupils, lids, brows, mouth, teeth: inside.teeth, tongue: inside.tongue, jaw: gape.jaw, jawShade: gape.jawShade, jawLine: gape.jawLine, nose, extras, over, visible, mouthClear: clear && gape.clear, mouthAt: s.point(0, my, u * 0.04) };
+  return { eyeVariants, lashVariants, pupilVariants, eyeSides, fxs, pupils, lids, brows, mouth, teeth: inside.teeth, tongue: inside.tongue, jaw: gape.jaw, jawShade: gape.jawShade, jawLine: gape.jawLine, nose, extras, over, visible, mouthClear: clear && gape.clear, mouthAt: s.point(0, my, u * 0.04) };
 }

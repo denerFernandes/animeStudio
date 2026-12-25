@@ -116,12 +116,12 @@ export interface CartoonBackpack {
 }
 
 /**
- * How the drawing is inked and painted. The default, `modern`, is a modern TV cartoon: a natural
- * figure about five heads tall (`proportions: "tv"`), big round eyes nearly touching with dot pupils
- * (`eyes: "round"`), straight trouser legs, thin tapering arms, one-silhouette hands, simple flat
- * shoes, one thin even ink line, flat colours. (The old modern look — a big head on a short chunky
- * body, big eyes with glints, blush — is `{ proportions: "cartoon", eyes: "big", blush: true, … }`.)
- * `painted` (the default before
+ * How the drawing is inked and painted. The default, `cartoon`, is a broad TV cartoon: a big head
+ * on a short, chunky body, a little over three heads tall (`proportions: "cartoon"`), big eyes with
+ * glints (`eyes: "big"`), noodle arms ending in big one-silhouette hands, straight trouser legs, big
+ * shoes, one thick even ink line, flat colours. `modern` (the default before 0.7) is a natural figure
+ * about five heads tall (`proportions: "tv"`), big round eyes nearly touching with dot pupils
+ * (`eyes: "round"`), thin tapering arms, one thin even ink line. `painted` (the default before
  * 0.2) keeps the look's own proportions, lines in a dark tone of each colour, cel shadows, tapered
  * arms and fists. `flat` is a flat TV cartoon — one ink for every line, flat colours with no cel
  * shadow (the lighting's shading, if any, is the scene's), tube arms ending in one-silhouette hands
@@ -147,7 +147,7 @@ export interface CartoonStyle {
    * `oval` (painted default): the eyes of the look's anatomy, a glint in the pupil. `wide`: a flat TV
    * cartoon's — bigger and closer together, a dot pupil with no glint. (No lower-lid line: under a
    * nose this close to the eyes, two of them read as a moustache.) `big`: big eyes a little lower on
-   * the head, a big pupil with a large and a small glint. `round` (modern default): big round eyes
+   * the head, a big pupil with a large and a small glint (the default). `round` (`modern`): big round eyes
    * nearly touching, a small dot pupil, no glint, thin brows.
    */
   eyes?: "oval" | "wide" | "big" | "round" | "anime";
@@ -155,8 +155,8 @@ export interface CartoonStyle {
   posture?: "upright" | "slouch";
   /**
    * `normal` (painted default). `bigHead`: a bigger head (more on children) on a thinner neck.
-   * `cartoon`: about three heads tall — a big head, short legs, a compact torso, thick noodle limbs,
-   * big hands and shoes. `tv` (modern default): a natural figure, about five heads tall (fewer for
+   * `cartoon` (the default): a little over three heads tall — a big head, short legs, a compact torso,
+   * noodle arms, big hands and shoes. `tv` (`modern`): a natural figure, about five heads tall (fewer for
    * the young) — narrow hips the torso goes straight down into, long slim legs, thin tapering arms to
    * mid-thigh, simple four-finger hands drawn as one silhouette, the shirt's hem one ink line.
    */
@@ -191,12 +191,13 @@ export type AnimeRegister = "tv" | "adventure" | "film";
 export interface CartoonOptions {
   pitch?: number;
   /**
-   * Inking, painting and proportions: `"modern"` (default: a natural TV-cartoon figure, big round
-   * eyes with dot pupils, one thin even ink line, flat colours), `"painted"` (the look's own proportions, coloured lines, fists),
-   * `"flat"` (one near-black ink and one line weight, no cel shadow, tube arms, open hands), or a
+   * Inking, painting and proportions: `"cartoon"` (default: a big head on a short, chunky body, big
+   * eyes, noodle limbs, big hands and shoes, one thick ink line, flat colours), `"modern"` (a natural
+   * TV-cartoon figure, big round eyes with dot pupils, one thin even ink line), `"painted"` (the
+   * look's own proportions, coloured lines, fists), `"flat"` (one near-black ink and one line weight, no cel shadow, tube arms, open hands), or a
    * `CartoonStyle` refining `painted`.
    */
-  style?: "modern" | "painted" | "flat" | "anime" | CartoonStyle;
+  style?: "cartoon" | "modern" | "painted" | "flat" | "anime" | CartoonStyle;
   /** The mouth shapes of the visemes (overrides the style's `visemes`). */
   visemes?: "preston" | "japanese";
   /**
@@ -204,6 +205,12 @@ export interface CartoonOptions {
    * With `style: "anime"` it also picks the register's ink, line weight and blush.
    */
   anime?: AnimeRegister;
+  /**
+   * How much the body takes part in the gestures (`act`: the weight shift, the lean, the head, the
+   * face): 1 as made (default), less for a restrained character, more for a broad one, 0 for the arms
+   * alone.
+   */
+  acting?: number;
   /** The character's anatomy (default `cartoonAnatomy(look)`): an edited one changes its body, face and physics. */
   anatomy?: CartoonAnatomy;
 }

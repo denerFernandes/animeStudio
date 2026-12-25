@@ -83,6 +83,8 @@ export function driverValue(s: PoseState, src: DriverSource): number {
         case "rotationMix": return s.brotMix[i];
         case "turn": return s.bturn[i];
         case "spread": return s.bspread[i];
+        case "sway": return s.bsway[i];
+        case "surge": return s.bsurge[i];
         case "hang": return s.bhang[i];
       }
       return 0;
@@ -111,7 +113,7 @@ function addTo(s: PoseState, ref: ChannelRef, delta: number): void {
       const i = ref.index;
       // (`clipMix` is a direct track only: nothing to drive.)
       if (ref.prop === "clipMix") return;
-      const arr = { x: s.bx, y: s.by, rotation: s.brot, scaleX: s.bsx, scaleY: s.bsy, squash: s.bsq, rotationMix: s.brotMix, turn: s.bturn, spread: s.bspread, hang: s.bhang }[ref.prop];
+      const arr = { x: s.bx, y: s.by, rotation: s.brot, scaleX: s.bsx, scaleY: s.bsy, squash: s.bsq, rotationMix: s.brotMix, turn: s.bturn, spread: s.bspread, sway: s.bsway, surge: s.bsurge, hang: s.bhang }[ref.prop];
       arr[i] += delta;
       return;
     }

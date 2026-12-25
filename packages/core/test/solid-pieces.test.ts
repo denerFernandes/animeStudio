@@ -43,6 +43,19 @@ describe("solid pieces (bodies sharing a join tag and an ink)", () => {
     expect(lines([upper(), lower()], arm())).toHaveLength(2);
   });
 
+  it("`joinAt`: flows into a drawing of its material near a point only, and keeps its line over it further on", () => {
+    // An arm sunk half way into a belly standing for a drawing of the same material: no line at all…
+    const belly: SolidBody = { blend: 0, strokeWidth: 0, join: ["skin"], shapes: [{ kind: "box", at: { bone: 0, t: 0, at: [0, 40, 0] }, size: [60, 80, 5], round: 0 }] };
+    const at = { bone: 0, t: 0, at: [0, 0, 0] as [number, number, number] };
+    const ys = (extra: Partial<SolidBody>) => lines([belly, { ...upper(["skin"]), ...extra }], arm()).flatMap((p) => points(p.d)).map((q) => q[1]);
+    expect(ys({})).toEqual([]);
+    // … and with a shoulder 20 wide, its line from there on.
+    const cut = ys({ joinAt: { at, r: 20 } });
+    expect(cut.length).toBeGreaterThan(0);
+    expect(Math.min(...cut)).toBeGreaterThan(14);
+    expect(Math.max(...cut)).toBeGreaterThan(38);
+  });
+
   it("paints the piece whole under its bodies when they share a fill", () => {
     const fills = drawSolid([upper(["skin"]), lower(["skin"])], 2, arm().r3, arm().frame).filter((p) => p.attrs.fill !== "none");
     // The whole piece first, then each body.

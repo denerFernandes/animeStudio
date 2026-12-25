@@ -54,11 +54,13 @@ describe("backpack", () => {
   }
 
   it("sticks out behind in profile; the director's depth is the body's (as a cape's)", () => {
-    const plain = cartoonCharacter(base);
-    const info0 = cartoonInfo(plain, base);
+    // (The natural figure: a big cartoon head and its ponytail reach as far back as a small pack.)
+    const style = { style: "modern" } as const;
+    const plain = cartoonCharacter(base, style);
+    const info0 = cartoonInfo(plain, base, style);
     for (const shape of ["pack", "box", "coffin"] as const) {
       const look = { ...base, backpack: { shape, color: PACK } };
-      const info = cartoonInfo(cartoonCharacter(look), look);
+      const info = cartoonInfo(cartoonCharacter(look, style), look, style);
       // (Past the ponytail: a small pack a little, the boxes clearly.)
       expect(info.extent.back, shape).toBeGreaterThan(info0.extent.back + (shape === "pack" ? 2 : 8));
       expect(info.extent.front).toBeCloseTo(info0.extent.front, 0);

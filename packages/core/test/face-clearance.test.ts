@@ -10,7 +10,7 @@ import { GESTURES, bone3d, cartoonDocs, compileRig, gestureHands, headClearance,
 // picture (a forearm between the camera and the face hides it) — for direct poses and clips marked
 // `clear`; authored clips (a wave, a drink) are left as authored.
 
-const docs = await cartoonDocs();
+const docs = await cartoonDocs(), quiet = await cartoonDocs(0);
 const baseline = JSON.parse(readFileSync(new URL("./fixtures/face-clearance-baseline.json", import.meta.url), "utf8")) as Record<string, { walk: string; gestures: Record<string, [number, number]> }>;
 const rigs = Object.fromEntries(Object.entries(docs).map(([k, d]) => [k, compileRig(d)])) as Record<"tito" | "kid", Rig>;
 const LOOKS = ["tito", "kid"] as const;
@@ -188,14 +188,16 @@ describe("authored clips are left as authored; direct poses and `clear` clips ar
 });
 
 describe("hands resting on the face and walks are unchanged", () => {
+  // (The arms and legs alone: the body's own part, `acting`, moves the whole figure.)
+  const still = Object.fromEntries(Object.entries(quiet).map(([k, d]) => [k, compileRig(d)])) as typeof rigs;
   for (const look of LOOKS) {
     it(`${look}: ${GESTURES.join(", ")} — each hand within 0.5 px of the committed behaviour`, () => {
-      const now = gestureHands(rigs[look]), was = baseline[look].gestures;
+      const now = gestureHands(still[look]), was = baseline[look].gestures;
       expect(Object.keys(now).sort()).toEqual(Object.keys(was).sort());
       for (const [k, p] of Object.entries(now)) expect(Math.hypot(p[0] - was[k][0], p[1] - was[k][1]), k).toBeLessThan(0.5);
     });
     it(`${look}: a walk cycle's bones are as committed`, () => {
-      expect(walkHash(rigs[look])).toBe(baseline[look].walk);
+      expect(walkHash(still[look])).toBe(baseline[look].walk);
     });
   }
 });
@@ -268,7 +270,7 @@ describe("reach on a 2.5D limb is solved in 3D", () => {
         expect(worst).toBeLessThan(4);
         // Held at full weight, free again at the end.
         expect(dist(handOf(rig, actorPose(sc, actorA(sc), 2.8)).tip, local)).toBeLessThan(1);
-        const rest = handOf(rig, actorPose(free, actorA(free), 0)).tip;
+        const rest = handOf(rig, actorPose(free, actorA(free), 5.5)).tip;
         expect(dist(handOf(rig, actorPose(sc, actorA(sc), 5.5)).tip, rest)).toBeLessThan(0.5);
       });
 

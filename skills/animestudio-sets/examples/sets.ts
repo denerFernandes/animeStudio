@@ -18,10 +18,10 @@ import { prepareScene } from "@anime-studio/rigid";
 const OUT = join(import.meta.dirname, "out");
 
 // --- The house look ----------------------------------------------------------------------------------
-// One ink and one line weight for the whole show, matching the kit's "modern" characters
-// (ink #2b2238, line 2.4 at scale 1). Characters stand at scale ~1 in a 1080-high wide shot, so the
+// One ink and one line weight for the whole show, matching the kit's "cartoon" characters
+// (ink #1f1b2e, line 3.4 at scale 1). Characters stand at scale ~1 in a 1080-high wide shot, so the
 // set's lines are drawn at ~3 px: the same weight on screen.
-const INK = "#2b2238";
+const INK = "#1f1b2e";
 const LINE = 3;
 const ln = `stroke="${INK}" stroke-width="${LINE}" stroke-linejoin="round" stroke-linecap="round"`;
 const rect = (x: number, y: number, w: number, h: number, fill: string, extra = "") =>

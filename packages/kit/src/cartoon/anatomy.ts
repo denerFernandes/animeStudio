@@ -130,8 +130,8 @@ export function checkAnatomy(a: CartoonAnatomy): AnatomyIssue[] {
   return out;
 }
 
-/** A natural figure (TV or anime proportions): snug clothes, a hem line, hands drawn with the forearm. */
-export const natural = (st: { proportions?: CartoonStyle["proportions"] }) => st.proportions === "tv" || st.proportions === "anime";
+/** A figure of one flowing outline (cartoon, TV or anime proportions): snug clothes, a hem line, hands drawn with the forearm. */
+export const natural = (st: { proportions?: CartoonStyle["proportions"] }) => st.proportions === "tv" || st.proportions === "anime" || st.proportions === "cartoon";
 
 /** Eye half height (as drawn). */
 export const m_ry = (u: number) => u * 0.235;
@@ -142,7 +142,9 @@ export function styleOf(style: CartoonOptions["style"], anime?: AnimeRegister): 
   if (style === "flat") return { ink: "#1b1b1b", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "wide", posture: "slouch", proportions: "bigHead", blush: false, visemes: "preston", anime: anime ?? "tv" };
   if (style === "painted") return painted;
   const modern: Required<CartoonStyle> = { ink: "#2b2238", shade: false, line: 2.4, limbs: "tube", hands: "open", eyes: "round", posture: "upright", proportions: "tv", blush: false, visemes: "preston", anime: anime ?? "tv" };
-  if (!style || style === "modern") return modern;
+  // The default: a big head on a short, chunky body, big eyes, a thick ink line.
+  if (!style || style === "cartoon") return { ...modern, ink: "#1f1b2e", line: 3.4, eyes: "big", proportions: "cartoon" };
+  if (style === "modern") return modern;
   // Anime: a natural figure six to seven heads tall, anime eyes, one even line, cel shadows — the
   // register's ink, line and blush (`animeStyle`).
   if (style === "anime") return animeStyle(anime ?? "tv");
@@ -168,11 +170,19 @@ export function resolveStyle(opts: CartoonOptions): Required<CartoonStyle> {
   return { ...styleOf(opts.style, opts.anime), ...(opts.visemes ? { visemes: opts.visemes } : {}) };
 }
 
+/** The legs' widths (thigh, ankle) of thighs that, side by side, are as wide as the hips as drawn. */
+function legsOf(out: CartoonAnatomy, a: CartoonAnatomy, look?: CartoonLook): [number, number] {
+  const f = look?.female;
+  const hipHalf = Math.max(out.body.waist * (f ? 0.86 : 1) * 0.98, out.body.hips * (f ? 1.04 : 1) * 0.95);
+  const leg = r(Math.min(out.body.hips / THIGH_R, (hipHalf + 0.5 - out.body.hips * 0.44) / THIGH_R));
+  return [leg, r(Math.min(a.limbs.leg[1], leg * 0.62))];
+}
+
 /**
  * A look's anatomy as a style draws it: wide eyes closer together with dot pupils, a bigger head;
- * `big` eyes and `cartoon` proportions: a big head on a short, chunky body; `round` eyes and `tv`
- * proportions (the modern default): big round eyes nearly touching, a natural figure with long slim
- * legs and thin limbs.
+ * `big` eyes and `cartoon` proportions (the `cartoon` default): a big head on a short, chunky body;
+ * `round` eyes and `tv` proportions (`modern`): big round eyes nearly touching, a natural figure with
+ * long slim legs and thin limbs.
  */
 export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"], look?: CartoonLook): CartoonAnatomy {
   const st = styleOf(style);
@@ -194,26 +204,24 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     const young = ["baby", "child", "kid"].includes(look?.build ?? "");
     const baby = look?.build === "baby";
     out.body.head = r(a.body.head * (baby ? 1.08 : young ? 1.22 : 1.42));
-    out.body.hip = r(a.body.hip * (baby ? 1 : young ? 0.84 : 0.74));
+    out.body.hip = r(a.body.hip * (baby ? 1 : young ? 0.84 : 0.78));
     out.body.torso = r(a.body.torso * (baby ? 1 : young ? 0.9 : 0.84));
     out.body.neck = r(a.body.neck * (young ? 0.8 : 0.5));
     // A softer torso: shoulders a little narrower, the waist a little fuller (a bean, not a box).
     out.body.shoulders = r(a.body.shoulders * 0.94);
-    out.body.waist = r(a.body.waist * 1.06);
+    out.body.waist = r(a.body.waist * (look?.female ? 1 : 1.04));
     // Hips no wider than the waist (a little more on a woman): the body one bean down to the crotch.
-    out.body.hips = r(Math.min(a.body.hips, out.body.waist * (look?.female ? 1.12 : 1)));
+    out.body.hips = r(Math.min(a.body.hips, out.body.waist * (look?.female ? 1.04 : 0.98)));
     // Short arms: hanging, the wrist comes just below the hip joint and the fingertips to the top of
     // the thigh (not the knee).
     out.body.arm = r((out.body.torso * 0.9 + out.body.hip * 0.08) / 0.98);
-    // Noodle limbs: arms no thicker than the painted look's, legs a little fuller at the thigh,
-    // tapering to a slim ankle.
-    out.limbs.arm = [r(a.limbs.arm[0]), r(a.limbs.arm[1] * 0.95)];
-    out.limbs.leg = [r(a.limbs.leg[0] * 1.1), r(a.limbs.leg[1] * 0.95)];
-    out.limbs.hand = r(a.limbs.hand * 1.25);
-    out.limbs.shoe = r(a.limbs.shoe * 1.35);
-    // (Thick thighs must still fit the hips.)
-    const fit = (out.body.hips * 0.98) / THIGH_R;
-    if (out.limbs.leg[0] > fit) out.limbs.leg = [r(fit), r(Math.min(out.limbs.leg[1], fit))];
+    // Noodle limbs: arms of nearly one width, ending in big hands; legs that fill the hips, the
+    // trousers going on down from the torso's edge.
+    out.limbs.arm = [r(a.limbs.arm[0] * 0.86), r(a.limbs.arm[1] * 0.84)];
+    out.limbs.hand = r(out.limbs.arm[1] * 1.85);
+    out.limbs.leg = legsOf(out, a, look);
+    out.limbs.calf = r(Math.min(a.limbs.calf, 1.1));
+    out.limbs.shoe = r(a.limbs.shoe * 1.3);
   }
   if (st.eyes === "round") {
     // Big round eyes, nearly touching, a little above the middle of the face; a small dot pupil;
@@ -243,10 +251,7 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     out.body.arm = r(out.body.torso * 0.9 + out.body.hip * 0.16);
     // The thighs side by side as wide as the hips as drawn (`model`: the hip joints 0.44 of the hips
     // out, the thigh `THIGH_R` of the leg at the hip): the trousers go on down from the torso's edge.
-    const f = look?.female;
-    const hipHalf = Math.max(out.body.waist * (f ? 0.86 : 1) * 0.98, out.body.hips * (f ? 1.04 : 1) * 0.95);
-    const leg = r(Math.min(out.body.hips / THIGH_R, (hipHalf + 0.5 - out.body.hips * 0.44) / THIGH_R));
-    out.limbs.leg = [leg, r(Math.min(a.limbs.leg[1], leg * 0.62))];
+    out.limbs.leg = legsOf(out, a, look);
     out.limbs.calf = r(Math.min(a.limbs.calf, 1.1));
     out.limbs.shoe = r(a.limbs.shoe * 1.1);
   }

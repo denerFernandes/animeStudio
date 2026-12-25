@@ -62,6 +62,8 @@ export interface CompileContext {
   timings: { at: number; actor?: string; twos: number; hold?: number }[];
   /** walkTo clips of 2.5D rigs, their speed matched to the view at the end (`drawnStride`). */
   walksIn3d: { actor: string; walk: ClipInstance; from: number; to: number }[];
+  /** Every walk of a clip with a stride, and the way it goes (compile: `ClipInstance.backward`). */
+  strides: { actor: string; walk: ClipInstance; left: boolean }[];
   /** The time span of each actor's walks (`walkTo`), for the overlap warning. */
   walkSpans: { actor: string; path: string; start: number; end: number }[];
 }
