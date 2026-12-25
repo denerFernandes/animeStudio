@@ -6,6 +6,10 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-12-25
+
+The desktop app only: the npm packages stay at 0.7.0.
+
 ### Security
 
 - **Desktop, importing a project archive**: the `zip` library is 9.10 (was 2.6, with three published
@@ -991,7 +995,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/denerFernandes/animeStudio/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/denerFernandes/animeStudio/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/denerFernandes/animeStudio/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/denerFernandes/animeStudio/compare/v0.6.0...v0.6.1
