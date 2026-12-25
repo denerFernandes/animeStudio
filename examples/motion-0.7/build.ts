@@ -201,7 +201,7 @@ function check(): SceneDoc {
     ...body,
     props: [...(body.props ?? []), { id: "rep", art: code(lines, 820), x: 1040, y: 230, z: 120, parallax: 0, scale: 0 }, { id: "tag", art: chip("walking backwards!", C.coral, "#fff", 30), x: 700, y: 560, z: 60, parallax: 0, scale: 0 }],
     tracks: { ...body.tracks, "props.rep.scale": pop(3.4), "props.tag.scale": pop(2.8) },
-    script: [...body.script, sfx(2.8, "pop", 0.4), sfx(3.4, "sting", 0.35)],
+    script: [...(body.script ?? []), sfx(2.8, "pop", 0.4), sfx(3.4, "sting", 0.35)],
   } as SceneDoc;
 }
 
