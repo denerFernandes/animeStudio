@@ -64,6 +64,6 @@
     "@resvg/resvg-js": "^2.6.2"
   },
   "devDependencies": {
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }
