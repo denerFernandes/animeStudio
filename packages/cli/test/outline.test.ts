@@ -18,11 +18,12 @@ const LOOKS: Record<string, CartoonLook> = {
   shirt: { ...base, name: "shirt", build: "man", top: "shirt", bottom: "pants", hair: "bowl", shoes: "dress" } as CartoonLook,
   shorts: { ...base, name: "shorts", build: "man", top: "tee", bottom: "shorts", hair: "spiky", shoes: "sneakers" } as CartoonLook,
   long: { ...base, name: "long", build: "woman", female: true, top: "tee", bottom: "pants", hair: "long", shoes: "sneakers" } as CartoonLook,
+  locks: { ...base, name: "locks", build: "woman", female: true, top: "tee", bottom: "pants", hair: "animeLong", shoes: "sneakers" } as CartoonLook,
   heavy: { ...base, name: "heavy", build: "big", heavy: 1, top: "tee", bottom: "pants", hair: "sidePart", shoes: "sneakers" } as CartoonLook,
 };
 
-/** The actor alone (no ground shadow) at a time of a clip, in a view: its pixels. */
-function pixels(look: string, clip: string, view: string, t: number): Buffer {
+/** The actor alone (no ground shadow) at a time of a clip, in a view: its pixels — of all of it, or of the parts `only` names. */
+function pixels(look: string, clip: string, view: string, t: number, only?: RegExp): Buffer {
   const scene: SceneDoc = {
     format: "toon-scene", version: 1, width: W, height: H, fps: 30, duration: 3,
     characters: { [look]: "x" },
@@ -33,7 +34,7 @@ function pixels(look: string, clip: string, view: string, t: number): Buffer {
     ],
   };
   const actor = evaluateScene(compileScene(scene, { characters: { [look]: docs[look] } }), t).nodes[0] as RenderNode & { children: RenderNode[] };
-  const drawn = { ...actor, children: actor.children.filter((c) => !/shadow/.test(c.key ?? "")) } as RenderNode;
+  const drawn = { ...actor, children: actor.children.filter((c) => !/shadow/.test(c.key ?? "") && (!only || only.test((c.key ?? "").replace(/^a-/, "")))) } as RenderNode;
   return raster.rgba(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${nodeToString(drawn)}</svg>`);
 }
 const docs = Object.fromEntries(Object.entries(LOOKS).map(([id, look]) => [id, cartoonCharacter(look)]));
@@ -110,4 +111,59 @@ describe("the outline of a cartoon character", () => {
       });
       expect(open).toEqual([]);
     });
+});
+
+const near = (px: Buffer, c: number, hex: string) => {
+  const [r, g, b] = rgb(hex);
+  return px[c * 4 + 3] > 250 && Math.hypot(px[c * 4] - r, px[c * 4 + 1] - g, px[c * 4 + 2] - b) < 12;
+};
+
+describe("long hair and the arms", () => {
+  // Where an arm crosses the hair, which of the two shows. (An arm was drawn over the hair with the
+  // other under it, seen from behind.)
+  const ARMS = { near: /^(arms|handF|wristF)$/, far: /^(armsB|handB|wristB)$/ };
+  const shows = (look: string, clip: string, view: string, t: number) => {
+    const all = pixels(look, clip, view, t), hair = pixels(look, clip, view, t, /^hair(Back|Front)/);
+    return Object.entries(ARMS).map(([arm, parts]) => {
+      const a = pixels(look, clip, view, t, parts);
+      let over = 0, under = 0;
+      for (let c = 0; c < W * H; c++) {
+        if (!near(hair, c, HAIR) || !(near(a, c, SKIN) || near(a, c, TOP))) continue;
+        if (near(all, c, HAIR)) under++;
+        else if (near(all, c, SKIN) || near(all, c, TOP)) over++;
+      }
+      return { arm, over, under };
+    });
+  };
+  const CLIPS: [string, number][] = [["idle", 0.2], ["walk", 0.45], ["wave", 0.45], ["dance", 0.45], ["punch", 0.45], ["jump", 0.9]];
+  for (const look of ["long", "locks"]) {
+    it(`${look}: seen from behind both arms are under the hair, seen from the front both over it`, () => {
+      const wrong: string[] = [];
+      let crossings = 0;
+      for (const [clip, t] of CLIPS) for (const [view, behind] of [["back", true], ["away", true], ["front", false], ["q24", false]] as const) for (const { arm, over, under } of shows(look, clip, view, t)) {
+        if (over + under > 40) crossings++;
+        if ((behind ? over : under) > 8) wrong.push(`${clip} ${view} ${arm} arm: over ${over}, under ${under}`);
+      }
+      expect(wrong).toEqual([]);
+      expect(crossings).toBeGreaterThan(36);
+    });
+  }
+});
+
+describe("the face under long hair", () => {
+  it("keeps its round jaw as it turns (the hair cut the cheek off with a straight line)", () => {
+    // The face's own colour below the mouth, against the head drawn alone: hair falling behind the
+    // shoulders covers next to none of it up to a three-quarter view.
+    const covered = (view: string) => {
+      const all = pixels("long", "idle", view, 0.2), head = pixels("long", "idle", view, 0.2, /^(head|jaw)[A-Z]?$/), hair = pixels("long", "idle", view, 0.2, /^hairFront/);
+      let y0 = H, y1 = 0;
+      for (let c = 0; c < W * H; c++) if (near(head, c, SKIN)) { const y = Math.floor(c / W); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      let jaw = 0, under = 0;
+      for (let c = Math.round(y0 + (y1 - y0) * 0.68) * W; c < W * H; c++) if (near(head, c, SKIN)) { jaw++; if (hair[c * 4 + 3] > 128 && !near(all, c, SKIN)) under++; }
+      return under / jaw;
+    };
+    // (From three quarters on, what is behind the ear starts to be covered.)
+    const most: [string, number][] = [["front", 0.01], ["half", 0.01], ["q24", 0.01], ["profile", 0.01], ["q50", 0.06]];
+    expect(most.flatMap(([view, max]) => (covered(view) > max ? [`${view}: ${(covered(view) * 100).toFixed(1)} % of the jaw under the hair`] : []))).toEqual([]);
+  });
 });

@@ -176,8 +176,12 @@ export function headView(m: Model, vw: View): HeadView {
   if (torso && fromBehind) for (let k = 0; k < n && !onBack; k++) onBack = hair.val[k] < 0 && torso.val[k] < 0 && !hidden(k);
   const line = lw(SW);
   const onCollar = (k: number) => torso !== undefined && !onBack && torso.val[k] < line;
-  // In front of the head: hair nearer than the face (spilling a little past its outline, so the
-  // head's outline does not show through), and ears that stick out of the face (3/4 view).
+  // In front of the head: hair nearer than the face (spilling past its outline, so the head's outline
+  // does not show through — not even while the hair swings behind a nod, when the outline came out
+  // from under it, a thin arc across the hair), and ears that stick out of the face (3/4 view).
+  // (Little of it by the torso, whose line at the collar it would cover when the body leans.)
+  const spill = Math.max(3.2, u * 0.16);
+  const spillAt = (k: number) => (torso ? 3.2 + (spill - 3.2) * Math.min(1, Math.max(0, torso.val[k] / (u * 0.3))) : spill);
   const front = new Float32Array(n), earF = new Float32Array(n);
   // (Depths only where the rays hit: a miss is −Infinity, and a difference with it would be
   // ±Infinity — not a field value the outline can be traced through.)
@@ -193,14 +197,16 @@ export function headView(m: Model, vw: View): HeadView {
     // Head and ears together: what the hair can be in front of.
     const hv = Math.min(head.val[i], ears.val[i]), hd = earShown ? Math.max(head.depth[i], ears.depth[i]) : head.depth[i];
     const both = hv < 0 && hair.val[i] < 0 && hd > -Infinity;
-    front[i] = Math.max(hair.val[i], onBack && !hidden(i) ? -Infinity : hv - 3.2, both ? hd - hair.depth[i] : -Infinity, onCollar(i) ? hv + line * 0.3 : -Infinity);
+    // (Past the head it keeps inside the outline of the hair behind, the one line there: over it, it
+    // left half of its width, in dashes.)
+    const inset = onBack ? 0 : Math.min(line / 2 + 0.6, Math.max(0, hv - 1));
+    front[i] = Math.max(hair.val[i] + inset, onBack && !hidden(i) ? -Infinity : hv - spillAt(i), both ? hd - hair.depth[i] : -Infinity, onCollar(i) ? hv + line * 0.3 : -Infinity);
   }
   // Only beside hair that is in front of the head in earnest. At its very edge the head's surface
   // turns away to its middle, behind long hair falling at the back of it: a rim one cell wide counted
   // as hair in front, and spilled over the outline — the chin and the jaw of long and bobbed hair
   // had no line. (And long hair hanging behind the far cheek of a turned face left broken strokes
   // along it.) In front in earnest is where the head round the cell, as far as it goes, is behind too.
-  const reach = Math.ceil(3.2 / g.step) + 1;
   const inHead = (k: number) => Math.min(head.val[k], ears.val[k]) < 0;
   const over = (k: number) => inHead(k) && hair.val[k] < 0 && Math.max(head.depth[k], ears.depth[k]) < hair.depth[k];
   /** Whether `test` holds somewhere within r cells of a cell. */
@@ -211,11 +217,38 @@ export function headView(m: Model, vw: View): HeadView {
   };
   const earnest = new Uint8Array(n);
   for (let k = 0; k < n; k++) if (over(k) && !around(k, 1, (q) => inHead(q) && !over(q))) earnest[k] = 1;
+  // (And the point it narrows to where its edge meets the head's outline: cut short, the outline came
+  // out from under the hair before the edge got there, a spur of ink beside it.)
+  for (let r = 0; r < 3; r++) {
+    const grown: number[] = [];
+    for (let k = 0; k < n; k++) if (!earnest[k] && over(k) && around(k, 1, (q) => earnest[q] === 1)) grown.push(k);
+    for (const k of grown) earnest[k] = 1;
+  }
+  // Past the outline, a cell goes with the nearest one of the head: the hair ends square to the
+  // outline where it stops being in front.
+  const nearest = new Int32Array(n).fill(-1);
+  let ring: number[] = [];
+  for (let k = 0; k < n; k++) if (inHead(k)) { nearest[k] = k; ring.push(k); }
+  for (let r = 0; r <= Math.ceil(spill / g.step) && ring.length; r++) {
+    const next = new Map<number, [number, number]>();
+    for (const k of ring) {
+      const i = k % g.w, j = Math.floor(k / g.w), s = nearest[k];
+      for (let b = Math.max(0, j - 1); b <= Math.min(g.h - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(g.w - 1, i + 1); a++) {
+        const q = b * g.w + a;
+        if (nearest[q] >= 0) continue;
+        const d = Math.hypot(a - (s % g.w), b - Math.floor(s / g.w)), best = next.get(q);
+        if (!best || d < best[0] || (d === best[0] && s < best[1])) next.set(q, [d, s]);
+      }
+    }
+    for (const [q, [, s]] of next) nearest[q] = s;
+    ring = [...next.keys()];
+  }
   const behind: number[] = [];
   for (let k = 0; k < n; k++) {
     if (front[k] >= 0 || onBack) continue;
-    const rim = inHead(k);
-    if ((!rim || around(k, 2, (q) => !inHead(q))) && !around(k, rim ? 2 : reach, (q) => earnest[q] === 1)) behind.push(k);
+    const s = nearest[k];
+    if (s < 0) behind.push(k);
+    else if ((s !== k || around(k, 2, (q) => !inHead(q))) && !around(s, 2, (q) => earnest[q] === 1)) behind.push(k);
   }
   for (const k of behind) front[k] = Math.max(front[k], 0.5);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;

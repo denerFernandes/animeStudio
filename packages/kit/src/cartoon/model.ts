@@ -255,6 +255,11 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   const skull = lean;
   const shell = (g: number) => grow(skull, g);
   /** Hairline: `front` at the middle of the forehead, lower by `temple` at the sides, `back` at the nape. */
+  // Where a long fall of hair stops towards the face: beside the temple as far forward as `front`,
+  // from the ear down behind it. (As far forward all the way down, it cut the jaw of a turned face
+  // off with a straight line, a bite out of a round face.)
+  // (Halved: the distance along a slope this steep, for the rays not to step through it.)
+  const behindJaw = (front: number, back = -u * 0.24, y0 = y.ear - u * 0.25, y1 = y.ear + u * 0.25): Sdf => (_x, yy, z) => (z - (front + (back - front) * smoothstep(y0, y1, yy))) * 0.5;
   const line = (front: number, temple: number, back: number) => (x: number, z: number) => {
     const f = front + temple * Math.min(1, (x / u) ** 2);
     const s = smoothstep(u * 0.35, -u * 0.45, z);
@@ -298,7 +303,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     case "long": {
       // Off the back of the skull without a corner (as deep as the skull where it leaves it), opening
       // a little towards the tips.
-      const fall = intersect(taper(hy - u * 0.4, hy + u * 2.1, [u * 1.02, u * 0.84], [u * 1.16, u * 0.62], -u * 0.3), (x, yy, z) => z - u * 0.3);
+      const fall = intersect(taper(hy - u * 0.4, hy + u * 2.1, [u * 1.02, u * 0.84], [u * 1.16, u * 0.62], -u * 0.3), behindJaw(u * 0.3));
       const fringe = above(intersect(ellipsoid([0, hy - u * 0.62, u * 0.5], [u * 0.9, u * 0.4, u * 0.56]), shell(u * 0.14)), () => y.brow + u * 0.02);
       hair = union(blend(u * 0.16, above(shell(u * 0.1), line(hy - u * 0.56, u * 0.4, hy + u * 0.6)), fall), fringe);
       break;
@@ -435,7 +440,10 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
       const sideTo = kind === "animeLong" ? y.mouth + u * 0.9 : kind === "animeSpiky" ? y.mouth - u * 0.1 : y.mouth + u * 0.25;
       for (const sx of [-1, 1]) {
         lock([sx * u * 0.78, hy - u * 0.62, u * 0.28], [sx * u * 0.84, sideTo, u * 0.3], u * 0.2, [sx * u * 0.14, 0, u * 0.08], false);
-        lock([sx * u * 0.9, hy - u * 0.5, -u * 0.05], [sx * u * 0.98, sideTo - u * 0.3, -u * 0.06], u * 0.2, [sx * u * 0.12, 0, 0], false);
+        // (Under a long fall, down to the chin and wider: from the side, between the front lock and the fall
+        // that recedes behind the jaw.)
+        if (kind === "animeLong") lock([sx * u * 0.88, hy - u * 0.5, u * 0.04], [sx * u * 0.94, sideTo + u * 0.35, u * 0.2], u * 0.25, [sx * u * 0.08, 0, u * 0.08], false);
+        else lock([sx * u * 0.9, hy - u * 0.5, -u * 0.05], [sx * u * 0.98, sideTo - u * 0.3, -u * 0.06], u * 0.2, [sx * u * 0.12, 0, 0], false);
       }
       if (kind === "animeSpiky") {
         // Spikes up, out and back over the top and the back of the head.
@@ -456,7 +464,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
       } else {
         // A long fall down the back, its bottom cut into locks.
         // (Wide enough at the top to cover the ears.)
-        const fall = intersect(taper(hy - u * 0.5, hy + u * 2.3, [u * 1.26, u * 1.1], [u * 1.12, u * 0.64], -u * 0.32), (x, yy, z) => z - u * 0.25);
+        const fall = intersect(taper(hy - u * 0.5, hy + u * 2.3, [u * 1.26, u * 1.1], [u * 1.12, u * 0.64], -u * 0.32), behindJaw(u * 0.25, u * 0.13, y.ear + u * 0.3, y.mouth + u * 0.35));
         locks.push(fall);
         for (let i = 0; i < 7; i++) {
           const t = (i / 6) * 2 - 1;

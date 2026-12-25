@@ -26,6 +26,10 @@ change defaults and drawings; documents written for an earlier version keep vali
   outlined all round (it was drawn behind the body, cut at the neck); seen from the front the far arm is
   in front of it (a short sleeve went missing behind the hair). An ear all but covered by the hair no
   longer leaves a blot on it.
+- **A round face under long hair**: a long fall comes from behind the ear instead of over the cheek (it
+  cut the jaw of a turned head off with a straight line, a bite out of the face). While the head nods or
+  leans, the outline of the skull no longer comes out as a thin arc across the hair, and the hair's edge
+  ends square on the jaw's line.
 - **Lines of one thickness**: a border two bodies share (a sleeve's hem on the arm, the shorts' on the
   thigh, a shoe under the trousers) is one line; it was two, a hair apart. Specks of a body seen through
   a gap no longer leave a dot of ink.
