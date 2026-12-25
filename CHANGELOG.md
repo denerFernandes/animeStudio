@@ -51,6 +51,9 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 - `toon render`, `toon video` and contact sheets: what was clipped or faded inside a nested `<svg>`
   could go missing. A nested svg now has a viewport of its own in the rasteriser and is cut to it.
+- A frame is the same text on every processor. Values half way between two rounding steps, and a sole
+  lying along a row of the outlines' grid, went one way or the other by the last bit of the sums (a
+  few hundredths of a pixel apart between, say, an Apple and an Intel machine).
 - A bare arm held in against a heavy body in a vest (`top: "tank"`) keeps its outline.
 - Director: arm in arm or hand in hand, the arm no longer jumps across the partner who turns round
   into the row; seated, a character with short arms rests the hands nearer the hips, elbows bent.
@@ -61,7 +64,7 @@ change defaults and drawings; documents written for an earlier version keep vali
 - **`bones.<id>.sway` / `.surge`** (2.5D rigs): a joint moved sideways and forwards in body space;
   planted feet stay under hips that shift, tip and turn. `squash` on a torso or a head moves what hangs
   from it. Bones have a `hang` at rest, springs a `limit`, `viseme` controls `yield` and `pose`
-  controls `take`. A solid's body has `joinAt`: where alone it flows into others (`join`).
+  controls `take`. A solid's body has `joinAt`: where alone it flows into others (`join`). `roundTo`.
 - `carryRig3d`, `act`, `actingTracks`, `hasActing`, `ActingSize`, `ClipInstance.backward`.
 - **Motion-quality video** (`examples/motion-0.7`): foot locking before and after, spring easing
   and `toon check` catching a backwards walk, in 30 s.

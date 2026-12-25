@@ -488,7 +488,9 @@ All filters are written for resvg and browsers alike (`color-interpolation-filte
 `apply`, `applyLinear`, `matAngle`, `matScaleX`, `matScaleY`, `matToString`, `isIdentity`, `lerp`,
 `clamp`, `wrapAngle`, `angleOf`, `add`, `sub`, `scale`, `length`, `dist`, `normalize`,
 `distToSegment`, `hashString`, `seededRandom` (deterministic PRNG), `noise1` (smooth value noise),
-`formatNumber`, `DEG`.
+`formatNumber` (three decimals), `roundTo(n, per)` (the rounding of everything drawn: a value half way
+between two steps goes up whatever the last bit of the sums before it, so a frame is the same text on
+every processor), `DEG`.
 
 ---
 

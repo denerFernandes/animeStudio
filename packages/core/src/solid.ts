@@ -11,6 +11,7 @@
  * solid shows there (the torso drawn by the rig, with the legs' solid over it only where they are
  * nearer than the torso).
  */
+import { roundTo } from "./math";
 import { hypot3 } from "./fastmath";
 import { type Grid, fieldPath, fieldStroke, refineEdges } from "./field";
 import type { CompiledRig3d, Rig3dFrame, V3 } from "./pose3d";
@@ -104,7 +105,7 @@ const LIGHT: V3 = (() => {
 /** Cel shading: surfaces turned away from the light more than this are in shadow. */
 const SHADE_AT = -0.02;
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
+const r2 = (n: number) => roundTo(n, 100);
 
 function shapeSdf(s: ViewShape): (x: number, y: number, z: number) => number {
   if (s.kind === "cone") {
@@ -154,6 +155,14 @@ function bodySdf(shapes: ViewShape[], k: number): (x: number, y: number, z: numb
     return d;
   };
 }
+
+/**
+ * How deep a ray must go to be inside a body. A surface that only touches a line of grid cells — the
+ * flat sole of a foot standing at a round height — is at zero there, give or take the last bit of the
+ * sums, which differs from one processor to another: it is outside everywhere, and the outline goes
+ * through the cells' own line.
+ */
+const TOUCH = 1e-7;
 
 /**
  * A body's SDF along one screen column (the ray of a grid cell), for the ray caster: the same
@@ -281,7 +290,7 @@ class ColumnSdf {
     while (Z > zmin - 1) {
       const d = this.at(Z);
       if (d < closest) closest = d;
-      if (d <= 0) {
+      if (d <= -TOUCH) {
         if (!entered) {
           entered = true;
           this.hitZ = Z;
@@ -299,7 +308,7 @@ class ColumnSdf {
         Z -= Math.max(minStep, d * 0.9);
       }
     }
-    return entered ? -Math.max(deepest, 0.05) : closest;
+    return entered ? -Math.max(deepest, 0.05) : Math.max(closest, 0);
   }
   /** Where a `march` with `firstHit` stopped: the next depth and the deepest point so far. */
   resumeZ = 0;
@@ -311,7 +320,7 @@ class ColumnSdf {
   resume(zmin: number, minStep: number, Z: number, deepest: number): number {
     while (Z > zmin - 1) {
       const d = this.at(Z);
-      if (d > 0) break;
+      if (d > -TOUCH) break;
       if (-d > deepest) deepest = -d;
       Z -= Math.max(minStep, -d * 0.8);
     }

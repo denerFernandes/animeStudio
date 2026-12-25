@@ -4,6 +4,8 @@
  * volume drawings.
  */
 
+import { roundTo } from "./math";
+
 export type P2 = [number, number];
 
 /** A screen grid: `w`×`h` cells of `step` units from (`x0`, `y0`). */
@@ -15,7 +17,7 @@ export interface Grid {
   step: number;
 }
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
+const r2 = (n: number) => roundTo(n, 100);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Closed outlines (grid units) where a field crosses zero (marching squares). */

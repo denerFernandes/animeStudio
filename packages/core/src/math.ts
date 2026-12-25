@@ -127,8 +127,16 @@ export function noise1(seed: number, x: number): number {
   return lerp(h(i), h(i + 1), u);
 }
 
+/**
+ * `n` rounded to `per` steps a unit (1000: three decimals). A value half way between two steps — and
+ * drawings are full of them: the middles of points given in hundredths — goes up even when the last
+ * bit of the sums before it, which differs from one processor to another, left it a hair below: the
+ * same frame is the same text on every machine.
+ */
+export const roundTo = (n: number, per: number): number => Math.round(n * per + 1e-6) / per;
+
 const fmt = (n: number): string => {
-  const r = Math.round(n * 1000) / 1000;
+  const r = roundTo(n, 1000);
   return Object.is(r, -0) ? "0" : String(r);
 };
 

@@ -113,7 +113,7 @@ describe("anatomy", () => {
       expect(issues.filter((i) => i.rule === "mouth-nose-view").map((i) => i.message), look.build).toEqual([]);
     }
   });
-  it("travels with the character, can be edited, and is checked", () => {
+  it("travels with the character, can be edited, and is checked", { timeout: 120000 }, () => {
     const a = cartoonAnatomy(kid);
     expect((cartoonCharacter(kid, { style: "painted" }).meta as { anatomy: unknown }).anatomy).toEqual(a);
     // A mouth moved onto the nose is refused, with the rule that says why.

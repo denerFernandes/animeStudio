@@ -68,6 +68,35 @@ describe("hypot3", () => {
   });
 });
 
+/**
+ * Runs `f` as on another processor: the maths functions give, for one argument in four, the next or
+ * the previous double (always the same for the same argument), which is all compilers and chips
+ * differ by. Far more often than they do: a tie anywhere in a frame shows.
+ */
+async function onAnotherProcessor<T>(seed: number, f: () => Promise<T>): Promise<T> {
+  const names = ["sin", "cos", "tan", "atan2", "acos", "asin", "atan", "exp", "pow", "tanh", "log"] as const;
+  const M = Math as unknown as Record<string, (...a: number[]) => number>;
+  const kept = names.map((n) => M[n]);
+  const buf = new Float64Array(1), bits = new BigInt64Array(buf.buffer);
+  names.forEach((n, i) => {
+    M[n] = (...a) => {
+      const v = kept[i](...a);
+      if (!Number.isFinite(v) || v === 0 || Math.abs(v) === 1) return v;
+      buf[0] = a[0] + (a[1] ?? 0) * 1.7 + seed + i;
+      const k = Number(BigInt.asUintN(64, bits[0] * 0x9e3779b97f4a7c15n) >> 61n);
+      if (k > 1) return v;
+      buf[0] = v;
+      bits[0] += k ? 1n : -1n;
+      return buf[0];
+    };
+  });
+  try {
+    return await f();
+  } finally {
+    names.forEach((n, i) => { M[n] = kept[i]; });
+  }
+}
+
 const golden: Record<string, string[]> = update ? {} : JSON.parse(readFileSync(GOLDEN, "utf8"));
 
 describe("per-frame caches keep frames byte-identical in any order", () => {
@@ -86,5 +115,13 @@ describe("per-frame caches keep frames byte-identical in any order", () => {
       expect(mixed).toEqual(shuffled(idx, 11).map((i) => golden[name][i]));
     }, 180000);
   }
+  if (!update)
+    it("and the same on every processor: the last bit of the maths never shows in a frame", async () => {
+      for (const [name, [doc, characters]] of Object.entries(CASES)) {
+        const ts = times(doc);
+        const got = await onAnotherProcessor(1, async () => render(await prepareScene(doc, { characters }), ts.map((_, i) => i), ts));
+        expect(got, name).toEqual(golden[name]);
+      }
+    }, 180000);
   if (update) it("writes the golden set", () => { writeFileSync(GOLDEN, JSON.stringify(golden, null, 1) + "\n"); });
 });
