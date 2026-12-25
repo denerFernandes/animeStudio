@@ -20,7 +20,12 @@ change defaults and drawings; documents written for an earlier version keep vali
     missing or in dashes;
   - the wrist's skin follows a forearm pointing at the viewer (it came out past the elbow, unlined);
   - the chin and the jaw keep their line in front of long, bobbed, braided and permed hair, and hair
-    falling over the face has its edge drawn all along; from behind, hair lying over the ears too.
+    falling over the face has its edge drawn all along; from behind, hair lying over the ears too;
+  - the collar keeps its line under long hair, from every angle.
+- **Long hair falls over the back**: seen from behind it lies over the torso, the shoulders and the arms,
+  outlined all round (it was drawn behind the body, cut at the neck); seen from the front the far arm is
+  in front of it (a short sleeve went missing behind the hair). An ear all but covered by the hair no
+  longer leaves a blot on it.
 - **Lines of one thickness**: a border two bodies share (a sleeve's hem on the arm, the shorts' on the
   thigh, a shoe under the trousers) is one line; it was two, a hair apart. Specks of a body seen through
   a gap no longer leave a dot of ink.

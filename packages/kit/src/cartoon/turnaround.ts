@@ -24,7 +24,7 @@ export function jawParts(F: ReturnType<typeof faceView>, s: string): Record<stri
  * move to where each angle puts them, the face parts of each angle follow the same emotions,
  * blinks and lip sync.
  */
-export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, { face: ReturnType<typeof faceView> }>, sx: number, hx: number, tail: boolean, headPoints: Record<ViewKey, Record<"ear" | "earB" | "mouth" | "eye" | "top", P2>>): ToonDoc {
+export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, { face: ReturnType<typeof faceView>; head: { overArms: boolean } }>, sx: number, hx: number, tail: boolean, headPoints: Record<ViewKey, Record<"ear" | "earB" | "mouth" | "eye" | "top", P2>>): ToonDoc {
   const { stroke: LIPS, strokeWidth: LIPS_W } = doc.parts.find((p: { id: string }) => p.id === "mouth");
   // (Inked teeth — the adventure register's — are inked in every angle.)
   const { stroke: TS, strokeWidth: TW, attrs: TA } = doc.parts.find((p: { id: string }) => p.id === "teeth") ?? {};
@@ -35,7 +35,7 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
   const viewParts = (v: ViewKey) => {
     const s = SUFFIX[v];
     const before = (id: string, part: Record<string, unknown>) => ({ before: id, part });
-    const list = [
+    const list: { before?: string; part: Record<string, unknown> }[] = [
       ...(tail ? [before("neck", { id: `tailBack${s}`, type: "rigid", bone: "tail", art: `tailBack${s}` })] : []),
       before("neck", { id: `hairBack${s}`, type: "rigid", bone: "hair", art: `hairBack${s}` }),
       // The torso under the legs' solid (it is drawn over the torso where the legs are nearer) and
@@ -78,11 +78,13 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
         before("arms", { id: `teeth${s}`, type: "morph", bone: "head", fill: "#ffffff", ...teethInk, base: F.teeth.base, shapes: F.teeth.shapes, clip: `mouth${s}` }),
       );
     }
+    // (Long hair on the back, seen from behind, is nearer than the shoulders and the arms: over them all.)
+    const top = (id: string, part: Record<string, unknown>) => (views[v].head.overArms ? { part } : before(id, part));
     list.push(
-      before("arms", { id: `hairFront${s}`, type: "rigid", bone: "hair", art: `hairFront${s}` }),
-      ...(tail ? [before("arms", { id: `tailFront${s}`, type: "rigid", bone: "tail", art: `tailFront${s}` })] : []),
-      before("arms", { id: `earsFront${s}`, type: "rigid", bone: "head", art: `earsFront${s}` }),
-      before("arms", { id: `over${s}`, type: "rigid", bone: "head", art: `over${s}` }),
+      top("arms", { id: `hairFront${s}`, type: "rigid", bone: "hair", art: `hairFront${s}` }),
+      ...(tail ? [top("arms", { id: `tailFront${s}`, type: "rigid", bone: "tail", art: `tailFront${s}` })] : []),
+      top("arms", { id: `earsFront${s}`, type: "rigid", bone: "head", art: `earsFront${s}` }),
+      top("arms", { id: `over${s}`, type: "rigid", bone: "head", art: `over${s}` }),
     );
     if (F.visible) list.push(before("arms", { id: `brows${s}`, type: "morph", bone: "head", fill: "palette(brow)", base: F.brows.base, shapes: F.brows.shapes }));
     // The face details of this angle (a sweat drop is drawn from behind too: on the side of the head).

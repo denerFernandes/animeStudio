@@ -33,6 +33,33 @@ function lookDelta(doc: ToonDoc, point: [number, number] | ((pivot: [number, num
   return matAngle(aimed.world[head]) - matAngle(rest.world[head]);
 }
 
+describe("long hair on the back", () => {
+  const look = { name: "ana", build: "woman", female: true, skin: "#e8b08a", hairColor: "#c8803c", top: "tee", topColor: "#d86a5a", bottom: "pants", bottomColor: "#7a9fd0", shoes: "sneakers" } as const;
+  const doc = (hair: string) => cartoonCharacter({ ...look, hair } as never);
+  const order = (hair: string) => doc(hair).parts.map((p) => p.id);
+  it("from behind it is drawn over the shoulders and the arms, with what sits on the head over it; from the front and the side under the near arm", () => {
+    const ids = order("long"), at = (id: string) => ids.indexOf(id);
+    for (const s of ["X", "A", "Y", "K"]) {
+      expect(at(`hairFront${s}`), s).toBeGreaterThan(Math.max(at("arms"), at("handF"), at("handB")));
+      expect(at(`over${s}`), s).toBeGreaterThan(at(`hairFront${s}`));
+      expect(at(`head${s}`), s).toBeLessThan(at("arms"));
+    }
+    for (const s of ["", "F", "H", "S"]) expect(at(`hairFront${s}`), s).toBeLessThan(at("arms"));
+  });
+  it("hair that does not reach the back keeps its place under the arms", () => {
+    const ids = order("bob");
+    for (const s of ["X", "A", "Y", "K"]) expect(ids.indexOf(`hairFront${s}`), s).toBeLessThan(ids.indexOf("arms"));
+  });
+  it("seen from the front, the far arm is in front of it (its sleeve was lost behind the hair)", () => {
+    const rig = compileRig(doc("long"));
+    for (const [view, s] of [["half", "H"], ["profile", ""], ["q50", "U"]]) {
+      const ids = (evaluatePose(rig, { time: 0.2, controls: { view } } as never).drawOrder ?? rig.drawOrder).map((p) => p.id);
+      expect(ids.indexOf("armsB"), view).toBeGreaterThan(ids.indexOf(`hairBack${s}`));
+      expect(ids.indexOf("armsB"), view).toBeLessThan(ids.indexOf(`torso${s}`));
+    }
+  });
+});
+
 describe("A2: the look control follows its target", () => {
   const ana = humanClassic(human);
   const doc = cartoonCharacter(kid, { style: "painted" });

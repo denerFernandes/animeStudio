@@ -598,7 +598,10 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
         { bones: ["armB2"], parts: ["handB", "wristB"], tip: true, margin: 6, behind: "arms" },
       ].map((c) => ({ ...c, parts: c.parts.filter((id) => parts.some((p) => p.id === id)) })),
       front: "handB",
-      back: "shadow",
+      // (Behind the body, but in front of the hair falling down the back: seen from the front the far
+      // arm was lost behind long hair. The hair of the angles from the side on, nearer than the far
+      // arm, comes after it.)
+      back: `hairBack${SUFFIX.q50}`,
       // The torso's drawing shortens when it leans towards or away from the viewer (never wider):
       // the sleeves and the neck stay on its shoulders.
       foreshorten: ["body"],

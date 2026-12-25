@@ -96,6 +96,8 @@ const CASES: [string, string, string, number][] = [
   ["shorts", "wave", "front", 0.4], ["shirt", "think", "front", 0.46], ["shorts", "walk", "side", 0.3], ["shorts", "texting", "half", 0.4],
   // The chin in front of the hair.
   ["long", "idle", "front", 0.2], ["long", "idle", "half", 0.2], ["long", "walk", "q24", 0.4], ["long", "idle", "profile", 0.2],
+  // Long hair on the back, over the shoulders.
+  ["long", "idle", "side", 0.2], ["long", "walk", "q112", 0.4], ["long", "walk", "away", 0.3], ["long", "dance", "back", 0.4],
   ["heavy", "idle", "front", 0.2], ["heavy", "walk", "q24", 0.4], ["heavy", "sneak", "q24", 0.46], ["heavy", "walk", "back", 0.4],
 ];
 
@@ -103,7 +105,7 @@ describe("the outline of a cartoon character", () => {
   for (const look of Object.keys(LOOKS))
     it(`${look}: is closed, with a line between two materials`, () => {
       const open = CASES.filter(([l]) => l === look).flatMap(([l, clip, view, t]) => {
-        const got = bare(pixels(l, clip, view, t), [[TOP, BOTTOM], [HAIR, SKIN], [BOTTOM, SKIN], [TOP, SKIN]]);
+        const got = bare(pixels(l, clip, view, t), [[TOP, BOTTOM], [HAIR, SKIN], [BOTTOM, SKIN], [TOP, SKIN], [HAIR, TOP]]);
         return got.silhouette > 4 || got.between > 4 ? [`${clip} ${view} ${t}: silhouette ${got.silhouette.toFixed(1)}, between ${got.between.toFixed(1)}`] : [];
       });
       expect(open).toEqual([]);

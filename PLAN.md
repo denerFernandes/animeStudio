@@ -152,5 +152,4 @@ bubbles; `toon check` and `toon sheet` review an animation on its frames.
 - Actor ↔ actor collisions and ragdoll mode.
 - Occluders that follow a bent drawing: a solid's occluder is rigid, the torso's drawing curves in a
   deep lean (`dodge`), so a corner of the trousers shows over the shirt's hem there.
-- Long hair over the back: seen from the side and from behind it is drawn behind the body.
 - The bakes (springs, foot locking) are made over the whole scene before its first frame.
