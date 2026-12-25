@@ -32,8 +32,11 @@ export interface CompiledRig3d {
   byIndex: Map<number, number>;
   views: Record<string, number>;
   pitch: number;
-  /** `limb: false`: the bones only rank the parts (no foreshortening, no face clearance). */
-  chains: { bones: number[]; parts: number[]; tip?: boolean; margin?: number; behind?: number; limb?: false }[];
+  /**
+   * `limb: false`: the bones only rank the parts (no foreshortening, no face clearance). `ahead`: a
+   * bone whose tip in front of the body keeps the parts from going behind it (`rig3dDrawOrder`).
+   */
+  chains: { bones: number[]; parts: number[]; tip?: boolean; margin?: number; behind?: number; ahead?: number; limb?: false }[];
   front?: number;
   back?: number;
   body: number[];
@@ -85,7 +88,7 @@ function sidePlaneChains(ik: RigIk[], bones: CompiledRig3d["bones"], byIndex: Ma
   return out;
 }
 
-export function compileRig3d(rig: Pick<Rig, "bones" | "boneIndex" | "partIndex"> & { ik?: RigIk[] }, def: { bones: Record<string, { from: V3; to: V3 }>; views: Record<string, number>; pitch?: number; chains?: { bones: string[]; parts: string[]; tip?: boolean; margin?: number; behind?: string; limb?: boolean }[]; front?: string; back?: string; body?: string[]; foreshorten?: string[]; keepOut?: { bone: string; at: V3; radii: V3 }[]; torso?: { bone: string; at: V3; radii: V3 }[]; torsoGap?: number }): CompiledRig3d {
+export function compileRig3d(rig: Pick<Rig, "bones" | "boneIndex" | "partIndex"> & { ik?: RigIk[] }, def: { bones: Record<string, { from: V3; to: V3 }>; views: Record<string, number>; pitch?: number; chains?: { bones: string[]; parts: string[]; tip?: boolean; margin?: number; behind?: string; ahead?: string; limb?: boolean }[]; front?: string; back?: string; body?: string[]; foreshorten?: string[]; keepOut?: { bone: string; at: V3; radii: V3 }[]; torso?: { bone: string; at: V3; radii: V3 }[]; torsoGap?: number }): CompiledRig3d {
   const listed = new Set(Object.keys(def.bones));
   const bones: CompiledRig3d["bones"] = [];
   const byIndex = new Map<number, number>();
@@ -146,7 +149,7 @@ export function compileRig3d(rig: Pick<Rig, "bones" | "boneIndex" | "partIndex">
     byIndex,
     views: def.views,
     pitch: def.pitch ?? 0,
-    chains: (def.chains ?? []).map((c) => ({ bones: c.bones.map(bi).filter((x): x is number => x !== undefined), parts: c.parts.map((p) => rig.partIndex.get(p)).filter((x): x is number => x !== undefined), ...(c.tip ? { tip: true } : {}), ...(c.margin !== undefined ? { margin: c.margin } : {}), ...(c.behind && rig.partIndex.get(c.behind) !== undefined ? { behind: rig.partIndex.get(c.behind) } : {}), ...(c.limb === false ? { limb: false as const } : {}) })),
+    chains: (def.chains ?? []).map((c) => ({ bones: c.bones.map(bi).filter((x): x is number => x !== undefined), parts: c.parts.map((p) => rig.partIndex.get(p)).filter((x): x is number => x !== undefined), ...(c.tip ? { tip: true } : {}), ...(c.margin !== undefined ? { margin: c.margin } : {}), ...(c.behind && rig.partIndex.get(c.behind) !== undefined ? { behind: rig.partIndex.get(c.behind) } : {}), ...(c.ahead && bi(c.ahead) !== undefined ? { ahead: bi(c.ahead) } : {}), ...(c.limb === false ? { limb: false as const } : {}) })),
     front: def.front ? rig.partIndex.get(def.front) : undefined,
     back: def.back ? rig.partIndex.get(def.back) : undefined,
     body: (def.body ?? ["body", "neck"]).map(bi).filter((x): x is number => x !== undefined),
@@ -296,7 +299,8 @@ const FACE_SHELL = 0.982;
  * below `FACE_CLEARANCE`) turns the whole arm rigidly about the shoulder by the least that takes it
  * out (`clearUpperArm`), and a hand (the last bone's tip) or forearm (its middle) inside one has its
  * hand target moved out along the ellipsoid's normal and the limb solved again, the elbow kept the
- * way it bends. And in the picture (`clearPicture`): an arm that covers the head's outline is moved
+ * way it bends. Before that, the body clearance (`clearBody`): an elbow, a forearm or a hand inside the
+ * torso comes out to lie on it. And in the picture (`clearPicture`): an arm that covers the head's outline is moved
  * off it, scaled by 1 − `faceExempt[i]` (per `r3.clear` entry: the weight of a playing clip that
  * moves that arm and is not marked `clear` — authored motion is left as authored), the way and the
  * turn carried from the frame before (`faceFrom`, a scene's bake: the frame's `face`), then kept out
@@ -430,12 +434,13 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   const p0 = viewPoint(first.from, yaw, pitch);
   const off: Vec2 = [anchor[0] - p0[0], anchor[1] - p0[1]];
   const tipOf = (i: number): V3 => add3(pos[i], mv(rot[i], squashed(i, sub3(r3.bones[i].to, r3.bones[i].from))));
-  const set = (ia: number, ib: number, v: [number, number, number, number]) => {
+  const set = (ia: number, ib: number, v: LimbPose) => {
     const U = r3.bones[ia].index, L = r3.bones[ib].index;
     s.brot[U] = v[0];
     s.bspread[U] = v[1];
     s.brot[L] = v[2];
     s.bturn[L] = v[3];
+    s.bturn[U] = v[4];
   };
   // 3D reaches: a held limb of 3D bones (not a leg: those keep the 2D pass on an absolute target).
   const ik3d: number[] = [];
@@ -462,8 +467,8 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     const v = solveLimb3d(rig, r3, s, rot, pos, ia, ib, target, pole);
     if (!v) return;
     const U = r3.bones[ia].index, L = r3.bones[ib].index;
-    const cur = [s.brot[U], s.bspread[U], s.brot[L], s.bturn[L]];
-    set(ia, ib, v.map((x, j) => cur[j] + (x - cur[j]) * mix) as [number, number, number, number]);
+    const cur = [s.brot[U], s.bspread[U], s.brot[L], s.bturn[L], s.bturn[U]];
+    set(ia, ib, v.map((x, j) => cur[j] + (x - cur[j]) * mix) as LimbPose);
     moved = true;
   });
   if (moved) fk();
@@ -531,7 +536,20 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   // not marked `clear` moves it (`faceExempt`: the correction is scaled by 1 − that clip's weight) —
   // and checked in 3D again.
   const face: FaceClear[] = r3.clear.map(() => ({ way: 0, turn: [0, 0] }));
+  const held = new Set(rig.ik.flatMap((k, c) => (ik3d.includes(c) || ikTargets?.[k.id] ? k.bones : [])));
+  // And first out of the torso (the body clearance): an arm lies on a belly, never in it.
+  // (`off`: how far off it, of the usual. Moved off the face it is kept from going in alone, or it
+  // would come back over the face.)
+  const clearBody3d = (cl: CompiledRig3d["clear"][number], off = 1) => {
+    const ia = r3.byIndex.get(cl.upper)!, ib = r3.byIndex.get(cl.lower)!;
+    const to = clearBody(r3, rot, pos, ia, ib, held.has(cl.lower), off);
+    const v = to && solveLimb3d(rig, r3, s, rot, pos, ia, ib, to.target, to.pole);
+    if (!v) return;
+    set(ia, ib, v);
+    fk();
+  };
   r3.clear.forEach((cl, ci) => {
+    clearBody3d(cl);
     clear3d(cl);
     const strength = 1 - clamp(faceExempt?.[ci] ?? 0, 0, 1);
     if (strength <= 0) return;
@@ -539,6 +557,7 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     face[ci] = clearPicture(rig, r3, s, rot, pos, cl, yaw, pitch, strength, from && { from, max: FACE_SPEED * Math.max(0, faceFrom!.dt) });
     if (face[ci].turn[0] || face[ci].turn[1]) {
       fk();
+      clearBody3d(cl, 0);
       clear3d(cl);
     }
   });
@@ -546,7 +565,6 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   // of it peeking out as a crescent, a stump of forearm cut off at the waist): it swings out or in,
   // the least that shows it clear of the torso or tucks it behind, wherever it is along it.
   // (An arm held on a target — a reach, a grip — goes where it is held.)
-  const held = new Set(rig.ik.flatMap((k, c) => (ik3d.includes(c) || ikTargets?.[k.id] ? k.bones : [])));
   if (r3.torso.length && r3.torsoGap) for (const cl of r3.clear) if (!held.has(cl.lower) && clearTorso(rig, r3, s, rot, pos, cl, yaw, pitch)) fk();
   const depth = new Map<number, number>(), tipDepth = new Map<number, number>(), tipView = new Map<number, V3>();
   const volumes = new Set(r3.foreshorten);
@@ -890,6 +908,126 @@ function clearUpperArm(r3: CompiledRig3d, rot: M3[], pos: V3[], ia: number, ib: 
   return { target: add3(S, turn(dh)), pole: turn(pole) };
 }
 
+/** How far off the torso the middle of an arm is kept (of its half width, `torsoGap`): it lies on it, its rims showing. */
+const BODY_OFF = 0.7;
+/** The same of the wrist: a hand rests on the body. */
+const BODY_HAND = 0.35;
+/** Where an arm is kept out of the torso: fractions of the upper arm (its first half is the shoulder's) and of the forearm. */
+const BODY_UPPER = [0.7, 0.85];
+const BODY_FOREARM = [0, 0.25, 0.5, 0.75];
+/** The search step of the elbow's turn out (degrees). */
+const BODY_STEP = 3;
+
+/**
+ * The body clearance of one arm (3D bones `ia` → `ib`) against the torso as drawn (`rig3d.torso`): an
+ * elbow, a forearm or a hand inside it — a clip made on a lean body played by a heavy one, hands held
+ * before a belly, a body leaning over its arm — comes out to lie on it. The hand first, along the
+ * way out of the torso (not a held one: it stays where it is held); then the elbow, turned about the line
+ * from the shoulder to the hand towards the arm's own side by the least that takes the whole arm out
+ * (all the way out at most); and where that is not enough, the hand out by what is left, and the elbow
+ * again. Each step is as small as the arm is deep, so an arm that touches the body slides on it
+ * without a jump. `k` scales how far off the body the arm is kept (0: just not in it). The hand
+ * target and elbow pole for `solveLimb3d`, undefined when the arm is clear.
+ */
+function clearBody(r3: CompiledRig3d, rot: M3[], pos: V3[], ia: number, ib: number, held: boolean, k = 1): { target: V3; pole: V3 } | undefined {
+  if (!r3.torso.length || !r3.torsoGap) return undefined;
+  const gap = r3.torsoGap * k, S = pos[ia], E0 = pos[ib], L = r3.bones[ib], U = r3.bones[ia];
+  const H0 = add3(E0, mv(rot[ib], sub3(L.to, L.from)));
+  const ells = r3.torso.map((k) => {
+    const j = r3.byIndex.get(k.bone)!, R = rot[j];
+    return { c: add3(pos[j], mv(R, k.at)), R, rad: k.radii };
+  });
+  // How far out of the torso a point is (about: negative inside), and the way out there.
+  const out = (p: V3): { d: number; n: V3 } => {
+    let d = Infinity, n: V3 = [0, 0, 1];
+    for (const e of ells) {
+      const l = mv(T3(e.R), sub3(p, e.c)), q: V3 = [l[0] / e.rad[0], l[1] / e.rad[1], l[2] / e.rad[2]];
+      const g: V3 = [q[0] / e.rad[0], q[1] / e.rad[1], q[2] / e.rad[2]], k0 = Math.hypot(...q), k1 = Math.hypot(...g);
+      const x = k1 < 1e-9 ? -Math.min(...e.rad) : (k0 * (k0 - 1)) / k1;
+      if (x < d) [d, n] = [x, k1 < 1e-9 ? mv(e.R, [0, 0, 1]) : norm3(mv(e.R, g))];
+    }
+    return { d, n };
+  };
+  const off = gap * BODY_OFF, offHand = gap * BODY_HAND;
+  /** The deepest place of an arm (its elbow at `E`, its hand at `H`): how deep, the way out there and how far along the forearm. */
+  const deepest = (E: V3, H: V3) => {
+    let deep = 0, n: V3 = [0, 0, 1], f = 0;
+    for (const t of BODY_UPPER) {
+      const o = out(lerp3(S, E, t));
+      if (off - o.d > deep) [deep, n, f] = [off - o.d, o.n, 0];
+    }
+    for (const t of BODY_FOREARM) {
+      const o = out(lerp3(E, H, t));
+      if (off - o.d > deep) [deep, n, f] = [off - o.d, o.n, t];
+    }
+    return { deep, n, f };
+  };
+  const wrist = (H: V3) => Math.max(0, offHand - out(H).d);
+  if (deepest(E0, H0).deep <= 1e-6 && (held || wrist(H0) <= 1e-6)) return undefined;
+  const l1 = Math.hypot(...sub3(L.from, U.from)), l2 = Math.hypot(...sub3(L.to, L.from));
+  if (l1 < 1e-6 || l2 < 1e-6) return undefined;
+  // The arm's own side: the shoulders' axis of what it hangs from.
+  const P = U.parent >= 0 ? rot[r3.byIndex.get(U.parent)!] : I3;
+  const side = mv(P, [Math.sign(U.from[0] - r3.bones[0].from[0]) || -1, 0, 0]);
+  const pose0 = norm3(sub3(H0, S)), e0 = sub3(E0, S), k0 = dot3(e0, pose0);
+  let pole: V3 = sub3(e0, [pose0[0] * k0, pose0[1] * k0, pose0[2] * k0]);
+  if (Math.hypot(...pole) < 1e-3 * l1) pole = elbowPole(r3, rot, pos, ia, ib, 0.1);
+  let H = H0;
+  const reach = (p: V3): V3 => {
+    const d = sub3(p, S), l = Math.hypot(...d) || 1, k = clamp(l, Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3) / l;
+    return add3(S, [d[0] * k, d[1] * k, d[2] * k]);
+  };
+  const move = (p: V3, n: V3, k: number): V3 => reach([p[0] + n[0] * k, p[1] + n[1] * k, p[2] + n[2] * k]);
+  for (let round = 0; round < 5; round++) {
+    if (!held)
+      for (let i = 0; i < 4; i++) {
+        const w = wrist(H);
+        if (w <= 1e-6) break;
+        H = move(H, out(H).n, w);
+      }
+    // The elbow's circle about the line to the hand: from where it is (`a`) towards the side (`b`).
+    const d = sub3(H, S), dl = Math.hypot(...d) || 1, dh: V3 = [d[0] / dl, d[1] / dl, d[2] / dl];
+    const flat = (v: V3): V3 => {
+      const k = dot3(v, dh);
+      return [v[0] - dh[0] * k, v[1] - dh[1] * k, v[2] - dh[2] * k];
+    };
+    const p = flat(pole), a: V3 = Math.hypot(...p) < 1e-6 ? norm3(flat(side)) : norm3(p);
+    const cosA = clamp((l1 * l1 + dl * dl - l2 * l2) / (2 * l1 * dl), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
+    const o = flat(side), full = Math.hypot(...o) < 1e-6 ? 0 : Math.acos(clamp(dot3(a, norm3(o)), -1, 1));
+    const kb = dot3(o, a), b: V3 = full < 1e-6 ? a : norm3([o[0] - a[0] * kb, o[1] - a[1] * kb, o[2] - a[2] * kb]);
+    const at = (th: number): V3 => [a[0] * Math.cos(th) + b[0] * Math.sin(th), a[1] * Math.cos(th) + b[1] * Math.sin(th), a[2] * Math.cos(th) + b[2] * Math.sin(th)];
+    const elbow = (th: number): V3 => {
+      const q = at(th);
+      return add3(S, [l1 * (cosA * dh[0] + sinA * q[0]), l1 * (cosA * dh[1] + sinA * q[1]), l1 * (cosA * dh[2] + sinA * q[2])]);
+    };
+    let best = 0, left = deepest(elbow(0), H);
+    if (left.deep > 1e-6) {
+      let lo = 0;
+      for (let t = BODY_STEP * DEG; ; t += BODY_STEP * DEG) {
+        const th = Math.min(t, full), x = deepest(elbow(th), H);
+        if (x.deep < left.deep) [best, left] = [th, x];
+        if (x.deep <= 1e-6) {
+          let hi = th;
+          for (let i = 0; i < 12; i++) {
+            const m = (lo + hi) / 2;
+            if (deepest(elbow(m), H).deep <= 1e-6) hi = m;
+            else lo = m;
+          }
+          best = hi;
+          break;
+        }
+        lo = th;
+        if (th >= full) break;
+      }
+    }
+    pole = at(best);
+    if (left.deep <= 1e-6 || held) break;
+    // (The hand carries the forearm out: farther than the place that is in, as it is farther along.)
+    H = move(H, left.n, left.deep / Math.max(0.5, left.f));
+  }
+  return { target: H, pole };
+}
+
 /** Normalised distance (1: the outline) under which an arm covers the head in the picture. */
 const FACE_SCREEN = 1.1;
 /** How far a hand is drawn past the wrist (a fraction of the forearm): the picture-space clearance keeps it off the head too. */
@@ -1187,8 +1325,25 @@ function clearPicture(rig: Rig, r3: CompiledRig3d, s: PoseState, rot: M3[], pos:
   return apply(pick, [best.r - r0, best.sp - sp0]);
 }
 
+/** The channel values of a two-bone limb (degrees): upper rotation, upper spread, lower rotation, lower turn, upper turn. */
+type LimbPose = [number, number, number, number, number];
+
 /** `a` plus the whole turns bringing it nearest `ref` (radians). */
 const nearTurn = (a: number, ref: number) => a + 2 * Math.PI * Math.round((ref - a) / (2 * Math.PI));
+
+/**
+ * The turn about the vertical (radians, the least) an upper bone needs before its `spread` and
+ * `rotation` can point it along `u` (a unit vector in its parent's frame): 0 for most. Those two keep
+ * the part of its rest direction `v` along the shoulders' axis, so a bone that hangs outwards — an
+ * arm set out round a belly — cannot point straight ahead or straight back with them alone.
+ */
+function shoulderTurn(u: V3, v: V3): number {
+  const h = Math.hypot(u[0], u[2]), m = Math.hypot(v[1], v[2]) * 0.9999;
+  if (Math.abs(u[2]) <= m || h < 1e-9) return 0;
+  const at = Math.atan2(u[0], u[2]), lim = Math.acos(clamp(m / h, -1, 1)), g = u[2] > 0 ? lim : Math.PI - lim;
+  const a = wrapAngle((at - g) / DEG), b = wrapAngle((at + g) / DEG);
+  return (Math.abs(a) <= Math.abs(b) ? a : b) * DEG;
+}
 
 /** The solutions `r` of A·cos r + B·sin r = C (the nearest value when there is none); `r0` when A, B vanish. */
 function trig(A: number, B: number, C: number, r0: number): number[] {
@@ -1198,15 +1353,43 @@ function trig(A: number, B: number, C: number, r0: number): number[] {
   return [phi + a, phi - a];
 }
 
+/** The rotation and spread (radians) with which rz(spread)·rx(rotation) turns `v` onto `u`: of the two ways, the one nearest `r0`, `s0`. */
+function aimUpper(v: V3, u: V3, r0: number, s0: number): [number, number] {
+  let best: [number, number] = [r0, s0], cost = Infinity;
+  // rx keeps x; rz keeps z: the z of rx(r)·v is u's.
+  for (const rr of trig(v[2], -v[1], u[2], r0)) {
+    const w = mv(rx(rr), v);
+    const sr = Math.hypot(w[0], w[1]) < 1e-9 || Math.hypot(u[0], u[1]) < 1e-9 ? s0 : Math.atan2(u[1], u[0]) - Math.atan2(w[1], w[0]);
+    const a = nearTurn(rr, r0), b = nearTurn(sr, s0), e = (a - r0) ** 2 + (b - s0) ** 2;
+    if (e < cost) [best, cost] = [[a, b], e];
+  }
+  return best;
+}
+
+/** The rotation and turn (radians) with which ry(turn)·rz(spread)·rx(rotation) turns `v` onto `f`: of the two ways, the one nearest `r0`, `t0`. */
+function aimLower(v: V3, f: V3, spread: number, r0: number, t0: number): [number, number] {
+  const c = Math.cos(spread), sn = Math.sin(spread);
+  let best: [number, number] = [r0, t0], cost = Infinity;
+  // ry keeps y: the y of rz(spread)·rx(r)·v is f's.
+  for (const rr of trig(c * v[1], c * v[2], f[1] - sn * v[0], r0)) {
+    const p = mv(rz(spread), mv(rx(rr), v));
+    const tr = Math.hypot(p[0], p[2]) < 1e-9 || Math.hypot(f[0], f[2]) < 1e-9 ? t0 : Math.atan2(-f[2], f[0]) - Math.atan2(-p[2], p[0]);
+    const a = nearTurn(rr, r0), b = nearTurn(tr, t0), e = (a - r0) ** 2 + (b - t0) ** 2;
+    if (e < cost) [best, cost] = [[a, b], e];
+  }
+  return best;
+}
+
 /**
  * Two-bone reach of a 2.5D rig's limb in 3D (3D bones `ia` → `ib`, the second a child of the first):
- * the channel values (degrees) `[upper rotation, upper spread, lower rotation, lower turn]` putting
- * the lower bone's tip on `target` (body space) with the middle joint bent towards `pole` — the
- * upper bone's `turn` and the lower one's `spread` kept as posed. Of the two solutions of each bone,
+ * the channel values (degrees) `[upper rotation, upper spread, lower rotation, lower turn, upper turn]`
+ * putting the lower bone's tip on `target` (body space) with the middle joint bent towards `pole` — the
+ * lower bone's `spread` kept as posed, and the upper one's `turn` but where the elbow is out of reach
+ * without it (`shoulderTurn`). Of the two solutions of each bone,
  * the one nearest the current values (no jump to an equivalent turn). Out of reach the limb points
  * straight at the target. Undefined for a degenerate limb.
  */
-function solveLimb3d(rig: Rig, r3: CompiledRig3d, s: PoseState, rot: number[][], pos: V3[], ia: number, ib: number, target: V3, pole: V3): [number, number, number, number] | undefined {
+function solveLimb3d(rig: Rig, r3: CompiledRig3d, s: PoseState, rot: number[][], pos: V3[], ia: number, ib: number, target: V3, pole: V3): LimbPose | undefined {
   const U = r3.bones[ia], L = r3.bones[ib];
   const e1 = sub3(L.from, U.from), e2 = sub3(L.to, L.from);
   const l1 = Math.hypot(...e1), l2 = Math.hypot(...e2);
@@ -1230,33 +1413,30 @@ function solveLimb3d(rig: Rig, r3: CompiledRig3d, s: PoseState, rot: number[][],
   const T = add3(S, [dh[0] * d, dh[1] * d, dh[2] * d]);
   // Upper: ry(turn)·rz(spread)·rx(rotation) turns its rest direction onto the elbow's, in its parent's frame.
   const ui = U.index, li = L.index;
-  const t0 = s.bturn[ui] * DEG, r0 = s.brot[ui] * DEG, s0 = s.bspread[ui] * DEG;
-  const Rp = parentOf(ia);
-  const u = mv(ry(-t0), mv(T3(Rp), norm3(sub3(E, S))));
-  const v1 = norm3(e1);
-  let best1: [number, number] = [r0, s0], cost = Infinity;
-  // rx keeps x; rz keeps z: the z of rx(r)·v1 is u's.
-  for (const rr of trig(v1[2], -v1[1], u[2], r0)) {
-    const w = mv(rx(rr), v1);
-    const sr = Math.hypot(w[0], w[1]) < 1e-9 || Math.hypot(u[0], u[1]) < 1e-9 ? s0 : Math.atan2(u[1], u[0]) - Math.atan2(w[1], w[0]);
-    const a = nearTurn(rr, r0), b = nearTurn(sr, s0), e = (a - r0) ** 2 + (b - s0) ** 2;
-    if (e < cost) [best1, cost] = [[a, b], e];
-  }
+  const r0 = s.brot[ui] * DEG, s0 = s.bspread[ui] * DEG;
+  const Rp = parentOf(ia), v1 = norm3(e1), aim = mv(T3(Rp), norm3(sub3(E, S)));
+  let t0 = s.bturn[ui] * DEG, u = mv(ry(-t0), aim);
+  const more = shoulderTurn(u, v1);
+  if (more) [t0, u] = [t0 + more, mv(ry(-t0 - more), aim)];
+  const best1 = aimUpper(v1, u, r0, s0);
   const R1 = mul(Rp, mul(ry(t0), mul(rz(best1[1]), rx(best1[0]))));
   // Lower: ry(turn)·rz(spread)·rx(rotation) turns its rest direction onto the forearm's.
   const sp = s.bspread[li] * DEG, r20 = s.brot[li] * DEG, t20 = s.bturn[li] * DEG;
   const f = mv(T3(parentOf(ib, R1)), norm3(sub3(T, E)));
-  const v2 = norm3(e2), c = Math.cos(sp), sn = Math.sin(sp);
-  let best2: [number, number] = [r20, t20];
-  cost = Infinity;
-  // ry keeps y: the y of rz(spread)·rx(r)·v2 is f's.
-  for (const rr of trig(c * v2[1], c * v2[2], f[1] - sn * v2[0], r20)) {
-    const p = mv(rz(sp), mv(rx(rr), v2));
-    const tr = Math.hypot(p[0], p[2]) < 1e-9 || Math.hypot(f[0], f[2]) < 1e-9 ? t20 : Math.atan2(-f[2], f[0]) - Math.atan2(-p[2], p[0]);
-    const a = nearTurn(rr, r20), b = nearTurn(tr, t20), e = (a - r20) ** 2 + (b - t20) ** 2;
-    if (e < cost) [best2, cost] = [[a, b], e];
-  }
-  return [best1[0] / DEG, best1[1] / DEG, best2[0] / DEG, best2[1] / DEG];
+  const best2 = aimLower(norm3(e2), f, sp, r20, t20);
+  return [best1[0] / DEG, best1[1] / DEG, best2[0] / DEG, best2[1] / DEG, t0 / DEG];
+}
+
+/** Whether a chain's `ahead` tip is over the occluders of its own solid in the picture and in front of them. */
+function aheadOfBody(rig: Rig, r3: CompiledRig3d, frame: Rig3dFrame, ch: CompiledRig3d["chains"][number]): boolean {
+  const tv = ch.ahead === undefined ? undefined : frame.tipView.get(ch.ahead);
+  if (!tv) return false;
+  return ch.parts.some((p) => {
+    const part = rig.parts[p];
+    if (part.type !== "solid") return false;
+    const z = occluderDepthAt(part.bodies, r3, frame, tv[0], tv[1]);
+    return z > -Infinity && z < tv[2];
+  });
 }
 
 /**
@@ -1292,7 +1472,10 @@ export function rig3dDrawOrder(rig: Rig, r3: CompiledRig3d, frame: Rig3dFrame): 
     }
     // In front of the body: in the chains' order (legs, then the arms resting on them).
     if (d > margin && frontKey !== undefined) moves.push({ parts: ch.parts, slot: frontKey, depth: 1e6 + ci });
-    else if (d < -margin && backKey !== undefined) moves.push({ parts: ch.parts, slot: backKey, depth: d });
+    // Behind it — but for an arm brought round in front (`ahead`: a hand on the belly, its elbow back):
+    // behind the whole drawing its forearm would be lost in the body, the hand left alone over it.
+    // It keeps its place then, drawn by depth against the solid's own occluders.
+    else if (d < -margin && backKey !== undefined && !aheadOfBody(rig, r3, frame, ch)) moves.push({ parts: ch.parts, slot: backKey, depth: d });
   }
   moves.sort((a, b) => a.depth - b.depth);
   moves.forEach((m, rank) => m.parts.forEach((pi, k) => key.set(pi, m.slot + rank * 0.01 + k * 1e-4)));
@@ -1351,52 +1534,25 @@ export function rig3dPose(doc: Rig3dDocLike, values: Rig3dValues): Record<string
   return out;
 }
 
-/** The two angles (degrees) of `make(a, b)` turning `v` onto `w`, by a coarse-to-fine search. */
-function fit2(make: (a: number, b: number) => M3, v: V3, w: V3, a0 = 0, b0 = 0, first = 64): [number, number, number] {
-  const err = (a: number, b: number) => {
-    const q = mv(make(a * DEG, b * DEG), v);
-    return (q[0] - w[0]) ** 2 + (q[1] - w[1]) ** 2 + (q[2] - w[2]) ** 2;
-  };
-  let a = a0, b = b0, e = err(a, b);
-  for (let step = first; step > 0.01; step /= 2) {
-    let moved = true;
-    while (moved) {
-      moved = false;
-      for (const [da, db] of [[step, 0], [-step, 0], [0, step], [0, -step], [step, step], [-step, -step], [step, -step], [-step, step]]) {
-        const e2 = err(a + da, b + db);
-        if (e2 < e - 1e-12) {
-          a += da; b += db; e = e2; moved = true;
-        }
-      }
-    }
-  }
-  return [a, b, e];
-}
-
-/** `fit2` staying near a guess (the pose before: no jump to an equivalent turn), else from scratch. */
-function fitNear(make: (a: number, b: number) => M3, v: V3, w: V3, near?: [number, number]): [number, number] {
-  if (near) {
-    const [a, b, e] = fit2(make, v, w, near[0], near[1], 12);
-    if (e < 1e-5) return [a, b];
-  }
-  const [a, b] = fit2(make, v, w);
-  if (!near) return [wrapAngle(a), wrapAngle(b)];
-  // Unwrapped to the turn nearest the guess.
-  return [a + 360 * Math.round((near[0] - a) / 360), b + 360 * Math.round((near[1] - b) / 360)];
-}
-
 const norm3 = (v: V3): V3 => {
   const l = Math.hypot(...v) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 };
 const T3 = (m: M3): M3 => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
 
+/** How far from the guess's `spread` `reach3d` looks for the way that turns an arm the least (degrees). */
+const REACH_SPREAD = 120;
+/** What a degree of the upper arm's `turn` counts there, against one of its other channels: used where they alone would swing the arm. */
+const REACH_TURN = 2;
+
 /**
  * Two-bone reach in 3D for a 2.5D rig (an arm onto a knee, around the shins): the channel values
- * of `upper` (`rotation`, `spread`) and `lower` (`rotation`, `turn`) putting the tip of `lower` on
- * `target` (body space), the middle joint bent towards `pole` (a direction: elbows back and out).
+ * of `upper` (`rotation`, `spread`, and `turn` where the place needs it) and `lower` (`rotation`,
+ * `turn`) putting the tip of `lower` on `target` (body space), the middle joint bent towards `pole` (a
+ * direction: elbows back and out).
  * `values` holds the rest of the pose (the body's lean, the legs). Out of reach, the limb points
- * straight at the target.
+ * straight at the target. `near` is the pose the arm comes from (the key before): of all the ways of
+ * pointing it, the one that turns it the least from there, so a blend between the two goes straight.
  */
 export function reach3d(doc: Rig3dDocLike, upper: string, lower: string, target: V3, values: Rig3dValues, pole: V3, near?: Rig3dValues): Rig3dValues {
   const def = doc.rig3d!.bones;
@@ -1428,14 +1584,32 @@ export function reach3d(doc: Rig3dDocLike, upper: string, lower: string, target:
   const cosA = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
   const E = add3(S, [l1 * (cosA * dh[0] + sinA * ph[0]), l1 * (cosA * dh[1] + sinA * ph[1]), l1 * (cosA * dh[2] + sinA * ph[2])]);
   const T = add3(S, [dh[0] * d, dh[1] * d, dh[2] * d]);
-  const u = mv(T3(Rp), norm3(sub3(E, S)));
-  const restU = norm3(sub3(def[upper].to, def[upper].from));
+  const restU = norm3(sub3(def[upper].to, def[upper].from)), restL = norm3(sub3(def[lower].to, def[lower].from));
+  const aim = mv(T3(Rp), norm3(sub3(E, S))), fore = norm3(sub3(T, E));
   const n1 = near?.[upper], n2 = near?.[lower];
-  const [r1, s1] = fitNear((a, b) => mul(rz(b), rx(a)), restU, u, n1 ? [n1.rotation ?? 0, n1.spread ?? 0] : undefined);
-  const R1 = mul(Rp, mul(rz(s1 * DEG), rx(r1 * DEG)));
-  const f = mv(T3(R1), norm3(sub3(T, E)));
-  const restL = norm3(sub3(def[lower].to, def[lower].from));
-  const [r2, t2] = fitNear((a, b) => mul(ry(b), rx(a)), restL, f, n2 ? [n2.rotation ?? 0, n2.turn ?? 0] : undefined);
-  const k = (n: number) => Math.round(n * 100) / 100;
-  return { [upper]: { rotation: k(r1), spread: k(s1), turn: 0 }, [lower]: { rotation: k(r2), turn: k(t2), spread: 0 } };
+  const g1 = [n1?.rotation, n1?.spread, n1?.turn].map((v) => (v ?? 0) * DEG), g2 = [n2?.rotation, n2?.turn].map((v) => (v ?? 0) * DEG);
+  // The forearm's channels for the upper arm's (`[rotation, spread, turn]`), and how far they all are from the guess.
+  const whole = (u: V3): { u: V3; l: [number, number]; cost: number } => {
+    const R1 = mul(Rp, mul(ry(u[2]), mul(rz(u[1]), rx(u[0]))));
+    const l = aimLower(restL, mv(T3(R1), fore), 0, g2[0], g2[1]);
+    return { u, l, cost: (u[0] - g1[0]) ** 2 + (u[1] - g1[1]) ** 2 + (REACH_TURN * u[2]) ** 2 + (l[0] - g2[0]) ** 2 + (l[1] - g2[1]) ** 2 };
+  };
+  const turn = shoulderTurn(aim, restU);
+  let best = whole([...aimUpper(restU, turn ? mv(ry(-turn), aim) : aim, g1[0], g1[1]), turn]);
+  // Near a guess (the key before): three angles point one bone, so there is a way for every spread —
+  // the one that turns the whole arm the least. Straight ahead, an arm turns about its own length by
+  // its spread: the nearest without its turn may be half a turn round, and the blend between two keys
+  // would swing the forearm about.
+  if (near) {
+    const way = (sp: number) => {
+      const c = Math.cos(sp), sn = Math.sin(sp);
+      if (Math.abs(aim[1] - sn * restU[0]) > Math.abs(c) * Math.hypot(restU[1], restU[2])) return;
+      const [a, t] = aimLower(restU, aim, sp, g1[0], g1[2]), w = whole([a, sp, t]);
+      if (w.cost < best.cost) best = w;
+    };
+    for (let k = -REACH_SPREAD; k <= REACH_SPREAD; k += 6) way(g1[1] + k * DEG);
+    for (let step = 3; step > 0.01; step /= 2) for (const at of [best.u[1] - step * DEG, best.u[1] + step * DEG]) way(at);
+  }
+  const k = (n: number) => Math.round((n / DEG) * 100) / 100;
+  return { [upper]: { rotation: k(best.u[0]), spread: k(best.u[1]), turn: k(best.u[2]) }, [lower]: { rotation: k(best.l[0]), turn: k(best.l[1]), spread: 0 } };
 }

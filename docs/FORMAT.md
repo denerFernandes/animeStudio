@@ -204,6 +204,11 @@ the body meets another body sharing a tag at nearly the same depth — a sleeve 
 trouser leg out of the seat, one cloth with no seam; an occluder's `join` names the materials of the
 drawing it stands for. `joinAt` (`{ bone, t?, at?, r }`) keeps that to within `r` of a point: a bare arm
 out of a vest is one skin with the shoulder, and keeps its line over the cloth of the belly below.
+Within it the two are one whatever their depths: the body is drawn over an occluder of its material
+(which counts up to `r` farther back, less towards the edge, and as much again as the body leans away
+from the drawing the occluder stands for) with no line between them — no ball set into the chest, no line in pieces. A body leaning towards the
+viewer lifts its arm's root off the shoulder its drawing shows: the point counts at both places, and
+on the way between them.
 Drawn bodies that share a `join` tag and an ink (the same `stroke` and
 `strokeWidth`) are one **piece**: they are outlined together, one line round what is seen of them
 all (an upper arm and its forearm: no line and no notch at the elbow, however it bends), and painted
@@ -384,6 +389,17 @@ mapped through an S-curve (power 3) and the arm turned by the difference × (tIn
 hardly lies on the outline; a swinging one (a walk) crosses it quickly but never jumps between
 frames. A band wider than 36° (neither way near) fades out of the rule.
 
+**Body clearance.** With `torso` and `torsoGap`, an arm never goes into the torso: a clip made on a
+lean body, hands held before the chest, a body leaning over its arm — played by a heavy character the
+forearm sank into the belly. After the 3D pose and the 3D reaches (and again when the face clearance
+moved the arm), each arm is measured at the elbow's half of its upper arm, along its forearm and at the
+wrist; where it is closer to the ellipsoids than 0.7 of `torsoGap` (the wrist: 0.35) it comes out to
+lie on them. First the hand, along the way out of the torso (a hand held on a target stays there); then the
+elbow, turned about the line from the shoulder to the hand towards the arm's own side by the least
+that takes the arm out (3° steps, bisected); then, if that is not enough, the hand by what is left. An
+arm that is clear is left exactly as posed, and one that touches slides along the body: each step is
+only as large as the arm is deep.
+
 **Face clearance.** After the 3D pose and the 3D reaches every arm is kept off the face, in two
 stages. An arm is a `chains` entry whose last bone and that bone's 3D parent make a two-bone limb
 that is not a leg; the keep-outs it is kept off are those on bones that are neither an ancestor of
@@ -436,6 +452,10 @@ wrist), `margin` and `behind: "<solid part>"`: drawn behind the body when that t
 solid's occluders (a hand behind the hips) — by something other than its own limb: occluders on the
 chain's own bones (its arm as an occluder in the other arm's solid) always have the wrist inside them
 and are left out, so a hand thrust out in front of the chest stays in front, frame after frame.
+`ahead: "<bone>"` is the other way round, for a drawing ranked by its upper arm: while that bone's tip
+(the wrist, by the forearm) is over the occluders of the chain's solid in the picture and nearer than
+them, the parts keep their place instead of going behind the body — a far arm brought round onto the
+belly is drawn in front of it, down to its hand.
 
 ### 2.7 `ik`
 

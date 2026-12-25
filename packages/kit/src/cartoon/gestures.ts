@@ -23,9 +23,10 @@ import { BESIDE_VIEWS, deg, r, VIEWS, WAVE_IN, WAVE_SWING } from "./draw";
  *
  * `front` is how far forward the torso as drawn comes at a height (body space: a heavy look's belly)
  * and `wrist` the forearm's thickness there: what is carried in front of the belly is held clear of it.
+ * `hand` is the hand's size (its drawing's radius): a big hand at the chin is held lower, off the nose.
  * `leg` (its length) and `acting` give the gestures made here their body (`actingTracks`).
  */
-export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number; sx: number; T: number; W: number; hip: number; D: number; arm: number; lookDown?: number; front?: (y: number) => number; wrist?: number; leg?: number; acting?: number }) {
+export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number; sx: number; T: number; W: number; hip: number; D: number; arm: number; lookDown?: number; front?: (y: number) => number; wrist?: number; hand?: number; leg?: number; acting?: number }) {
   const { u, sh, sx, T, W, hip, D, arm } = o;
   const P = (n: string): V3 => rig3dPoint(doc as never, {}, n) ?? [0, 0, 0];
   const add = (p: V3, d: V3): V3 => [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
@@ -36,9 +37,11 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
   type Key = [number, V3 | null];
   const hold = (p: V3): Key[] => [[0, p], [1, p]];
   const visit = (p: V3, a = 0.3, b = 0.7): Key[] => [[0, null], [a, p], [b, p], [1, null]];
-  const atEar = lerp3(ear, mouth, 0.45);
-  // (A hair off the cheek: the head tips into the hand as it listens.)
-  const earHold = add(atEar, [Math.sign(atEar[0]) * u * 0.04, u * 0.3, 0]);
+  // How much farther a big hand's fingers come than a usual one's (0.45 of the head's radius).
+  const bigHand = Math.max(0, (o.hand ?? 0) - u * 0.45) * 1.6;
+  // On the phone the wrist is under the ear, a little forward of it, a hair off the cheek (the head
+  // tips into the hand as it listens): the closed hand goes on up to the ear.
+  const earHold = add(lerp3(ear, mouth, 0.35), [Math.sign(ear[0]) * u * 0.04, u * 0.35, 0]);
   // The head's keep-outs as posed, and how far out of them a point is (1: on the surface).
   type Posed = ReturnType<typeof rig3dPose>;
   const mv = (m: number[], v: V3): V3 => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
@@ -62,6 +65,7 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
     return p;
   };
   const rest = rig3dPose(doc as never, {});
+  const hands = Object.keys((doc.parts as { id: string; variants?: object }[]).find((p) => p.id === "handF")?.variants ?? {});
   /** A point on the head at rest, where the head is in a pose. */
   const onHead = (pose: Posed, p: V3): V3 => (pose.head && rest.head ? add(pose.head.from, mv(pose.head.rot, sub(p, rest.head.from))) : p);
   /** A point on the torso at rest, where the torso is in a pose (a lean). */
@@ -209,6 +213,7 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
   const wingUp = (sd: number) => along(sd, [sd * 0.92, -0.38, 0.1], 0.93);
   // `head`: the targets are on the head (they move with its nod); `touch`: the hand rests on it.
   // `torso`: the targets are on the torso (they lean with it: a body leaning over an edge).
+  // `wrist`: how far the near hand bends at the wrist (degrees), `shape`: its drawing (a hand variant).
   // `nod`: the head bent forward (degrees) all through the clip — looking down at a phone in the hands;
   // `down`: the eyes lowered too (the pupils down, the lids half closed: reading a screen from any view).
   // Raised arms go up beside the head (`beside`), never across it. `clear`: a new clip whose hands
@@ -216,7 +221,7 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
   // any anatomy and from any angle; the shared clips are marked where they are made, `characterClips`).
   // (Short arms hold it higher and closer: a box wider than the body is still held at both ends.)
   const carryY = sh + Math.min(T * 0.78, reach * 0.5), carryZ = Math.max(Math.min(T * 0.55, reach * 0.42), (o.front?.(carryY) ?? -Infinity) + (o.wrist ?? 0) * 1.5);
-  const G: Record<string, { F?: Key[]; B?: Key[]; pole?: (side: number, at?: V3) => V3; body?: [number, number][]; hips?: [number, number][]; duration?: number; head?: boolean; torso?: boolean; touch?: boolean; nod?: number; down?: boolean; clear?: boolean }> = {
+  const G: Record<string, { F?: Key[]; B?: Key[]; pole?: (side: number, at?: V3) => V3; body?: [number, number][]; hips?: [number, number][]; duration?: number; head?: boolean; torso?: boolean; touch?: boolean; nod?: number; down?: boolean; clear?: boolean; wrist?: number; shape?: string }> = {
     // Using a phone (ergonomics studies: held in front of the lower chest, near the middle, about a
     // forearm's length from the eyes, the elbow down by the side, the head bent towards it). One hand,
     // its thumb scrolling (the commonest grip); `textingTwo`: both thumbs typing.
@@ -241,10 +246,12 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
     cue: { duration: 1.6, clear: true, body: [[0, 28], [1, 28]], F: hold([-sx * 0.25, sh + T * 0.75, arm * 0.95]), B: [[0, [sx * 0.55, sh + T * 0.9, -T * 0.05]], [0.45, [sx * 0.45, sh + T * 0.85, T * 0.3]], [0.6, [sx * 0.45, sh + T * 0.85, T * 0.3]], [1, [sx * 0.55, sh + T * 0.9, -T * 0.05]]], pole: (sd) => [sd * 0.6, 0.6, -0.6] },
     // Dancing: hips swaying with a bounce, the hands up in front swinging in turn.
     groove: { duration: 0.9, clear: true, body: [[0, -6], [0.5, 6], [1, -6]], hips: [[0, 0], [0.25, 6], [0.5, 0], [0.75, 6], [1, 0]], F: [[0, [-sx * 0.9, sh + T * 0.35, T * 0.45]], [0.5, [-sx * 0.7, sh + T * 0.05, T * 0.5]], [1, [-sx * 0.9, sh + T * 0.35, T * 0.45]]], B: [[0, [sx * 0.7, sh + T * 0.05, T * 0.5]], [0.5, [sx * 0.9, sh + T * 0.35, T * 0.45]], [1, [sx * 0.7, sh + T * 0.05, T * 0.5]]], pole: (sd) => [sd, 0.8, -0.3] },
-    phone: { head: true, F: hold(earHold), pole: (sd) => [sd * 0.5, 1, 0.2] },
+    // (On the phone: the closed hand goes on up from the forearm, along the jaw to the ear, the elbow
+    // hanging in front of its shoulder.)
+    phone: { head: true, wrist: -20, shape: "grip", F: hold(earHold), pole: (sd) => [sd * 0.5, 1, 0.6] },
     smoke: { head: true, F: [[0, null], [0.3, add(mouth, [0, u * 0.1, u * 0.35])], [0.55, add(mouth, [0, u * 0.1, u * 0.35])], [0.85, [-sx * 1.1, sh + T * 0.45, T * 0.35]], [1, null]], pole: (sd) => [sd * 0.5, 1, 0.2] },
     drink: { head: true, F: visit(add(mouth, [0, u * 0.3, u * 0.4]), 0.25, 0.75), pole: (sd) => [sd * 0.5, 1, 0.2] },
-    think: { head: true, touch: true, F: hold(add(mouth, [0, u * 0.35, u * 0.2])), pole: (sd) => [sd * 0.4, 1, 0.3] },
+    think: { head: true, touch: true, F: hold(add(mouth, [0, u * 0.35 + bigHand, u * 0.2])), pole: (sd) => [sd * 0.4, 1, 0.3] },
     facepalm: { head: true, touch: true, F: visit(add(eye, [0, 0, u * 0.25])), pole: (sd) => [sd * 0.5, 1, 0.2] },
     cry: { head: true, touch: true, F: [[0, add(eye, [-u * 0.25, 0, u * 0.3])], [0.5, add(eye, [-u * 0.25, u * 0.06, u * 0.3])], [1, add(eye, [-u * 0.25, 0, u * 0.3])]], B: [[0, add(eye, [u * 0.25, 0, u * 0.3])], [0.5, add(eye, [u * 0.25, u * 0.06, u * 0.3])], [1, add(eye, [u * 0.25, 0, u * 0.3])]], pole: (sd) => [sd * 0.6, 1, 0.2] },
     // Waving hello: the elbow out to the side at shoulder height, the forearm up, the hand above and
@@ -301,6 +308,8 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
     if (g.hips) clip.tracks["bones.hips.y"] = g.hips.map(([f, v]) => [r(f * clip.duration), v, "sineInOut"]);
     // (A new gesture's body: the others had theirs from `act` already.)
     if (made && o.leg) Object.assign(clip.tracks, actingTracks(name, clip.duration, { leg: o.leg }, o.acting));
+    if (g.wrist !== undefined) clip.tracks["bones.handF.rotation"] = [[0, g.wrist], [r(clip.duration), g.wrist]];
+    if (g.shape && hands.includes(g.shape)) clip.tracks["parts.handF.variant"] = [[0, g.shape], [r(clip.duration), g.shape]];
     if (g.nod) clip.tracks["bones.head.rotation"] = [[0, g.nod], [r(clip.duration), g.nod]];
     if (g.down) {
       clip.tracks["bones.pupils.y"] = [[0, r(o.lookDown ?? u * 0.07)], [r(clip.duration), r(o.lookDown ?? u * 0.07)]];
@@ -343,8 +352,10 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
           (ch[key] ??= []).push([r(f * clip.duration), r(x), ease]);
         }
       };
-      let guess: Record<string, Record<string, number>> | undefined;
-      const solveIn = (p: V3, values: Record<string, Record<string, number>>, pl: V3) => reach3d(doc as never, upper, lower, p, values, pl, guess) as Record<string, Record<string, number>>;
+      // (Each key turned the least from the one before, the first from the arm at rest.)
+      const zero = { [upper]: { rotation: 0, spread: 0, turn: 0 }, [lower]: { rotation: 0, turn: 0, spread: 0 } };
+      let guess: Record<string, Record<string, number>> = zero;
+      const solveIn = (p: V3, values: Record<string, Record<string, number>>, pl: V3, near?: Record<string, Record<string, number>>) => reach3d(doc as never, upper, lower, p, values, pl, near) as Record<string, Record<string, number>>;
       // The elbow's other ways (out to the side: up by a big head, the forearm stands beside it).
       const others: V3[] = [[sd, 0.5, 0], [sd, 0.15, -0.1], [sd * 0.7, 1, 0.4]];
       // Where the hand goes for a target in a pose, and the elbow's way: out of the head, the whole
@@ -373,7 +384,6 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
         for (const { c } of tries) for (const pl of poles) if (clear(c, pl)) return { at: c, pole: pl };
         return { at: t0, pole };
       };
-      const zero = { [upper]: { rotation: 0, spread: 0, turn: 0 }, [lower]: { rotation: 0, turn: 0, spread: 0 } };
       const placed = keys.map(([f, p]) => {
         if (!p) return null;
         const values = poseAt(f);
@@ -399,11 +409,11 @@ export function gestures3d(doc: Record<string, any>, o: { u: number; sh: number;
             const d = unit(add(lerp3(unit(da), unit(db), k), [sd * w, 0, w * 0.15]));
             const at: V3 = round ? add(S, d.map((v) => v * (len(da) + (len(db) - len(da)) * k)) as V3) : [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k + bulge];
             const q = place(at, values);
-            put(fk, (guess = solveIn(q.at, values, q.pole)));
+            put(fk, (guess = solveIn(q.at, values, q.pole, guess)));
           }
         }
         const q = placed[i];
-        put(f, q ? (guess = solveIn(q.at, poseAt(f), q.pole)) : (guess = zero), "sineInOut");
+        put(f, q ? (guess = solveIn(q.at, poseAt(f), q.pole, guess)) : (guess = zero), "sineInOut");
       });
       Object.assign(tracks, ch);
     }

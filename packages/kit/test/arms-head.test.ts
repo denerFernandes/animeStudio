@@ -73,7 +73,8 @@ for (const style of ["painted", "flat", "cartoon", "modern"] as const)
   describe(`arms and the head (${style})`, () => {
     // (A big cartoon head comes down over the tops of the shoulders of a body leaning back: the upper
     // arm starts a little inside its outline there, wherever the hand goes.)
-    const least = style === "cartoon" ? 0.92 : 1;
+    // (Elsewhere a hundredth: an arm moved off the face onto the body gives back a fraction of a pixel.)
+    const least = style === "cartoon" ? 0.92 : 0.99;
     for (const [build, look] of Object.entries(LOOKS))
       it(`${build}: every clip in every view keeps its arms out of the head, and a \`clear\` clip's off it in the picture`, () => {
         const doc = cartoonCharacter(look, { style }) as never as { controls: { view: { poses: Record<string, unknown> } } };

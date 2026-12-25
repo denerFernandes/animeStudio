@@ -23,6 +23,12 @@ import { CARTOON_EMOTIONS, EMOTION_TAKE, TALK_YIELD, toothInk } from "./emotions
 import { withSoftBody } from "./soft";
 import { animeEyeBones, animeEyeParts, chibiEyes, withAnimeChibi } from "./animeEyes";
 
+/** The shortest forearm of a heavy look, as a fraction of its upper arm. */
+const FOREARM_LEAST = 0.9;
+
+/** How far from the shoulder's corner an arm is of one piece with the torso, in radii of the corner. */
+const SHOULDER_JOIN = 1.7;
+
 export function cartoonCharacter(look: CartoonLook, opts: CartoonOptions = {}): ToonDoc {
   // Lipstick colours the lips (a thicker outline); the inside of the mouth stays dark.
   const style = resolveStyle(opts);
@@ -107,6 +113,11 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     }
     eOut = Math.max(eOut, ex - ex0);
     hOut = Math.max(hOut, hxx - hx0);
+    // (An upper arm set out round a belly is longer than it is tall: the forearm lengthens with it —
+    // the hand hangs a little lower — to `FOREARM_LEAST` of it. With a stub of a forearm a hand near
+    // the shoulder, at the ear or the chin, could only be reached with the elbow thrown up.)
+    const need = FOREARM_LEAST * Math.hypot(ex - sx, armLen * 0.5), out = hxx - ex;
+    hDrop = Math.max(hDrop, 0.5 + Math.sqrt(Math.max(0, need * need - out * out - hFwd * hFwd)) / armLen);
   }
   const j = {
     // Arms at rest hang relaxed: the elbow a little bent, the hand a little forward, out past a belly.
@@ -228,11 +239,11 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     const key = (k: string) => ({ fill: `palette(${k})`, ...(m.shade ? { shade: `palette(${k}Shade)` } : {}), stroke: `palette(${k}Line)`, strokeWidth: lw(SW), join: [k] });
     const up = `arm${side}1`, lo = `arm${side}2`;
     // Tube arms: one width from the shoulder to the wrist, the sleeve flush with it (a hem line).
-    const elbow = elbowR, rs = shoulderR, rw = wristR;
+    const elbow = elbowR, rw = wristR;
     // The head is drawn over the shoulder (`under`), not over the whole upper arm: the elbow's half
     // keeps its depth, so an elbow raised in front of the chest (a hand bringing something to the
     // mouth, under a dropped jaw) is drawn over the chin, not hidden behind it.
-    const mid = r((rs + elbow) / 2);
+    const mid = r((shoulderR + elbow) / 2);
     // The shoulder the arm comes out of: the end of the torso's own shoulders (the round corner of
     // its drawing, `shoulderEnd`), a point of the body, not of the arm. What covers the top of the
     // arm — a short sleeve, or the arm itself — starts as that sphere, a hair inside the torso's
@@ -241,12 +252,15 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     // (Started at the arm's joint, lower and further in, and wider than the corner, it covered half
     // of the corner's line and came out beside it: a thin stretch, a step, a tick.)
     const end = shoulderEnd(m, side === "F" ? -1 : 1), cap = end.point, capR = r(end.r - SHOULDER_IN);
+    // (A heavy arm is thicker than that corner: it starts no wider than it and fills out down to the
+    // elbow's half, or its top would stand up over the shoulder's line as a ball.)
+    const gap = Math.hypot(Math.abs(cap.at[0]) - sx, m.y.shoulder - shY);
+    const rs = G.heavy > 0 ? Math.min(shoulderR, r(Math.max(capR - gap * 0.5, capR * 0.7))) : shoulderR;
     // Under a short sleeve the arm starts inside it, past the armpit: a sleeve hangs from the
     // shoulder's corner, the arm from its joint a little lower — its top would show under the
     // sleeve of a raised arm.
     const hem = 0.42, hemR = r(tv ? (rs + elbow) / 2 + 1.6 : Math.max(elbow, mid) + 0.8);
     const armR = (t: number) => rs + (mid - rs) * (t / SHOULDER_UNDER);
-    const gap = Math.hypot(Math.abs(cap.at[0]) - sx, m.y.shoulder - shY);
     const inAt = hem * 0.7, inR = r(Math.min(armR(inAt), capR + (hemR - capR) * 0.7 - gap * 0.3 - 0.4));
     const upper = shortSleeves && (tv || tube)
       ? [{ from: pt(up, inAt), to: pt(up, hem), r: [inR, r(armR(hem))], under: true }, { from: pt(up, hem), to: pt(up, SHOULDER_UNDER), r: [r(armR(hem)), mid], under: true }]
@@ -275,15 +289,29 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     const open = wristPatch
       ? { open: [{ ...pt(lo, 0.96), r: r(Math.hypot(Math.sqrt(rw * rw - across * across) - 0.04 * foreLen - heel, across)), on: { bone: `hand${side}`, at: [r(hx + ((hx - ex) / l2) * heel), r(hy + ((hy - ey) / l2) * heel)] } }] }
       : {};
-    // (Out of a vest the arm is of one skin with the bare shoulder, not with the cloth further down:
-    // held in against a belly it keeps its line there.)
-    const vest = look.top === "tank" ? { joinAt: { ...cap, r: r(capR * 1.7) } } : {};
+    // The arm (or its sleeve) is of one piece with the torso at the shoulder it comes out of, not
+    // with the cloth or the skin further down: held in against a belly it keeps its line there.
+    const vest = { joinAt: { ...cap, r: r(capR * SHOULDER_JOIN) } };
     const bodies: Record<string, unknown>[] = [
       { ...arm, ...vest, blend: 3, shapes: [...upper, { from: pt(up, SHOULDER_UNDER), to: pt(up, 1), r: [mid, elbow] }] },
       { ...arm, ...vest, ...open, shapes: [{ from: pt(lo), to: pt(lo, 0.96), r: [elbow, rw] }] },
     ];
-    if (shortSleeves) bodies.push({ ...key("top"), shapes: [tv || tube ? { from: cap, to: pt(up, hem), r: [capR, hemR], under: true } : { from: pt(up, -0.04), to: pt(up, hem), r: [r(b.arm[0] * 0.5 * G.arm[0] + 5), r(b.arm[0] * 0.5 * G.arm[0] + 6)], under: true }] });
+    if (shortSleeves) bodies.push({ ...key("top"), ...vest, shapes: [tv || tube ? { from: cap, to: pt(up, hem), r: [capR, hemR], under: true } : { from: pt(up, -0.04), to: pt(up, hem), r: [r(b.arm[0] * 0.5 * G.arm[0] + 5), r(b.arm[0] * 0.5 * G.arm[0] + 6)], under: true }] });
     return bodies;
+  };
+  // The far shoulder: its arm goes behind the drawing of the body, whose own outline then closes
+  // round the corner as a ball set into the arm. The top of what comes out of the shoulder, painted
+  // over that line (no outline of its own, inside the arm's), opens it down to the armpit, as on the
+  // near side. Only where the two are of one material (a bare arm keeps the line of a dress), and
+  // where the body is not well in front of the shoulder (`joinAt`: from the side it covers it).
+  const farShoulder = (): Record<string, unknown>[] => {
+    const at = shoulderEnd(m, 1), torso = torsoOccluder(m, look), k = shortSleeves ? "top" : longSleeves ? "top2" : "skin";
+    if (!(tv || tube) || !(torso.join as string[]).includes(k)) return [];
+    const inset = lw(SW) * 0.5, capR = at.r - SHOULDER_IN, body = armBodies("B")[shortSleeves ? 2 : 0] as { shapes: { from: unknown; to: unknown; r: [number, number] }[] };
+    const [first] = body.shapes, reach = 0.42, upper = Math.hypot(...j3.elbowB.map((v, i) => v - j3.shoulderB[i])), down = Math.min(1, (capR * (SHOULDER_JOIN - 1)) / (upper * reach));
+    const w = (first.r[0] + (first.r[1] - first.r[0]) * down) - inset;
+    if (w <= 1 || capR - inset <= 1) return [];
+    return [{ id: "shoulderB", type: "solid", step: 2, bodies: [torso, { fill: `palette(${k})`, ...(m.shade ? { shade: `palette(${k}Shade)` } : {}), join: [k], joinAt: { ...at.point, r: r(capR * SHOULDER_JOIN) }, shapes: [{ from: at.point, to: { bone: "armB1", t: r(reach * down) }, r: [r(capR - inset), r(w)] }] }] }];
   };
   /** A body as an occluder: its shapes hide what is behind them, drawing nothing. */
   const occluder = (x: Record<string, unknown>) => ({ shapes: x.shapes, ...(x.blend ? { blend: x.blend } : {}) });
@@ -368,6 +396,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     { id: "hairBack", type: "rigid", bone: "hair", art: "hairBack" },
     { id: "neck", type: "rigid", bone: "neck", art: "neck" },
     { id: "torso", type: "rigid", bone: "body", art: "torso" },
+    ...farShoulder(),
     // The legs, the hips and a skirt: volumes on the 3D skeleton, drawn from the view every frame
     // (cel shaded, a knee over its shin, one thigh over the other), over the torso only where they
     // are nearer than it.
@@ -554,11 +583,12 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       views: Object.fromEntries((Object.keys(VIEWS) as ViewKey[]).map((v) => [v, r((VIEWS[v] * 180) / Math.PI)])),
       pitch: opts.pitch ?? 0,
       chains: [
-        // The far arm's drawing, by its upper arm: behind the body's drawing while clearly behind.
+        // The far arm's drawing, by its upper arm: behind the body's drawing while clearly behind,
+        // but for a hand brought round in front of the body (`ahead`).
         // (Listed before the hands: chains brought in front of the body are drawn in this order,
         // and a hand is drawn over its own arm — after it, the end of the forearm closed over the
         // wrist as a line across the hand whenever both came forward: a crouch, a reach.)
-        { bones: ["armB1"], parts: ["armsB"], margin: 2, limb: false },
+        { bones: ["armB1"], parts: ["armsB"], margin: 2, limb: false, ahead: "armB2" },
         // The hands (drawings) by the depth of their forearm.
         { bones: ["armF2"], parts: ["handF", "wristF"], tip: true, margin: 6, behind: "arms" },
         { bones: ["armB2"], parts: ["handB", "wristB"], tip: true, margin: 6, behind: "arms" },
@@ -571,7 +601,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       // The torso as drawn (its occluder's ellipsoids) and the arm's half width: a far arm never lies
       // along the torso's outline in the picture (the torso clearance).
       torso: ((torsoOccluder(m, look).shapes as { from?: { at: number[] }; ellipsoid?: number[] }[]) ?? []).filter((x) => x.ellipsoid).map((x) => ({ bone: "body", at: x.from!.at, radii: x.ellipsoid! })),
-      torsoGap: r((b.arm[0] + b.arm[1]) * 0.25),
+      torsoGap: r((b.arm[0] * G.arm[0] + b.arm[1] * G.arm[2]) * 0.25),
       // Where a reached hand never goes: into the torso or the head, as drawn (a hand's half thickness
       // out of them).
       keepOut: [
@@ -666,7 +696,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     for (let x = -G.belly.r[0]; x <= G.belly.r[0]; x += Math.max(1, G.belly.r[0] / 12)) z = Math.max(z, surfaceZ(m.torso, x, y) ?? -Infinity);
     return z;
   };
-  gestures3d(doc as never, { u, sh: j3.shoulderF[1], sx: -j3.shoulderF[0], T: b.T, W: b.W, hip: m.y.hip, D: b.D, arm: armLen, front: torsoFront, wrist: b.arm[1] * G.arm[2], leg: legLen, ...(opts.acting === undefined ? {} : { acting: opts.acting }), ...(style.eyes === "anime" ? { lookDown: m.eye.ry * 0.2 } : {}) });
+  gestures3d(doc as never, { u, sh: j3.shoulderF[1], sx: -j3.shoulderF[0], T: b.T, W: b.W, hip: m.y.hip, D: b.D, arm: armLen, front: torsoFront, wrist: b.arm[1] * G.arm[2], hand: handR("F"), leg: legLen, ...(opts.acting === undefined ? {} : { acting: opts.acting }), ...(style.eyes === "anime" ? { lookDown: m.eye.ry * 0.2 } : {}) });
   const turned = withSoftBody(withTurnaround(doc, views, sx, hx, !!tail, headPoints), { torsoTop: m.y.torsoTop, hip: m.y.hip, head: m.y.head, u, hair: anatomy.physics.hair });
   // (Anime eyes: the chibi switch grows each eye about its middle.)
   if (eyeSides) withAnimeChibi(turned as never, chibiEyes(anatomy.face.eye, u), m.y.brow);

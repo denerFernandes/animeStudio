@@ -49,6 +49,20 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Fixed
 
+- **Arms stay out of the body** (FORMAT 2.6b, the body clearance): on 2.5D characters an elbow, a
+  forearm or a hand inside the torso comes out to lie on it — hands held before a big belly no longer
+  sink into it, their outlines with them. A far arm brought round in front of the body is drawn in
+  front of it, down to its hand (`chains` entries take `ahead`).
+- **One clean shoulder** (`joinAt`): where an arm or a sleeve comes out of the torso there is no line
+  between them whatever their depths, on the near side and on the far one — no ball set into the
+  chest, no arc across the shoulder, no line in pieces. Heavy arms start no wider than the shoulder
+  they come out of, and a heavy look's forearm is at least 0.9 of its upper arm.
+- **`phone` reads as a call**: a closed hand at the ear, the elbow down in front — it hung from the
+  wrist upside down by the neck. The hand is turned the other way up now, and a prop grabbed plainly
+  with it: give the phone a `fit` (`ear` and `mouth`), as the director's `use` does.
+- `reach3d` lands on its target for every way of bending the elbow (some it missed by a hand's width,
+  and heavy characters thought, smoked and hid their face with the elbow thrown up) and, given the pose
+  before, turns the arm the least from it: gestures come and go without a swing of the forearm.
 - `toon render`, `toon video` and contact sheets: what was clipped or faded inside a nested `<svg>`
   could go missing. A nested svg now has a viewport of its own in the rasteriser and is cut to it.
 - A frame is the same text on every processor. Values half way between two rounding steps, and a sole

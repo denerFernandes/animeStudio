@@ -3112,6 +3112,10 @@
               "behind": {
                 "description": "A solid part: drawn behind the body when the last bone's tip is hidden by that solid's occluders (a hand behind the hips)",
                 "type": "string"
+              },
+              "ahead": {
+                "description": "A bone whose tip (a hand, by its forearm) keeps the parts from going behind the body while it is over the occluders of their solid in the picture and nearer than them: a far arm brought round in front of the belly is drawn in front of it",
+                "type": "string"
               }
             },
             "required": [

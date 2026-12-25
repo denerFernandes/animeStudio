@@ -58,7 +58,7 @@ Strides are per cycle at scale 1 for one build; skirts shorten runs. See [locomo
 | `dribble` | 0.6 | loop | Bouncing a ball (sync a prop to the hand) |
 | `drink` | 2.2 | once | Hand to the mouth, wrist tips, head back |
 | `smoke` | 1.8 | once | Hand to the mouth for a puff and back |
-| `phone` | 2.4 | loop | Phone at the ear along the jaw |
+| `phone` | 2.4 | loop | On a call: a closed hand at the ear, the elbow down in front. Give the phone a `fit` to the face ([holding.md](holding.md)), or it turns with the hand |
 | `read` | 2.4 | loop | Holding a book/tablet (with `HOLD.book`) |
 | `texting` | 2.4 | loop | Phone in one hand at the lower chest, head bent 24° (with `HOLD.phone`) |
 | `textingTwo` | 1.2 | loop | Both thumbs (`also: holdBoth`) |

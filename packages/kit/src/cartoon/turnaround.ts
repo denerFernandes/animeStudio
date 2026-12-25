@@ -30,6 +30,7 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
   const { stroke: TS, strokeWidth: TW, attrs: TA } = doc.parts.find((p: { id: string }) => p.id === "teeth") ?? {};
   const teethInk = TS ? { stroke: TS, strokeWidth: TW, attrs: TA } : {};
   const cq = Math.cos(Q);
+  const overTorso = doc.parts.some((p: { id: string }) => p.id === "shoulderB") ? "shoulderB" : "legs";
   const others = (Object.keys(VIEWS) as ViewKey[]).filter((v) => v !== "profile");
   const viewParts = (v: ViewKey) => {
     const s = SUFFIX[v];
@@ -37,9 +38,10 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
     const list = [
       ...(tail ? [before("neck", { id: `tailBack${s}`, type: "rigid", bone: "tail", art: `tailBack${s}` })] : []),
       before("neck", { id: `hairBack${s}`, type: "rigid", bone: "hair", art: `hairBack${s}` }),
-      // The torso under the legs' solid (it is drawn over the torso where the legs are nearer).
-      before("legs", { id: `neck${s}`, type: "rigid", bone: "neck", art: `neck${s}` }),
-      before("legs", { id: `torso${s}`, type: "rigid", bone: "body", art: `torso${s}` }),
+      // The torso under the legs' solid (it is drawn over the torso where the legs are nearer) and
+      // under the far shoulder's, where there is one.
+      before(overTorso, { id: `neck${s}`, type: "rigid", bone: "neck", art: `neck${s}` }),
+      before(overTorso, { id: `torso${s}`, type: "rigid", bone: "body", art: `torso${s}` }),
       before("arms", { id: `earsBack${s}`, type: "rigid", bone: "head", art: `earsBack${s}` }),
       before("arms", { id: `head${s}`, type: "rigid", bone: "head", art: `head${s}` }),
       ...(views[v].face.visible ? jawParts(views[v].face, s).map((p) => before("arms", p)) : []),

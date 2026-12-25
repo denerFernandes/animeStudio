@@ -70,6 +70,10 @@ export interface SolidBody {
    * The body flows into other pieces (`join`) only within `r` (rig units, in the picture) of this
    * point; further off it keeps its outline over them, however close the two surfaces are. A bare
    * arm out of a vest: skin into skin at the shoulder, an arm against the cloth of the belly below.
+   * There the two are one whatever their depths: the body is over the occluder of its material
+   * (which counts up to `r` farther back, less towards the edge), and has no line against it — a
+   * shoulder is one skin, not a ball set into the chest or a line in pieces where the two surfaces
+   * are now one, now the other the nearer.
    */
   joinAt?: { at: SolidPoint; r: number };
   /**
@@ -425,11 +429,40 @@ function poseOpen(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame, at2d?: Soli
   });
 }
 
-/** Where a body flows into others this frame (`SolidBody.joinAt`): [x, y, radius] in view space. */
+/**
+ * Where a body flows into others this frame (`SolidBody.joinAt`): [x, y, radius] in view space, how
+ * much nearer that point is on the drawing an occluder stands for (`Rig3dFrame.drawn`, `drawnPlacer`:
+ * the volume at rest, while the body leans away) and where it is there, [x, y]. A body leaning
+ * towards the viewer lifts its arm's root off the shoulder that is drawn: the arm comes out of that one.
+ */
 function poseJoin(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): number[] | undefined {
   if (!body.joinAt) return undefined;
-  const p = placer(r3, f)(body.joinAt.at);
-  return [p[0], p[1], body.joinAt.r * (f.k ?? 1)];
+  const { at, r } = body.joinAt, p = placer(r3, f)(at), q = drawnPlacer(r3, f, f.drawn)(at);
+  return [p[0], p[1], r * (f.k ?? 1), Math.max(0, q[2] - p[2]), q[0], q[1]];
+}
+
+/** How far (squared) a point of the picture is from where a body joins its material (`poseJoin`): from the way between its two places. */
+function joinDistance2(j: number[], x: number, y: number): number {
+  const dx = j[4] - j[0], dy = j[5] - j[1], l = dx * dx + dy * dy;
+  const t = l > 1e-9 ? Math.min(1, Math.max(0, ((x - j[0]) * dx + (y - j[1]) * dy) / l)) : 0;
+  return (x - j[0] - dx * t) ** 2 + (y - j[1] - dy * t) ** 2;
+}
+
+/**
+ * Where a shape's point of a volume drawn foreshortened (`drawn`) is on its drawing: the volume at
+ * rest in this view, its joint where it is now, taken through the drawing's map in the picture (its
+ * depth the rest pose's). The points of other bones as `placer` puts them.
+ */
+function drawnPlacer(r3: CompiledRig3d, f: Rig3dFrame, drawn: Rig3dFrame["drawn"], V = viewMatrix(f.yaw, f.pitch)): (p: SolidPoint) => V3 {
+  const k = f.k ?? 1, place = placer(r3, f, V);
+  return (p) => {
+    const i = r3.byIndex.get(p.bone)!, B = r3.bones[i], d = drawn?.get(i);
+    if (!d) return place(p);
+    const w: V3 = [((B.to[0] - B.from[0]) * p.t + p.at[0]) * k, ((B.to[1] - B.from[1]) * p.t + p.at[1]) * k, ((B.to[2] - B.from[2]) * p.t + p.at[2]) * k];
+    const q = mv(V, [f.pos[i][0] + w[0], f.pos[i][1] + w[1], f.pos[i][2] + w[2]]);
+    const x = q[0] + f.off[0] - d.o[0], y = q[1] + f.off[1] - d.o[1], [a, b, c, e] = d.A;
+    return [d.o[0] + a * x + c * y, d.o[1] + b * x + e * y, q[2]];
+  };
 }
 
 function poseShapes(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): ViewShape[] {
@@ -437,19 +470,11 @@ function poseShapes(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): ViewShap
   const k = f.k ?? 1;
   const place = placer(r3, f, V);
   // An occluder stands for a drawing: on a volume drawn foreshortened (`Rig3dFrame.drawn`: a torso)
-  // its shapes are that drawing's — the volume at rest in this view, its joint where it is now, taken
-  // through the drawing's map in the picture (their depth the rest pose's) — not the volume turned in
-  // 3D, whose outline leaning far over (seen from behind, below the drawn hem) is not the drawing's.
+  // its shapes are that drawing's (`drawnPlacer`), not the volume turned in 3D, whose outline leaning
+  // far over (seen from behind, below the drawn hem) is not the drawing's.
   const drawnOf = (bone: number) => (body.fill || !f.drawn ? undefined : f.drawn.get(r3.byIndex.get(bone)!));
   if (body.shapes.some((s) => drawnOf(s.kind === "cone" ? s.from.bone : s.at.bone) || (s.kind === "cone" && drawnOf(s.to.bone)))) {
-    const atRest = (p: SolidPoint): V3 => {
-      const i = r3.byIndex.get(p.bone)!, B = r3.bones[i], d = drawnOf(p.bone);
-      if (!d) return place(p);
-      const w: V3 = [((B.to[0] - B.from[0]) * p.t + p.at[0]) * k, ((B.to[1] - B.from[1]) * p.t + p.at[1]) * k, ((B.to[2] - B.from[2]) * p.t + p.at[2]) * k];
-      const q = mv(V, [f.pos[i][0] + w[0], f.pos[i][1] + w[1], f.pos[i][2] + w[2]]);
-      const x = q[0] + f.off[0] - d.o[0], y = q[1] + f.off[1] - d.o[1], [a, b, c, e] = d.A;
-      return [d.o[0] + a * x + c * y, d.o[1] + b * x + e * y, q[2]];
-    };
+    const atRest = drawnPlacer(r3, f, f.drawn, V);
     return body.shapes.map((s): ViewShape => {
       if (s.kind === "cone") return { kind: "cone", a: atRest(s.from), b: atRest(s.to), ra: s.r[0] * k, rb: s.r[1] * k };
       const d = drawnOf(s.at.bone);
@@ -772,8 +797,14 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
   // grown by a `margin` or a `seamless` body's line looks for it around its outline: then over all
   // of `covered`, as everything reads it.)
   const nearOutline = drawn.some((k) => bodies[k].seamless);
+  // (And around the place a body joins its material, `joinAt`: its line is left out against it there.)
+  const seams = seed.slice();
+  for (const k of drawn) {
+    const near = joinsAt[k];
+    if (near) for (let c = 0; c < n; c++) if (covered[c] && !seams[c] && joinDistance2(near, g.x0 + (c % g.w) * step, g.y0 + Math.floor(c / g.w) * step) <= (near[2] + step * 3) ** 2) seams[c] = 1;
+  }
   bodies.forEach((b, k) => {
-    if (!b.fill && posed[k].length) castBody(k, b.margin || nearOutline ? covered : seed);
+    if (!b.fill && posed[k].length) castBody(k, b.margin || nearOutline ? covered : b.join?.length ? seams : seed);
   });
   // An occluder's `margin`: its edge grown in the picture, each new cell as deep as its edge there
   // (the depth of its silhouette cells around it: the middle of the volume, not its near surface)
@@ -822,6 +853,22 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
     back[di] = arr;
   });
   const pushed = new Map(drawn.map((k, di) => [k, back[di]]));
+  const joins = (k: number, o: number) => !!bodies[k].join?.some((t) => bodies[o].join?.includes(t));
+  // Where a body joins its material (`joinAt`), the occluders of it count farther back under it.
+  for (const k of drawn) {
+    const near = joinsAt[k];
+    if (!near) continue;
+    bodies.forEach((b, o) => {
+      if (b.fill || !vals[o] || !joins(k, o)) return;
+      const arr = pushed.get(o) ?? new Float32Array(n);
+      pushed.set(o, arr);
+      for (let c = 0; c < n; c++) {
+        if (vals[k][c] >= 0 || vals[o][c] >= 0) continue;
+        const d2 = joinDistance2(near, g.x0 + (c % g.w) * step, g.y0 + Math.floor(c / g.w) * step) / (near[2] * near[2]);
+        if (d2 < 1) arr[c] = Math.max(arr[c], (near[2] + near[3]) * (1 - d2 * d2));
+      }
+    });
+  }
   // Pieces: drawn bodies of one material (`join`) and one line are outlined together (see the
   // joins below).
   const inkOf = (k: number) => (bodies[k].stroke && bodies[k].strokeWidth > 0 ? `${bodies[k].stroke} ${bodies[k].strokeWidth}` : "");
@@ -898,11 +945,12 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
       const c = cellAt(i, j);
       if (c < 0) return false;
       const o = nearest[c];
-      return o >= 0 && joined[o] && vals[k][c] < 0 && depths[o][c] - depths[k][c] < JOIN_DEPTH;
+      // (Near the point it joins them at, the body is one with them whatever the depths.)
+      return o >= 0 && joined[o] && (!!near || (vals[k][c] < 0 && depths[o][c] - depths[k][c] < JOIN_DEPTH));
     };
     const fv = clamped(field);
     return (x, y) => {
-      if (near && (x - near[0]) ** 2 + (y - near[1]) ** 2 > near[2] * near[2]) return false;
+      if (near && joinDistance2(near, x, y) > near[2] * near[2]) return false;
       const fi = (x - g.x0) / step, fj = (y - g.y0) / step, i0 = Math.round(fi), j0 = Math.round(fj);
       let nx = fv(i0 + 1, j0) - fv(i0 - 1, j0), ny = fv(i0, j0 + 1) - fv(i0, j0 - 1);
       const l = Math.hypot(nx, ny);
