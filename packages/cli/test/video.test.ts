@@ -94,7 +94,7 @@ describe("video export helpers", () => {
     // A doodle drawn at 80 %: a group with opacity, and a text inside with its own.
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><g transform="translate(100 60)"><g opacity="0.8"><text x="0" y="16" text-anchor="middle" font-family="sans-serif" font-size="40" fill="#333" opacity="0.8">{ }</text></g></g><g opacity="0.5"><circle cx="20" cy="20" r="5"/></g></svg>`;
     const guarded = guardOpacity(svg);
-    expect(guarded).toContain(`filter="url(#toon-canvas)" opacity="0.8"><g transform="matrix(1 0 0 1 100 60)"><text`);
+    expect(guarded).toContain(`filter="url(#toon-canvas)" opacity="0.8"><g transform="matrix(1 0 0 1 100 60)"><g opacity="0.8"><rect x="0" y="-10" width="1"`); // the text in a group of its own
     expect(guarded).toContain(`<g opacity="0.5"><rect x="100" y="50" width="1"`);
     expect(guardOpacity(svg.replace("<svg ", `<svg preserveAspectRatio="none" `))).toContain(`<g opacity="0.8"><text`);
     const px = new Rasterizer({ width: 200, height: 100 }).rgba(svg);
@@ -106,7 +106,9 @@ describe("video export helpers", () => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><defs>${f}</defs><g filter="url(#f)"><rect x="-50" y="-50" width="300" height="300" fill="#36c"/><rect x="900" y="20" width="12" height="16" fill="#fc0" opacity="0.7"/><rect x="40" y="40" width="20" height="20" fill="#fff" opacity="0.5"/><circle cx="5" cy="5" r="3" stroke="#000" opacity="0.5"/></g></svg>`;
     const guarded = guardOpacity(svg);
     expect(guarded).toContain(`<rect x="900" y="20" width="12" height="16" fill="#fc0" fill-opacity="0.7"/>`);
-    expect(guarded).toContain(`stroke="#000" opacity="0.5"/>`); // a stroked shape keeps its opacity
+    // The filter's area is written out, near the canvas: a pad in it no longer changes it.
+    expect(guarded).toContain(`<filter id="toon-canvas-1" filterUnits="userSpaceOnUse" x="-25" y="-25" width="150" height="150"`);
+    expect(guarded).toMatch(/<g opacity="0.5"><rect x="50" y="50" [^>]*\/><circle cx="5" cy="5" r="3" stroke="#000"\/>/); // a stroked shape keeps its opacity
     const px = new Rasterizer({ width: 100, height: 100 }).rgba(svg);
     // The white square at half opacity over the grey of #36c: lighter than the background.
     expect(px[(50 * 100 + 50) * 4]).toBeGreaterThan(px[(80 * 100 + 80) * 4] + 40);
@@ -177,13 +179,47 @@ describe("video export helpers", () => {
     expect(guardOpacity(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">${box}<g clip-path="url(#b)" opacity="0.5">${red}<g opacity="0.5">${red}</g></g></svg>`)).not.toContain("toon-canvas");
   });
 
-  it("leaves a blended shape as it is (wrapped and padded, it isolated the blend and panicked resvg)", () => {
+  it("survives blended, blurred and glowing drawings far outside the frame (a resvg panic otherwise)", () => {
+    const blur = `<defs><filter id="b"><feGaussianBlur stdDeviation="2"/></filter></defs>`;
+    const seen = `<rect x="40" y="40" width="20" height="20" fill="#f00"/>`;
+    const alone = [255, 0, 0, 255];
+    for (const off of [-900, 900]) {
+      const blended = `<rect x="${off}" y="0" width="20" height="20" style="mix-blend-mode:multiply"/>`;
+      const blurred = `<circle cx="${off}" cy="0" r="9" filter="url(#b)"/>`;
+      const text = `<text x="${off}" y="20" font-size="12" filter="url(#b)">Hey</text>`;
+      for (const far of [blended, blurred, text, `<g style="mix-blend-mode:screen">${blended}</g>`, `<g filter="url(#b)">${blurred}${blended}</g>`, `<g transform="rotate(30)" opacity="0.5">${blurred}${blended}</g>`]) {
+        expect(draw(`${blur}${far}${seen}`)(50, 50)).toEqual(alone);
+      }
+      // In a group with a filter that reaches from there into the frame, what is in the frame is drawn.
+      const [r, , , a] = draw(`${blur}<g filter="url(#b)">${blended}<g opacity="0.5">${seen}<circle cx="50" cy="50" r="2" fill="#f00"/></g></g>`)(50, 50);
+      expect([r, a]).toEqual([128, 128]);
+    }
+  });
+
+  it("keeps what a filter shows: its area, its edges, and where a definition is drawn", () => {
+    // A blur over the whole frame has no pale edge where the layers inside it are cut.
+    const at = draw(`<defs><filter id="b"><feGaussianBlur stdDeviation="3"/></filter></defs><g filter="url(#b)"><rect x="-900" y="-900" width="2000" height="2000" fill="#f00"/><g opacity="0.5"><rect x="-900" y="-900" width="2000" height="2000"/><circle r="4"/></g></g>`);
+    expect(at(0, 50)).toEqual(at(50, 50));
+    expect(at(99, 99)).toEqual(at(50, 50));
+    // An area of its own, far off, hides the drawing: without the filter it would appear.
+    const area = `<defs><filter id="a" filterUnits="userSpaceOnUse" x="900" y="0" width="50" height="50"><feOffset/></filter></defs>`;
+    expect(draw(`${area}<rect width="100" height="100" fill="#f00" filter="url(#a)"/>`)(50, 50)).toEqual([0, 0, 0, 0]);
+    // A definition drawn far from where it is written keeps its filter.
+    const def = `<defs><filter id="w"><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 1 0"/></filter><g id="d"><rect x="900" y="0" width="50" height="50" filter="url(#w)"/></g></defs>`;
+    expect(draw(`${def}<use href="#d" x="-880"/>`)(40, 20)).toEqual([0, 0, 255, 255]);
+    // The place of a `use` moves its mask with it.
+    const mask = `<defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="20" height="100"><rect width="20" height="100" fill="#fff"/></mask><rect id="r" width="50" height="50" fill="#f00"/></defs>`;
+    const moved = draw(`${mask}<use href="#r" x="40" mask="url(#m)"/>`);
+    expect([moved(50, 20)[3], moved(70, 20)[3]]).toEqual([255, 0]);
+  });
+
+  it("moves a shape's blend mode with its opacity to the padded group (left on the shape, the blend was isolated)", () => {
     // Cel shading's crescent: a faded, masked rect multiplied over the actor.
     const mask = `<mask id="m" maskUnits="userSpaceOnUse" x="0" y="20" width="60" height="70"><rect x="0" y="20" width="60" height="70" fill="#fff"/></mask>`;
     const crescent = `<rect x="0" y="20" width="60" height="70" fill="#2A2152" opacity="0.5" mask="url(#m)" style="mix-blend-mode:multiply"/>`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><rect width="200" height="100" fill="#ffffff"/><defs>${mask}</defs><g>${crescent}</g><g opacity="0.5" mask="url(#m)"><rect x="100" y="20" width="60" height="70" style="mix-blend-mode:screen"/></g></svg>`;
     const guarded = guardOpacity(svg);
-    expect(guarded).toContain(crescent);
+    expect(guarded).toMatch(/<g style="mix-blend-mode:multiply" opacity="0.5" mask="url\(#m\)"><rect x="100" [^>]*\/><rect x="0" y="20" width="60" height="70" fill="#2A2152"\/><\/g>/);
     expect(guarded).toContain(`<g filter="url(#toon-canvas)" opacity="0.5"><g mask="url(#m)">`); // a group holding a blend: cut to the canvas
     const px = new Rasterizer({ width: 200, height: 100 }).rgba(svg);
     // Multiplied over white at half opacity: halfway between white and the shade's colour.

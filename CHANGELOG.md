@@ -69,6 +69,14 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Fixed
 
+- **`toon render` / `toon video` aborting (a resvg panic) on a blur, a glow or a blend mode far outside
+  the frame**, and on layers inside a group with a filter that reaches far out of it. `guardOpacity` now
+  covers blend modes and faded texts, takes off a filter that shows nothing near the frame and writes
+  out the area of one that reaches far. Over 400 random drawings with moves, turns, scales and leans:
+  238 panics → 1 (a blur in a clipped group that is turned inside a stretched one). The example videos
+  render the same, pixel for pixel, in the same time. A masked or clipped `<use>` with an `x` or a `y`
+  has its mask in the right place.
+
 - **Faded shapes inside a faded or clipped group missing from `toon render` / `toon video`** (a panel
   of the whats-new-0.3 example while it faded in): the inner layer fell outside resvg's working area.
   A group whose layer holds other layers is now cut to the canvas, which also stops resvg panics when
