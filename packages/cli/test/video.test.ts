@@ -74,24 +74,29 @@ describe("video export helpers", () => {
     expect(px[3]).toBe(0);
   });
 
-  it("leaves unpadded a faded group holding a blurred shape (padding it panics resvg)", () => {
+  it("cuts a faded group holding a blurred shape to the canvas (padding it panicked resvg)", () => {
     // An effect fading in (the aura): an opacity group with a blurred shape inside.
     const blurred = `<defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter></defs><path d="M-30 -10 L0 -60 L30 -10 Z" fill="#f80" filter="url(#s)"/><path d="M-20 -10 L0 -40 L20 -10 Z" fill="#fc0" opacity="0.4"/>`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><g transform="matrix(1.5 0 0 1.5 100 90)"><g opacity="0.5">${blurred}</g></g><g opacity="0.5"><circle cx="20" cy="20" r="5"/></g></svg>`;
     const guarded = guardOpacity(svg);
-    expect(guarded).toContain(`<g opacity="0.5"><defs>`);
-    expect(guarded).toContain(`fill="#fc0" fill-opacity="0.4"/>`); // nor anything inside it (a plain shape folds its opacity)
-    expect(guarded).toContain(`<g opacity="0.5"><rect x="-1000000"`); // a group without a filter is still padded
+    expect(guarded).toContain(`filter="url(#toon-canvas)" opacity="0.5"><g transform="matrix(1.5 0 0 1.5 100 90)"><defs>`);
+    expect(guarded).toContain(`fill="#fc0" fill-opacity="0.4"/>`); // a shape painted once folds its opacity
+    expect(guarded).toContain(`<g opacity="0.5"><rect x="100" y="50" width="1"`); // a group holding no layer gets a point
+    // With the canvas not known, it is left unpadded, and the other group gets the wide pad.
+    const lost = guardOpacity(svg.replace("<svg ", `<svg preserveAspectRatio="none" `));
+    expect(lost).toContain(`<g opacity="0.5"><defs>`);
+    expect(lost).toContain(`<g opacity="0.5"><rect x="-1000000"`);
     const px = new Rasterizer({ width: 200, height: 100 }).rgba(svg);
     expect(px[(60 * 200 + 100) * 4 + 3]).toBeGreaterThan(0);
   });
 
-  it("leaves unpadded a faded group holding a faded text (padding it panics resvg)", () => {
+  it("cuts a faded group holding a faded text to the canvas (padding it panicked resvg)", () => {
     // A doodle drawn at 80 %: a group with opacity, and a text inside with its own.
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><g transform="translate(100 60)"><g opacity="0.8"><text x="0" y="16" text-anchor="middle" font-family="sans-serif" font-size="40" fill="#333" opacity="0.8">{ }</text></g></g><g opacity="0.5"><circle cx="20" cy="20" r="5"/></g></svg>`;
     const guarded = guardOpacity(svg);
-    expect(guarded).toContain(`<g opacity="0.8"><text`);
-    expect(guarded).toContain(`<g opacity="0.5"><rect x="-1000000"`);
+    expect(guarded).toContain(`filter="url(#toon-canvas)" opacity="0.8"><g transform="matrix(1 0 0 1 100 60)"><text`);
+    expect(guarded).toContain(`<g opacity="0.5"><rect x="100" y="50" width="1"`);
+    expect(guardOpacity(svg.replace("<svg ", `<svg preserveAspectRatio="none" `))).toContain(`<g opacity="0.8"><text`);
     const px = new Rasterizer({ width: 200, height: 100 }).rgba(svg);
     expect(px[(20 * 200 + 20) * 4 + 3]).toBeGreaterThan(0);
   });
@@ -123,6 +128,55 @@ describe("video export helpers", () => {
     expect(guardOpacity(bbox)).not.toContain(`<g transform="translate(40 40)" clip-path`);
   });
 
+  // A 100 × 100 picture, and the colour at a point of it.
+  const draw = (body: string) => {
+    const px = new Rasterizer({ width: 100, height: 100 }).rgba(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">${body}</svg>`);
+    return (x: number, y: number) => [...px.subarray((y * 100 + x) * 4, (y * 100 + x) * 4 + 4)];
+  };
+
+  it("folds the opacity of a shape painted once into its paint: no layer", () => {
+    const guard = (body: string) => guardOpacity(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">${body}</svg>`).replace(/^<svg[^>]*>|<\/svg>$/g, "");
+    expect(guard(`<circle r="5" fill="#f00" opacity="0.4"/>`)).toBe(`<circle r="5" fill="#f00" fill-opacity="0.4"/>`);
+    expect(guard(`<path d="M0 0 H9" fill="none" stroke="#000" opacity="0.4"/>`)).toBe(`<path d="M0 0 H9" fill="none" stroke="#000" stroke-opacity="0.4"/>`);
+    expect(guard(`<g stroke="#000"><circle r="5" stroke="none" opacity="0.4"/></g>`)).toContain(`stroke="none" fill-opacity="0.4"/>`);
+    // Painted twice (the stroke over the fill), or not known: the layer stays.
+    for (const kept of [`<circle r="5" stroke="#000" opacity="0.4"/>`, `<g stroke="#000"><circle r="5" opacity="0.4"/></g>`, `<g fill-opacity="0.5"><circle r="5" opacity="0.4"/></g>`, `<g class="a"><circle r="5" opacity="0.4"/></g>`]) expect(guard(kept)).toContain(`<g opacity="0.4">`);
+    // In a definition no pad may go: with a stroke that may come from a \`use\`, both take it.
+    const used = `<defs><circle id="a" r="5" opacity="0.4"/></defs>`;
+    expect(guard(`${used}<use href="#a"/>`)).toContain(`r="5" fill-opacity="0.4"/>`);
+    expect(guard(`${used}<use href="#a" stroke="#000"/>`)).toContain(`r="5" fill-opacity="0.4" stroke-opacity="0.4"/>`);
+  });
+
+  it("pads a layer with a point that takes no stroke from the group (the wide pad made a layer of 16 canvases)", () => {
+    const body = `<g stroke="#000" stroke-width="6" opacity="0.5" transform="rotate(30) scale(2)"><circle cx="900" cy="0" r="5"/></g>`;
+    expect(guardOpacity(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">${body}</svg>`)).not.toContain("-1000000");
+    expect(draw(body)(50, 50)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("draws the layers inside a faded group, whatever reaches off the canvas (they were lost, or resvg panicked)", () => {
+    const red = `<rect x="70" y="60" width="20" height="20" fill="#f00" stroke="#f00" opacity="0.5"/>`;
+    const half = (at: (x: number, y: number) => number[], alpha: number) => {
+      const [, g, b, a] = at(80, 70);
+      expect([g, b]).toEqual([0, 0]);
+      expect(Math.abs(a - alpha)).toBeLessThanOrEqual(2);
+    };
+    half(draw(`<g opacity="0.5">${red}</g>`), 64);
+    // Something far to the left, at one level and at three.
+    const far = `<circle cx="-900" cy="-900" r="9"/>`;
+    half(draw(`<g opacity="0.5">${far}${red}</g>`), 64);
+    half(draw(`<g opacity="0.5">${far}<g opacity="0.5">${far}<g opacity="0.8">${far}${red}</g></g></g>`), 25.5);
+    // Seen through a rotation and a skew, undone inside.
+    half(draw(`<g transform="rotate(40)"><g opacity="0.5" transform="skewX(30)"><g opacity="0.8" transform="skewX(-30) rotate(-40)">${far}${red}</g></g></g>`), 51);
+    // A clip stays in the group's own coordinates.
+    const clip = `<defs><clipPath id="c"><rect x="30" y="25" width="100" height="10"/></clipPath></defs>`;
+    const clipped = draw(`${clip}<g transform="scale(2)" clip-path="url(#c)" opacity="0.5">${far}<g transform="scale(0.5)">${red}</g></g>`);
+    expect(clipped(80, 65)[3]).toBe(64);
+    expect(clipped(80, 75)[3]).toBe(0);
+    // In bounding-box units, a clip is measured on the group's own drawing: not cut to the canvas.
+    const box = `<defs><clipPath id="b" clipPathUnits="objectBoundingBox"><rect width="0.5" height="1"/></clipPath></defs>`;
+    expect(guardOpacity(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">${box}<g clip-path="url(#b)" opacity="0.5">${red}<g opacity="0.5">${red}</g></g></svg>`)).not.toContain("toon-canvas");
+  });
+
   it("leaves a blended shape as it is (wrapped and padded, it isolated the blend and panicked resvg)", () => {
     // Cel shading's crescent: a faded, masked rect multiplied over the actor.
     const mask = `<mask id="m" maskUnits="userSpaceOnUse" x="0" y="20" width="60" height="70"><rect x="0" y="20" width="60" height="70" fill="#fff"/></mask>`;
@@ -130,7 +184,7 @@ describe("video export helpers", () => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><rect width="200" height="100" fill="#ffffff"/><defs>${mask}</defs><g>${crescent}</g><g opacity="0.5" mask="url(#m)"><rect x="100" y="20" width="60" height="70" style="mix-blend-mode:screen"/></g></svg>`;
     const guarded = guardOpacity(svg);
     expect(guarded).toContain(crescent);
-    expect(guarded).toContain(`<g opacity="0.5" mask="url(#m)"><rect x="100"`); // a group holding a blend: no pad
+    expect(guarded).toContain(`<g filter="url(#toon-canvas)" opacity="0.5"><g mask="url(#m)">`); // a group holding a blend: cut to the canvas
     const px = new Rasterizer({ width: 200, height: 100 }).rgba(svg);
     // Multiplied over white at half opacity: halfway between white and the shade's colour.
     expect(px[(50 * 200 + 30) * 4]).toBeGreaterThan(130);

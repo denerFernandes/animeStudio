@@ -20,6 +20,14 @@ change defaults and drawings; documents written for an earlier version keep vali
   and slow to a stop, instead of the clip playing on underneath its falling weight. A clip played to
   its end and a locomotion cycle fade as before.
 
+- **`toon render` / `toon video`: frames with faded or clipped shapes rasterise 4 to 22 times
+  faster** (the example videos at 480 px wide; a film with 13 faded shapes a frame at 1080×1920:
+  1.7 s → 0.06 s). The guard
+  against resvg's off-canvas panic gave every such shape a layer of 16 canvases. Now a shape with
+  only a fill or only a stroke takes its `opacity` in its paint and needs no layer (its colours may
+  round a few levels of 255 apart), and any other gets a layer reaching from its drawing to the
+  middle of the canvas (`guardOpacity`).
+
 ### Added
 
 - **Motion-quality video** (`examples/motion-0.7`): foot locking before and after, spring easing
@@ -60,6 +68,12 @@ change defaults and drawings; documents written for an earlier version keep vali
   included (seen from the front a body bent back draws its head down between the shoulders).
 
 ### Fixed
+
+- **Faded shapes inside a faded or clipped group missing from `toon render` / `toon video`** (a panel
+  of the whats-new-0.3 example while it faded in): the inner layer fell outside resvg's working area.
+  A group whose layer holds other layers is now cut to the canvas, which also stops resvg panics when
+  something in it reaches far to the left of the frame or above it. Over 220 random drawings: 129
+  panics → 0, and pictures unlike librsvg's 27 → 6.
 
 - **`toon render` / `toon video` aborting with a resvg panic** (`geom.rs: called Option::unwrap()
   on a None value`), in two cases. *Cel shading* (`lighting.shading`) on any character: the

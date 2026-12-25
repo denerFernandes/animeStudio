@@ -702,10 +702,13 @@ workers?, crf?, transparent?, mute?, fonts?, onProgress?, onWarning? })` → `{ 
 fps, width, height, duration, audio, elapsed }`, `videoFormat(out, format?)`, `ffmpegArgs(…)`,
 `VIDEO_FORMATS`; `new Rasterizer({ width, height, fonts?, onWarning? })` with `.rgba(svg)` (straight
 RGBA bytes, exactly `width × height`) and `.png(svg)`, `FontResolver`, `svgFontFamilies(svg)`,
-`guardOpacity(svg)` (applied by the rasteriser: works around a resvg crash on an element or group
-with `opacity`, `clip-path` or `mask` drawn entirely outside the frame or clipped away; the pixels
-are unchanged. A shape with a blend mode, and a group holding one, are left as they are: padded,
-the blend was isolated and resvg could panic — cel shading's crescents, a grade);
+`guardOpacity(svg)` (applied by the rasteriser: keeps resvg's layers small, and works around its crash
+on an element or group with `opacity`, `clip-path` or `mask` drawn entirely outside the frame or
+clipped away; the drawing is the same. A shape with only a fill or only a stroke takes its `opacity`
+as `fill-opacity` / `stroke-opacity`, any other gets a transparent point on the canvas, and a group
+whose layer holds other layers is cut to the canvas. A frame with a `<style>` element, a nested
+`<svg>` or a `transform` in a style is guarded in a slower way. A shape with a blend mode is left as
+it is: in a group with its opacity the blend was isolated — cel shading's crescents, a grade);
 the audio mix: `mixAudio(clips, duration, from?)` (interleaved stereo float32 at `SAMPLE_RATE`
 48 kHz, gains from `audioGain`, files decoded with ffmpeg, a soft knee above 0.9),
 `decodeAudio(src)`, `writeWav(path, samples)`; `loadEvaluable(path)` also returns
