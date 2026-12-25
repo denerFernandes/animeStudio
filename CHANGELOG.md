@@ -6,6 +6,16 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Security
+
+- **Desktop, importing a project archive**: the `zip` library is 9.10 (was 2.6, with three published
+  advisories; the import did not use the parts they are in: streamed reading, encrypted entries,
+  symbolic links, which it refuses). An archive that declared a huge file could make the app run out
+  of memory and close: files are now written as they are read, and never more than declared. Also
+  refused, before anything is written: an archive whose names at the front and in the list at the end
+  disagree, and one that unpacks to more than 8 GB. Archives of earlier versions open as before.
+- The video tools' `semver` (through Remotion) is 7.8.6.
+
 ## [0.7.0] — 2026-12-25
 
 ### Changed

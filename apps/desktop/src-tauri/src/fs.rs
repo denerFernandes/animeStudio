@@ -4,7 +4,6 @@
 
 use serde::Serialize;
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
@@ -78,14 +77,19 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Writes a file atomically: a temporary file next to it, flushed, then renamed over it. Creates
 /// the parent folders.
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub fn write_atomic(path: &Path, mut bytes: &[u8]) -> Result<(), String> {
+    write_atomic_from(path, &mut bytes)
+}
+
+/// `write_atomic` of all a reader gives, a block at a time (nothing is left if it fails).
+pub fn write_atomic_from(path: &Path, from: &mut impl std::io::Read) -> Result<(), String> {
     let dir = path.parent().ok_or_else(|| format!("No parent folder: {}", slash(path)))?;
     fs::create_dir_all(dir).map_err(|e| describe(dir, e))?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let temp = dir.join(format!(".{name}.{}.{}.tmp", std::process::id(), TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)));
     let result = (|| {
         let mut f = fs::File::create(&temp)?;
-        f.write_all(bytes)?;
+        std::io::copy(from, &mut f)?;
         f.sync_all()?;
         drop(f);
         fs::rename(&temp, path)

@@ -1,11 +1,12 @@
 //! Project archives (`.animestudio`): a zip of the project folder without `renders/` and
 //! `.animestudio/` (exported videos, thumbnails and caches). Import refuses entries that would
-//! land outside the target folder (zip slip), absolute names and symbolic links, checking every
-//! entry before writing anything.
+//! land outside the target folder (zip slip), absolute names, symbolic links, archives whose two
+//! lists of files disagree (each file is named in front of its data and again at the end) and ones
+//! that unpack to more than `MAX_UNPACKED`, checking every entry before writing anything.
 
-use crate::fs::{native, slash, write_atomic};
+use crate::fs::{native, slash, write_atomic, write_atomic_from};
 use std::fs;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -15,6 +16,9 @@ pub const MANIFEST: &str = "project.animestudio.json";
 
 /// Folders at the project's root that archives leave out.
 pub const EXCLUDED: [&str; 2] = ["renders", ".animestudio"];
+
+/// The most an archive may unpack to, in bytes: a small file can declare, or hold, far more than a disk.
+pub const MAX_UNPACKED: u64 = 8 << 30;
 
 fn collect(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     let mut entries: Vec<_> = fs::read_dir(dir).map_err(|e| format!("{}: {e}", slash(dir)))?.collect::<Result<_, _>>().map_err(|e| e.to_string())?;
@@ -62,20 +66,42 @@ pub fn export(project_dir: &Path, archive: &Path) -> Result<(), String> {
     write_atomic(archive, &cursor.into_inner())
 }
 
+/// An entry's name for a message (its raw bytes when it cannot be decoded).
+fn shown<R: std::io::Read + ?Sized>(entry: &zip::read::ZipFile<'_, R>) -> String {
+    entry.name().map(|n| n.into_owned()).unwrap_or_else(|_| String::from_utf8_lossy(entry.name_raw()).into_owned())
+}
+
+/// Whether an entry's name starts at a root: `/x`, `\\x`, `//server/x`, `C:x`.
+fn absolute(name: &str) -> bool {
+    name.starts_with(['/', '\\']) || matches!(name.as_bytes(), [d, b':', ..] if d.is_ascii_alphabetic())
+}
+
 /// Unpacks `archive` into `into` (created; it must be empty if it exists) and returns the project
 /// folder: `into` itself, or its only subfolder holding a manifest.
 pub fn import(archive: &Path, into: &Path) -> Result<PathBuf, String> {
+    import_within(archive, into, MAX_UNPACKED)
+}
+
+fn import_within(archive: &Path, into: &Path, most: u64) -> Result<PathBuf, String> {
     let file = fs::File::open(archive).map_err(|e| format!("{}: {e}", slash(archive)))?;
     let mut zip = ZipArchive::new(file).map_err(|e| format!("Not a project archive ({e})"))?;
+    zip.validate_header_consistency().map_err(|e| format!("The archive is damaged or was tampered with ({e}); it was not imported."))?;
 
     // Check every entry first: nothing is written for an unsafe archive.
     let mut plan: Vec<(usize, PathBuf, bool)> = Vec::with_capacity(zip.len());
+    let mut total = 0u64;
     for i in 0..zip.len() {
         let entry = zip.by_index(i).map_err(|e| e.to_string())?;
         if entry.is_symlink() {
-            return Err(format!("The archive contains a symbolic link ({}); it was not imported.", entry.name()));
+            return Err(format!("The archive contains a symbolic link ({}); it was not imported.", shown(&entry)));
         }
-        let rel = entry.enclosed_name().ok_or_else(|| format!("The archive contains an unsafe path ({}); it was not imported.", entry.name()))?;
+        // (`enclosed_name` keeps what is under the folder, but takes an absolute name for one inside it.)
+        let rel = entry.enclosed_name().filter(|_| entry.name().is_ok_and(|n| !absolute(&n))).ok_or_else(|| format!("The archive contains an unsafe path ({}); it was not imported.", shown(&entry)))?;
+        // (What an entry declares is all that is read of it: more is an error.)
+        total = total.saturating_add(entry.size());
+        if total > most {
+            return Err(format!("The archive unpacks to more than {} MB; it was not imported.", most >> 20));
+        }
         plan.push((i, rel, entry.is_dir()));
     }
 
@@ -92,9 +118,7 @@ pub fn import(archive: &Path, into: &Path) -> Result<PathBuf, String> {
                 continue;
             }
             let mut entry = zip.by_index(*i).map_err(|e| e.to_string())?;
-            let mut bytes = Vec::with_capacity(entry.size() as usize);
-            entry.read_to_end(&mut bytes).map_err(|e| format!("{}: {e}", entry.name()))?;
-            write_atomic(&target, &bytes)?;
+            write_atomic_from(&target, &mut entry)?;
         }
         Ok(())
     })();
@@ -185,7 +209,7 @@ mod tests {
 
     #[test]
     fn import_refuses_zip_slip() {
-        for name in ["../evil.txt", "a/../../evil.txt", "/abs/evil.txt"] {
+        for name in ["../evil.txt", "a/../../evil.txt", "..\\evil.txt", "/abs/evil.txt", "\\abs\\evil.txt", "//srv/share/evil.txt", "C:\\evil.txt", "C:evil.txt"] {
             let (dir, path) = zip_with(|z| {
                 let o = SimpleFileOptions::default();
                 z.start_file(MANIFEST, o).unwrap();
@@ -211,6 +235,73 @@ mod tests {
         });
         let err = import(&path, &dir.path().join("inside")).unwrap_err();
         assert!(err.contains("symbolic link"), "{err}");
+    }
+
+    /// A project archive with one more file, `scenes/a.json`, and its bytes.
+    fn with_scene(text: &[u8], method: CompressionMethod) -> (tempfile::TempDir, PathBuf, Vec<u8>) {
+        let (dir, path) = zip_with(|z| {
+            let o = SimpleFileOptions::default().compression_method(method);
+            z.start_file(MANIFEST, o).unwrap();
+            z.write_all(b"{}").unwrap();
+            z.start_file("scenes/a.json", o).unwrap();
+            z.write_all(text).unwrap();
+        });
+        let bytes = fs::read(&path).unwrap();
+        (dir, path, bytes)
+    }
+
+    /// Every place `what` is in `bytes`.
+    fn places(bytes: &[u8], what: &[u8]) -> Vec<usize> {
+        (0..=bytes.len() - what.len()).filter(|&i| &bytes[i..i + what.len()] == what).collect()
+    }
+
+    #[test]
+    fn import_refuses_two_names_for_one_file() {
+        // The name in front of the data is not the one in the list at the end (GHSA-m665-v7pm-7grj, zip <= 9.0.4).
+        let (dir, path, mut bytes) = with_scene(b"{}", CompressionMethod::Stored);
+        let at = places(&bytes, b"scenes/a.json");
+        assert_eq!(at.len(), 2);
+        bytes[at[0]..at[0] + 13].copy_from_slice(b"../../ev.json");
+        fs::write(&path, &bytes).unwrap();
+        let into = dir.path().join("inside");
+        let err = import(&path, &into).unwrap_err();
+        assert!(err.contains("tampered"), "{err}");
+        assert!(!into.exists());
+    }
+
+    #[test]
+    fn import_refuses_a_file_that_lies_about_its_size() {
+        // Declared sizes near 4 GB in both headers: no memory is set aside for them.
+        let (dir, path, mut bytes) = with_scene(&[b'a'; 1000], CompressionMethod::Deflated);
+        let (local, central) = (places(&bytes, b"PK\x03\x04")[1], places(&bytes, b"PK\x01\x02")[1]);
+        bytes[local + 22..local + 26].copy_from_slice(&0xFFFF_FFF0u32.to_le_bytes());
+        bytes[central + 24..central + 28].copy_from_slice(&0xFFFF_FFF0u32.to_le_bytes());
+        fs::write(&path, &bytes).unwrap();
+        let into = dir.path().join("inside");
+        let err = import_within(&path, &into, 1 << 30).unwrap_err();
+        assert!(err.contains("more than 1024 MB"), "{err}");
+        assert!(!into.exists());
+
+        // Declared smaller than it is: what is past it is never written.
+        let (dir, path, mut bytes) = with_scene(&[b'a'; 1000], CompressionMethod::Deflated);
+        let (local, central) = (places(&bytes, b"PK\x03\x04")[1], places(&bytes, b"PK\x01\x02")[1]);
+        bytes[local + 22..local + 26].copy_from_slice(&10u32.to_le_bytes());
+        bytes[central + 24..central + 28].copy_from_slice(&10u32.to_le_bytes());
+        fs::write(&path, &bytes).unwrap();
+        let into = dir.path().join("inside");
+        assert!(import(&path, &into).is_err());
+        assert!(!into.exists());
+    }
+
+    #[test]
+    fn import_refuses_what_unpacks_to_too_much() {
+        let (dir, path, bytes) = with_scene(&vec![b'a'; 5 << 20], CompressionMethod::Deflated);
+        assert!(bytes.len() < 100_000);
+        let into = dir.path().join("inside");
+        assert!(import_within(&path, &into, 4 << 20).unwrap_err().contains("more than 4 MB"));
+        assert!(!into.exists());
+        assert_eq!(import_within(&path, &into, 6 << 20).unwrap(), into);
+        assert_eq!(fs::metadata(into.join("scenes/a.json")).unwrap().len(), 5 << 20);
     }
 
     #[test]

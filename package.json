@@ -45,6 +45,7 @@
   "packageManager": "pnpm@9.8.0",
   "pnpm": {
     "overrides": {
+      "semver@>=7.0.0 <7.8.6": "^7.8.6",
       "ws@<8.23.0": "^8.23.1"
     },
     "peerDependencyRules": {

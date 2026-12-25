@@ -49,8 +49,9 @@ project…* (a folder with `project.animestudio.json`), *Import archive…*, the
 
 **Archives.** *Project → Export Project Archive…* writes a `.animestudio` file: the project folder
 zipped without `renders/` and caches, to back up, move or share a production. *Import Archive…*
-unpacks one into a new folder and opens it. Archives with paths that escape their folder are
-refused.
+unpacks one into a new folder and opens it. Before anything is written, an archive is refused if it
+has paths that escape their folder, absolute paths or symbolic links, if its two lists of files
+disagree, or if it unpacks to more than 8 GB.
 
 ## The window
 
