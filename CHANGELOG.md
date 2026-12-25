@@ -6,6 +6,8 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-25
+
 ### Changed
 
 - **The default look of `cartoonCharacter` is a broader cartoon**: `style: "cartoon"` — a big head on a
@@ -47,31 +49,28 @@ change defaults and drawings; documents written for an earlier version keep vali
   round a few levels of 255 apart), and any other gets a layer reaching from its drawing to the
   middle of the canvas (`guardOpacity`).
 
-### Fixed
-
-- **Arms stay out of the body** (FORMAT 2.6b, the body clearance): on 2.5D characters an elbow, a
-  forearm or a hand inside the torso comes out to lie on it — hands held before a big belly no longer
-  sink into it, their outlines with them. A far arm brought round in front of the body is drawn in
-  front of it, down to its hand (`chains` entries take `ahead`).
-- **One clean shoulder** (`joinAt`): where an arm or a sleeve comes out of the torso there is no line
-  between them whatever their depths, on the near side and on the far one — no ball set into the
-  chest, no arc across the shoulder, no line in pieces. Heavy arms start no wider than the shoulder
-  they come out of, and a heavy look's forearm is at least 0.9 of its upper arm.
-- **`phone` reads as a call**: a closed hand at the ear, the elbow down in front — it hung from the
-  wrist upside down by the neck. The hand is turned the other way up now, and a prop grabbed plainly
-  with it: give the phone a `fit` (`ear` and `mouth`), as the director's `use` does.
-- `reach3d` lands on its target for every way of bending the elbow (some it missed by a hand's width,
-  and heavy characters thought, smoked and hid their face with the elbow thrown up) and, given the pose
-  before, turns the arm the least from it: gestures come and go without a swing of the forearm.
-- `toon render`, `toon video` and contact sheets: what was clipped or faded inside a nested `<svg>`
-  could go missing. A nested svg now has a viewport of its own in the rasteriser and is cut to it.
-- A frame is the same text on every processor. Values half way between two rounding steps, and a sole
-  lying along a row of the outlines' grid, went one way or the other by the last bit of the sums (a
-  few hundredths of a pixel apart between, say, an Apple and an Intel machine).
-- A bare arm held in against a heavy body in a vest (`top: "tank"`) keeps its outline.
-- Director: arm in arm or hand in hand, the arm no longer jumps across the partner who turns round
-  into the row; seated, a character with short arms rests the hands nearer the hips, elbows bent.
-- `phone` holds the phone a hair off the cheek; `carry` keeps what is carried level.
+- **Kit, the suit jacket (`top: "blazer"`)**: it reads as a suit, not a waistcoat. The V opening
+  is widest at the collar and closes at a button (it widened downwards into a bib cut straight
+  across), with notched lapels along it, a collar round the back of the neck, the fronts parting a
+  little below the button down to the hem, flap pockets at the waist and a breast pocket welt; the
+  tie ends at the button. Over trousers, shorts or bare legs the jacket hangs below the waist over
+  the hips and the seat, to the crotch, with a flat hem (it stopped at the waist; over a `skirt`
+  or a `longSkirt` it still does). That skirt of the jacket is a volume of the legs' solid on the
+  3D skeleton's hips (`Model.coat`), not of the torso's drawing: it has the torso's own section
+  where it goes on from it — its width and its depth, a belly's included, as crossed slabs with
+  their corners on that section, so it follows the body from every angle instead of standing round
+  the hips as a box —, hangs upright under a torso that leans (a run), hides a hand or a far arm
+  exactly where it is drawn, and is drawn over the thighs as far as a thigh's thickness: a leg
+  swinging forward in a walk stays under the cloth, a knee raised higher comes out from under it.
+  Under it the trousers' seat is the cloth between the thighs' tops, the legs parting right under
+  the hem.
+  On a heavy build it goes on from the belly as wide as the torso's drawing is down to where it
+  ends (no ledge at the side) and falls in under the belly to a hem no wider than the thighs' tops,
+  its corners rounded off (let straight down from the belly's width it stood as a box).
+- **Kit, trousers in the `painted`, `flat` and `cartoon` proportions**: cloth hanging from the
+  hips, narrowing only a little to a hem as wide as the top of the shoe — no knee, no calf swell,
+  no slim ankle (the leg's own shape in the trouser colour read as tights). The `tv` and `anime`
+  proportions keep their straight tubes.
 
 ### Added
 
@@ -119,6 +118,30 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Fixed
 
+- **Arms stay out of the body** (FORMAT 2.6b, the body clearance): on 2.5D characters an elbow, a
+  forearm or a hand inside the torso comes out to lie on it — hands held before a big belly no longer
+  sink into it, their outlines with them. A far arm brought round in front of the body is drawn in
+  front of it, down to its hand (`chains` entries take `ahead`).
+- **One clean shoulder** (`joinAt`): where an arm or a sleeve comes out of the torso there is no line
+  between them whatever their depths, on the near side and on the far one — no ball set into the
+  chest, no arc across the shoulder, no line in pieces. Heavy arms start no wider than the shoulder
+  they come out of, and a heavy look's forearm is at least 0.9 of its upper arm.
+- **`phone` reads as a call**: a closed hand at the ear, the elbow down in front — it hung from the
+  wrist upside down by the neck. The hand is turned the other way up now, and a prop grabbed plainly
+  with it: give the phone a `fit` (`ear` and `mouth`), as the director's `use` does.
+- `reach3d` lands on its target for every way of bending the elbow (some it missed by a hand's width,
+  and heavy characters thought, smoked and hid their face with the elbow thrown up) and, given the pose
+  before, turns the arm the least from it: gestures come and go without a swing of the forearm.
+- `toon render`, `toon video` and contact sheets: what was clipped or faded inside a nested `<svg>`
+  could go missing. A nested svg now has a viewport of its own in the rasteriser and is cut to it.
+- A frame is the same text on every processor. Values half way between two rounding steps, and a sole
+  lying along a row of the outlines' grid, went one way or the other by the last bit of the sums (a
+  few hundredths of a pixel apart between, say, an Apple and an Intel machine).
+- A bare arm held in against a heavy body in a vest (`top: "tank"`) keeps its outline.
+- Director: arm in arm or hand in hand, the arm no longer jumps across the partner who turns round
+  into the row; seated, a character with short arms rests the hands nearer the hips, elbows bent.
+- `phone` holds the phone a hair off the cheek; `carry` keeps what is carried level.
+
 - **`toon render` / `toon video` aborting (a resvg panic) on a blur, a glow or a blend mode far outside
   the frame**, and on layers inside a group with a filter that reaches far out of it. `guardOpacity` now
   covers blend modes and faded texts, takes off a filter that shows nothing near the frame and writes
@@ -151,31 +174,6 @@ change defaults and drawings; documents written for an earlier version keep vali
   nothing was drawn. They are now placed through the drawing's own map in the picture
   (`Rig3dFrame.drawn`), so they hide what the drawing covers and nothing more. The trousers' seat
   sits on the hips' bone (upright on the legs, its joint the torso's), not the torso's.
-
-### Changed
-
-- **Kit, the suit jacket (`top: "blazer"`)**: it reads as a suit, not a waistcoat. The V opening
-  is widest at the collar and closes at a button (it widened downwards into a bib cut straight
-  across), with notched lapels along it, a collar round the back of the neck, the fronts parting a
-  little below the button down to the hem, flap pockets at the waist and a breast pocket welt; the
-  tie ends at the button. Over trousers, shorts or bare legs the jacket hangs below the waist over
-  the hips and the seat, to the crotch, with a flat hem (it stopped at the waist; over a `skirt`
-  or a `longSkirt` it still does). That skirt of the jacket is a volume of the legs' solid on the
-  3D skeleton's hips (`Model.coat`), not of the torso's drawing: it has the torso's own section
-  where it goes on from it — its width and its depth, a belly's included, as crossed slabs with
-  their corners on that section, so it follows the body from every angle instead of standing round
-  the hips as a box —, hangs upright under a torso that leans (a run), hides a hand or a far arm
-  exactly where it is drawn, and is drawn over the thighs as far as a thigh's thickness: a leg
-  swinging forward in a walk stays under the cloth, a knee raised higher comes out from under it.
-  Under it the trousers' seat is the cloth between the thighs' tops, the legs parting right under
-  the hem.
-  On a heavy build it goes on from the belly as wide as the torso's drawing is down to where it
-  ends (no ledge at the side) and falls in under the belly to a hem no wider than the thighs' tops,
-  its corners rounded off (let straight down from the belly's width it stood as a box).
-- **Kit, trousers in the `painted`, `flat` and `cartoon` proportions**: cloth hanging from the
-  hips, narrowing only a little to a hem as wide as the top of the shoe — no knee, no calf swell,
-  no slim ankle (the leg's own shape in the trouser colour read as tights). The `tv` and `anime`
-  proportions keep their straight tubes.
 
 ## [0.6.2] — 2026-12-10
 
@@ -983,7 +981,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/denerFernandes/animeStudio/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/denerFernandes/animeStudio/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/denerFernandes/animeStudio/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/denerFernandes/animeStudio/compare/v0.5.3...v0.6.0
