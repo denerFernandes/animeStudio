@@ -1,0 +1,29 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "desktop-web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "apps/desktop",
+        "dev"
+      ],
+      "port": 1420
+    },
+    {
+      "name": "desktop-demo",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "apps/desktop",
+        "exec",
+        "vite",
+        "--config",
+        "../../examples/desktop-demo/vite.demo.config.mjs",
+        "--bypass-lock"
+      ],
+      "port": 1431
+    }
+  ]
+}
