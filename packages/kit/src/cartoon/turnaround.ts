@@ -151,12 +151,30 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
       }
     }
   }
+  // Long hair falls behind the shoulders: where it covers the head, the shirt is drawn once more over
+  // it, up to its edge on the face (the head and its hair are over the body, and a body that leans
+  // came under them: the hair ended on the shirt with no line).
+  const covered = (Object.keys(VIEWS) as ViewKey[]).filter((v) => out.art[`hairCover${SUFFIX[v]}`]);
+  for (const v of covered) {
+    const id = `hairCover${SUFFIX[v]}`;
+    out.parts.splice(out.parts.findIndex((p: { id: string }) => p.id === `hairFront${SUFFIX[v]}`) + 1, 0, { id, type: "rigid", bone: "hair", art: id, opacity: 0 });
+  }
   withHeadTurn(out, others);
+  if (covered.length) {
+    const clip = out.parts.map((p: { id: string }) => p.id).filter((id: string) => id.startsWith("hairCover"));
+    const collars = covered.map((v) => {
+      const { type, bone, art, variants, default: first } = out.parts.find((p: { id: string }) => p.id === `torso${SUFFIX[v]}`);
+      const id = `collar${SUFFIX[v]}`;
+      if (type === "switch") (out.controls.side.poses.left as Record<string, unknown>)[`parts.${id}.variant`] = "l";
+      return { id, type, bone, ...(type === "switch" ? { variants, default: first } : { art }), clip, visibleWhen: { part: "view", variant: v } };
+    });
+    out.parts.splice(out.parts.findIndex((p: { id: string }) => p.id === "arms"), 0, ...collars);
+  }
   return out as unknown as ToonDoc;
 }
 
 /** Head parts (per view): the head's own drawings, chosen by `headView`. */
-const HEAD_PART = /^(lash|fxBlush|fxTears|fxSweat|fxVein|hairBack|tailBack|earsBack|head|jawLine|jawShade|jaw|nose|eyes|eye|pupils|lids|mouth|teeth|tongue|over|hairFront|tailFront|earsFront|brows)([A-Z]?)(?:_(.+?))?(?:-[01])?$/;
+const HEAD_PART = /^(lash|fxBlush|fxTears|fxSweat|fxVein|hairBack|hairCover|tailBack|earsBack|head|jawLine|jawShade|jaw|nose|eyes|eye|pupils|lids|mouth|teeth|tongue|over|hairFront|tailFront|earsFront|brows)([A-Z]?)(?:_(.+?))?(?:-[01])?$/;
 
 /**
  * The head turns on its own (a listener looking at whoever speaks while sitting facing the TV): a

@@ -41,7 +41,9 @@ export function torsoOccluder(m: Model, look: CartoonLook, clearance = false): R
   const { W, H } = m.girth, G = m.girth;
   const sh = m.sh;
   const at = (y: number, z = 0) => ({ bone: "body", at: [0, r(y + L), r(z)] });
-  const ell = (y: number, z: number, rad: V3) => ({ from: at(y, z), ellipsoid: rad.map((v) => r(v * k)) });
+  // (The waist and the hips as wide as they are drawn: narrower, the trousers' corner came out
+  // through the shirt beside its hem.)
+  const ell = (y: number, z: number, rad: V3, by = clearance ? k : 1) => ({ from: at(y, z), ellipsoid: rad.map((v) => r(v * by)) });
   const hipR = T * m.hipsZ[2];
   // The materials limbs grow out of with no seam (`join`): the torso's colour at the shoulder (a
   // sleeve out of the shirt) and at the hip (a trouser leg out of the seat).
@@ -52,10 +54,12 @@ export function torsoOccluder(m: Model, look: CartoonLook, clearance = false): R
   const hips = ell(whole ? -L + T * 0.02 : -L + 5 - hipR, b.D * (m.hipsZ[0] - G.seat * 0.5), [Math.max(W * 0.98, H * 0.95), hipR, b.D * (m.hipsZ[1] + G.seat)]);
   return {
     join,
+    // (The shirt curves along the spine in a deep lean.)
+    drawing: "torso",
     blend: r(T * 0.12),
     ...(whole ? { end: at(m.cutY) } : {}),
     shapes: [
-      ell(-L - T * 0.68, G.chest.z, G.chest.r),
+      ell(-L - T * 0.68, G.chest.z, G.chest.r, k),
       ell(G.belly.y, G.belly.z, G.belly.r),
       hips,
       { from: shoulderEnd(m, -1).point, to: shoulderEnd(m, 1).point, r: shoulderEnd(m, 1).r },

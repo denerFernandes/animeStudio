@@ -461,6 +461,12 @@ export function svgToPieces(markup: string, context: ConvertContext): Piece[] {
       const get = (k: string) => decl[k] ?? a[ATTR + k];
       if (get("display") === "none" || get("visibility") === "hidden") continue;
       if (a[ATTR + "class"]) ctx.warn(`class="${a[ATTR + "class"]}": stylesheets are not exported; inline paint used`);
+      // (A part drawn only inside other parts is a piece drawn a second time over them: whole, it
+      // would cover what is in front of it.)
+      if (a[ATTR + "data-inside"] === "parts") {
+        ctx.warn(`<${tag}>: clip paths are not exported; a part drawn only inside other parts is left out`);
+        continue;
+      }
       if (get("clip-path") || get("mask")) ctx.warn(`<${tag}>: clip paths and masks are not exported; drawn unclipped`);
       if (get("filter")) ctx.warn(`<${tag}>: SVG filters are not exported; drawn unfiltered`);
       const style: Style = { ...inherited };

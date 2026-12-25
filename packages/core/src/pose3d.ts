@@ -685,10 +685,15 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
       const rx = rt[0] - ra[0], ry = rt[1] - ra[1];
       if (Math.hypot(rx, ry) > 1e-6) {
         const F = full.get(B.index)!, d = Math.atan2(ry, rx) - Math.atan2(dy, dx), cd = Math.cos(d), sd = Math.sin(d);
-        const det = bm[0] * bm[3] - bm[1] * bm[2];
+        // (Inside a parent scaled unevenly — a body squeezed as it turns round — the drawing is squeezed
+        // too, the volume only scaled by `k`: measured against the bone turned and scaled by that.)
+        const uneven = Math.abs(Math.hypot(bm[0], bm[1]) / K - 1) > 1e-6 || Math.abs(Math.hypot(bm[2], bm[3]) / K - 1) > 1e-6;
+        const hand = bm[0] * bm[3] - bm[1] * bm[2] < 0 ? -1 : 1, ux = (dx / len) * K, uy = (dy / len) * K;
+        const b0: Mat = uneven ? [ux, uy, -uy * hand, ux * hand, 0, 0] : bm;
+        const det = b0[0] * b0[3] - b0[1] * b0[2];
         if (Math.abs(det) > 1e-12) {
-          // linear(F) · linear(bm)⁻¹ · rotation(−d) — [a, b, c, d]: x' = a x + c y, y' = b x + d y.
-          const ia = bm[3] / det, ib = -bm[1] / det, ic = -bm[2] / det, id = bm[0] / det;
+          // linear(F) · linear(b0)⁻¹ · rotation(−d) — [a, b, c, d]: x' = a x + c y, y' = b x + d y.
+          const ia = b0[3] / det, ib = -b0[1] / det, ic = -b0[2] / det, id = b0[0] / det;
           const m0 = F[0] * ia + F[2] * ib, m1 = F[1] * ia + F[3] * ib, m2 = F[0] * ic + F[2] * id, m3 = F[1] * ic + F[3] * id;
           (drawn ??= new Map()).set(i, { o, A: [m0 * cd - m2 * sd, m1 * cd - m3 * sd, m0 * sd + m2 * cd, m1 * sd + m3 * cd] });
         }

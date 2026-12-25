@@ -46,6 +46,8 @@ export interface SolidBody {
    * the belly — it is one thing over another, and keeps its line.
    */
   seamless?: boolean;
+  /** An occluder: the part (index) whose drawing it stands for. It bends with it, by that part's deformers (`SolidBend`). */
+  drawing?: number;
   /**
    * The level (across the point's bone) an occluder's drawing goes over to this body's own cloth: above
    * it the drawing is of something else, lying over the body — a shirt over trousers: the body shows
@@ -458,6 +460,24 @@ function placer(r3: CompiledRig3d, f: Rig3dFrame, V = viewMatrix(f.yaw, f.pitch)
 /** Where a point of a 2D bone's drawing (setup space) is in the picture this frame. */
 export type SolidAt2d = (bone: number, at: [number, number]) => [number, number];
 
+/** How a drawing an occluder stands for is bent this frame (its deformers, character space), and a key: the same for the same bend. */
+export interface SolidBend {
+  map: (p: [number, number]) => [number, number];
+  key: string;
+}
+
+/** Where a point of a bent drawing is on it unbent. (The bends are gentle: a few steps settle well under a pixel.) */
+const unbend = (map: SolidBend["map"]) => (x: number, y: number): [number, number] => {
+  let u = x, v = y;
+  for (let i = 0; i < 4; i++) {
+    const [a, b] = map([u, v]);
+    u += x - a;
+    v += y - b;
+    if (Math.abs(x - a) + Math.abs(y - b) < 0.01) break;
+  }
+  return [u, v];
+};
+
 /** A body's open ends this frame (`SolidBody.open`): [x, y, depth, radius] in view space. */
 function poseOpen(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame, at2d?: SolidAt2d): number[][] {
   if (!body.open?.length) return [];
@@ -601,20 +621,26 @@ const shapeKey = (s: ViewShape): string => {
  * The paths drawing a solid for this frame (character space). Deterministic, and cached: a pose
  * held still (sitting through a dialogue) is drawn once.
  */
-export function drawSolid(bodies: SolidBody[], step: number, r3: CompiledRig3d, frame: Rig3dFrame, at2d?: SolidAt2d): SolidPath[] {
+export function drawSolid(bodies: SolidBody[], step: number, r3: CompiledRig3d, frame: Rig3dFrame, at2d?: SolidAt2d, bendOf?: (part: number) => SolidBend | undefined): SolidPath[] {
   const posed = bodies.map((b) => poseShapes(b, r3, frame));
   const shapes = posed.map((ss) => ss.map(shapeKey).join(";"));
   const opens = bodies.map((b) => poseOpen(b, r3, frame, at2d));
-  const joinsAt = bodies.map((b) => poseJoin(b, r3, frame));
+  const bends = bodies.map((b) => (b.fill || b.drawing === undefined ? undefined : bendOf?.(b.drawing)));
+  const joinsAt = bodies.map((b) => {
+    const j = poseJoin(b, r3, frame), o = j ? bodies.findIndex((x, i) => bends[i] && b.join?.some((t) => x.join?.includes(t))) : -1;
+    // (Where the joint is on the bent drawing.)
+    if (j && o >= 0) [j[4], j[5]] = bends[o]!.map([j[4], j[5]]);
+    return j;
+  });
   const hems = bodies.map((b) => poseLevel(b.hem, r3, frame)), ends = bodies.map((b) => poseLevel(b.end, r3, frame));
-  const key = cacheKey(bodies, shapes, step, opens, joinsAt, hems, ends);
+  const key = cacheKey(bodies, shapes, step, opens, joinsAt, hems, ends) + bends.map((b, i) => (b ? `\u0004${i}:${b.key}` : "")).join("");
   const hit = cache.get(key);
   if (hit) {
     cache.delete(key);
     cache.set(key, hit);
     return hit;
   }
-  const out = castSolid(bodies, posed, step, shapes, opens, joinsAt, hems, ends);
+  const out = castSolid(bodies, posed, step, shapes, opens, joinsAt, hems, ends, bends);
   cache.set(key, out);
   if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
   return out;
@@ -718,7 +744,7 @@ function maxFilter(src: Float32Array, w: number, h: number, r: number, horizonta
   return out;
 }
 
-function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shapes: string[], opens: number[][][], joinsAt: (number[] | undefined)[], hems: (number[] | undefined)[], ends: (number[] | undefined)[]): SolidPath[] {
+function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shapes: string[], opens: number[][][], joinsAt: (number[] | undefined)[], hems: (number[] | undefined)[], ends: (number[] | undefined)[], bends: (SolidBend | undefined)[]): SolidPath[] {
   const bounds = posed.map((ss) => {
     const b = ss.map(shapeBounds);
     return [Math.min(...b.map((q) => q[0])), Math.min(...b.map((q) => q[1])), Math.max(...b.map((q) => q[2])), Math.max(...b.map((q) => q[3])), Math.min(...b.map((q) => q[4])), Math.max(...b.map((q) => q[5]))];
@@ -759,17 +785,19 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
    */
   const castBody = (k: number, only?: Uint8Array) => {
     const [bx0, by0, bx1, by1, zmin, zmax] = bounds[k];
-    const memo = (memos[k] = columnMemo(shapes[k], bodies[k].blend, step, bounds[k]));
+    // (Bent with its drawing: cast where the column is on it unbent, off the memo's grid.)
+    const un = bends[k] ? unbend(bends[k]!.map) : undefined, slack = un ? step * 24 : 0;
+    const memo = (memos[k] = un ? undefined : columnMemo(shapes[k], bodies[k].blend, step, bounds[k]));
     let f: ColumnSdf | undefined;
     const val = new Float32Array(n).fill(step * 4), depth = new Float32Array(n).fill(-Infinity);
     const rk = only ? undefined : (rough[k] = new Uint8Array(n));
     const rz = only ? undefined : (resumeZ[k] = new Float64Array(n)), rd = only ? undefined : (resumeDeep[k] = new Float64Array(n));
     for (let j = 0; j < g.h; j++) {
       const Y = g.y0 + j * step;
-      if (Y < by0 - step * 2 || Y > by1 + step * 2) continue;
+      if (Y < by0 - step * 2 - slack || Y > by1 + step * 2 + slack) continue;
       for (let i = 0; i < g.w; i++) {
         const X = g.x0 + i * step;
-        if (X < bx0 - step * 2 || X > bx1 + step * 2) continue;
+        if (X < bx0 - step * 2 - slack || X > bx1 + step * 2 + slack) continue;
         const c = j * g.w + i;
         if (only && !only[c]) continue;
         const m = memoCell(memo, X, Y);
@@ -786,7 +814,8 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
           continue;
         }
         f ??= new ColumnSdf(posed[k], bodies[k].blend);
-        f.column(X, Y);
+        if (un) f.column(...un(X, Y));
+        else f.column(X, Y);
         let done = FULL;
         if (f.miss > (only ? 0 : reach(k) * step * 1.001)) done = only ? SIGN : FULL;
         else {
@@ -871,10 +900,12 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
   bodies.forEach((b, k) => {
     if (b.fill || !posed[k].length) return;
     castBody(k, b.margin || nearOutline ? covered : b.join?.length ? seams : seed);
-    const end = ends[k];
+    const end = ends[k], un = bends[k] ? unbend(bends[k]!.map) : undefined;
     if (end)
       for (let c = 0; c < n; c++) {
-        if (vals[k][c] >= 0 || past(end, g.x0 + (c % g.w) * step, g.y0 + Math.floor(c / g.w) * step, depths[k][c]) < 0) continue;
+        if (vals[k][c] >= 0) continue;
+        const X = g.x0 + (c % g.w) * step, Y = g.y0 + Math.floor(c / g.w) * step, [x, y] = un ? un(X, Y) : [X, Y];
+        if (past(end, x, y, depths[k][c]) < 0) continue;
         vals[k][c] = step * 4;
         depths[k][c] = -Infinity;
       }

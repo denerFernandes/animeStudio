@@ -655,6 +655,31 @@ function cachedTemplate(owner: object, markup: string, maxLen: number): DeformTe
 }
 
 /**
+ * The shapes a part's node fills, as plain paths: its transforms and deformers applied, then
+ * `back` (from character space to that of the drawing they clip). What a `<clipPath>` is made of,
+ * where groups are not allowed.
+ */
+export function nodeShapes(node: RenderNode, frames: DeformerFrame[], owner: object, back: Mat | null = null): string {
+  const active = frames.filter((fr) => !fr.identity);
+  const maxLen = active.length ? Math.min(...active.map((fr) => fr.deformer.subdivide)) : 0;
+  const place = (m: Mat | null) => (p: Vec2): Vec2 => {
+    let q = m ? apply(m, p) : p;
+    for (const fr of active) q = fr.map(q);
+    return back ? apply(back, q) : q;
+  };
+  const shape = (path: CubicPath, m: Mat | null, attrs: string) =>
+    `<path d="${pathToString(withPoints(path, pathPoints(path).map(place(m))))}"${/fill-rule\s*[=:]\s*["']?evenodd/.test(attrs) ? ' clip-rule="evenodd"' : ""}/>`;
+  const walk = (n: RenderNode, outer: Mat | null): string => {
+    const m = "transform" in n && n.transform ? (outer ? multiply(outer, n.transform) : n.transform) : outer;
+    if (n.kind === "group") return n.children.map((c) => walk(c, m)).join("");
+    if (n.kind === "path") return n.d ? shape(subdividePath(parsePath(n.d), maxLen), m, n.attrs?.["fill-rule"] === "evenodd" ? "fill-rule=evenodd" : "") : "";
+    // (What is only stroked fills nothing.)
+    return cachedTemplate(owner, n.markup, maxLen).shapes.filter((s) => !/\sfill\s*=\s*["']none["']/.test(s.open)).map((s) => shape(s.path, s.T ? (m ? multiply(m, s.T) : s.T) : m, s.open)).join("");
+  };
+  return walk(node, null);
+}
+
+/**
  * Deforms a part's render node by posed deformers (character-space maps applied in order). A
  * markup node keeps its transform: its drawing is deformed in its own space (the map conjugated by
  * the transform); path nodes (skinned, hose, hull, morph, solid) are already in character space.

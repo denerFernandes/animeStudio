@@ -131,7 +131,10 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   // Hip to ankle (the gaits' crouch, knee lift and heel kick are fractions of it).
   const legLen = r(Math.abs(j.footF[1] - j.hipF[1]));
 
-  const views = Object.fromEntries((Object.keys(VIEWS) as ViewKey[]).map((v) => [v, { head: headView(m, vh(v)), body: bodyView(m, look, vw(v)), face: faceView(m, look, vh(v)) }])) as Record<ViewKey, { head: HeadView; body: ReturnType<typeof bodyView>; face: ReturnType<typeof faceView> }>;
+  const views = Object.fromEntries((Object.keys(VIEWS) as ViewKey[]).map((v) => {
+    const head = headView(m, vh(v));
+    return [v, { head, body: bodyView(m, look, vw(v), head.underHair), face: faceView(m, look, vh(v)) }];
+  })) as Record<ViewKey, { head: HeadView; body: ReturnType<typeof bodyView>; face: ReturnType<typeof faceView> }>;
 
   const longSleeves = ["jacket", "cardigan", "blazer"].includes(look.top);
   const shortSleeves = !longSleeves && !["tank", "overalls", "dress"].includes(look.top) || look.top === "overalls";
@@ -214,6 +217,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     art[`head${s}`] = V.head.head;
     art[`earsFront${s}`] = V.head.earsFront;
     art[`hairFront${s}`] = V.head.hairFront;
+    if (V.head.hairCover) art[`hairCover${s}`] = V.head.hairCover;
     art[`tailBack${s}`] = V.head.tailBack;
     art[`tailFront${s}`] = V.head.tailFront;
     art[`neck${s}`] = V.body.neck;
@@ -309,8 +313,10 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   // near side. Only where the two are of one material (a bare arm keeps the line of a dress), and
   // where the body is not well in front of the shoulder (`joinAt`: from the side it covers it).
   const farShoulder = (): Record<string, unknown>[] => {
-    const at = shoulderEnd(m, 1), torso = torsoOccluder(m, look), k = shortSleeves ? "top" : longSleeves ? "top2" : "skin";
-    if (!(tv || tube) || !(torso.join as string[]).includes(k)) return [];
+    // (The body as a rigid volume: it has no outline of its own, so past the edge of a shirt bent away
+    // from the shoulder it would be a patch without a line.)
+    const at = shoulderEnd(m, 1), torso = { ...torsoOccluder(m, look), drawing: undefined }, k = shortSleeves ? "top" : longSleeves ? "top2" : "skin";
+    if (!(tv || tube) || !((torso as { join?: string[] }).join ?? []).includes(k)) return [];
     const inset = lw(SW) * 0.5, capR = at.r - SHOULDER_IN, body = armBodies("B")[shortSleeves ? 2 : 0] as { shapes: { from: unknown; to: unknown; r: [number, number] }[] };
     const [first] = body.shapes, reach = 0.42, upper = Math.hypot(...j3.elbowB.map((v, i) => v - j3.shoulderB[i])), down = Math.min(1, (capR * (SHOULDER_JOIN - 1)) / (upper * reach));
     const w = (first.r[0] + (first.r[1] - first.r[0]) * down) - inset;

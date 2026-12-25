@@ -1,9 +1,9 @@
-import { type Mat, type Vec2, apply, formatNumber, isIdentity, matToString, multiply } from "./math";
+import { type Mat, type Vec2, apply, formatNumber, invert, isIdentity, matToString, multiply } from "./math";
 import { type CubicPath, hoseOutline, pathPoints, pathToString, withPoints } from "./paths";
 import { type EvaluatedPose, currentVariant } from "./pose";
-import { drawSolid } from "./solid";
+import { type SolidBend, drawSolid } from "./solid";
 import { type PathStyle, type Rig, type RigPart, namespaceIds } from "./rig";
-import { type DeformerFrame, deformNode, poseDeformer } from "./deform";
+import { type DeformerFrame, deformNode, nodeShapes, poseDeformer } from "./deform";
 
 /**
  * How a node is composited with what is under it, on a screen-space wrapper around everything else
@@ -68,9 +68,10 @@ function partMatrix(rig: Rig, world: Mat[], bone: number, space: "setup" | "bone
   return space === "bone" ? world[bone] : multiply(world[bone], rig.bones[bone].setupWorldInv);
 }
 
-function renderPart(rig: Rig, pose: EvaluatedPose, part: RigPart, keyPrefix: string): RenderNode | null {
+/** (`shape`: for the shape it clips others with, whatever its opacity.) */
+function renderPart(rig: Rig, pose: EvaluatedPose, part: RigPart, keyPrefix: string, bend?: (part: number) => SolidBend | undefined, shape = false): RenderNode | null {
   const { state: s, world } = pose;
-  const opacity = part.opacity * s.opacity[part.index];
+  const opacity = shape ? 1 : part.opacity * s.opacity[part.index];
   if (!part.visible || opacity <= 0) return null;
   if (part.visibleWhen) {
     const v = currentVariant(rig, s, part.visibleWhen.part);
@@ -142,7 +143,7 @@ function renderPart(rig: Rig, pose: EvaluatedPose, part: RigPart, keyPrefix: str
     }
     case "solid": {
       if (!rig.rig3d || !pose.frame3d) return null;
-      const paths = drawSolid(part.bodies, part.step, rig.rig3d, pose.frame3d, (b, at) => apply(multiply(world[b], rig.bones[b].setupWorldInv), at));
+      const paths = drawSolid(part.bodies, part.step, rig.rig3d, pose.frame3d, (b, at) => apply(multiply(world[b], rig.bones[b].setupWorldInv), at), bend);
       if (!paths.length) return null;
       return { kind: "group", key, opacity: op, children: paths.map((p, i) => ({ kind: "path", key: `${key}.${i}`, d: p.d, attrs: p.attrs })) };
     }
@@ -214,11 +215,38 @@ export function renderCharacter(rig: Rig, pose: EvaluatedPose, keyPrefix = "", o
     frames ??= [];
     return (frames[k] ??= poseDeformer(rig.deformers[k], rig.bones, pose.world, pose.state.deform?.[k] ?? rig.deformers[k].defaults));
   };
+  // How a part's drawing is bent (an occluder that stands for it bends with it).
+  const bends = new Map<number, SolidBend | undefined>();
+  const bend = (part: number): SolidBend | undefined => {
+    if (bends.has(part)) return bends.get(part);
+    const active = rig.partDeformers[part].filter((k) => !frame(k).identity);
+    const map = (p: Vec2): Vec2 => active.reduce((q, k) => frame(k).map(q), p);
+    const placed = (k: number) => {
+      const d = rig.deformers[k];
+      return [...(pose.state.deform?.[k] ?? d.defaults), ...[d.bone, ...("bind" in d ? d.bind : [])].flatMap((b) => (b >= 0 ? pose.world[b] : []))].join(",");
+    };
+    const out = active.length ? { map, key: active.map(placed).join("|") } : undefined;
+    bends.set(part, out);
+    return out;
+  };
+  // A drawing kept inside other parts' drawings, as they are posed (null: none of them is shown).
+  const clipped = (node: Extract<RenderNode, { kind: "markup" }>, by: number[]): RenderNode | null => {
+    const back = node.transform ? invert(node.transform) : null;
+    const shapes = by.map((k) => {
+      const src = renderPart(rig, pose, rig.parts[k], keyPrefix, bend, true);
+      return src ? nodeShapes(src, rig.partDeformers[k].map(frame), rig, back) : "";
+    }).join("");
+    if (!shapes) return null;
+    // (An id unique to this part of this actor.)
+    const id = `clip-${node.key.replace(/[^\w-]/g, "_")}`;
+    return { ...node, markup: `<clipPath id="${id}">${shapes}</clipPath><g clip-path="url(#${id})" data-inside="parts">${node.markup}</g>` };
+  };
   for (const part of pose.drawOrder ?? rig.drawOrder) {
     if (only && !only(part.id)) continue;
-    let node = renderPart(rig, pose, part, keyPrefix);
+    let node = renderPart(rig, pose, part, keyPrefix, bend);
     const ds = rig.partDeformers[part.index];
     if (node && ds?.length) node = deformNode(node, ds.map(frame), rig);
+    if (node?.kind === "markup" && (part.type === "rigid" || part.type === "switch") && part.clip) node = clipped(node, part.clip);
     if (node) out.push(node);
   }
   return out;

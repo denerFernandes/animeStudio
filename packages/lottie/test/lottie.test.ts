@@ -69,6 +69,14 @@ describe("SVG → Lottie shapes", () => {
     expect(warnings.join("\n")).toMatch(/text/);
     expect(warnings.join("\n")).toMatch(/clip paths/);
   });
+
+  it("leaves out a part drawn only inside other parts (whole, it would cover what is in front of it)", () => {
+    const warnings: string[] = [];
+    const pieces = svgToPieces(`<rect width="2" height="2"/><clipPath id="c"><path d="M0 0h1v1z"/></clipPath><g clip-path="url(#c)" data-inside="parts"><circle r="9"/></g>`, ctx(warnings));
+    expect(pieces).toHaveLength(1);
+    expect(JSON.stringify(pieces)).not.toContain("9");
+    expect(warnings.join("\n")).toMatch(/left out/);
+  });
 });
 
 const findLayer = (layers: LottieLayer[], name: string) => layers.find((l) => l.nm === name);

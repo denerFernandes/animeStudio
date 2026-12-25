@@ -21,7 +21,13 @@ change defaults and drawings; documents written for an earlier version keep vali
   - the wrist's skin follows a forearm pointing at the viewer (it came out past the elbow, unlined);
   - the chin and the jaw keep their line in front of long, bobbed, braided and permed hair, and hair
     falling over the face has its edge drawn all along; from behind, hair lying over the ears too;
-  - the collar keeps its line under long hair, from every angle.
+  - the collar keeps its line under long hair, from every angle and however the body leans: the shoulders
+    stay in front of the hair that falls behind them, outlined (the shirt ended on the hair with no line
+    in a jump, a teeter, a crouch seen from the side);
+  - the sleeves, and the trousers at the shirt's hem, follow a shirt curved along the spine (`dodge`,
+    `punch`) and a body squeezed as it turns round (`turn`);
+  - the line of a fringe or of long hair on the face runs down to the head's outline;
+  - no neck between the shirt and long hair hanging in front of it.
 - **Long hair falls over the back**: seen from behind it lies over the torso, the shoulders and the arms,
   outlined all round (it was drawn behind the body, cut at the neck); seen from the front the far arm is
   in front of it (a short sleeve went missing behind the hair). An ear all but covered by the hair no
@@ -40,6 +46,9 @@ change defaults and drawings; documents written for an earlier version keep vali
   `end` (an occluder's drawing is cut flat there) and `joinAt.to` (a limb's next joint: past the joint
   its line is left out only where it is level with what it joins) and `crease` (a line between two
   bodies of one piece that run into each other). See FORMAT.md, "solid".
+- `clip` on `rigid` and `switch` parts: drawn only inside other parts' current drawings, posed and
+  deformed. Solid bodies: `drawing` (an occluder bends with the part it stands for). API: `nodeShapes`,
+  `SolidBend` and `drawSolid`'s `bendOf`.
 
 ### Changed
 

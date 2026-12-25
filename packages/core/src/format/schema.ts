@@ -107,6 +107,10 @@ export const RigidPartSchema = z.strictObject({
   bone: z.string(),
   art: ArtRef,
   space: Space.optional(),
+  clip: z
+    .union([z.string(), z.array(z.string()).min(1)])
+    .optional()
+    .describe("Drawn only inside the current drawings of these parts (`rigid`, `switch` or `morph`: the shapes they fill, posed and deformed), those of them that are shown — an `opacity` of 0 does not count as hidden: a part that is only there to clip. A shirt over the hair that falls behind the shoulders"),
 });
 
 export const SwitchPartSchema = z.strictObject({
@@ -125,6 +129,10 @@ export const SwitchPartSchema = z.strictObject({
     )
     .optional()
     .describe("Other drawings of the variants while another switch part shows a given variant (a hand mirrored in the views it is seen from the other side); the first that holds is used"),
+  clip: z
+    .union([z.string(), z.array(z.string()).min(1)])
+    .optional()
+    .describe("Drawn only inside the current drawings of these parts (`rigid`, `switch` or `morph`: the shapes they fill, posed and deformed), those of them that are shown — an `opacity` of 0 does not count as hidden: a part that is only there to clip. A shirt over the hair that falls behind the shoulders"),
 });
 
 export const SkinnedPartSchema = z.strictObject({
@@ -198,6 +206,7 @@ export const SolidPartSchema = z.strictObject({
           r: z.number().positive(),
           to: SolidPointSchema.optional().describe("The limb's next joint: past `at` towards it, the line is left out only where the limb is about level with what it joins (a sleeve in front of the chest, seen from the side, is outlined from the shoulder down)"),
         }).optional().describe("It flows into other pieces (`join`) only within `r` (rig units, in the picture) of this point; further off it keeps its outline over them: a bare arm out of a vest"),
+        drawing: z.string().optional().describe("An occluder: the part whose drawing it stands for. Where deformers bend that drawing (a shirt along the spine), the occluder bends with it"),
         margin: z.number().min(0).optional().describe("An occluder: also hides what is behind it this far (rig units) past its edge in the picture (the drawing it stands for is a little larger than its volume: no sliver of a far limb along its outline)"),
         open: z
           .array(

@@ -99,6 +99,12 @@ const CASES: [string, string, string, number][] = [
   ["long", "idle", "front", 0.2], ["long", "idle", "half", 0.2], ["long", "walk", "q24", 0.4], ["long", "idle", "profile", 0.2],
   // Long hair on the back, over the shoulders.
   ["long", "idle", "side", 0.2], ["long", "walk", "q112", 0.4], ["long", "walk", "away", 0.3], ["long", "dance", "back", 0.4],
+  // The collar under long hair while the body leans under the head, and turned to the side.
+  ["long", "teeter", "q64", 0.15], ["long", "jump", "side", 0.9], ["long", "punch", "q50", 0.45], ["long", "sneak", "q77", 0.45], ["locks", "jump", "q64", 0.15], ["locks", "sneak", "side", 0.45],
+  // The sleeves and the hem of a shirt curved along the spine; the body squeezed as it turns round.
+  ["long", "dodge", "half", 0.15], ["shorts", "dodge", "half", 0.15], ["long", "turn", "front", 0.15], ["long", "turn", "q64", 0.15],
+  // The fringe's line, down to the head's outline.
+  ["shorts", "punch", "half", 0.45], ["shorts", "teeter", "half", 0.15], ["shorts", "jump", "q24", 0.15],
   ["heavy", "idle", "front", 0.2], ["heavy", "walk", "q24", 0.4], ["heavy", "sneak", "q24", 0.46], ["heavy", "walk", "back", 0.4],
 ];
 
@@ -106,7 +112,9 @@ describe("the outline of a cartoon character", () => {
   for (const look of Object.keys(LOOKS))
     it(`${look}: is closed, with a line between two materials`, () => {
       const open = CASES.filter(([l]) => l === look).flatMap(([l, clip, view, t]) => {
-        const got = bare(pixels(l, clip, view, t), [[TOP, BOTTOM], [HAIR, SKIN], [BOTTOM, SKIN], [TOP, SKIN], [HAIR, TOP]]);
+        // (The shine on the anime hair is nearly the skin's colour.)
+        const pairs: [string, string][] = [[TOP, BOTTOM], [BOTTOM, SKIN], [TOP, SKIN], [HAIR, TOP], ...(l === "locks" ? [] : [[HAIR, SKIN] as [string, string]])];
+        const got = bare(pixels(l, clip, view, t), pairs);
         return got.silhouette > 4 || got.between > 4 ? [`${clip} ${view} ${t}: silhouette ${got.silhouette.toFixed(1)}, between ${got.between.toFixed(1)}`] : [];
       });
       expect(open).toEqual([]);

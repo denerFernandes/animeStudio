@@ -77,7 +77,7 @@ interface RigPartBase {
 }
 
 export type RigPart =
-  | (RigPartBase & { type: "rigid"; bone: number; markup: string; space: "setup" | "bone" })
+  | (RigPartBase & { type: "rigid"; bone: number; markup: string; space: "setup" | "bone"; clip?: number[] })
   | (RigPartBase & {
       type: "switch";
       bone: number;
@@ -86,6 +86,8 @@ export type RigPart =
       space: "setup" | "bone";
       /** Other drawings of the variants while another switch part shows one of `variants` (first match). */
       alt?: { part: number; when: string[]; variants: Record<string, string> }[];
+      /** Parts inside whose current drawings this one is drawn (as on a rigid part). */
+      clip?: number[];
     })
   | (RigPartBase & {
       type: "skinned";
@@ -492,6 +494,11 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
       : undefined,
   });
 
+  const drawn = (id: string, path: string) => {
+    const k = partIndex.get(id);
+    if (k === undefined) throw new RigError(`an occluder stands for the drawing of unknown part "${id}"`, path);
+    return k;
+  };
   const parts: RigPart[] = doc.parts.map((def: PartDef, index): RigPart => {
     const path = `parts[${index}] (${def.id})`;
     let visibleWhen: RigPartBase["visibleWhen"];
@@ -571,6 +578,7 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
           ...(bd.end ? { end: pt(bd.end) } : {}),
           ...(bd.over ? { over: bd.over } : {}),
           ...(bd.margin ? { margin: bd.margin } : {}),
+          ...(bd.drawing !== undefined ? { drawing: drawn(bd.drawing, path) } : {}),
           ...(bd.join?.length ? { join: bd.join } : {}),
           ...(bd.joinAt ? { joinAt: { at: pt(bd.joinAt), r: bd.joinAt.r, ...(bd.joinAt.to ? { to: pt(bd.joinAt.to) } : {}) } } : {}),
           ...(bd.open?.length ? { open: bd.open.map((o) => ({ at: pt(o), r: o.r, ...(o.on ? { on: { bone: boneRef(o.on.bone, path), at: o.on.at as [number, number] } } : {}) })) } : {}),
@@ -791,6 +799,17 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
     const c = partIndex.get(def.clip), self = parts[partIndex.get(def.id)!];
     if (c === undefined || parts[c].type !== "morph") throw new RigError(`clip "${def.clip}" is not a morph part`, `parts.${def.id}`);
     if (self.type === "morph") self.clip = c;
+  }
+  // Parts drawn only inside other parts (a shirt over the hair behind the shoulders).
+  for (const def of doc.parts) {
+    if ((def.type !== "rigid" && def.type !== "switch") || !def.clip) continue;
+    const self = parts[partIndex.get(def.id)!];
+    if (self.type !== "rigid" && self.type !== "switch") continue;
+    self.clip = [def.clip].flat().map((id) => {
+      const c = partIndex.get(id), type = c === undefined ? undefined : parts[c].type;
+      if (c === undefined || c === self.index || (type !== "rigid" && type !== "switch" && type !== "morph")) throw new RigError(`clip "${id}" is not another rigid, switch or morph part`, `parts.${def.id}`);
+      return c;
+    });
   }
   // Solids are posed by the 3D skeleton: their bones must be 3D bones.
   for (const p of parts) {

@@ -150,6 +150,6 @@ bubbles; `toon check` and `toon sheet` review an animation on its frames.
   [docs/EDITOR.md](docs/EDITOR.md#next-steps).
 - `.toon` zip bundles and `.toon.svg` (SVG with the document embedded in `<metadata>`).
 - Actor ↔ actor collisions and ragdoll mode.
-- Occluders that follow a bent drawing: a solid's occluder is rigid, the torso's drawing curves in a
-  deep lean (`dodge`), so a corner of the trousers shows over the shirt's hem there.
+- Heavy characters: the wrist's skin over a forearm the sleeve hides shows as a patch with no line
+  (`phone`, seen from behind). Shorter, it bares the hand's line inside the arm in other poses.
 - The bakes (springs, foot locking) are made over the whole scene before its first frame.

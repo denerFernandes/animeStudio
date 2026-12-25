@@ -145,6 +145,10 @@ export interface HeadView {
   head: string;
   earsFront: string;
   hairFront: string;
+  /** Long hair from the front to the side: where it covers the head, short of its edge on the face and just past the head's outline — the shirt goes over the hair there (`collar`), the hair falling behind the shoulders. "" where there is none. */
+  hairCover: string;
+  /** Whether a point is in `hairCover`: the neck is not drawn there (it leans with the body, out from under the hair). */
+  underHair?: (p: P2) => boolean;
   /** A ponytail behind the head (most views) or in front of it (seen from behind). */
   tailBack: string;
   tailFront: string;
@@ -175,13 +179,11 @@ export function headView(m: Model, vw: View): HeadView {
   let onBack = false;
   if (torso && fromBehind) for (let k = 0; k < n && !onBack; k++) onBack = hair.val[k] < 0 && torso.val[k] < 0 && !hidden(k);
   const line = lw(SW);
-  const onCollar = (k: number) => torso !== undefined && !onBack && torso.val[k] < line;
   // In front of the head: hair nearer than the face (spilling past its outline, so the head's outline
   // does not show through — not even while the hair swings behind a nod, when the outline came out
   // from under it, a thin arc across the hair), and ears that stick out of the face (3/4 view).
-  // (Little of it by the torso, whose line at the collar it would cover when the body leans.)
+  // (Over the shoulders too: the shirt is drawn once more over long hair, `hairCover`.)
   const spill = Math.max(3.2, u * 0.16);
-  const spillAt = (k: number) => (torso ? 3.2 + (spill - 3.2) * Math.min(1, Math.max(0, torso.val[k] / (u * 0.3))) : spill);
   const front = new Float32Array(n), earF = new Float32Array(n);
   // (Depths only where the rays hit: a miss is −Infinity, and a difference with it would be
   // ±Infinity — not a field value the outline can be traced through.)
@@ -200,7 +202,7 @@ export function headView(m: Model, vw: View): HeadView {
     // (Past the head it keeps inside the outline of the hair behind, the one line there: over it, it
     // left half of its width, in dashes.)
     const inset = onBack ? 0 : Math.min(line / 2 + 0.6, Math.max(0, hv - 1));
-    front[i] = Math.max(hair.val[i] + inset, onBack && !hidden(i) ? -Infinity : hv - spillAt(i), both ? hd - hair.depth[i] : -Infinity, onCollar(i) ? hv + line * 0.3 : -Infinity);
+    front[i] = Math.max(hair.val[i] + inset, onBack && !hidden(i) ? -Infinity : hv - spill, both ? hd - hair.depth[i] : -Infinity);
   }
   // Only beside hair that is in front of the head in earnest. At its very edge the head's surface
   // turns away to its middle, behind long hair falling at the back of it: a rim one cell wide counted
@@ -226,23 +228,28 @@ export function headView(m: Model, vw: View): HeadView {
   }
   // Past the outline, a cell goes with the nearest one of the head: the hair ends square to the
   // outline where it stops being in front.
-  const nearest = new Int32Array(n).fill(-1);
-  let ring: number[] = [];
-  for (let k = 0; k < n; k++) if (inHead(k)) { nearest[k] = k; ring.push(k); }
-  for (let r = 0; r <= Math.ceil(spill / g.step) && ring.length; r++) {
-    const next = new Map<number, [number, number]>();
-    for (const k of ring) {
-      const i = k % g.w, j = Math.floor(k / g.w), s = nearest[k];
-      for (let b = Math.max(0, j - 1); b <= Math.min(g.h - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(g.w - 1, i + 1); a++) {
-        const q = b * g.w + a;
-        if (nearest[q] >= 0) continue;
-        const d = Math.hypot(a - (s % g.w), b - Math.floor(s / g.w)), best = next.get(q);
-        if (!best || d < best[0] || (d === best[0] && s < best[1])) next.set(q, [d, s]);
+  /** For each cell within `reach` cells of a seed, the seed nearest to it (−1: none). */
+  const spread = (seed: (k: number) => boolean, reach: number): Int32Array => {
+    const from = new Int32Array(n).fill(-1);
+    let ring: number[] = [];
+    for (let k = 0; k < n; k++) if (seed(k)) { from[k] = k; ring.push(k); }
+    for (let r = 0; r < reach && ring.length; r++) {
+      const next = new Map<number, [number, number]>();
+      for (const k of ring) {
+        const i = k % g.w, j = Math.floor(k / g.w), s = from[k];
+        for (let b = Math.max(0, j - 1); b <= Math.min(g.h - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(g.w - 1, i + 1); a++) {
+          const q = b * g.w + a;
+          if (from[q] >= 0) continue;
+          const d = Math.hypot(a - (s % g.w), b - Math.floor(s / g.w)), best = next.get(q);
+          if (!best || d < best[0] || (d === best[0] && s < best[1])) next.set(q, [d, s]);
+        }
       }
+      for (const [q, [, s]] of next) from[q] = s;
+      ring = [...next.keys()];
     }
-    for (const [q, [, s]] of next) nearest[q] = s;
-    ring = [...next.keys()];
-  }
+    return from;
+  };
+  const nearest = spread(inHead, Math.ceil(spill / g.step) + 1);
   const behind: number[] = [];
   for (let k = 0; k < n; k++) {
     if (front[k] >= 0 || onBack) continue;
@@ -251,6 +258,35 @@ export function headView(m: Model, vw: View): HeadView {
     else if ((s !== k || around(k, 2, (q) => !inHead(q))) && !around(s, 2, (q) => earnest[q] === 1)) behind.push(k);
   }
   for (const k of behind) front[k] = Math.max(front[k], 0.5);
+  // The head's rim turns away behind its hair all round: what is not hair in earnest there is hair or
+  // face as the nearest cell that can tell is.
+  const known = (k: number) => inHead(k) && (earnest[k] === 1 || (!over(k) && !around(k, 2, (q) => !inHead(q))));
+  const inner = spread(known, 3 + Math.ceil((spill + line) / g.step));
+  const hairy = (k: number) => inner[k] >= 0 && earnest[inner[k]] === 1;
+  const byFace = (k: number) => !onBack && around(k, 2, (q) => inner[q] >= 0 && !hairy(q));
+  // Where long hair covers the head: the shoulders are in front of it there, whichever way the body
+  // leans. (Its edge on the face is left out, line and all; the head's outline under it is not.)
+  let cover = "", covers: ((p: P2) => boolean) | undefined;
+  if (torso && !fromBehind) {
+    // How far a cell is from the hair's edge on the face, across or down (where its line runs).
+    const toEdge = (k: number) => {
+      let best = Infinity;
+      for (const d of [-1, 1, -g.w, g.w]) for (let i = 1; i <= 2; i++) {
+        const q = k + d * i, was = q - d;
+        if (inner[q] < 0 || hairy(q)) continue;
+        best = Math.min(best, (i - 1 + (front[was] < 0 && front[q] > 0 ? front[was] / (front[was] - front[q]) : 0.5)) * g.step);
+        break;
+      }
+      return best;
+    };
+    const field = new Float32Array(n).fill(1);
+    for (let k = 0; k < n; k++) if (hairy(k) && Math.min(head.val[k], ears.val[k]) < spill + line / 2) field[k] = Math.max(-1, line / 2 - toEdge(k));
+    cover = fieldPath(field, g);
+    covers = ([x, y]) => {
+      const i = Math.round((x - g.x0) / g.step), j = Math.round((y - g.y0) / g.step);
+      return i >= 0 && j >= 0 && i < g.w && j < g.h && field[j * g.w + i] < 0;
+    };
+  }
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let j = 0; j < g.h; j++)
     for (let i = 0; i < g.w; i++) {
@@ -290,7 +326,12 @@ export function headView(m: Model, vw: View): HeadView {
   // (Nor past the head, where thin hair goes on beyond it: broken strokes along its outline.)
   // (The ears are of the head there: hair lying over one from behind has its edge drawn on it.)
   const past = (i: number, j: number) => Math.min(at(head.val, i, j), at(ears.val, i, j));
-  const keepHair = (i: number, j: number) => !(past(i, j) > -line * 0.6 && onCollar(cell(i, j))) && !(at(hair.val, i, j) < -0.5 && past(i, j) > 1) && !(at(hair.val, i, j) < -2 && past(i, j) > -0.5);
+  // (But for its edge on the face, down to the head's outline: the line goes on into the jaw's.)
+  const alongRim = (i: number, j: number) => at(hair.val, i, j) < -2 && past(i, j) > -0.5;
+  const keepHair = (i: number, j: number) => {
+    const face = byFace(cell(i, j));
+    return !(at(hair.val, i, j) < -0.5 && past(i, j) > (face ? line * 0.8 : 1)) && !(alongRim(i, j) && !face);
+  };
   return {
     hairBack: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], smooth: u * 0.18 }),
     earsBack: piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin" }),
@@ -298,6 +339,8 @@ export function headView(m: Model, vw: View): HeadView {
     noseOver,
     earsFront: theta > 0.2 && theta < 2 && earShown ? piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin", field: earF }) : "",
     hairFront: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], field: front, keep: onBack ? undefined : keepHair, smooth: u * 0.18 }),
+    ...(cover && covers ? { underHair: covers } : {}),
+    hairCover: cover ? `<path d="${cover}" fill-rule="evenodd"/>` : "",
     tailBack: tailArt && !tailInFront ? tailArt : "",
     tailFront: tailArt && tailInFront ? tailArt : "",
     overArms: onBack,
@@ -305,7 +348,7 @@ export function headView(m: Model, vw: View): HeadView {
   };
 }
 
-export function bodyView(m: Model, look: CartoonLook, vw: View) {
+export function bodyView(m: Model, look: CartoonLook, vw: View, underHair?: (p: P2) => boolean) {
   const theta = vw.yaw;
   void theta;
   const { b } = m;
@@ -343,7 +386,24 @@ export function bodyView(m: Model, look: CartoonLook, vw: View) {
   const nb: Box3 = { x: [-m.neckR - 4, m.neckR + 4], y: [m.y.torsoTop + 14, m.y.head + m.b.u * 0.7], z: [-m.b.u, m.b.u * 0.5] };
   const ng = gridFor([nb], vw, 1.5);
   // The neck is in the head's shadow.
-  const neck = piece(cast(m.neck, ng, vw), ng, { shade: m.shade, sdf: m.neck, theta: vw, base: m.shade ? "skinShade" : "skin", line: "skin" });
+  // (Not where long hair falls in front of it: seen from the side it was drawn over the hair, and a
+  // body that leans brought it out from under the hair of the head.)
+  const nc = cast(m.neck, ng, vw), nh = cast(m.hair, ng, vw), nn = ng.w * ng.h;
+  // (And the little of it between that hair and the collar. Only where the hair hangs along the neck:
+  // under tails tied up at the sides the nape is bare.)
+  const over = (k: number) => {
+    if (nh.val[k] >= 0) return false;
+    const x = ng.x0 + (k % ng.w) * ng.step, y = ng.y0 + Math.floor(k / ng.w) * ng.step;
+    return (nc.val[k] < 0 && nh.depth[k] > nc.depth[k]) || (!!underHair && [0, 0.1, 0.2, 0.3, 0.4].some((d) => underHair([x, y - m.b.u * d])));
+  };
+  const long = underHair !== undefined;
+  const neckField = Float32Array.from(nc.val), hidden = new Uint8Array(nn);
+  if (long) for (let k = 0; k < nn; k++) if (over(k)) { hidden[k] = 1; neckField[k] = 0.5; }
+  const byHair = (i: number, j: number) => {
+    for (let b2 = -1; b2 <= 1; b2++) for (let a2 = -1; a2 <= 1; a2++) if (hidden[Math.max(0, Math.min(ng.h - 1, j + b2)) * ng.w + Math.max(0, Math.min(ng.w - 1, i + a2))]) return true;
+    return false;
+  };
+  const neck = piece(nc, ng, { ...(long ? { field: neckField, keep: (i: number, j: number) => !byHair(i, j) } : {}), shade: m.shade, sdf: m.neck, theta: vw, base: m.shade ? "skinShade" : "skin", line: "skin" });
   let skirt = "";
   if (m.skirt) {
     const sb: Box3 = { x: [-b.H * 2 - 20, b.H * 2 + 20], y: [m.y.waist - 8, 0], z: [-b.D * 2, b.D * 2.4] };

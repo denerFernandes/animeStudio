@@ -160,8 +160,8 @@ part shows one of these variants; `and: { part, variant }` adds a second conditi
 
 | `type` | Purpose | Fields |
 |---|---|---|
-| `rigid` | Art rigidly attached to a bone (cut-out style) | `bone`, `art`, `space` |
-| `switch` | Swappable variants (mouths, eyes, hands, views) | `bone`, `variants: {name → art}`, `default`, `space`, `alt?` (`[{ when: { part, variant }, variants: {name → art} }]`: other drawings of some variants while another switch part shows one of `when.variant` — a hand drawn mirrored in the views it is seen from the other side; the first entry that holds and draws the current variant is used, the variant itself — what tracks, controls and holds set — does not change) |
+| `rigid` | Art rigidly attached to a bone (cut-out style) | `bone`, `art`, `space`, `clip?` (below) |
+| `switch` | Swappable variants (mouths, eyes, hands, views) | `bone`, `variants: {name → art}`, `default`, `space`, `alt?` (`[{ when: { part, variant }, variants: {name → art} }]`: other drawings of some variants while another switch part shows one of `when.variant` — a hand drawn mirrored in the views it is seen from the other side; the first entry that holds and draws the current variant is used, the variant itself — what tracks, controls and holds set — does not change), `clip?` (below) |
 | `skinned` | Path whose points are deformed by several bones (bending limbs) | `path`, `bones`, `weights?`, `falloff`, style |
 | `hose` | Procedural "rubber hose" limb through a bone chain | `bones`, `width`, `cap`, `smooth`, style |
 | `hull` | A soft shape stretched over points of the skeleton: the rounded convex hull of circles (a skirt over the waist and the knees, a cape) | `points: [{ bone, at, r }]` (setup space), style |
@@ -173,6 +173,21 @@ attributes).
 
 `space` is `"setup"` (default: art drawn where it sits in the rest pose) or `"bone"` (art drawn
 in the bone's local frame, origin at the joint, +x along the bone).
+
+`clip` (a part id or several, on a `rigid` or `switch` part) draws the part only inside the current
+drawings of those `rigid`, `switch` or `morph` parts: the shapes they fill, as posed and deformed this
+frame. Only the ones that are shown count, and with none shown the part is not drawn; an `opacity` of 0
+is not hidden, so a part can be there only to clip. It puts one thing in front of another over part of
+it, wherever the pose takes the two — the cartoon characters' shirt is drawn a second time inside
+`hairCover…`, where long hair covers the head, so that the shoulders stay in front of the hair that falls
+behind them however the body leans:
+
+```json
+{ "id": "hairCover", "type": "rigid", "bone": "hair", "art": "hairCover", "opacity": 0 },
+{ "id": "collar", "type": "rigid", "bone": "body", "art": "torso", "clip": "hairCover" }
+```
+
+A Lottie export leaves such a part out (clip paths are not exported), with a warning.
 
 **`skinned`** — `bones` lists influencing bones. Without `weights`, each path point is weighted
 automatically by inverse distance to each bone segment (`weight ∝ 1 / distance^falloff`,
@@ -202,6 +217,9 @@ within 10 rig units along the edge's outward normal: the drawing is a little lar
 kept where the edge runs alongside the occluder's edge (a trouser leg's side under the torso's). Where
 it passes in front of the drawing (more than 9 rig units nearer) it is one thing over another and keeps
 its line — a thigh raised over the belly; a short fold with no line running into it is left out.
+An occluder's `drawing` names the part whose drawing it stands for: where deformers bend that drawing
+(a shirt curved along the spine) the occluder bends with it. In a body squeezed as a whole (its root's
+`scaleX` and `scaleY` apart, a turn) the occluders on a `foreshorten` bone are squeezed as its drawing is.
 Two levels say what that drawing is, each a point like a shape's, `{ bone, t?, at? }`, the level across
 its bone there:
 
