@@ -40,8 +40,24 @@ export interface SolidBody {
   strokeWidth: number;
   /** Smooth union of the shapes over this distance (0: a plain union). */
   blend: number;
-  /** No outline where it meets an occluder: cloth that continues the drawing under it (a dress's skirt out of the torso). */
+  /**
+   * No outline where it meets an occluder level with it: cloth that continues the drawing under it (a
+   * dress's skirt out of the torso). Where it passes in front of the occluder — a thigh raised over
+   * the belly — it is one thing over another, and keeps its line.
+   */
   seamless?: boolean;
+  /**
+   * The level (across the point's bone) an occluder's drawing goes over to this body's own cloth: above
+   * it the drawing is of something else, lying over the body — a shirt over trousers: the body shows
+   * there only where it is clearly in front (a thigh raised over the belly), with its line. Below it
+   * a `seamless` body continues the drawing.
+   */
+  hem?: SolidPoint;
+  /**
+   * An occluder standing for a drawing cut flat (a torso at the hips): nothing of it past this level
+   * (across the point's bone, down it). Its shapes can then be the drawing's own volume, whole.
+   */
+  end?: SolidPoint;
   /**
    * An occluder drawn over the shapes marked `under`, by this much (rig units) whatever their depth:
    * a drawing convention over strict depth — a cartoon head is drawn over its shoulders, even where a
@@ -73,9 +89,11 @@ export interface SolidBody {
    * There the two are one whatever their depths: the body is over the occluder of its material
    * (which counts up to `r` farther back, less towards the edge), and has no line against it — a
    * shoulder is one skin, not a ball set into the chest or a line in pieces where the two surfaces
-   * are now one, now the other the nearer.
+   * are now one, now the other the nearer. With `to`, the limb's next joint, that is the joint's round
+   * top: past it, towards `to`, the two are one only where they are about level (a sleeve in front of
+   * the chest, seen from the side, is outlined from the shoulder down).
    */
-  joinAt?: { at: SolidPoint; r: number };
+  joinAt?: { at: SolidPoint; r: number; to?: SolidPoint };
   /**
    * Where the outline is left open: no line within `r` (rig units, in the picture) of each point —
    * the end of a limb another drawing goes on from (a hand out of a bare forearm). Closed, the end
@@ -88,6 +106,13 @@ export interface SolidBody {
    * inside. (`at` still says how deep the end is.)
    */
   open?: { at: SolidPoint; r: number; on?: { bone: number; at: [number, number] } }[];
+  /**
+   * Two bodies of one piece (`join`, one ink) that run into each other have no line between them: a
+   * forearm out of its upper arm. With `crease` on both (degrees), one is drawn along the crossing where
+   * their surfaces turn away from each other by at least that much: two trouser legs side by side,
+   * the thighs pressed together, parted by a line from where they leave the seat.
+   */
+  crease?: number;
   shapes: SolidShape[];
 }
 
@@ -99,6 +124,20 @@ type ViewShape =
 
 /** How much nearer (rig units) a drawn body must be to take a cell from an earlier one of the same piece (`join`). */
 const JOIN_TIE = 0.75;
+/**
+ * How much nearer than what it joins a limb may be, past its joint (`SolidBody.joinAt` with `to`),
+ * to still be one with it: of the joint's radius.
+ */
+const JOIN_LEVEL = 0.6;
+
+/** How much nearer (rig units) than the occluder beside it a `seamless` body's edge still continues it. */
+const SEAM_LEVEL = 9;
+/** Above its `hem` the drawing lies over a `seamless` body (a shirt over its trousers) by this much (rig units). */
+const HEM_LAP = 12;
+/** How far (rig units) below its `hem` a body still goes under the drawing: clear of the line drawn along it. (And how far above it its own line is one over the drawing, not that edge.) */
+const HEM_LINE = 3, HEM_OVER = 1;
+/** How far (rig units) short of its flat `end` a drawing stops hiding the `seamless` bodies that go on from it: they start under it, over the line drawn along that end. */
+const END_LAP = 10;
 
 /** Light from the upper left, in front (view space, y down, z towards the camera). */
 const LIGHT: V3 = (() => {
@@ -430,6 +469,28 @@ function poseOpen(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame, at2d?: Soli
 }
 
 /**
+ * A level across a bone this frame (`SolidBody.hem`, `SolidBody.end`), as a plane in view space: a
+ * point of it and the unit way down across it — on a volume drawn foreshortened (`Rig3dFrame.drawn`),
+ * the drawing's.
+ */
+function poseLevel(level: SolidPoint | undefined, r3: CompiledRig3d, f: Rig3dFrame): number[] | undefined {
+  if (!level) return undefined;
+  const place = drawnPlacer(r3, f, f.drawn), { bone, t, at } = level;
+  const p = place(level);
+  // (The plane's own two directions as they are placed: across the bone, and front to back.)
+  const [u, v] = ([[1, 0, 0], [0, 0, 1]] as V3[]).map((d) => {
+    const q = place({ bone, t, at: [at[0] + d[0], at[1] + d[1], at[2] + d[2]] });
+    return [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+  });
+  const down = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]];
+  const l = Math.hypot(...down) || 1;
+  return [...p, down[0] / l, down[1] / l, down[2] / l];
+}
+
+/** How far past a level (`poseLevel`) a point of view space is, down across it. */
+const past = (level: number[], x: number, y: number, z: number) => (x - level[0]) * level[3] + (y - level[1]) * level[4] + (z - level[2]) * level[5];
+
+/**
  * Where a body flows into others this frame (`SolidBody.joinAt`): [x, y, radius] in view space, how
  * much nearer that point is on the drawing an occluder stands for (`Rig3dFrame.drawn`, `drawnPlacer`:
  * the volume at rest, while the body leans away) and where it is there, [x, y]. A body leaning
@@ -438,7 +499,10 @@ function poseOpen(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame, at2d?: Soli
 function poseJoin(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): number[] | undefined {
   if (!body.joinAt) return undefined;
   const { at, r } = body.joinAt, p = placer(r3, f)(at), q = drawnPlacer(r3, f, f.drawn)(at);
-  return [p[0], p[1], r * (f.k ?? 1), Math.max(0, q[2] - p[2]), q[0], q[1]];
+  const out = [p[0], p[1], r * (f.k ?? 1), Math.max(0, q[2] - p[2]), q[0], q[1]];
+  if (!body.joinAt.to) return out;
+  const e = placer(r3, f)(body.joinAt.to), d = [e[0] - p[0], e[1] - p[1], e[2] - p[2]], l = Math.hypot(...d) || 1;
+  return [...out, p[2], d[0] / l, d[1] / l, d[2] / l];
 }
 
 /** How far (squared) a point of the picture is from where a body joins its material (`poseJoin`): from the way between its two places. */
@@ -521,10 +585,10 @@ const CACHE_SIZE = 256;
  * keys, so a frame is the same drawing whatever was drawn before it (`pose = f(doc, t)`; parallel
  * renders match byte for byte).
  */
-function cacheKey(bodies: SolidBody[], shapes: string[], step: number, opens: number[][][], joinsAt: (number[] | undefined)[]): string {
-  const body = (b: SolidBody) => [b.fill ?? "", b.shade ?? "", b.stroke ?? "", b.strokeWidth, b.blend, b.seamless ? 1 : 0, b.over ?? 0, b.margin ?? 0, (b.join ?? []).join(",")].join("\u0001");
+function cacheKey(bodies: SolidBody[], shapes: string[], step: number, opens: number[][][], joinsAt: (number[] | undefined)[], hems: (number[] | undefined)[], ends: (number[] | undefined)[]): string {
+  const body = (b: SolidBody) => [b.fill ?? "", b.shade ?? "", b.stroke ?? "", b.strokeWidth, b.blend, b.seamless ? 1 : 0, b.over ?? 0, b.margin ?? 0, b.crease ?? -1, (b.join ?? []).join(",")].join("\u0001");
   const under = (b: SolidBody) => b.shapes.map((x) => (x.under ? 1 : 0)).join("");
-  return step + "|" + bodies.map((b, i) => body(b) + under(b) + "\u0002" + shapes[i] + (opens[i].length ? "\u0002" + opens[i].map((o) => o.join(",")).join(";") : "") + (joinsAt[i] ? "\u0003" + joinsAt[i]!.join(",") : "")).join("/");
+  return step + "|" + bodies.map((b, i) => body(b) + under(b) + "\u0002" + shapes[i] + (opens[i].length ? "\u0002" + opens[i].map((o) => o.join(",")).join(";") : "") + (joinsAt[i] ? "\u0003" + joinsAt[i]!.join(",") : "") + (hems[i] ? "\u0004" + hems[i]!.join(",") : "") + (ends[i] ? "\u0005" + ends[i]!.join(",") : "")).join("/");
 }
 
 /** A posed shape at full precision, as a key. */
@@ -542,14 +606,15 @@ export function drawSolid(bodies: SolidBody[], step: number, r3: CompiledRig3d, 
   const shapes = posed.map((ss) => ss.map(shapeKey).join(";"));
   const opens = bodies.map((b) => poseOpen(b, r3, frame, at2d));
   const joinsAt = bodies.map((b) => poseJoin(b, r3, frame));
-  const key = cacheKey(bodies, shapes, step, opens, joinsAt);
+  const hems = bodies.map((b) => poseLevel(b.hem, r3, frame)), ends = bodies.map((b) => poseLevel(b.end, r3, frame));
+  const key = cacheKey(bodies, shapes, step, opens, joinsAt, hems, ends);
   const hit = cache.get(key);
   if (hit) {
     cache.delete(key);
     cache.set(key, hit);
     return hit;
   }
-  const out = castSolid(bodies, posed, step, shapes, opens, joinsAt);
+  const out = castSolid(bodies, posed, step, shapes, opens, joinsAt, hems, ends);
   cache.set(key, out);
   if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
   return out;
@@ -653,7 +718,7 @@ function maxFilter(src: Float32Array, w: number, h: number, r: number, horizonta
   return out;
 }
 
-function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shapes: string[], opens: number[][][], joinsAt: (number[] | undefined)[]): SolidPath[] {
+function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shapes: string[], opens: number[][][], joinsAt: (number[] | undefined)[], hems: (number[] | undefined)[], ends: (number[] | undefined)[]): SolidPath[] {
   const bounds = posed.map((ss) => {
     const b = ss.map(shapeBounds);
     return [Math.min(...b.map((q) => q[0])), Math.min(...b.map((q) => q[1])), Math.max(...b.map((q) => q[2])), Math.max(...b.map((q) => q[3])), Math.min(...b.map((q) => q[4])), Math.max(...b.map((q) => q[5]))];
@@ -796,7 +861,7 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
   // (An occluder counts only where a drawn body is — which one is nearest there — unless its edge is
   // grown by a `margin` or a `seamless` body's line looks for it around its outline: then over all
   // of `covered`, as everything reads it.)
-  const nearOutline = drawn.some((k) => bodies[k].seamless);
+  const goesOn = drawn.some((k) => bodies[k].seamless), nearOutline = goesOn || hems.some(Boolean);
   // (And around the place a body joins its material, `joinAt`: its line is left out against it there.)
   const seams = seed.slice();
   for (const k of drawn) {
@@ -804,7 +869,15 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
     if (near) for (let c = 0; c < n; c++) if (covered[c] && !seams[c] && joinDistance2(near, g.x0 + (c % g.w) * step, g.y0 + Math.floor(c / g.w) * step) <= (near[2] + step * 3) ** 2) seams[c] = 1;
   }
   bodies.forEach((b, k) => {
-    if (!b.fill && posed[k].length) castBody(k, b.margin || nearOutline ? covered : b.join?.length ? seams : seed);
+    if (b.fill || !posed[k].length) return;
+    castBody(k, b.margin || nearOutline ? covered : b.join?.length ? seams : seed);
+    const end = ends[k];
+    if (end)
+      for (let c = 0; c < n; c++) {
+        if (vals[k][c] >= 0 || past(end, g.x0 + (c % g.w) * step, g.y0 + Math.floor(c / g.w) * step, depths[k][c]) < 0) continue;
+        vals[k][c] = step * 4;
+        depths[k][c] = -Infinity;
+      }
   });
   // An occluder's `margin`: its edge grown in the picture, each new cell as deep as its edge there
   // (the depth of its silhouette cells around it: the middle of the volume, not its near surface)
@@ -869,6 +942,27 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
       }
     });
   }
+  /** Whether a point of an occluder's surface is above body k's hem (or less than `under` below it): of something else than the body (`SolidBody.hem`). */
+  const aboveHem = (k: number, c: number, z: number, under = 0): boolean => !!hems[k] && past(hems[k]!, g.x0 + (c % g.w) * step, g.y0 + Math.floor(c / g.w) * step, z) < under;
+  // Above its hem a body is under the drawing by the cloth's thickness: level with it, bits of the
+  // trousers' seat came out through the shirt.
+  for (const k of drawn) {
+    if (!hems[k]) continue;
+    const arr = pushed.get(k) ?? new Float32Array(n);
+    pushed.set(k, arr);
+    bodies.forEach((b, o) => {
+      if (b.fill || !vals[o]) return;
+      for (let c = 0; c < n; c++) if (vals[k][c] < 0 && vals[o][c] < 0 && aboveHem(k, c, depths[o][c], HEM_LINE)) arr[c] = Math.max(arr[c], HEM_LAP);
+    });
+  }
+  // Bodies going on from a drawing cut flat start under it, a little short of its end.
+  const endLap = (o: number, c: number) => goesOn && !!ends[o] && vals[o][c] < 0 && past(ends[o]!, g.x0 + (c % g.w) * step, g.y0 + Math.floor(c / g.w) * step, depths[o][c]) > -END_LAP;
+  bodies.forEach((b, o) => {
+    if (!goesOn || b.fill || !vals[o] || !ends[o]) return;
+    const arr = pushed.get(o) ?? new Float32Array(n);
+    pushed.set(o, arr);
+    for (let c = 0; c < n; c++) if (endLap(o, c)) arr[c] = Infinity;
+  });
   // Pieces: drawn bodies of one material (`join`) and one line are outlined together (see the
   // joins below).
   const inkOf = (k: number) => (bodies[k].stroke && bodies[k].strokeWidth > 0 ? `${bodies[k].stroke} ${bodies[k].strokeWidth}` : "");
@@ -910,6 +1004,8 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
   // other's: two outlines side by side, in fragments.
   const JOIN_DEPTH = Math.max(3, step * 2);
   const JOIN_THIN = Math.max(1, Math.round(4 / step)), JOIN_FOLD = Math.max(3, Math.round(8 / step));
+  // How many points of a fold over the drawing a body goes on from make a line on their own (`seamWeight`).
+  const SEAM_FOLD = Math.max(4, Math.round(24 / step));
   const cellAt = (i: number, j: number) => (i < 0 || j < 0 || i >= g.w || j >= g.h ? -1 : j * g.w + i);
   const clamped = (field: Float32Array) => (i: number, j: number) => field[Math.max(0, Math.min(g.h - 1, j)) * g.w + Math.max(0, Math.min(g.w - 1, i))];
   /**
@@ -941,40 +1037,76 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
     if (!tags?.length) return undefined;
     const joined = bodies.map((x, i) => i !== k && piece[i] !== piece[k] && !!vals[i] && !!x.join?.some((t) => tags.includes(t)));
     if (!joined.some(Boolean)) return undefined;
-    const crosses = (i: number, j: number): boolean => {
+    // (`level`: how much nearer than it the body's edge may be, still one with it.)
+    const crosses = (i: number, j: number, level: number): boolean => {
       const c = cellAt(i, j);
       if (c < 0) return false;
       const o = nearest[c];
-      // (Near the point it joins them at, the body is one with them whatever the depths.)
-      return o >= 0 && joined[o] && (!!near || (vals[k][c] < 0 && depths[o][c] - depths[k][c] < JOIN_DEPTH));
+      // (Above the body's hem the drawing is of something else.)
+      if (o >= 0 && !bodies[o].fill && aboveHem(k, c, depths[o][c], -HEM_OVER)) return false;
+      // (Near the point it joins them at, the body is one with them.)
+      return o >= 0 && joined[o] && (near ? level === Infinity || edgeZ - depths[o][c] < level : (vals[k][c] < 0 && depths[o][c] - depths[k][c] < JOIN_DEPTH));
     };
     const fv = clamped(field);
+    let edgeZ = 0;
     return (x, y) => {
       if (near && joinDistance2(near, x, y) > near[2] * near[2]) return false;
+      let level = Infinity;
+      if (near && near.length > 6) {
+        // (On the limb's side of the joint, `joinAt.to`: only where it is about level with them.)
+        const e = edgeAt(field, x, y), at = e ? cellAt(e[0] - e[2], e[1] - e[3]) : -1;
+        edgeZ = at >= 0 && nearest[at] >= 0 ? depths[nearest[at]][at] : near[6];
+        const along = (x - near[0]) * near[7] + (y - near[1]) * near[8] + (edgeZ - near[6]) * near[9];
+        if (along > 0) level = near[2] * JOIN_LEVEL;
+      }
       const fi = (x - g.x0) / step, fj = (y - g.y0) / step, i0 = Math.round(fi), j0 = Math.round(fj);
       let nx = fv(i0 + 1, j0) - fv(i0 - 1, j0), ny = fv(i0, j0 + 1) - fv(i0, j0 - 1);
       const l = Math.hypot(nx, ny);
-      if (!l) return crosses(i0, j0);
+      if (!l) return crosses(i0, j0, level);
       nx /= l;
       ny /= l;
-      for (const t of [0.6, 1.2, 2]) if (crosses(Math.round(fi + nx * t), Math.round(fj + ny * t))) return true;
+      for (const t of [0.6, 1.2, 2]) if (crosses(Math.round(fi + nx * t), Math.round(fj + ny * t), level)) return true;
       return false;
     };
   };
-  /** Whether an occluder is right at a point of an outline (of `field`): a `seamless` body's line is left out there (the drawing it continues). */
-  const occluderTest = (field: Float32Array): ((x: number, y: number) => boolean) => {
+  /**
+   * Whether the drawing a `seamless` body k continues is right at a point of an outline (of `field`),
+   * its line left out there: an occluder no farther than `SEAM_LEVEL` behind the body's own surface
+   * at that edge (a thigh in front of the belly is not cloth going on from it), below its `hem`.
+   * (Any body's is left out where it goes under the drawing: along its `hem`, short of its `end`.)
+   */
+  const occluderTest = (k: number, field: Float32Array): ((x: number, y: number) => boolean) => {
     const occ = bodies.map((x, i) => i).filter((i) => !bodies[i].fill && vals[i]);
-    const inOcc = (ii: number, jj: number) => ii >= 0 && jj >= 0 && ii < g.w && jj < g.h && occ.some((o) => vals[o][jj * g.w + ii] < 0);
+    const exact = occ.some((o) => ends[o]);
+    const continues = (ii: number, jj: number, z: number) => {
+      const c = cellAt(ii, jj);
+      return c >= 0 && occ.some((o) => vals[o][c] < 0 && z - depths[o][c] < SEAM_LEVEL && !aboveHem(k, c, depths[o][c], -HEM_OVER));
+    };
     const fv = clamped(field);
     return (x, y) => {
       const i = Math.round((x - g.x0) / step), j = Math.round((y - g.y0) / step);
+      // (How deep the body is at its edge: at the cell inside.)
+      const e = edgeAt(field, x, y), at = e ? cellAt(e[0] - e[2], e[1] - e[3]) : -1;
+      const z = at >= 0 && nearest[at] >= 0 ? depths[nearest[at]][at] : -Infinity;
+      const inOcc = (ii: number, jj: number) => continues(ii, jj, z);
+      // (Right across the edge is the drawing above the hem: a line, however near the hem is. Along
+      // the hem itself, where the body only goes under it, the drawing has its own.)
+      const c = e ? cellAt(e[0], e[1]) : -1, o = c >= 0 ? nearest[c] : -1;
+      if (o >= 0 && !bodies[o].fill && aboveHem(k, c, depths[o][c], HEM_LINE)) return !aboveHem(k, c, depths[o][c], -HEM_OVER);
+      // (Nor where it only starts, a little short of the drawing's end.)
+      if (o >= 0 && !bodies[o].fill && at >= 0 && endLap(o, at)) return true;
+      if (!bodies[k].seamless) return false;
+      let nx = fv(i + 1, j) - fv(i - 1, j), ny = fv(i, j + 1) - fv(i, j - 1);
+      const l = Math.hypot(nx, ny);
+      // (A drawing cut flat, its occluder exact: the line is under it, or it is not. One level with
+      // the drawing's own side, or a corner sticking out past it, stays — no gap at the waist.)
+      // (Told by the cell across the edge: on the drawing's own side the nearest one may be in it.)
+      if (exact) return e ? inOcc(e[0], e[1]) : inOcc(i, j);
       // Right at an occluder (a couple of cells), or facing one: out along the outline's outward
       // normal, the drawing it continues (a little larger than its occluder) is within a few
       // cells. An edge running alongside the occluder's edge (a trouser leg's side under the
       // torso's) faces away from it and keeps its line.
       for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) if (inOcc(i + di, j + dj)) return true;
-      let nx = fv(i + 1, j) - fv(i - 1, j), ny = fv(i, j + 1) - fv(i, j - 1);
-      const l = Math.hypot(nx, ny);
       if (!l) return false;
       nx /= l;
       ny /= l;
@@ -985,8 +1117,14 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
   };
   /** Where body k's line is left out along an outline (of `field`): nowhere when undefined. */
   const cutTest = (k: number, field: Float32Array): ((x: number, y: number) => boolean) | undefined => {
-    const meets = meetsTest(k, field), occ = bodies[k].seamless ? occluderTest(field) : undefined;
+    const meets = meetsTest(k, field), occ = bodies[k].seamless || hems[k] ? occluderTest(k, field) : undefined;
     return meets && occ ? (x, y) => occ(x, y) || meets(x, y) : meets ?? occ;
+  };
+  /** The unit normal of body k's surface at a cell it covers. */
+  const normalAt = (k: number, c: number): V3 => {
+    const f = sdfs[k], e = Math.max(1, step), X = g.x0 + (c % g.w) * step, Y = g.y0 + Math.floor(c / g.w) * step, Z = depths[k][c];
+    const nx = f(X + e, Y, Z) - f(X - e, Y, Z), ny = f(X, Y + e, Z) - f(X, Y - e, Z), nz = f(X, Y, Z + e) - f(X, Y, Z - e), l = hypot3(nx, ny, nz) || 1;
+    return [nx / l, ny / l, nz / l];
   };
   /**
    * The lines of body k inside its piece, along its outline (of `field`). `edge`: k's own edge (it
@@ -999,12 +1137,26 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
     const over = (x: number, y: number, reach: number): boolean => {
       const e = edgeAt(field, x, y);
       if (!e) return false;
-      const [i, j, di, dj] = e, c = cellAt(i, j);
-      if (c < 0) return false;
+      const [i, j, di, dj] = e, c = cellAt(i, j), ck = cellAt(i - di, j - dj);
+      if (c < 0 || ck < 0) return false;
       const o = nearest[c];
-      if (o < 0 || o === k || piece[o] !== piece[k] || vals[k][c] < 0) return false;
-      for (let t = 1; t <= reach; t++) {
-        const q = cellAt(i + di * t, j + dj * t);
+      if (o < 0 || o === k || piece[o] !== piece[k]) return false;
+      let from = 1, dir = 1;
+      const a = bodies[k].crease, b = bodies[o].crease;
+      if (a === undefined || b === undefined) {
+        if (vals[k][c] < 0) return false;
+      } else {
+        // Creased, one of the two draws all of the line between them, whichever is in front.
+        if (k < o) return false;
+        const under = vals[k][c] < 0;
+        if (under && vals[o][ck] < 0) {
+          // (They run into each other: only where they turn away from each other.)
+          const m = normalAt(k, ck), q = normalAt(o, c);
+          if (m[0] * q[0] + m[1] * q[1] + m[2] * q[2] > Math.cos((Math.max(a, b) * Math.PI) / 180)) return false;
+        } else if (under) [from, dir] = [2, -1];
+      }
+      for (let t = from; t < from + reach; t++) {
+        const q = cellAt(i + di * t * dir, j + dj * t * dir);
         if (q < 0 || nearest[q] < 0 || piece[nearest[q]] !== piece[k]) return false;
       }
       return true;
@@ -1028,6 +1180,21 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
       return false;
     };
   };
+  /**
+   * Weighs the points of the line of a `seamless` body (one of `ks`, outlined together in `field`) for
+   * `fieldStroke`'s core: `off` away from the drawing it goes on from, `on` over it. A fold over that
+   * drawing, one cloth with it, is drawn as the end of a line from elsewhere (the thigh's outline
+   * running into the lap) or when it is long, not as a short stroke on its own.
+   */
+  const seamWeight = (field: Float32Array, ks: number[], off: number, on: number): ((x: number, y: number) => number) | undefined => {
+    if (!ks.some((k) => bodies[k].seamless)) return undefined;
+    return (x, y) => {
+      const e = edgeAt(field, x, y), c = e ? cellAt(e[0], e[1]) : -1, at = e ? cellAt(e[0] - e[2], e[1] - e[3]) : -1;
+      const k = at >= 0 ? nearest[at] : -1;
+      if (c < 0 || k < 0 || !bodies[k].seamless) return off;
+      return bodies.some((b, o) => !b.fill && vals[o] && vals[o][c] < 0 && !aboveHem(k, c, depths[o][c], -HEM_OVER)) ? on : off;
+    };
+  };
   const fills: SolidPath[] = [], lines: SolidPath[] = [];
   const line = (k: number, d: string) => {
     const b = bodies[k];
@@ -1039,8 +1206,29 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
     for (let c = 0; c < n; c++) if (nearest[c] !== k) notK[c] = 1;
     finishBody(k, dilate(dilate(notK, g.w, g.h, reach(k), true), g.w, g.h, reach(k), false));
   }
+  /**
+   * The border between two drawn bodies, one line whichever of them traces it: the outline of the one
+   * in front, or where the two run into each other the crossing of their surfaces. (Each traced by its
+   * own values, the two were a hair apart: a line half as thick again at a sleeve's hem on the arm.)
+   */
+  const border = (c0: number, c1: number): number | undefined => {
+    const a = nearest[c0], b = nearest[c1];
+    if (a < 0 || b < 0 || a === b || !bodies[a].fill || !bodies[b].fill) return undefined;
+    const a1 = vals[a][c1], b0 = vals[b][c0];
+    // (How far along the edge a's own outline is, and b's.)
+    const ta = a1 >= 0 ? vals[a][c0] / (vals[a][c0] - a1) : undefined, tb = b0 >= 0 ? b0 / (b0 - vals[b][c1]) : undefined;
+    let t = 0.5;
+    if (ta !== undefined && tb !== undefined) t = (ta + tb) / 2;
+    else if (ta !== undefined || tb !== undefined) t = (ta ?? tb)!;
+    else {
+      const z = (k: number, c: number) => depths[k][c] - (pushed.get(k)?.[c] ?? 0) + (piece[a] === piece[b] && k === Math.min(a, b) ? JOIN_TIE : 0);
+      const d0 = z(a, c0) - z(b, c0), d1 = z(b, c1) - z(a, c1);
+      if (d0 > 0 && d1 > 0) t = d0 / (d0 + d1);
+    }
+    return Math.max(0.02, Math.min(0.98, t));
+  };
   for (const k of drawn) {
-    const b = bodies[k], val = vals[k], f = sdfs[k];
+    const b = bodies[k], val = vals[k];
     const members = drawn.filter((m) => piece[m] === piece[k]);
     if (members.length > 1 && members[0] === k) {
       // The piece's field: a cell of one of its bodies' has that body's value; outside them all,
@@ -1059,7 +1247,7 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
       // (Of one colour, it is painted whole under its bodies: no gap between two of them where
       // both are thin — the crease of a joint.)
       if (members.every((m) => bodies[m].fill === b.fill)) {
-        const d = fieldPath(whole, g);
+        const d = fieldPath(whole, g, 3, border);
         if (d) fills.push({ d, attrs: { fill: b.fill!, "fill-rule": "evenodd" } });
       }
       const cuts = new Map(members.map((m) => [m, cutTest(m, whole)]));
@@ -1071,23 +1259,20 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
         const test = c >= 0 ? cuts.get(nearest[c]) : undefined;
         return !!test && test(x, y);
       };
-      line(k, ends || [...cuts.values()].some(Boolean) ? fieldStroke(whole, g, (x, y) => !cut(x, y)) : fieldPath(whole, g));
+      line(k, ends || [...cuts.values()].some(Boolean) ? fieldStroke(whole, g, (x, y) => !cut(x, y), seamWeight(whole, members, SEAM_FOLD, 1), SEAM_FOLD, 3, border) : fieldPath(whole, g, 3, border));
     }
     const field = new Float32Array(n);
     for (let c = 0; c < n; c++) field[c] = val[c] < 0 ? (nearest[c] === k ? val[c] : 1) : val[c];
-    const outline = fieldPath(field, g);
+    const outline = fieldPath(field, g, 3, border);
     if (!outline) continue;
     fills.push({ d: outline, attrs: { fill: b.fill!, "fill-rule": "evenodd" } });
     if (b.shade) {
       // Cel shading from the surface normal (a smooth terminator: lighting is a continuous field).
-      const e = Math.max(1, step);
       const light = new Float32Array(n).fill(1);
       for (let c = 0; c < n; c++) {
         if (nearest[c] !== k) continue;
-        const X = g.x0 + (c % g.w) * step, Y = g.y0 + Math.floor(c / g.w) * step, Z = depths[k][c];
-        const nx = f(X + e, Y, Z) - f(X - e, Y, Z), ny = f(X, Y + e, Z) - f(X, Y - e, Z), nz = f(X, Y, Z + e) - f(X, Y, Z - e);
-        const l = hypot3(nx, ny, nz) || 1;
-        light[c] = ((nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / l - SHADE_AT) * 20;
+        const m = normalAt(k, c);
+        light[c] = (m[0] * LIGHT[0] + m[1] * LIGHT[1] + m[2] * LIGHT[2] - SHADE_AT) * 20;
       }
       const d = fieldPath(light, g, 6);
       if (d) fills.push({ d, attrs: { fill: b.shade, "fill-rule": "evenodd" } });
@@ -1095,11 +1280,11 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
     if (!inkOf(k)) continue;
     const ends = openTest(field, [k], () => k);
     if (members.length > 1) {
-      const fold = foldTest(k, field), occ = b.seamless ? occluderTest(field) : undefined;
-      line(k, fieldStroke(field, g, (x, y) => fold.edge(x, y) && !(occ && occ(x, y)) && !ends?.(x, y), fold.clear, JOIN_FOLD));
+      const fold = foldTest(k, field), occ = b.seamless || hems[k] ? occluderTest(k, field) : undefined, weight = seamWeight(field, [k], SEAM_FOLD, JOIN_FOLD);
+      line(k, fieldStroke(field, g, (x, y) => fold.edge(x, y) && !(occ && occ(x, y)) && !ends?.(x, y), (x, y) => (fold.clear(x, y) ? weight?.(x, y) ?? SEAM_FOLD : 0), JOIN_FOLD * SEAM_FOLD, 3, border));
     } else {
       const cut = cutTest(k, field);
-      line(k, cut || ends ? fieldStroke(field, g, (x, y) => !cut?.(x, y) && !ends?.(x, y)) : outline);
+      line(k, cut || ends ? fieldStroke(field, g, (x, y) => !cut?.(x, y) && !ends?.(x, y), seamWeight(field, [k], SEAM_FOLD, 1), SEAM_FOLD, 3, border) : outline);
     }
   }
   return [...fills, ...lines];
@@ -1118,12 +1303,12 @@ export function occluderDepthAt(bodies: SolidBody[], r3: CompiledRig3d, frame: R
     if (!shapes.length) continue;
     const bounds = shapes.map(shapeBounds);
     if (!bounds.some((q) => x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3])) continue;
-    const f = bodySdf(shapes, b.blend);
+    const f = bodySdf(shapes, b.blend), end = poseLevel(b.end, r3, frame);
     const z1 = Math.max(...bounds.map((q) => q[5])), z0 = Math.min(...bounds.map((q) => q[4]));
     for (let z = z1; z > z0; ) {
       const d = f(x, y, z);
       if (d <= 0) {
-        best = Math.max(best, z);
+        if (!end || past(end, x, y, z) < 0) best = Math.max(best, z);
         break;
       }
       z -= Math.max(0.5, d * 0.9);

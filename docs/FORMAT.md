@@ -195,11 +195,26 @@ joint, 1 = its tip) plus an offset `[x, y, z]` in body space at rest, turned wit
 frame the shapes are posed and seen from the view, ray cast on a grid of `step` units (default 2)
 and composited per cell by depth: the nearest body wins and is outlined where it passes in front of
 another (a knee over its shin, a thigh over the other). A body is drawn as its `fill`, a `shade`
-(the side turned away from the light, upper left) and a `stroke` outline. A `seamless` body has no outline where it meets an occluder: cloth that carries on from the drawing
-under it (a dress's skirt coming out of the torso) — left out right at the occluder and where the edge
-faces it (the occluder within 10 rig units along the edge's outward normal: the drawing is a little
-larger than its occluder), kept where the edge runs alongside the occluder's edge (a trouser leg's
-side under the torso's). `join` (tags, e.g. the material's palette key) leaves out the outline where
+(the side turned away from the light, upper left) and a `stroke` outline. A `seamless` body has no outline where it
+meets an occluder about level with it: cloth that carries on from the drawing under it (a dress's skirt
+coming out of the torso) — left out right at the occluder and where the edge faces it (the occluder
+within 10 rig units along the edge's outward normal: the drawing is a little larger than its occluder),
+kept where the edge runs alongside the occluder's edge (a trouser leg's side under the torso's). Where
+it passes in front of the drawing (more than 9 rig units nearer) it is one thing over another and keeps
+its line — a thigh raised over the belly; a short fold with no line running into it is left out.
+Two levels say what that drawing is, each a point like a shape's, `{ bone, t?, at? }`, the level across
+its bone there:
+
+- `end`, on an occluder: the drawing it stands for is cut flat there (a torso at the hips), nothing of
+  it past that level. Its shapes can then be the drawing's own volume, whole, and the outline of a body
+  going on from it is exact: under the drawing or not. Such a body starts 10 rig units before the end,
+  over whatever line is drawn along it.
+- `hem`, on a drawn body: where the drawing goes over to this body's own cloth (the shirt's hem on a
+  torso drawn down to the trousers). Above it the drawing lies over the body, which shows there only
+  where it is clearly in front (12 rig units or more), with its line; below it a `seamless` body carries
+  the drawing on.
+
+`join` (tags, e.g. the material's palette key) leaves out the outline where
 the body meets another body sharing a tag at nearly the same depth — a sleeve out of a shirt, a
 trouser leg out of the seat, one cloth with no seam; an occluder's `join` names the materials of the
 drawing it stands for. `joinAt` (`{ bone, t?, at?, r }`) keeps that to within `r` of a point: a bare arm
@@ -209,12 +224,19 @@ Within it the two are one whatever their depths: the body is drawn over an occlu
 from the drawing the occluder stands for) with no line between them — no ball set into the chest, no line in pieces. A body leaning towards the
 viewer lifts its arm's root off the shoulder its drawing shows: the point counts at both places, and
 on the way between them.
+With `to` in it (a point like a shape's: the limb's next joint), all that holds for the joint's round
+top; past the joint, towards `to`, the two are one only where they are about level (up to 0.6 `r`): a
+sleeve hanging in front of the chest, seen from the side, is outlined from the shoulder down.
 Drawn bodies that share a `join` tag and an ink (the same `stroke` and
 `strokeWidth`) are one **piece**: they are outlined together, one line round what is seen of them
 all (an upper arm and its forearm: no line and no notch at the elbow, however it bends), and painted
 whole underneath when they share a `fill` too, so no hairline shows between them. Inside a piece a
 line is drawn only where one of its bodies folds over another that goes on beyond it (a forearm
-brought back over its upper arm, a leg in front of the other): the fold's edge. `open` (points on
+brought back over its upper arm, a leg in front of the other): the fold's edge. Where two of them run
+into each other there is none — unless both have a `crease` (degrees): then one is drawn along the
+crossing wherever their surfaces turn away from each other by at least that much (two trouser legs,
+the thighs pressed together, parted from where they leave the seat). Two bodies that share a border,
+of one piece or not, are traced along the same line there (a sleeve's hem on the arm). `open` (points on
 the 3D bones like a shape's — `{ bone, t, at? }` — each with a radius `r`) leaves the outline open
 within `r` of each point in the picture: the end of a limb another drawing goes on from (a hand out
 of a bare forearm), which closed is a line across the wrist wherever the hand is drawn under its

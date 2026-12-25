@@ -87,12 +87,13 @@ describe("arms and the body", () => {
     expect(order("laugh")).toBe(true);
   });
 
-  it("from the side no line crosses the shoulder the arm comes out of, also with the body leaning towards the viewer", () => {
+  it("from the side no line crosses the top of the shoulder the arm comes out of, also with the body leaning towards the viewer: the arm's two sides start at its joint", () => {
     type Path = { d?: string; key?: string; attrs?: { fill?: string } };
     // (Bare arms: a short sleeve pointing at the viewer has its hem there.)
     for (const [name, look] of Object.entries({ ...LOOKS, heavy: { ...LOOKS.heavy, top: "tank" } as CartoonLook })) {
       const doc = cartoonCharacter(look) as never as { parts: { id: string; bodies?: { joinAt?: { at: V3; r: number } }[] }[] }, rig = compileRig(doc as never), r3 = rig.rig3d!;
       const { at, r } = doc.parts.find((p) => p.id === "arms")!.bodies!.find((b) => b.joinAt)!.joinAt!, body = rig.boneIndex.get("body")!, i = r3.byIndex.get(body)!;
+      const arm = r3.byIndex.get(rig.boneIndex.get("armF1")!)!;
       for (const [clip, times] of Object.entries({ idle: [0], walk: [0, 0.5], wave: [0.1, 0.4, 0.7], scared: [0.2] })) {
         for (const t of times) {
           const d = rig.clips[clip].duration, pose = evaluatePose(rig, { time: t * d, clips: [play(clip, d, true)], controls: { view: "side" } }), f = pose.frame3d!;
@@ -101,10 +102,13 @@ describe("arms and the body", () => {
           const x = qx + f.off[0] - (m?.o[0] ?? 0), y = qy + f.off[1] - (m?.o[1] ?? 0);
           const a = [ax + f.off[0], ay + f.off[1]], b = m ? [m.o[0] + m.A[0] * x + m.A[2] * y, m.o[1] + m.A[1] * x + m.A[3] * y] : a;
           const nodes = (renderCharacter(rig, pose, "") as { key?: string; children?: Path[] }[]).find((n) => n.key === "arms")!.children!;
+          // (The way down the arm, in the picture: past the joint its sides have their line.)
+          const [ex, ey] = viewPoint(add(f.pos[arm], mv(f.rot[arm], sub(r3.bones[arm].to as V3, r3.bones[arm].from as V3))), f.yaw, f.pitch), down = [ex + f.off[0] - a[0], ey + f.off[1] - a[1]], dl = Math.hypot(down[0], down[1]);
           for (const n of nodes.filter((n) => n.attrs?.fill === "none"))
             for (const [, px, py] of n.d!.matchAll(/(-?[\d.]+) (-?[\d.]+)(?=$| [A-Z]| ?C|Z)/g)) {
               const w = [b[0] - a[0], b[1] - a[1]], l = w[0] ** 2 + w[1] ** 2, k = l ? Math.min(1, Math.max(0, ((+px - a[0]) * w[0] + (+py - a[1]) * w[1]) / l)) : 0;
-              expect(Math.hypot(+px - a[0] - w[0] * k, +py - a[1] - w[1] * k), `${name} ${clip} ${t}: a line at ${px},${py}`).toBeGreaterThan(r - 3); // (to a cell and a half of the grid)
+              // (To a cell and a half of the grid.)
+              if (((+px - a[0]) * down[0] + (+py - a[1]) * down[1]) / dl < -3) expect(Math.hypot(+px - a[0] - w[0] * k, +py - a[1] - w[1] * k), `${name} ${clip} ${t}: a line at ${px},${py}`).toBeGreaterThan(r - 3);
             }
         }
       }

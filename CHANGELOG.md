@@ -6,6 +6,38 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Fixed
+
+- **Outlines that disappeared in some poses** (cartoon characters, every style):
+  - a thigh raised over the shirt or the lap of a dress (falling, sneaking, running scared) is outlined;
+    bits of the trousers no longer come out through the shirt's hem;
+  - the waist is closed on both sides, whatever the pose: the torso is outlined down to its end and the
+    trousers' lines start where it ends. With it goes the white gap at the crotch of the `flat` and
+    `painted` styles;
+  - a short sleeve or an arm in front of the chest is outlined from the shoulder down (only the round
+    top of the shoulder is open), from every side;
+  - two legs pressed together (heavy characters, a stride) are parted by a whole line, where it was
+    missing or in dashes;
+  - the wrist's skin follows a forearm pointing at the viewer (it came out past the elbow, unlined);
+  - the chin and the jaw keep their line in front of long, bobbed, braided and permed hair, and hair
+    falling over the face has its edge drawn all along; from behind, hair lying over the ears too.
+- **Lines of one thickness**: a border two bodies share (a sleeve's hem on the arm, the shorts' on the
+  thigh, a shoe under the trousers) is one line; it was two, a hair apart. Specks of a body seen through
+  a gap no longer leave a dot of ink.
+
+### Added
+
+- Solid bodies: `hem` (the level a drawing goes over to the body's own cloth: a shirt over trousers),
+  `end` (an occluder's drawing is cut flat there) and `joinAt.to` (a limb's next joint: past the joint
+  its line is left out only where it is level with what it joins) and `crease` (a line between two
+  bodies of one piece that run into each other). See FORMAT.md, "solid".
+
+### Changed
+
+- A `seamless` body keeps its outline where it passes well in front of an occluder (more than 9 rig
+  units); it was left out whatever the depth. `fieldStroke`'s `core` may return a number: how many
+  points that one counts for.
+
 ## [0.7.1] — 2026-12-25
 
 The desktop app only: the npm packages stay at 0.7.0.

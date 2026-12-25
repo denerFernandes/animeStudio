@@ -173,26 +173,29 @@ export function headView(m: Model, vw: View): HeadView {
     // ±Infinity — not a field value the outline can be traced through.)
     earF[i] = ears.val[i] < 0 ? Math.max(ears.val[i], head.val[i] < 0 ? head.depth[i] - ears.depth[i] : 1, hair.val[i] < 0 ? hair.depth[i] - ears.depth[i] : -Infinity) : ears.val[i];
   }
-  // (Anime: that spill only beside hair that is in front of the head. Long hair hanging behind the
-  // far cheek of a turned face is behind it all along: its sliver along the cheek drew broken
-  // strokes over the face's outline, down to the chin.)
-  if (m.style.eyes === "anime") {
-    const reach = Math.ceil(3.2 / g.step) + 1, spill: number[] = [];
-    const over = (k: number) => head.val[k] < 0 && hair.val[k] < 0 && head.depth[k] - hair.depth[k] < 0;
-    for (let j = 0; j < g.h; j++)
-      for (let i = 0; i < g.w; i++) {
-        const k = j * g.w + i;
-        if (front[k] >= 0 || Math.min(head.val[k], ears.val[k]) < 0) continue;
-        let near = false;
-        for (let b = -reach; b <= reach && !near; b++)
-          for (let a = -reach; a <= reach && !near; a++) {
-            const ii = i + a, jj = j + b;
-            near = ii >= 0 && jj >= 0 && ii < g.w && jj < g.h && over(jj * g.w + ii);
-          }
-        if (!near) spill.push(k);
-      }
-    for (const k of spill) front[k] = Math.max(front[k], 0.5);
+  // Only beside hair that is in front of the head in earnest. At its very edge the head's surface
+  // turns away to its middle, behind long hair falling at the back of it: a rim one cell wide counted
+  // as hair in front, and spilled over the outline — the chin and the jaw of long and bobbed hair
+  // had no line. (And long hair hanging behind the far cheek of a turned face left broken strokes
+  // along it.) In front in earnest is where the head round the cell, as far as it goes, is behind too.
+  const reach = Math.ceil(3.2 / g.step) + 1;
+  const inHead = (k: number) => Math.min(head.val[k], ears.val[k]) < 0;
+  const over = (k: number) => inHead(k) && hair.val[k] < 0 && Math.max(head.depth[k], ears.depth[k]) < hair.depth[k];
+  /** Whether `test` holds somewhere within r cells of a cell. */
+  const around = (k: number, r: number, test: (q: number) => boolean): boolean => {
+    const i = k % g.w, j = Math.floor(k / g.w);
+    for (let b = Math.max(0, j - r); b <= Math.min(g.h - 1, j + r); b++) for (let a = Math.max(0, i - r); a <= Math.min(g.w - 1, i + r); a++) if (test(b * g.w + a)) return true;
+    return false;
+  };
+  const earnest = new Uint8Array(n);
+  for (let k = 0; k < n; k++) if (over(k) && !around(k, 1, (q) => inHead(q) && !over(q))) earnest[k] = 1;
+  const behind: number[] = [];
+  for (let k = 0; k < n; k++) {
+    if (front[k] >= 0) continue;
+    const rim = inHead(k);
+    if ((!rim || around(k, 2, (q) => !inHead(q))) && !around(k, rim ? 2 : reach, (q) => earnest[q] === 1)) behind.push(k);
   }
+  for (const k of behind) front[k] = Math.max(front[k], 0.5);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let j = 0; j < g.h; j++)
     for (let i = 0; i < g.w; i++) {
@@ -229,7 +232,9 @@ export function headView(m: Model, vw: View): HeadView {
   const tailInFront = !!m.tail && depthOf(m.tail.pivot, vw) > depthOf([0, m.y.head, 0], vw) + u * 0.2;
   // The front hair's outline is drawn against the face only, not where it meets the hair behind.
   // (Nor past the head, where thin hair goes on beyond it: broken strokes along its outline.)
-  const keepHair = (i: number, j: number) => !(at(hair.val, i, j) < -0.5 && at(head.val, i, j) > 1) && !(at(hair.val, i, j) < -2 && at(head.val, i, j) > -1.5) && !(at(hair.val, i + 1, j) < -2 && at(hair.val, i - 1, j) < -2 && at(hair.val, i, j + 1) < -2 && at(hair.val, i, j - 1) < -2 && at(head.val, i, j) > -4);
+  // (The ears are of the head there: hair lying over one from behind has its edge drawn on it.)
+  const past = (i: number, j: number) => Math.min(at(head.val, i, j), at(ears.val, i, j));
+  const keepHair = (i: number, j: number) => !(at(hair.val, i, j) < -0.5 && past(i, j) > 1) && !(at(hair.val, i, j) < -2 && past(i, j) > -0.5);
   return {
     hairBack: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], smooth: u * 0.18 }),
     earsBack: piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin" }),
@@ -260,13 +265,13 @@ export function bodyView(m: Model, look: CartoonLook, vw: View) {
     const X = g.x0 + i * g.step, Y = g.y0 + j * g.step;
     return ((X - 2) / (m.neckR * 1.7)) ** 2 + ((Y - m.y.torsoTop) / (b.T * 0.13)) ** 2 < 1;
   };
-  // No line along the torso's bottom (its cut at the hips): the legs, the trousers or a skirt carry
-  // on from it (a dress is one piece).
-  // (Under a suit jacket's skirt the drawing ends lower — `Model.coat`.)
+  // The torso is outlined whole, its cut at the hips too: the legs, the trousers or a skirt go on
+  // from it, painted over that line wherever they cover it — left out here, its sides ended short of
+  // theirs, a break at the waist on both sides of most poses.
+  // (Under a suit jacket's skirt, part of the same cloth, the drawing's end has no line — `Model.coat`.)
   const cut = m.coat?.end ?? m.y.hip + 5 + (hem ? 5 : 0);
   const atCut = (i: number, j: number) => {
-    // (A heavy torso is drawn whole, down to the underside of its roll over the waistband: no cut.)
-    if (m.roll) return false;
+    if (!m.coat) return false;
     // (TV proportions: only the bottom edge itself — the torso's sides are inked down to it, the
     // trousers' outline goes on from there.)
     const R = hem ? 1 : 2, band = hem ? 2.5 : 4 + (look.heavy ?? 0) * b.T * 0.15;

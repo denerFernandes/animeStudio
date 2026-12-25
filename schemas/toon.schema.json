@@ -942,8 +942,80 @@
                       "minimum": 0
                     },
                     "seamless": {
-                      "description": "No outline where it meets an occluder: cloth continuing the drawing under it (a dress's skirt out of the torso)",
+                      "description": "No outline where it meets an occluder level with it: cloth continuing the drawing under it (a dress's skirt out of the torso). Passing in front of it (a thigh raised over the belly) it keeps its line",
                       "type": "boolean"
+                    },
+                    "hem": {
+                      "description": "The level (across the point's bone) an occluder's drawing goes over to this body's own cloth: above it the drawing is of something else lying over the body (a shirt over trousers), which shows there only where it is clearly in front, with its line. Below it a `seamless` body continues the drawing",
+                      "type": "object",
+                      "properties": {
+                        "bone": {
+                          "type": "string",
+                          "description": "A bone of the rig3d"
+                        },
+                        "t": {
+                          "description": "Along the 3D bone: 0 = its joint (default), 1 = its tip",
+                          "type": "number"
+                        },
+                        "at": {
+                          "description": "Offset [x, y, z] in body space (rest pose), turned with the bone",
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 3,
+                          "maxItems": 3
+                        }
+                      },
+                      "required": [
+                        "bone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "end": {
+                      "description": "An occluder: the drawing it stands for is cut flat at this level (across the point's bone), nothing of it past there (a torso at the hips)",
+                      "type": "object",
+                      "properties": {
+                        "bone": {
+                          "type": "string",
+                          "description": "A bone of the rig3d"
+                        },
+                        "t": {
+                          "description": "Along the 3D bone: 0 = its joint (default), 1 = its tip",
+                          "type": "number"
+                        },
+                        "at": {
+                          "description": "Offset [x, y, z] in body space (rest pose), turned with the bone",
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 3,
+                          "maxItems": 3
+                        }
+                      },
+                      "required": [
+                        "bone"
+                      ],
+                      "additionalProperties": false
                     },
                     "over": {
                       "description": "An occluder drawn over the shapes marked `under` by this much (rig units), whatever their depth: a cartoon head over its shoulders; other shapes keep their true depth",
@@ -990,6 +1062,42 @@
                         "r": {
                           "type": "number",
                           "exclusiveMinimum": 0
+                        },
+                        "to": {
+                          "description": "The limb's next joint: past `at` towards it, the line is left out only where the limb is about level with what it joins (a sleeve in front of the chest, seen from the side, is outlined from the shoulder down)",
+                          "type": "object",
+                          "properties": {
+                            "bone": {
+                              "type": "string",
+                              "description": "A bone of the rig3d"
+                            },
+                            "t": {
+                              "description": "Along the 3D bone: 0 = its joint (default), 1 = its tip",
+                              "type": "number"
+                            },
+                            "at": {
+                              "description": "Offset [x, y, z] in body space (rest pose), turned with the bone",
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 3,
+                              "maxItems": 3
+                            }
+                          },
+                          "required": [
+                            "bone"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -1077,6 +1185,12 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "crease": {
+                      "description": "Degrees. Two bodies of one piece (a shared `join`, one ink) that run into each other have no line between them (a forearm out of its upper arm); with `crease` on both, one is drawn where their surfaces turn away from each other by at least this much: two trouser legs, the thighs pressed together",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 180
                     },
                     "shapes": {
                       "minItems": 1,

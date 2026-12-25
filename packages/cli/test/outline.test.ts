@@ -1,0 +1,111 @@
+/**
+ * The outline of the cartoon characters, on their pixels: whatever the pose and the view, the
+ * silhouette is inked all round and two materials (the shirt and the trousers, the hair and the
+ * face) never touch without a line between them. Each case is a pose the line went missing in.
+ */
+import { compileScene, evaluateScene, nodeToString, type RenderNode, type SceneDoc } from "@anime-studio/core";
+import { type CartoonLook, cartoonCharacter } from "@anime-studio/kit";
+import { describe, expect, it } from "vitest";
+import { Rasterizer } from "../src/raster";
+
+const W = 520;
+const H = 640;
+const raster = new Rasterizer({ width: W, height: H, fonts: [] });
+
+const SKIN = "#e8b08a", HAIR = "#c8803c", TOP = "#d86a5a", BOTTOM = "#7a9fd0", INK = "#1f1b2e";
+const base = { skin: SKIN, hairColor: HAIR, topColor: TOP, bottomColor: BOTTOM, shoeColor: "#8fbf6f" };
+const LOOKS: Record<string, CartoonLook> = {
+  shirt: { ...base, name: "shirt", build: "man", top: "shirt", bottom: "pants", hair: "bowl", shoes: "dress" } as CartoonLook,
+  shorts: { ...base, name: "shorts", build: "man", top: "tee", bottom: "shorts", hair: "spiky", shoes: "sneakers" } as CartoonLook,
+  long: { ...base, name: "long", build: "woman", female: true, top: "tee", bottom: "pants", hair: "long", shoes: "sneakers" } as CartoonLook,
+  heavy: { ...base, name: "heavy", build: "big", heavy: 1, top: "tee", bottom: "pants", hair: "sidePart", shoes: "sneakers" } as CartoonLook,
+};
+
+/** The actor alone (no ground shadow) at a time of a clip, in a view: its pixels. */
+function pixels(look: string, clip: string, view: string, t: number): Buffer {
+  const scene: SceneDoc = {
+    format: "toon-scene", version: 1, width: W, height: H, fps: 30, duration: 3,
+    characters: { [look]: "x" },
+    actors: [{ id: "a", character: look, x: W / 2, y: H - 100 }],
+    script: [
+      { at: 0, actor: "a", action: "play", clip, loop: true, fadeIn: 0 },
+      { at: 0, actor: "a", action: "pose", control: "view", value: view, duration: 0 },
+    ],
+  };
+  const actor = evaluateScene(compileScene(scene, { characters: { [look]: docs[look] } }), t).nodes[0] as RenderNode & { children: RenderNode[] };
+  const drawn = { ...actor, children: actor.children.filter((c) => !/shadow/.test(c.key ?? "")) } as RenderNode;
+  return raster.rgba(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${nodeToString(drawn)}</svg>`);
+}
+const docs = Object.fromEntries(Object.entries(LOOKS).map(([id, look]) => [id, cartoonCharacter(look)]));
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** The longest stretch (px) of the silhouette with no ink on it, and of two materials touching with none between. */
+function bare(px: Buffer, pairs: [string, string][]): { silhouette: number; between: number } {
+  const n = W * H, solid = new Uint8Array(n), ink = new Uint8Array(n);
+  const [ir, ig, ib] = rgb(INK);
+  const away = (c: number, r: number, g: number, b: number) => Math.hypot(px[c * 4] - r, px[c * 4 + 1] - g, px[c * 4 + 2] - b);
+  for (let c = 0; c < n; c++) {
+    solid[c] = px[c * 4 + 3] > 128 ? 1 : 0;
+    // (Half covered by a line, or by its edge.)
+    ink[c] = px[c * 4 + 3] > 60 && away(c, ir, ig, ib) < 95 ? 1 : 0;
+  }
+  const around = (c: number, test: (q: number) => boolean) => {
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (test(c + j * W + i)) return true;
+    return false;
+  };
+  /** The longest group of flagged pixels, each within 2 px of the next. */
+  const longest = (flag: Uint8Array) => {
+    let best = 0;
+    for (let c = 0; c < n; c++) {
+      if (!flag[c]) continue;
+      const stack = [c];
+      let x0 = W, x1 = 0, y0 = H, y1 = 0;
+      flag[c] = 0;
+      while (stack.length) {
+        const p = stack.pop()!, x = p % W, y = Math.floor(p / W);
+        [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+        for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (flag[p + j * W + i]) { flag[p + j * W + i] = 0; stack.push(p + j * W + i); }
+      }
+      best = Math.max(best, Math.hypot(x1 - x0, y1 - y0));
+    }
+    return best;
+  };
+  const inside = (f: (c: number) => boolean) => {
+    const out = new Uint8Array(n);
+    for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) if (f(y * W + x)) out[y * W + x] = 1;
+    return out;
+  };
+  const silhouette = longest(inside((c) => !!solid[c] && (!solid[c - 1] || !solid[c + 1] || !solid[c - W] || !solid[c + W]) && !around(c, (q) => !!ink[q])));
+  let between = 0;
+  for (const [a, b] of pairs) {
+    const [p, q] = [rgb(a), rgb(b)];
+    const is = (c: number, v: number[]) => px[c * 4 + 3] > 200 && away(c, v[0], v[1], v[2]) < 12;
+    between = Math.max(between, longest(inside((c) => is(c, p) && (around(c, (o) => is(o, q)) || is(c + 2, q) || is(c - 2, q) || is(c + 2 * W, q) || is(c - 2 * W, q)))));
+  }
+  return { silhouette, between };
+}
+
+/** look, clip, view, time. */
+const CASES: [string, string, string, number][] = [
+  // A thigh raised over the shirt; the waist, both sides of it.
+  ["shirt", "sneak", "q24", 0.46], ["shirt", "scaredRun", "half", 0.46], ["shirt", "knocked", "half", 0.13], ["shirt", "down", "front", 0.13],
+  ["shirt", "idle", "front", 0.2], ["shirt", "idle", "q24", 0.2], ["shirt", "walk", "profile", 0.3], ["shirt", "idle", "back", 0.2],
+  ["shorts", "run", "q64", 0.13], ["shorts", "sneak", "q24", 0.46], ["shorts", "idle", "q24", 0.3], ["shorts", "walk", "q112", 0.4],
+  // A sleeve in front of the chest, a hand bent at the wrist.
+  ["shorts", "wave", "front", 0.4], ["shirt", "think", "front", 0.46], ["shorts", "walk", "side", 0.3], ["shorts", "texting", "half", 0.4],
+  // The chin in front of the hair.
+  ["long", "idle", "front", 0.2], ["long", "idle", "half", 0.2], ["long", "walk", "q24", 0.4], ["long", "idle", "profile", 0.2],
+  ["heavy", "idle", "front", 0.2], ["heavy", "walk", "q24", 0.4], ["heavy", "sneak", "q24", 0.46], ["heavy", "walk", "back", 0.4],
+];
+
+describe("the outline of a cartoon character", () => {
+  for (const look of Object.keys(LOOKS))
+    it(`${look}: is closed, with a line between two materials`, () => {
+      const open = CASES.filter(([l]) => l === look).flatMap(([l, clip, view, t]) => {
+        const got = bare(pixels(l, clip, view, t), [[TOP, BOTTOM], [HAIR, SKIN], [BOTTOM, SKIN], [TOP, SKIN]]);
+        return got.silhouette > 4 || got.between > 4 ? [`${clip} ${view} ${t}: silhouette ${got.silhouette.toFixed(1)}, between ${got.between.toFixed(1)}`] : [];
+      });
+      expect(open).toEqual([]);
+    });
+});

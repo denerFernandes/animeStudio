@@ -20,8 +20,15 @@ export interface Grid {
 const r2 = (n: number) => roundTo(n, 100);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
+/**
+ * Where an outline crosses from one cell of a grid to the next (their indices), as a fraction of the
+ * way; undefined: where the two values say. For fields that share a border, each with its own values:
+ * given the same crossings they are traced along the same line.
+ */
+export type Crossing = (from: number, to: number) => number | undefined;
+
 /** Closed outlines (grid units) where a field crosses zero (marching squares). */
-export function contours(val: ArrayLike<number>, w: number, h: number): P2[][] {
+export function contours(val: ArrayLike<number>, w: number, h: number, cross?: Crossing): P2[][] {
   // The field with a border of 1 (outside) all round: one lookup per corner, no bounds tests.
   const W = w + 2;
   const pad = new Float64Array(W * (h + 2)).fill(1);
@@ -49,11 +56,16 @@ export function contours(val: ArrayLike<number>, w: number, h: number): P2[][] {
   // The current cell (column i, row j; corners a b / d c) and its edges' points: top, right,
   // bottom, left. (Each edge's point is made the first time the edge is named, in the order named.)
   let i = 0, j = 0, a = 0, b = 0, c = 0, d = 0;
+  // (`u`, `v`: the values at the edge's two corners, the first at column x and row y.)
+  const at = (u: number, v: number, x: number, y: number, down: number) => {
+    const inside = cross && x >= 0 && y >= 0 && x + 1 - down < w && y + down < h;
+    return (inside ? cross(y * w + x, (y + down) * w + x + 1 - down) : undefined) ?? lerp(u, v);
+  };
   const pt = (e: number) =>
-    e === 0 ? point(hKey(i, j), i + lerp(a, b), j)
-    : e === 1 ? point(vKey(i + 1, j), i + 1, j + lerp(b, c))
-    : e === 2 ? point(hKey(i, j + 1), i + lerp(d, c), j + 1)
-    : point(vKey(i, j), i, j + lerp(a, d));
+    e === 0 ? point(hKey(i, j), i + at(a, b, i, j, 0), j)
+    : e === 1 ? point(vKey(i + 1, j), i + 1, j + at(b, c, i + 1, j, 1))
+    : e === 2 ? point(hKey(i, j + 1), i + at(d, c, i, j + 1, 0), j + 1)
+    : point(vKey(i, j), i, j + at(a, d, i, j, 1));
   const two = (e: number, f: number) => {
     const p = pt(e);
     link(p, pt(f));
@@ -118,16 +130,19 @@ const area = (pts: P2[]) => {
  * Open outline pieces of a field (grid units → model units), keeping only the stretches where `keep`
  * holds at the point (a line left out where a shape meets another drawing). With `core`, only the
  * stretches with at least `min` points where `core` holds too: a line that runs on where it is
- * faint, to where it ends, but is not drawn for a faint stretch alone.
+ * faint, to where it ends, but is not drawn for a faint stretch alone. (A number from `core` is how
+ * many points that one counts for.) Outlines round less than `minArea` cells are left out, as in
+ * `fieldPath`: a speck is a blot of ink as thick as the line.
  */
-export function fieldStroke(val: ArrayLike<number>, g: Grid, keep: (x: number, y: number) => boolean, core?: (x: number, y: number) => boolean, min = 1): string {
+export function fieldStroke(val: ArrayLike<number>, g: Grid, keep: (x: number, y: number) => boolean, core?: (x: number, y: number) => boolean | number, min = 1, minArea = 3, cross?: Crossing): string {
   let d = "";
-  for (const loop of contours(val, g.w, g.h)) {
+  for (const loop of contours(val, g.w, g.h, cross)) {
+    if (Math.abs(area(loop)) < minArea) continue;
     const pts = loop.map(([i, j]) => [g.x0 + i * g.step, g.y0 + j * g.step] as P2);
     const ok = pts.map(([x, y]) => keep(x, y));
-    const strong = core ? pts.map(([x, y], i) => ok[i] && core(x, y)) : undefined;
+    const strong = core ? pts.map(([x, y], i) => (ok[i] ? Number(core(x, y)) : 0)) : undefined;
     if (ok.every(Boolean)) {
-      if (!strong || strong.filter(Boolean).length >= min) d += " " + curvePath(pts, g.step, true);
+      if (!strong || strong.reduce((a, b) => a + b, 0) >= min) d += " " + curvePath(pts, g.step, true);
       continue;
     }
     const start = ok.indexOf(false);
@@ -141,7 +156,7 @@ export function fieldStroke(val: ArrayLike<number>, g: Grid, keep: (x: number, y
       const i = (start + s) % pts.length;
       if (ok[i]) {
         run.push(pts[i]);
-        if (strong?.[i]) cores++;
+        if (strong) cores += strong[i];
       } else flush();
     }
     flush();
@@ -344,8 +359,8 @@ export function smoothPath(pts: P2[]): string {
 }
 
 /** Outline path of a field on a grid (model units), small specks dropped: clean curves (`curvePath`). */
-export function fieldPath(val: ArrayLike<number>, g: Grid, minArea = 3): string {
-  return contours(val, g.w, g.h)
+export function fieldPath(val: ArrayLike<number>, g: Grid, minArea = 3, cross?: Crossing): string {
+  return contours(val, g.w, g.h, cross)
     .filter((l) => Math.abs(area(l)) >= minArea)
     .map((l) => curvePath(l.map(([i, j]) => [g.x0 + i * g.step, g.y0 + j * g.step] as P2), g.step, true))
     .filter(Boolean)

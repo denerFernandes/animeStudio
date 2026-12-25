@@ -566,10 +566,13 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
           strokeWidth: bd.strokeWidth ?? 0,
           blend: bd.blend ?? 0,
           ...(bd.seamless ? { seamless: true } : {}),
+          ...(bd.hem ? { hem: pt(bd.hem) } : {}),
+          ...(bd.crease !== undefined ? { crease: bd.crease } : {}),
+          ...(bd.end ? { end: pt(bd.end) } : {}),
           ...(bd.over ? { over: bd.over } : {}),
           ...(bd.margin ? { margin: bd.margin } : {}),
           ...(bd.join?.length ? { join: bd.join } : {}),
-          ...(bd.joinAt ? { joinAt: { at: pt(bd.joinAt), r: bd.joinAt.r } } : {}),
+          ...(bd.joinAt ? { joinAt: { at: pt(bd.joinAt), r: bd.joinAt.r, ...(bd.joinAt.to ? { to: pt(bd.joinAt.to) } : {}) } } : {}),
           ...(bd.open?.length ? { open: bd.open.map((o) => ({ at: pt(o), r: o.r, ...(o.on ? { on: { bone: boneRef(o.on.bone, path), at: o.on.at as [number, number] } } : {}) })) } : {}),
           shapes: bd.shapes.map((sh): SolidShape => {
             const u = sh.under ? { under: true } : {};

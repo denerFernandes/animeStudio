@@ -175,15 +175,19 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   const handArt = (side: "F" | "B", mirror = false) => cartoonHands(j[`hand${side}`], { r: handR(side), fill: "palette(skin)", line: "palette(skinLine)", stroke: lw(2.2), detail: lw(2.2 * 0.7), merged: style.limbs === "tube" && style.proportions === "cartoon", ...handOpts(side), ...(mirror ? { mirror } : {}) });
   // The forearm's skin over the heel of the hand (welded hands, bare wrists): a hand bent at the
   // wrist (a limp hand, a wave, a tipped glass) lies over the end of its own forearm there, and its
-  // outline would show as a line inside the arm. In the forearm's frame, so it follows the bend.
-  const wristArt = (side: "F" | "B") => {
+  // outline would show as a line inside the arm. Stretched from the wrist back along the forearm as
+  // posed, so it follows the bend and shortens with a forearm seen on end (at a fixed length it came
+  // out past the elbow, a blob of skin with no outline).
+  const wristPart = (side: "F" | "B") => {
     const [hx, hy] = j[`hand${side}`], [ex, ey] = j[`elbow${side}`], l = Math.hypot(hx - ex, hy - ey) || 1;
-    const rw = Math.max(0.5, wristR - lw(2.2) * 0.5), back = Math.min(l * 0.3, b.hand * 0.6);
-    return `<path d="M${r(hx + ((ex - hx) / l) * back)} ${r(hy + ((ey - hy) / l) * back)} L${r(hx)} ${r(hy)}" stroke="palette(skin)" stroke-width="${r(rw * 2)}" stroke-linecap="round" fill="none"/>`;
+    const rw = r(Math.max(0.5, wristR - lw(2.2) * 0.5)), back = Math.min(l * 0.3, b.hand * 0.6);
+    return { id: `wrist${side}`, type: "hull", fill: "palette(skin)", points: [
+      { bone: `wrist${side}`, at: [r(hx), r(hy)], r: rw },
+      { bone: `arm${side}2`, at: [r(hx + ((ex - hx) / l) * back), r(hy + ((ey - hy) / l) * back)], r: rw },
+    ] };
   };
   const wristPatch = weld && !longSleeves;
   const art: Record<string, string> = {
-    ...(wristPatch ? { wristF: wristArt("F"), wristB: wristArt("B") } : {}),
     ...Object.fromEntries(Object.entries(handArt("F")).map(([k, v]) => [`handF_${k}`, v])),
     ...Object.fromEntries(Object.entries(handArt("B")).map(([k, v]) => [`handB_${k}`, v])),
     // TV proportions: each hand also drawn as the other one (its thumb across the fingers), for the
@@ -291,7 +295,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       : {};
     // The arm (or its sleeve) is of one piece with the torso at the shoulder it comes out of, not
     // with the cloth or the skin further down: held in against a belly it keeps its line there.
-    const vest = { joinAt: { ...cap, r: r(capR * SHOULDER_JOIN) } };
+    const vest = { joinAt: { ...cap, r: r(capR * SHOULDER_JOIN), to: pt(up, 1) } };
     const bodies: Record<string, unknown>[] = [
       { ...arm, ...vest, blend: 3, shapes: [...upper, { from: pt(up, SHOULDER_UNDER), to: pt(up, 1), r: [mid, elbow] }] },
       { ...arm, ...vest, ...open, shapes: [{ from: pt(lo), to: pt(lo, 0.96), r: [elbow, rw] }] },
@@ -436,7 +440,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       // The thumbs towards the body from the front and from behind: the hand on the far side of the
       // picture there is drawn as its mirror image (a hand holding something keeps its grip's drawing).
       ...(weld ? { alt: [{ when: { part: "view", variant: [...HAND_MIRROR[side]] }, variants: { open: `hand${side}_openM`, fist: `hand${side}_fistM`, point: `hand${side}_pointM`, cup: `hand${side}_cupM` } }] } : {}),
-    })).flatMap((p, i) => (wristPatch ? [p, { id: `wrist${"BF"[i]}`, type: "rigid", bone: `wrist${"BF"[i]}`, art: `wrist${"BF"[i]}` }] : [p])),
+    })).flatMap((p, i) => (wristPatch ? [p, wristPart(i ? "F" : "B")] : [p])),
   ];
 
   // Secondary motion, as in hand-drawn animation: the body jiggles, forearms and the head drag a
@@ -470,7 +474,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     ...(["ear", "earB", "mouth", "eye", "top"] as const).map((k) => ({ id: `${k}Pt`, parent: "head", from: [r(headPoints.profile[k][0]), r(headPoints.profile[k][1])] })),
     ...limbBones({ ...j, toeF: 30 * b.shoe, toeB: 30 * b.shoe }),
     ...cloth.map((c) => ({ id: c.id, parent: c.parent, from: at(...c.from), to: at(...c.to), mass: 0.5 })),
-    // (The wrists: the forearms' ends as drawn, turned with them and never stretched — see `wristArt`.)
+    // (The wrists: the forearms' ends as drawn, turned with them and never stretched — see `wristPart`.)
     ...(wristPatch ? (["F", "B"] as const).map((side) => ({ id: `wrist${side}`, parent: `arm${side}2`, from: j[`hand${side}`], inheritScale: false })) : []),
   ] as { id: string; from?: P; to?: P; parent?: string }[];
   const top2 = look.top2 ?? shade(look.topColor, 0.75);
@@ -600,7 +604,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       foreshorten: ["body"],
       // The torso as drawn (its occluder's ellipsoids) and the arm's half width: a far arm never lies
       // along the torso's outline in the picture (the torso clearance).
-      torso: ((torsoOccluder(m, look).shapes as { from?: { at: number[] }; ellipsoid?: number[] }[]) ?? []).filter((x) => x.ellipsoid).map((x) => ({ bone: "body", at: x.from!.at, radii: x.ellipsoid! })),
+      torso: ((torsoOccluder(m, look, true).shapes as { from?: { at: number[] }; ellipsoid?: number[] }[]) ?? []).filter((x) => x.ellipsoid).map((x) => ({ bone: "body", at: x.from!.at, radii: x.ellipsoid! })),
       torsoGap: r((b.arm[0] * G.arm[0] + b.arm[1] * G.arm[2]) * 0.25),
       // Where a reached hand never goes: into the torso or the head, as drawn (a hand's half thickness
       // out of them).

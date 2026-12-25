@@ -139,11 +139,18 @@ Implemented beyond the original plan: `toon` CLI (`validate`, `describe`, `schem
 `import-svg`, `render`), JSON Schemas, AI authoring guide, smooth monotone spline interpolation
 as the default, trapezoidal locomotion profile, cross-faded visemes.
 
+The packages are on npm (`@anime-studio/*`, built by the root `pnpm build`, versioned
+together, with a [changelog](CHANGELOG.md)); the visual editor has its curve editor, pose library and
+scene timeline, and a desktop app ([docs/DESKTOP.md](docs/DESKTOP.md)) around it; `say` draws speech
+bubbles; `toon check` and `toon sheet` review an animation on its frames.
+
 ### Backlog
 
-- Editor v2: weight painting for skinned parts, pose library, curve editor, scene timeline.
+- Editor: weight painting for skinned parts, sequences on a timeline and the rest of
+  [docs/EDITOR.md](docs/EDITOR.md#next-steps).
 - `.toon` zip bundles and `.toon.svg` (SVG with the document embedded in `<metadata>`).
-- Procedural walk-cycle generator from leg chains.
 - Actor ↔ actor collisions and ragdoll mode.
-- Per-actor `say` speech bubbles / subtitles.
-- npm publishing (build step with tsup, versioning, changelog).
+- Occluders that follow a bent drawing: a solid's occluder is rigid, the torso's drawing curves in a
+  deep lean (`dodge`), so a corner of the trousers shows over the shirt's hem there.
+- Long hair over the back: seen from the side and from behind it is drawn behind the body.
+- The bakes (springs, foot locking) are made over the whole scene before its first frame.

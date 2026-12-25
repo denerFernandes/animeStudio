@@ -189,10 +189,15 @@ export const SolidPartSchema = z.strictObject({
         stroke: z.string().optional(),
         strokeWidth: z.number().min(0).optional(),
         blend: z.number().min(0).optional().describe("Smooth union of the shapes over this distance"),
-        seamless: z.boolean().optional().describe("No outline where it meets an occluder: cloth continuing the drawing under it (a dress's skirt out of the torso)"),
+        seamless: z.boolean().optional().describe("No outline where it meets an occluder level with it: cloth continuing the drawing under it (a dress's skirt out of the torso). Passing in front of it (a thigh raised over the belly) it keeps its line"),
+        hem: SolidPointSchema.optional().describe("The level (across the point's bone) an occluder's drawing goes over to this body's own cloth: above it the drawing is of something else lying over the body (a shirt over trousers), which shows there only where it is clearly in front, with its line. Below it a `seamless` body continues the drawing"),
+        end: SolidPointSchema.optional().describe("An occluder: the drawing it stands for is cut flat at this level (across the point's bone), nothing of it past there (a torso at the hips)"),
         over: z.number().min(0).optional().describe("An occluder drawn over the shapes marked `under` by this much (rig units), whatever their depth: a cartoon head over its shoulders; other shapes keep their true depth"),
         join: z.array(z.string()).optional().describe("Materials this body flows into: no outline where its surface meets a body (or occluder) sharing one of them at the same depth — a limb growing out of the torso, a thigh out of the hips, with no seam — while one passing in front of the other is still outlined"),
-        joinAt: SolidPointSchema.extend({ r: z.number().positive() }).optional().describe("It flows into other pieces (`join`) only within `r` (rig units, in the picture) of this point; further off it keeps its outline over them: a bare arm out of a vest"),
+        joinAt: SolidPointSchema.extend({
+          r: z.number().positive(),
+          to: SolidPointSchema.optional().describe("The limb's next joint: past `at` towards it, the line is left out only where the limb is about level with what it joins (a sleeve in front of the chest, seen from the side, is outlined from the shoulder down)"),
+        }).optional().describe("It flows into other pieces (`join`) only within `r` (rig units, in the picture) of this point; further off it keeps its outline over them: a bare arm out of a vest"),
         margin: z.number().min(0).optional().describe("An occluder: also hides what is behind it this far (rig units) past its edge in the picture (the drawing it stands for is a little larger than its volume: no sliver of a far limb along its outline)"),
         open: z
           .array(
@@ -206,6 +211,7 @@ export const SolidPartSchema = z.strictObject({
           )
           .optional()
           .describe("Where the outline is left open: the end of a limb another drawing goes on from (a hand out of a bare forearm) — closed, it is a line across the wrist wherever the hand is drawn under the arm. Where the body passes more than three times `r` in front of the point, its line stays"),
+        crease: z.number().min(0).max(180).optional().describe("Degrees. Two bodies of one piece (a shared `join`, one ink) that run into each other have no line between them (a forearm out of its upper arm); with `crease` on both, one is drawn where their surfaces turn away from each other by at least this much: two trouser legs, the thighs pressed together"),
         shapes: z.array(SolidShapeSchema).min(1),
       }),
     )

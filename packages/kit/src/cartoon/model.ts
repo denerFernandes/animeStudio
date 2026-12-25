@@ -68,6 +68,11 @@ export interface Model {
   /** Where the torso's drawing is cut, a little under the hip joints (without a roll or a coat): its hem. */
   cutY: number;
   /**
+   * Where the torso's drawing goes from the top's colour to the trousers' (the shirt's drawn hem, the
+   * waist of overalls); none where it is one cloth down to its end (a dress).
+   */
+  hemY?: number;
+  /**
    * A heavy look's roll over the waistband (part of `torso`, which is then drawn uncut): two slabs with
    * round edges crossed — one wide, one deep — that blend into an oval with a flat underside (`bottom`);
    * `cloth`: the half width and half depth of the thighs' tops it holds.
@@ -716,6 +721,9 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   // The inside of the collar behind the neck: a darker tone (TV proportions: flat, the neck's
   // outline is the collar's line).
   const collar = natural(style) ? "top" : "topDark";
+  // (Heavy: the shirt hangs over the waistband, down to the roll's underside. Overalls: the trousers'
+  // waist all round under the bib — the shirt never shows below it at the sides.)
+  const hemY = look.top === "dress" ? undefined : look.top === "overalls" ? -L - T * (natural(style) ? 0.3 : 0.14) : waist + heavy * T * 0.16;
   const topKey = (p: V3): string => {
     const [x, yy, z] = p;
     const nearNeck = Math.hypot(x, (z - neckZ) * neckWide) < neckR + 6 && yy < torsoTop + T * 0.14;
@@ -739,8 +747,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
         if (Math.abs(x) < b.S * 0.3 && yy < torsoTop + T * 0.22 && z > 0) return "skin";
         return "top";
       case "overalls":
-        // The trousers' waist all round under the bib (the shirt never shows below it at the sides).
-        if (yy > -L - T * (natural(style) ? 0.3 : 0.14)) return "bottom";
+        if (yy > hemY!) return "bottom";
         if (yy > -L - T * 0.5 && (z > 0 ? Math.abs(x) < b.S * 0.56 : Math.abs(x) < b.S * 0.6)) return "bottom";
         if (Math.abs(Math.abs(x) - b.S * 0.42) < b.S * 0.1) return "bottom";
         return nearNeck ? collar : "top";
@@ -830,7 +837,6 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   const torsoBase = (p: V3): string => {
     if (item && item(p[0], p[1], p[2]) < 0.8) return p[1] > pocketTop ? "pocket" : p[1] < pocketTop - T * 0.032 ? "band" : "item";
     if (look.apron && p[2] > 0 && Math.abs(p[0]) < b.S * 0.72 && p[1] > torsoTop + T * 0.28) return "apron";
-    // (Heavy: the shirt hangs over the waistband, down to the roll's underside.)
     if (look.top !== "dress" && !roll && !coat && p[1] > waist + heavy * T * 0.16) return "bottom";
     return printed(p, topKey(p));
   };
@@ -857,7 +863,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     if (look.stubble && z > -u * 0.1 && nose(x, yy, z) > u * 0.02 && (yy > y.mouth + u * 0.1 || (yy > y.nose + u * 0.16 && yy < y.mouth - u * 0.06 && Math.abs(x) < u * 0.34))) return "stubble";
     return "skin";
   };
-  return { shade, sh, chest, belly, hipsZ, cutY, girth, roll, coat, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, face: skullFace, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
+  return { shade, sh, chest, belly, hipsZ, cutY, ...(hemY !== undefined ? { hemY } : {}), girth, roll, coat, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, face: skullFace, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
 }
 
 /** How far above the shoulders' ends the shoulder line starts at the neck (anime proportions), as a fraction of the torso's length. */
