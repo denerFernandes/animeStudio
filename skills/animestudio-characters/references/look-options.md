@@ -123,7 +123,7 @@ Preset styles:
   modern TV-anime eyes (`eyes: "anime"`: about a seventh of the head's height, wider than tall, an
   eye apart; a tapered lash line with a wing, no outline round the eye, an iris under the lid in
   tones of `eyeColor`, two shines; a man's narrower, a child's bigger, chibi's a quarter of the head),
-  thin brows, a one-tick nose, a small mouth with Japanese vowels (`visemes: "japanese"`), a plum ink `#2a2233` at
+  thin brows, a small hook of a nose, a small mouth with Japanese vowels (`visemes: "japanese"`), a plum ink `#2a2233` at
   1.7, cel shadows, open hands. Pair it with the anime hairs.
   Registers (`anime` option; `animeStyle(register)` returns the style):
   - `tv` — the default, as above.
