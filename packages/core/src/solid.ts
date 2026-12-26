@@ -24,7 +24,8 @@ export interface SolidPoint {
 }
 
 export type SolidShape = (
-  | { kind: "cone"; from: SolidPoint; to: SolidPoint; r: [number, number] }
+  /** (`until`: only this much of the way from `from` to `to`, 0–1, as wide there as the whole cone.) */
+  | { kind: "cone"; from: SolidPoint; to: SolidPoint; r: [number, number]; until?: number }
   | { kind: "box"; at: SolidPoint; size: V3; round: number }
   | { kind: "ellipsoid"; at: SolidPoint; radii: V3 }
 ) & {
@@ -120,7 +121,8 @@ export interface SolidBody {
 
 /** A shape in view space (screen x, screen y, depth towards the camera). */
 type ViewShape =
-  | { kind: "cone"; a: V3; b: V3; ra: number; rb: number }
+  /** `un`: drawn through a map of the picture about `a` (`Rig3dFrame.drawn`) — its inverse [xx, yx, xy, yy], taking the picture back to where the cone is round. */
+  | { kind: "cone"; a: V3; b: V3; ra: number; rb: number; un?: [number, number, number, number]; grow?: number }
   | { kind: "box"; c: V3; m: number[]; h: V3; round: number; grow?: number }
   | { kind: "ellipsoid"; c: V3; m: number[]; h: V3; grow?: number };
 
@@ -152,11 +154,25 @@ const SHADE_AT = -0.02;
 
 const r2 = (n: number) => roundTo(n, 100);
 
+/** From one end of a cone to the other, where it is round (`un` undone). */
+function coneAxis(s: ViewShape & { kind: "cone" }): V3 {
+  const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], dz = s.b[2] - s.a[2], u = s.un;
+  return u ? [u[0] * dx + u[2] * dy, u[1] * dx + u[3] * dy, dz] : [dx, dy, dz];
+}
+
 function shapeSdf(s: ViewShape): (x: number, y: number, z: number) => number {
   if (s.kind === "cone") {
-    const { a, b, ra, rb } = s;
-    const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2];
+    const { a, ra, rb, un } = s, [bx, by, bz] = coneAxis(s);
     const ll = bx * bx + by * by + bz * bz;
+    if (un) {
+      const [xx, yx, xy, yy] = un, sphere = ll < 1e-9;
+      return (x, y, z) => {
+        const dx = x - a[0], dy = y - a[1], px = xx * dx + xy * dy, py = yx * dx + yy * dy, pz = z - a[2];
+        if (sphere) return hypot3(px, py, pz) - ra;
+        const h = Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / ll));
+        return hypot3(px - bx * h, py - by * h, pz - bz * h) - (ra + (rb - ra) * h);
+      };
+    }
     if (ll < 1e-9) return (x, y, z) => hypot3(x - a[0], y - a[1], z - a[2]) - ra;
     return (x, y, z) => {
       const px = x - a[0], py = y - a[1], pz = z - a[2];
@@ -222,6 +238,8 @@ const TOUCH = 1e-7;
 class ColumnSdf {
   private readonly n: number;
   private readonly kind: Int8Array;
+  /** Per cone: whether it is drawn through a map (`un`). */
+  private readonly mapped: Uint8Array;
   /** Per shape: 16 parameters (see `constructor`). */
   private readonly p: Float64Array;
   /** Per box: the capsule bounding it (radius, unused, half its axis on screen). */
@@ -237,6 +255,7 @@ class ColumnSdf {
     this.p = new Float64Array(n * 16);
     this.box = new Float64Array(n * 4);
     this.bounded = new Uint8Array(n);
+    this.mapped = new Uint8Array(n);
     this.lb = new Float64Array(n);
     this.cx = new Float64Array(n * 5);
     shapes.forEach((s, i) => {
@@ -248,11 +267,11 @@ class ColumnSdf {
         this.box.set([r, 0, s.m[L * 3] * h[L], s.m[L * 3 + 1] * h[L]], i * 4);
       }
       if (s.kind === "cone") {
-        const { a, b: e, ra, rb } = s;
-        const bx = e[0] - a[0], by = e[1] - a[1], bz = e[2] - a[2];
+        const { a, ra, rb } = s, [bx, by, bz] = coneAxis(s);
         const ll = bx * bx + by * by + bz * bz;
         this.kind[i] = ll < 1e-9 ? 3 : 0;
-        p.set([a[0], a[1], a[2], bx, by, bz, ll, ra, rb], o);
+        p.set([a[0], a[1], a[2], bx, by, bz, ll, ra, rb, ...(s.un ?? [])], o);
+        if (s.un) this.mapped[i] = 1;
         this.bounded[i] = 1;
       } else {
         this.kind[i] = s.kind === "ellipsoid" ? 1 : 2;
@@ -277,12 +296,15 @@ class ColumnSdf {
     let least = Infinity;
     for (let i = 0; i < this.n; i++) {
       const o = i * 16, q = i * 5;
+      let px = X - p[o], py = Y - p[o + 1];
+      if (this.mapped[i]) [px, py] = [p[o + 9] * px + p[o + 11] * py, p[o + 10] * px + p[o + 12] * py];
       // A lower bound of the shape's distance anywhere along the ray, shrunk by a margin far above any
       // rounding error, so it holds in floating point too.
       if (this.kind[i] === 0 || this.kind[i] === 3) {
         // A cone: its distance is at least the column's distance to the segment's picture, less its
         // larger radius (the nearest point of a cone's axis is on the segment, and a radius at most that).
-        const px = X - p[o], py = Y - p[o + 1], bx = this.kind[i] === 0 ? p[o + 3] : 0, by = this.kind[i] === 0 ? p[o + 4] : 0;
+        // (Drawn through a map: all of it where the cone is round, as its SDF is.)
+        const bx = this.kind[i] === 0 ? p[o + 3] : 0, by = this.kind[i] === 0 ? p[o + 4] : 0;
         const l2 = bx * bx + by * by;
         const t = l2 > 0 ? Math.max(0, Math.min(1, (px * bx + py * by) / l2)) : 0;
         const dx = px - bx * t, dy = py - by * t;
@@ -309,7 +331,6 @@ class ColumnSdf {
       } else this.lb[i] = -Infinity;
       // (A NaN bound — a NaN pose — makes the least NaN: nothing is skipped.)
       if (!(this.lb[i] >= least)) least = least === least ? this.lb[i] : least;
-      const px = X - p[o], py = Y - p[o + 1];
       cx[q] = px;
       cx[q + 1] = py;
       if (this.kind[i] === 0) cx[q + 2] = px * p[o + 3] + py * p[o + 4];
@@ -425,8 +446,8 @@ class ColumnSdf {
 /** Screen box (x0, y0, x1, y1) and depth range of a view shape. */
 function shapeBounds(s: ViewShape): [number, number, number, number, number, number] {
   if (s.kind === "cone") {
-    const r = Math.max(s.ra, s.rb);
-    return [Math.min(s.a[0], s.b[0]) - r, Math.min(s.a[1], s.b[1]) - r, Math.max(s.a[0], s.b[0]) + r, Math.max(s.a[1], s.b[1]) + r, Math.min(s.a[2], s.b[2]) - r, Math.max(s.a[2], s.b[2]) + r];
+    const r = Math.max(s.ra, s.rb), e = r * (s.grow ?? 1);
+    return [Math.min(s.a[0], s.b[0]) - e, Math.min(s.a[1], s.b[1]) - e, Math.max(s.a[0], s.b[0]) + e, Math.max(s.a[1], s.b[1]) + e, Math.min(s.a[2], s.b[2]) - r, Math.max(s.a[2], s.b[2]) + r];
   }
   // (`grow`: a shape taken through a drawing's map, which may stretch it — see `poseShapes`.)
   const e = (s.kind === "ellipsoid" ? Math.max(...s.h) : Math.hypot(...s.h)) * (s.grow ?? 1);
@@ -549,6 +570,13 @@ function drawnPlacer(r3: CompiledRig3d, f: Rig3dFrame, drawn: Rig3dFrame["drawn"
   };
 }
 
+/** A cone between two placed points; cut short at `until` of the way, as wide there as the whole one. */
+function placedCone(s: SolidShape & { kind: "cone" }, a: V3, b: V3, k: number): ViewShape & { kind: "cone" } {
+  const [ra, rb] = s.r, u = s.until ?? 1;
+  if (u === 1) return { kind: "cone", a, b, ra: ra * k, rb: rb * k };
+  return { kind: "cone", a, b: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u], ra: ra * k, rb: (ra + (rb - ra) * u) * k };
+}
+
 function poseShapes(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): ViewShape[] {
   const V = viewMatrix(f.yaw, f.pitch);
   const k = f.k ?? 1;
@@ -560,7 +588,17 @@ function poseShapes(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): ViewShap
   if (body.shapes.some((s) => drawnOf(s.kind === "cone" ? s.from.bone : s.at.bone) || (s.kind === "cone" && drawnOf(s.to.bone)))) {
     const atRest = drawnPlacer(r3, f, f.drawn, V);
     return body.shapes.map((s): ViewShape => {
-      if (s.kind === "cone") return { kind: "cone", a: atRest(s.from), b: atRest(s.to), ra: s.r[0] * k, rb: s.r[1] * k };
+      if (s.kind === "cone") {
+        // (A bar of the drawing — a torso's shoulders — is squashed with it. Its radius kept, the volume
+        // stood out of the drawing of a body leaning towards the viewer or away from him: a sleeve was
+        // left without a line there.)
+        const c = placedCone(s, atRest(s.from), atRest(s.to), k), d = drawnOf(s.from.bone);
+        if (!d || d !== drawnOf(s.to.bone)) return c;
+        const [a, b, e, g] = d.A;
+        if (Math.abs(a * a + b * b - 1) + Math.abs(e * e + g * g - 1) + Math.abs(a * e + b * g) < 1e-9) return c;
+        const det = a * g - b * e || 1e-9;
+        return { ...c, un: [g / det, -b / det, -e / det, a / det], grow: Math.max(1, Math.hypot(a, b) + Math.hypot(e, g)) };
+      }
       const d = drawnOf(s.at.bone);
       const R = d ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : f.rot[r3.byIndex.get(s.at.bone)!];
       const VR = [0, 1, 2].flatMap((row) => [0, 1, 2].map((col) => V[row * 3] * R[col] + V[row * 3 + 1] * R[3 + col] + V[row * 3 + 2] * R[6 + col]));
@@ -579,7 +617,7 @@ function poseShapes(body: SolidBody, r3: CompiledRig3d, f: Rig3dFrame): ViewShap
     });
   }
   return body.shapes.map((s): ViewShape => {
-    if (s.kind === "cone") return { kind: "cone", a: place(s.from), b: place(s.to), ra: s.r[0] * k, rb: s.r[1] * k };
+    if (s.kind === "cone") return placedCone(s, place(s.from), place(s.to), k);
     // View space → box space: the transpose of (view · bone rotation).
     const R = f.rot[r3.byIndex.get(s.at.bone)!];
     const VR = [0, 1, 2].flatMap((row) => [0, 1, 2].map((col) => V[row * 3] * R[col] + V[row * 3 + 1] * R[3 + col] + V[row * 3 + 2] * R[6 + col]));
@@ -613,7 +651,7 @@ function cacheKey(bodies: SolidBody[], shapes: string[], step: number, opens: nu
 
 /** A posed shape at full precision, as a key. */
 const shapeKey = (s: ViewShape): string => {
-  const nums = s.kind === "cone" ? [...s.a, ...s.b, s.ra, s.rb] : [...s.c, ...s.m, ...s.h, s.kind === "box" ? s.round : -1];
+  const nums = s.kind === "cone" ? [...s.a, ...s.b, s.ra, s.rb, ...(s.un ?? [])] : [...s.c, ...s.m, ...s.h, s.kind === "box" ? s.round : -1];
   return s.kind + ":" + nums.join(",");
 };
 

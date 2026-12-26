@@ -63,6 +63,8 @@ export interface CompiledRig3d {
   clear: { upper: number; lower: number; keepOut: number[] }[];
   /** The torso as drawn (`rig3d.torso`: ellipsoids on 3D bones) and an arm's half width (`torsoGap`), for the torso clearance. */
   torso: { bone: number; at: V3; radii: V3 }[];
+  /** The torso's shoulders as drawn (`rig3d.shoulders`: round bars on 3D bones), for the body clearance of the forearm and the hand. */
+  shoulders: { bone: number; from: V3; to: V3; r: number }[];
   torsoGap?: number;
 }
 
@@ -88,7 +90,7 @@ function sidePlaneChains(ik: RigIk[], bones: CompiledRig3d["bones"], byIndex: Ma
   return out;
 }
 
-export function compileRig3d(rig: Pick<Rig, "bones" | "boneIndex" | "partIndex"> & { ik?: RigIk[] }, def: { bones: Record<string, { from: V3; to: V3 }>; views: Record<string, number>; pitch?: number; chains?: { bones: string[]; parts: string[]; tip?: boolean; margin?: number; behind?: string; ahead?: string; limb?: boolean }[]; front?: string; back?: string; body?: string[]; foreshorten?: string[]; keepOut?: { bone: string; at: V3; radii: V3 }[]; torso?: { bone: string; at: V3; radii: V3 }[]; torsoGap?: number }): CompiledRig3d {
+export function compileRig3d(rig: Pick<Rig, "bones" | "boneIndex" | "partIndex"> & { ik?: RigIk[] }, def: { bones: Record<string, { from: V3; to: V3 }>; views: Record<string, number>; pitch?: number; chains?: { bones: string[]; parts: string[]; tip?: boolean; margin?: number; behind?: string; ahead?: string; limb?: boolean }[]; front?: string; back?: string; body?: string[]; foreshorten?: string[]; keepOut?: { bone: string; at: V3; radii: V3 }[]; torso?: { bone: string; at: V3; radii: V3 }[]; shoulders?: { bone: string; from: V3; to: V3; r: number }[]; torsoGap?: number }): CompiledRig3d {
   const listed = new Set(Object.keys(def.bones));
   const bones: CompiledRig3d["bones"] = [];
   const byIndex = new Map<number, number>();
@@ -126,6 +128,10 @@ export function compileRig3d(rig: Pick<Rig, "bones" | "boneIndex" | "partIndex">
     const b = bi(k.bone);
     return b !== undefined && byIndex.has(b) ? [{ bone: b, at: k.at, radii: k.radii }] : [];
   });
+  const shoulders = (def.shoulders ?? []).flatMap((k) => {
+    const b = bi(k.bone);
+    return b !== undefined && byIndex.has(b) ? [{ bone: b, from: k.from, to: k.to, r: k.r }] : [];
+  });
   // Volumes: the plane of each one's joints — the bone and, across it, the farthest joint that
   // starts on it (a torso's shoulders).
   const foreshorten = (def.foreshorten ?? []).map(bi).filter((x): x is number => x !== undefined && byIndex.has(x));
@@ -159,6 +165,7 @@ export function compileRig3d(rig: Pick<Rig, "bones" | "boneIndex" | "partIndex">
     keepOut,
     clear,
     torso,
+    shoulders,
     ...(def.torsoGap ? { torsoGap: def.torsoGap } : {}),
   };
 }
@@ -928,13 +935,17 @@ const BODY_HAND = 0.35;
 /** Where an arm is kept out of the torso: fractions of the upper arm (its first half is the shoulder's) and of the forearm. */
 const BODY_UPPER = [0.7, 0.85];
 const BODY_FOREARM = [0, 0.25, 0.5, 0.75];
+/** From where along the forearm it is kept out of the shoulders too: nearer the elbow it may be the arm's own. */
+const BODY_SHOULDERS = 0.5;
 /** The search step of the elbow's turn out (degrees). */
 const BODY_STEP = 3;
 
 /**
  * The body clearance of one arm (3D bones `ia` → `ib`) against the torso as drawn (`rig3d.torso`): an
  * elbow, a forearm or a hand inside it — a clip made on a lean body played by a heavy one, hands held
- * before a belly, a body leaning over its arm — comes out to lie on it. The hand first, along the
+ * before a belly, a body leaning over its arm — comes out to lie on it. (The shoulders, `rig3d.shoulders`,
+ * the arm comes out of: only its hand and the forearm's half next to it are kept out of them — a hand
+ * at the ear over thick shoulders.) The hand first, along the
  * way out of the torso (not a held one: it stays where it is held); then the elbow, turned about the line
  * from the shoulder to the hand towards the arm's own side by the least that takes the whole arm out
  * (all the way out at most); and where that is not enough, the hand out by what is left, and the elbow
@@ -950,14 +961,24 @@ function clearBody(r3: CompiledRig3d, rot: M3[], pos: V3[], ia: number, ib: numb
     const j = r3.byIndex.get(k.bone)!, R = rot[j];
     return { c: add3(pos[j], mv(R, k.at)), R, rad: k.radii };
   });
-  // How far out of the torso a point is (about: negative inside), and the way out there.
-  const out = (p: V3): { d: number; n: V3 } => {
+  const bars = r3.shoulders.map((k) => {
+    const j = r3.byIndex.get(k.bone)!, R = rot[j], a = add3(pos[j], mv(R, k.from)), d = sub3(add3(pos[j], mv(R, k.to)), a);
+    return { a, d, l2: dot3(d, d), r: k.r };
+  });
+  // How far out of the torso a point is (about: negative inside), and the way out there. (`near`: the
+  // shoulders count too.)
+  const out = (p: V3, near = false): { d: number; n: V3 } => {
     let d = Infinity, n: V3 = [0, 0, 1];
     for (const e of ells) {
       const l = mv(T3(e.R), sub3(p, e.c)), q: V3 = [l[0] / e.rad[0], l[1] / e.rad[1], l[2] / e.rad[2]];
       const g: V3 = [q[0] / e.rad[0], q[1] / e.rad[1], q[2] / e.rad[2]], k0 = Math.hypot(...q), k1 = Math.hypot(...g);
       const x = k1 < 1e-9 ? -Math.min(...e.rad) : (k0 * (k0 - 1)) / k1;
       if (x < d) [d, n] = [x, k1 < 1e-9 ? mv(e.R, [0, 0, 1]) : norm3(mv(e.R, g))];
+    }
+    if (near) for (const b of bars) {
+      const v = sub3(p, b.a), t = b.l2 > 1e-9 ? clamp(dot3(v, b.d) / b.l2, 0, 1) : 0;
+      const w: V3 = [v[0] - b.d[0] * t, v[1] - b.d[1] * t, v[2] - b.d[2] * t], l = Math.hypot(...w);
+      if (l - b.r < d) [d, n] = [l - b.r, l < 1e-9 ? [0, 0, 1] : norm3(w)];
     }
     return { d, n };
   };
@@ -970,12 +991,12 @@ function clearBody(r3: CompiledRig3d, rot: M3[], pos: V3[], ia: number, ib: numb
       if (off - o.d > deep) [deep, n, f] = [off - o.d, o.n, 0];
     }
     for (const t of BODY_FOREARM) {
-      const o = out(lerp3(E, H, t));
+      const o = out(lerp3(E, H, t), t >= BODY_SHOULDERS);
       if (off - o.d > deep) [deep, n, f] = [off - o.d, o.n, t];
     }
     return { deep, n, f };
   };
-  const wrist = (H: V3) => Math.max(0, offHand - out(H).d);
+  const wrist = (H: V3) => Math.max(0, offHand - out(H, true).d);
   if (deepest(E0, H0).deep <= 1e-6 && (held || wrist(H0) <= 1e-6)) return undefined;
   const l1 = Math.hypot(...sub3(L.from, U.from)), l2 = Math.hypot(...sub3(L.to, L.from));
   if (l1 < 1e-6 || l2 < 1e-6) return undefined;
@@ -996,7 +1017,7 @@ function clearBody(r3: CompiledRig3d, rot: M3[], pos: V3[], ia: number, ib: numb
       for (let i = 0; i < 4; i++) {
         const w = wrist(H);
         if (w <= 1e-6) break;
-        H = move(H, out(H).n, w);
+        H = move(H, out(H, true).n, w);
       }
     // The elbow's circle about the line to the hand: from where it is (`a`) towards the side (`b`).
     const d = sub3(H, S), dl = Math.hypot(...d) || 1, dh: V3 = [d[0] / dl, d[1] / dl, d[2] / dl];

@@ -309,6 +309,8 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     if (shortSleeves) bodies.push({ ...key("top"), ...vest, shapes: [tv || tube ? { from: cap, to: pt(up, hem), r: [capR, hemR], under: true } : { from: pt(up, -0.04), to: pt(up, hem), r: [r(b.arm[0] * 0.5 * G.arm[0] + 5), r(b.arm[0] * 0.5 * G.arm[0] + 6)], under: true }] });
     return bodies;
   };
+  /** A body as an occluder: its shapes hide what is behind them, drawing nothing. */
+  const occluder = (x: Record<string, unknown>) => ({ shapes: x.shapes, ...(x.blend ? { blend: x.blend } : {}) });
   // The far shoulder: its arm goes behind the drawing of the body, whose own outline then closes
   // round the corner as a ball set into the arm. The top of what comes out of the shoulder, painted
   // over that line (no outline of its own, inside the arm's), opens it down to the armpit, as on the
@@ -319,14 +321,20 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     // from the shoulder it would be a patch without a line.)
     const at = shoulderEnd(m, 1), torso = { ...torsoOccluder(m, look), drawing: undefined }, k = shortSleeves ? "top" : longSleeves ? "top2" : "skin";
     if (!(tv || tube) || !((torso as { join?: string[] }).join ?? []).includes(k)) return [];
-    const inset = lw(SW) * 0.5, capR = at.r - SHOULDER_IN, body = armBodies("B")[shortSleeves ? 2 : 0] as { shapes: { from: unknown; to: unknown; r: [number, number] }[] };
-    const [first] = body.shapes, reach = 0.42, upper = Math.hypot(...j3.elbowB.map((v, i) => v - j3.shoulderB[i])), down = Math.min(1, (capR * (SHOULDER_JOIN - 1)) / (upper * reach));
-    const w = (first.r[0] + (first.r[1] - first.r[0]) * down) - inset;
-    if (w <= 1 || capR - inset <= 1) return [];
-    return [{ id: "shoulderB", type: "solid", step: 2, bodies: [torso, { fill: `palette(${k})`, ...(m.shade ? { shade: `palette(${k}Shade)` } : {}), join: [k], joinAt: { ...at.point, r: r(capR * SHOULDER_JOIN) }, shapes: [{ from: at.point, to: { bone: "armB1", t: r(reach * down) }, r: [r(capR - inset), r(w)] }] }] }];
+    const inset = lw(SW) * 0.5, capR = at.r - SHOULDER_IN, arm = armBodies("B"), own = shortSleeves ? 2 : 0;
+    // (The top of the arm's own cone, as far as it joins the body, behind the rest of the arm. On the
+    // arm's axis instead, which starts at its joint — a heavy look's well outside the corner — it came
+    // out over the sleeve's line; in front of the arm, over a forearm brought up to the shoulder;
+    // whole down to the hem, over long hair and the line of the shirt's side.)
+    const [first] = arm[own].shapes as { from: unknown; to: { t?: number }; r: [number, number] }[];
+    const upper = Math.hypot(...j3.elbowB.map((v, i) => v - j3.shoulderB[i])), until = Math.min(1, (capR * (SHOULDER_JOIN - 1)) / (upper * (first.to.t ?? 1)));
+    if (first.r[1] - inset <= 1 || capR - inset <= 1) return [];
+    // (Not where a long fall of hair comes between the two: the body's line is whole against the hair,
+    // and what stands out of it is a bit of cloth on the hair.)
+    const between: ViewKey[] = look.hair === "long" || look.hair === "animeLong" ? ["q64", "q77", "side"] : [];
+    const seen = between.length ? { visibleWhen: { part: "view", variant: (Object.keys(VIEWS) as ViewKey[]).filter((v) => !between.includes(v)) } } : {};
+    return [{ id: "shoulderB", type: "solid", step: 2, ...seen, bodies: [torso, ...arm.filter((_, i) => i !== own).map(occluder), { fill: `palette(${k})`, ...(m.shade ? { shade: `palette(${k}Shade)` } : {}), join: [k], joinAt: { ...at.point, r: r(capR * SHOULDER_JOIN) }, shapes: [{ from: at.point, to: first.to, r: [r(capR - inset), r(first.r[1] - inset)], until: Math.round(until * 1000) / 1000 }] }] }];
   };
-  /** A body as an occluder: its shapes hide what is behind them, drawing nothing. */
-  const occluder = (x: Record<string, unknown>) => ({ shapes: x.shapes, ...(x.blend ? { blend: x.blend } : {}) });
   // Both arms in one solid, the torso an occluder: each bit of an arm shows only where it is nearest
   // (a forearm in front of the chest hidden from behind, one arm over the other).
   // The head hides them as drawn: its cranium and its face down to the chin (a big head's jaw comes
@@ -616,6 +624,8 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       // The torso as drawn (its occluder's ellipsoids) and the arm's half width: a far arm never lies
       // along the torso's outline in the picture (the torso clearance).
       torso: ((torsoOccluder(m, look, true).shapes as { from?: { at: number[] }; ellipsoid?: number[] }[]) ?? []).filter((x) => x.ellipsoid).map((x) => ({ bone: "body", at: x.from!.at, radii: x.ellipsoid! })),
+      // (And its shoulders: the round bars of that occluder. A hand at the ear over thick ones went into them.)
+      shoulders: (torsoOccluder(m, look).shapes as { from: { at: number[] }; to?: { at: number[] }; r?: number }[]).flatMap((x) => (x.to ? [{ bone: "body", from: x.from.at, to: x.to.at, r: x.r }] : [])),
       torsoGap: r((b.arm[0] * G.arm[0] + b.arm[1] * G.arm[2]) * 0.25),
       // Where a reached hand never goes: into the torso or the head, as drawn (a hand's half thickness
       // out of them).

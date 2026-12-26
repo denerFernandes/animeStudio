@@ -180,13 +180,14 @@ export const SolidShapeSchema = z
     from: SolidPointSchema,
     to: SolidPointSchema.optional().describe("The other end of a cone (none: a sphere)"),
     r: z.union([z.number().min(0), z.tuple([z.number().min(0), z.number().min(0)])]).optional().describe("Radius, or [at from, at to]"),
+    until: z.number().min(0).max(1).optional().describe("Only this much of the way from `from` to `to` (default 1), as wide there as the whole cone: a piece of a cone between two bones"),
     box: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]).optional().describe("A box of these half sizes [x, y, z] centred on `from`, turned with its bone"),
     ellipsoid: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]).optional().describe("An ellipsoid of these radii [x, y, z] centred on `from`, turned with its bone"),
     round: z.number().min(0).optional().describe("Rounding of a box's edges"),
     under: z.boolean().optional().describe("Drawn under the occluders with `over` wherever they cover it, whatever its depth (a shoulder under its head)"),
   })
-  .refine((s) => [s.to !== undefined || s.r !== undefined, s.box !== undefined, s.ellipsoid !== undefined].filter(Boolean).length <= 1 && (s.round === undefined || s.box !== undefined), {
-    message: 'a solid shape is one of: a cone { from, to, r }, a sphere { from, r }, a box { from, box, round? } or an ellipsoid { from, ellipsoid } ("to"/"r" do not combine with "box"/"ellipsoid", "round" needs "box")',
+  .refine((s) => [s.to !== undefined || s.r !== undefined, s.box !== undefined, s.ellipsoid !== undefined].filter(Boolean).length <= 1 && (s.round === undefined || s.box !== undefined) && (s.until === undefined || s.to !== undefined), {
+    message: 'a solid shape is one of: a cone { from, to, r, until? }, a sphere { from, r }, a box { from, box, round? } or an ellipsoid { from, ellipsoid } ("to"/"r" do not combine with "box"/"ellipsoid", "round" needs "box", "until" needs "to")',
   })
   .describe("A cone between two points of the skeleton (a sphere without `to`), a rounded box or an ellipsoid");
 
@@ -498,6 +499,10 @@ export const ToonSchema = z.strictObject({
         .array(z.strictObject({ bone: z.string(), at: z.tuple([z.number(), z.number(), z.number()]), radii: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]) }))
         .optional()
         .describe("The torso as drawn (ellipsoids on bones, like keepOut) for the torso clearance: a far arm never lies along its outline in the picture"),
+      shoulders: z
+        .array(z.strictObject({ bone: z.string(), from: z.tuple([z.number(), z.number(), z.number()]), to: z.tuple([z.number(), z.number(), z.number()]), r: z.number().positive() }))
+        .optional()
+        .describe("The torso's shoulders as drawn (round bars on bones: offsets from the joint, body space; radius) for the body clearance: a hand and the forearm next to it never go into them"),
       torsoGap: z.number().positive().optional().describe("The torso clearance: an arm's half width (rig units)"),
       points: z
         .record(z.string(), z.strictObject({ bone: z.string(), at: z.tuple([z.number(), z.number(), z.number()]).describe("Offset from the bone's rest joint, body space") }))

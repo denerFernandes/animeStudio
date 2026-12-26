@@ -78,6 +78,8 @@ export interface Model {
    * `cloth`: the half width and half depth of the thighs' tops it holds.
    */
   roll?: { slabs: { c: V3; half: V3; round: number }[]; bottom: number; cloth: [number, number] };
+  /** The shoulder line's slopes from the base of the neck to the shoulders' ends (part of `torso`, anime proportions): capsules `from` → `to`. */
+  slopes: { from: V3; to: V3; r: number }[];
   /**
    * A suit jacket's skirt (a blazer over trousers, shorts or bare legs): the jacket hanging below the
    * torso's drawing over the hips to the crotch, which the legs' solid draws (`legsSolid`) — slabs
@@ -653,7 +655,8 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   const yoke = capsule([-b.S + sh * 0.6 - girth.shoulder, shoulder, 0], [b.S - sh * 0.6 + girth.shoulder, shoulder, 0], sh);
   // Anime proportions: the shoulder line slopes from the base of the neck down to the shoulder's
   // end (the trapezius), not a straight bar with square corners.
-  const slope: Sdf[] = style.proportions === "anime" ? [-1, 1].map((sd) => capsule([0, shoulder - T * SHOULDER_SLOPE, -b.D * 0.1], [sd * (b.S - sh * 0.6 + girth.shoulder), shoulder, 0], sh * 0.8)) : [];
+  const slopes: Model["slopes"] = style.proportions === "anime" ? [-1, 1].map((sd) => ({ from: [0, shoulder - T * SHOULDER_SLOPE, -b.D * 0.1], to: [sd * (b.S - sh * 0.6 + girth.shoulder), shoulder, 0], r: sh * 0.8 })) : [];
+  const slope: Sdf[] = slopes.map((s) => capsule(s.from, s.to, s.r));
   const leanTorso = blend(T * 0.12, upper[0], upper[1], ellipsoid([0, -L + T * 0.02, hipsFwd], hipsR), yoke, ...slope);
   // Heavy: the weight rolls over the waistband all round — a soft roll at the hip line, wider and
   // deeper than the hips and lower in front, that the shirt hangs over: the torso is drawn down to
@@ -871,7 +874,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     if (look.stubble && z > -u * 0.1 && nose(x, yy, z) > u * 0.02 && (yy > y.mouth + u * 0.1 || (yy > y.nose + u * 0.16 && yy < y.mouth - u * 0.06 && Math.abs(x) < u * 0.34))) return "stubble";
     return "skin";
   };
-  return { shade, sh, chest, belly, hipsZ, cutY, ...(hemY !== undefined ? { hemY } : {}), girth, roll, coat, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, face: skullFace, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
+  return { shade, sh, chest, belly, hipsZ, cutY, ...(hemY !== undefined ? { hemY } : {}), girth, roll, slopes, coat, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, face: skullFace, headParts, noseParts, headColor, ears, nose, hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
 }
 
 /** How far above the shoulders' ends the shoulder line starts at the neck (anime proportions), as a fraction of the torso's length. */

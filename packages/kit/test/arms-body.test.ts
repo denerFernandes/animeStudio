@@ -38,6 +38,23 @@ function depth(rig: Rig, pose: EvaluatedPose): number {
   return q;
 }
 
+/** How far a clip's hands go into the shoulders as drawn: the least distance of the forearm's outer half from their surface (rig units, negative: inside). */
+function offShoulders(rig: Rig, pose: EvaluatedPose): number {
+  const r3 = rig.rig3d!, f = pose.frame3d!;
+  let d = Infinity;
+  for (const cl of r3.clear) {
+    const ib = r3.byIndex.get(cl.lower)!, E = f.pos[ib], H = add(E, mv(f.rot[ib], sub(r3.bones[ib].to, r3.bones[ib].from)));
+    for (const k of r3.shoulders) {
+      const j = r3.byIndex.get(k.bone)!, a = add(f.pos[j], mv(f.rot[j], k.from)), ab = sub(add(f.pos[j], mv(f.rot[j], k.to)), a), l2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
+      for (const t of [0.5, 0.75, 1]) {
+        const p = lerp(E, H, t), v = sub(p, a), u = Math.min(1, Math.max(0, (v[0] * ab[0] + v[1] * ab[1] + v[2] * ab[2]) / l2));
+        d = Math.min(d, Math.hypot(v[0] - ab[0] * u, v[1] - ab[1] * u, v[2] - ab[2] * u) - k.r);
+      }
+    }
+  }
+  return d;
+}
+
 describe("arms and the body", () => {
   for (const style of ["cartoon", "modern"] as const)
     for (const [name, look] of Object.entries(LOOKS))
@@ -52,6 +69,27 @@ describe("arms and the body", () => {
         }
         expect(bad).toEqual([]);
       }, 60_000);
+
+  // Thick shoulders (an anime look's slope up to the neck): a hand at the ear was inside them, drawn
+  // behind the body from three quarters on and in bits on its shirt from behind.
+  for (const [name, style] of [["big", "anime"], ["man", "anime"], ["big", "cartoon"], ["big", "painted"]] as const)
+    it(`${name} (${style}): no clip puts a hand into the shoulders; at the ear it is in front of the body`, () => {
+      const rig = compileRig(cartoonCharacter({ ...LOOKS[name], top: "tee" } as CartoonLook, { style }) as never), bad: string[] = [];
+      expect(rig.rig3d!.shoulders.length).toBe(style === "anime" ? 3 : 1);
+      for (const [clip, c] of Object.entries(rig.clips)) {
+        const dur = c.duration || 1;
+        for (let i = 0; i < 8; i++) {
+          const t = (i / 8) * dur, d = offShoulders(rig, evaluatePose(rig, { time: t, clips: [play(clip, dur, !!c.loop)], controls: { view: "half" } }));
+          if (d < 0) bad.push(`${clip} t=${t.toFixed(2)} ${d.toFixed(1)}`);
+        }
+      }
+      expect(bad).toEqual([]);
+      const d = rig.clips.phone.duration;
+      for (const view of ["front", "half", "q24", "profile", "q50", "q64", "q77", "side"]) for (const u of [0.15, 0.5, 0.85]) {
+        const order = evaluatePose(rig, { time: u * d, clips: [play("phone", d, true)], controls: { view } }).drawOrder!.map((p) => p.id);
+        expect(order.indexOf("handF"), `${view} ${u}`).toBeGreaterThan(Math.max(...order.map((id, i) => (/^torso/.test(id) ? i : -1))));
+      }
+    }, 60_000);
 
   it("a call: the hand by the ear, the elbow under it and in front of the shoulder, closed", () => {
     for (const [name, look] of Object.entries(LOOKS)) {

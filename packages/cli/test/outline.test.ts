@@ -20,7 +20,11 @@ const LOOKS: Record<string, CartoonLook> = {
   long: { ...base, name: "long", build: "woman", female: true, top: "tee", bottom: "pants", hair: "long", shoes: "sneakers" } as CartoonLook,
   locks: { ...base, name: "locks", build: "woman", female: true, top: "tee", bottom: "pants", hair: "animeLong", shoes: "sneakers" } as CartoonLook,
   heavy: { ...base, name: "heavy", build: "big", heavy: 1, top: "tee", bottom: "pants", hair: "sidePart", shoes: "sneakers" } as CartoonLook,
+  anime: { ...base, name: "anime", build: "man", top: "tee", bottom: "pants", hair: "spiky", shoes: "sneakers" } as CartoonLook,
+  animeHeavy: { ...base, name: "animeHeavy", build: "big", heavy: 1, top: "tee", bottom: "pants", hair: "spiky", shoes: "sneakers" } as CartoonLook,
 };
+/** The drawing style of a look (default: the cartoon's). */
+const styleOf = (look: string) => (look.startsWith("anime") ? { style: "anime" as const } : {});
 
 /** The actor alone (no ground shadow) at a time of a clip, in a view: its pixels — of all of it, or of the parts `only` names. */
 function pixels(look: string, clip: string, view: string, t: number, only?: RegExp): Buffer {
@@ -37,7 +41,7 @@ function pixels(look: string, clip: string, view: string, t: number, only?: RegE
   const drawn = { ...actor, children: actor.children.filter((c) => !/shadow/.test(c.key ?? "") && (!only || only.test((c.key ?? "").replace(/^a-/, "")))) } as RenderNode;
   return raster.rgba(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${nodeToString(drawn)}</svg>`);
 }
-const docs = Object.fromEntries(Object.entries(LOOKS).map(([id, look]) => [id, cartoonCharacter(look)]));
+const docs = Object.fromEntries(Object.entries(LOOKS).map(([id, look]) => [id, cartoonCharacter(look, styleOf(id))]));
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
@@ -109,6 +113,10 @@ const CASES: [string, string, string, number][] = [
   // The heel of the hand over the sleeve or the body that hides its own forearm.
   ["heavy", "phone", "away", 0.45], ["heavy", "phone", "q158", 0.15], ["heavy", "phone", "q112", 0.15], ["heavy", "cue", "back", 0.9],
   ["heavy", "read", "q24", 0.45], ["heavy", "textingTwo", "profile", 0.45], ["heavy", "sneak", "q64", 0.15], ["heavy", "laugh", "front", 0.9],
+  // Thick shoulders sloping up to the neck: the far sleeve's own line, its hem; a body leaning under them.
+  ["animeHeavy", "idle", "front", 0.15], ["animeHeavy", "idle", "away", 0.15], ["animeHeavy", "wave", "away", 0.15], ["animeHeavy", "shrug", "front", 0.45], ["animeHeavy", "shrug", "q158", 0.45],
+  ["animeHeavy", "cue", "away", 0.15], ["animeHeavy", "roll", "away", 0.15], ["animeHeavy", "point", "q50", 0.45], ["animeHeavy", "dribble", "q64", 0.15], ["animeHeavy", "teeter", "half", 0.15],
+  ["animeHeavy", "phone", "profile", 0.45], ["animeHeavy", "phone", "q50", 0.45], ["heavy", "shrug", "back", 0.45], ["anime", "idle", "front", 0.15], ["anime", "walk", "half", 0.45], ["anime", "point", "q24", 0.45],
 ];
 
 describe("the outline of a cartoon character", () => {
@@ -128,6 +136,41 @@ const near = (px: Buffer, c: number, hex: string) => {
   const [r, g, b] = rgb(hex);
   return px[c * 4 + 3] > 250 && Math.hypot(px[c * 4] - r, px[c * 4 + 1] - g, px[c * 4 + 2] - b) < 12;
 };
+
+describe("the shoulders of an anime character", () => {
+  // The volume that hides the arms behind the torso, lower than its drawing, let bits of the sleeve's
+  // line and of a forearm out on the shirt all along the shoulders.
+  /** Small groups of the arms' ink that touch no other ink: [x, y, length]. */
+  const loose = (look: string, clip: string, view: string, t: number) => {
+    const n = W * H, [r, g, b] = rgb(INK), out: number[][] = [];
+    const ink = (px: Buffer) => Uint8Array.from({ length: n }, (_, c) => (px[c * 4 + 3] > 60 && Math.hypot(px[c * 4] - r, px[c * 4 + 1] - g, px[c * 4 + 2] - b) < 75 ? 1 : 0));
+    const all = ink(pixels(look, clip, view, t)), body = ink(pixels(look, clip, view, t, /^(?!arms$|armsB$|shoulderB$)/));
+    for (let c = 0; c < n; c++) {
+      if (!all[c]) continue;
+      const stack = [c];
+      let x0 = W, x1 = 0, y0 = H, y1 = 0, cells = 0, own = 0;
+      all[c] = 0;
+      while (stack.length) {
+        const p = stack.pop()!, x = p % W, y = Math.floor(p / W);
+        cells++;
+        if (!body[p]) own++;
+        [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (all[p + j * W + i]) { all[p + j * W + i] = 0; stack.push(p + j * W + i); }
+      }
+      const l = Math.hypot(x1 - x0, y1 - y0);
+      if (cells >= 4 && l < 26 && own / cells > 0.6) out.push([(x0 + x1) / 2, (y0 + y1) / 2, l]);
+    }
+    return out;
+  };
+  it("have no loose bits of the arms' lines on them", () => {
+    const cases: [string, string, string, number][] = [
+      ["anime", "idle", "front", 0.15], ["anime", "walk", "front", 0.15], ["anime", "read", "front", 0.15], ["anime", "think", "q158", 0.15], ["anime", "wave", "half", 0.45],
+      ["animeHeavy", "idle", "front", 0.15], ["animeHeavy", "read", "front", 0.15], ["animeHeavy", "think", "front", 0.15], ["animeHeavy", "wave", "half", 0.45], ["animeHeavy", "walk", "side", 0.15],
+      ["animeHeavy", "phone", "away", 0.15], ["animeHeavy", "phone", "away", 0.45], ["animeHeavy", "phone", "q158", 0.15], ["animeHeavy", "phone", "back", 0.45], ["animeHeavy", "phone", "front", 0.45],
+    ];
+    expect(cases.flatMap((c) => loose(...c).map(([x, y, l]) => `${c.join(" ")}: ${l.toFixed(0)} px at ${x},${y}`))).toEqual([]);
+  });
+});
 
 describe("a bare wrist", () => {
   // The skin runs on from the forearm into the hand: a line across the wrist would part the two.

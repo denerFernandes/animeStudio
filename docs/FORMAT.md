@@ -215,8 +215,9 @@ or one value per joint, scaled with the first bone's scale but not its squash (a
 foreshortened thigh does not thin the limb). `cap`: `"round"` (default) or `"butt"`.
 
 **`solid`** — needs a `rig3d`; every bone it names must be a 3D bone. Each body is a smooth union
-(`blend`: over this distance) of shapes, each one of: a cone `{ from, to, r }` between two points of the
-skeleton (`r` a radius or `[at from, at to]`), a sphere `{ from, r }`, a rounded box `{ from, box: [hx, hy, hz],
+(`blend`: over this distance) of shapes, each one of: a cone `{ from, to, r, until? }` between two points of
+the skeleton (`r` a radius or `[at from, at to]`; `until`, 0–1: only this much of the way to `to`, as wide
+there as the whole cone — a piece of a cone between two bones), a sphere `{ from, r }`, a rounded box `{ from, box: [hx, hy, hz],
 round? }` or an ellipsoid `{ from, ellipsoid: [rx, ry, rz] }`, boxes and ellipsoids centred on `from` and
 turned with its bone. Mixing them in one shape (`to`/`r` with `box` or `ellipsoid`, `round` without `box`) is a
 validation error. A point is `{ bone, t?, at? }`: along the 3D bone (`t`: 0 = its
@@ -391,8 +392,8 @@ head is a drawing of a volume and is never squashed, except the bones listed in 
 volumes whose drawing still shortens along the bone as the projection shortens it, never widening:
 a torso leaning towards the viewer, so what hangs from it (the shoulders, the neck) stays on the
 drawing — and a solid's occluder on such a bone is placed with that drawing (the volume at rest in
-this view, taken through the drawing's map in the picture), so it hides what the drawing covers and
-nothing more; the bones' 2D scales — rest, channels, a scaled
+this view, taken through the drawing's map in the picture, its cones squashed with it), so it hides what the
+drawing covers and nothing more; the bones' 2D scales — rest, channels, a scaled
 parent — are composed as in the 2D pipeline, so a scaled rig projects where its 3D skeleton says). A scaled parent of the 3D skeleton (the root's `scaleX` / `scaleY`: the kit's chibi swap) scales the 3D body uniformly, by the square root of the parent's world scale determinant: the pose is solved at rest size (leg IK measured in the parent's units, so planted feet stay on the ground) and scaled about the first 3D bone's joint before the projection, and `solid` parts scale their shapes — offsets, radii, sizes — with it (`Rig3dFrame.k`). A bone that does not inherit its parent's
 rotation (`inheritRotation: false`: a foot staying level) turns with the body, not its parent. Leg IK (feet planted while walking) is solved in the
 side plane first — forward and height from the chain's `ik.<id>.x` / `.y`, folding the way `ik.<id>.bend` says, the
@@ -448,7 +449,10 @@ lean body, hands held before the chest, a body leaning over its arm — played b
 forearm sank into the belly. After the 3D pose and the 3D reaches (and again when the face clearance
 moved the arm), each arm is measured at the elbow's half of its upper arm, along its forearm and at the
 wrist; where it is closer to the ellipsoids than 0.7 of `torsoGap` (the wrist: 0.35) it comes out to
-lie on them. First the hand, along the way out of the torso (a hand held on a target stays there); then the
+lie on them. `shoulders` (`[{ bone, from, to, r }]`: round bars on bones, offsets from the joint in body space)
+are the torso's shoulders as drawn: the arm comes out of them, so only the wrist and the forearm's half
+next to it are kept out of them, as out of the ellipsoids (a hand at the ear over thick shoulders). First the
+hand, along the way out of the torso (a hand held on a target stays there); then the
 elbow, turned about the line from the shoulder to the hand towards the arm's own side by the least
 that takes the arm out (3° steps, bisected); then, if that is not enough, the hand by what is left. An
 arm that is clear is left exactly as posed, and one that touches slides along the body: each step is

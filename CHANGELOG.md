@@ -30,7 +30,10 @@ change defaults and drawings; documents written for an earlier version keep vali
   - the sleeves, and the trousers at the shirt's hem, follow a shirt curved along the spine (`dodge`,
     `punch`) and a body squeezed as it turns round (`turn`);
   - the line of a fringe or of long hair on the face runs down to the head's outline;
-  - no neck between the shirt and long hair hanging in front of it.
+  - no neck between the shirt and long hair hanging in front of it;
+  - anime characters' shoulders are clean: ticks of the sleeve's line and specks of a forearm showed on the
+    shirt along the shoulders in about a third of the poses, and heavy ones lost the far sleeve's line. A
+    heavy character's hand at the ear (`phone`) no longer sinks into the shoulder.
 - **Long hair falls over the back**: seen from behind it lies over the torso, the shoulders and the arms,
   outlined all round (it was drawn behind the body, cut at the neck); seen from the front the far arm is
   in front of it (a short sleeve went missing behind the hair). An ear all but covered by the hair no
@@ -52,6 +55,9 @@ change defaults and drawings; documents written for an earlier version keep vali
 - `clip` on `rigid` and `switch` parts: drawn only inside other parts' current drawings, posed and
   deformed. Solid bodies: `drawing` (an occluder bends with the part it stands for). API: `nodePaths`,
   `nodeShapes`, `SolidBend` and `drawSolid`'s `bendOf`.
+- `until` on a solid's cones: only a part of the way between two bones. `rig3d.shoulders`: round bars of the
+  torso the body clearance keeps a hand and the end of its forearm out of. A solid's occluder on a
+  foreshortened drawing has its cones squashed with it.
 - `clip` and `covers` on `hull` parts: drawn only over what a solid behind it shows in the hull's own
   colour (the skin over a wrist, never over a sleeve). `cartoonHands`: `heel`.
 

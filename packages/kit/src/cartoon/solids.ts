@@ -40,7 +40,7 @@ export function torsoOccluder(m: Model, look: CartoonLook, clearance = false): R
   const T = b.T, L = b.L, k = OCCLUDER;
   const { W, H } = m.girth, G = m.girth;
   const sh = m.sh;
-  const at = (y: number, z = 0) => ({ bone: "body", at: [0, r(y + L), r(z)] });
+  const at = (y: number, z = 0, x = 0) => ({ bone: "body", at: [r(x), r(y + L), r(z)] });
   // (The waist and the hips as wide as they are drawn: narrower, the trousers' corner came out
   // through the shirt beside its hem.)
   const ell = (y: number, z: number, rad: V3, by = clearance ? k : 1) => ({ from: at(y, z), ellipsoid: rad.map((v) => r(v * by)) });
@@ -63,6 +63,9 @@ export function torsoOccluder(m: Model, look: CartoonLook, clearance = false): R
       ell(G.belly.y, G.belly.z, G.belly.r),
       hips,
       { from: shoulderEnd(m, -1).point, to: shoulderEnd(m, 1).point, r: shoulderEnd(m, 1).r },
+      // (Anime: the shoulder line's slopes up to the neck. Without them the volume's top was under the
+      // drawn one all along: a sleeve's line and a bit of a forearm showed in the strip between.)
+      ...m.slopes.map((s) => ({ from: at(s.from[1], s.from[2], s.from[0]), to: at(s.to[1], s.to[2], s.to[0]), r: r(s.r * k) })),
       // (Heavy: the roll over the waistband — the drawing's own.)
       ...(m.roll ? m.roll.slabs.map((s) => ({ from: at(s.c[1], s.c[2]), box: s.half.map((v) => r(v * k)), round: r(s.round * k) })) : []),
     ],

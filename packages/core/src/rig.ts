@@ -587,7 +587,7 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
             if (sh.box) return { kind: "box", at: pt(sh.from), size: sh.box, round: Math.min(sh.round ?? 0, ...sh.box), ...u };
             if (sh.ellipsoid) return { kind: "ellipsoid", at: pt(sh.from), radii: sh.ellipsoid, ...u };
             const r = sh.r ?? 0;
-            return { kind: "cone", from: pt(sh.from), to: pt(sh.to ?? sh.from), r: typeof r === "number" ? [r, r] : r, ...u };
+            return { kind: "cone", from: pt(sh.from), to: pt(sh.to ?? sh.from), r: typeof r === "number" ? [r, r] : r, ...(sh.until !== undefined ? { until: sh.until } : {}), ...u };
           }),
         }));
         return { ...base, type: "solid", step: def.step ?? 2, bodies };

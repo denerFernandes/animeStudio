@@ -1340,6 +1340,12 @@
                               }
                             ]
                           },
+                          "until": {
+                            "description": "Only this much of the way from `from` to `to` (default 1), as wide there as the whole cone: a piece of a cone between two bones",
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
                           "box": {
                             "description": "A box of these half sizes [x, y, z] centred on `from`, turned with its bone",
                             "type": "array",
@@ -3413,6 +3419,63 @@
               "bone",
               "at",
               "radii"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "shoulders": {
+          "description": "The torso's shoulders as drawn (round bars on bones: offsets from the joint, body space; radius) for the body clearance: a hand and the forearm next to it never go into them",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "bone": {
+                "type": "string"
+              },
+              "from": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "to": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "r": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "bone",
+              "from",
+              "to",
+              "r"
             ],
             "additionalProperties": false
           }
