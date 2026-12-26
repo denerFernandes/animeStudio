@@ -1,9 +1,9 @@
 /**
  * Drawing a volume in a view (`piece`): fills, colour regions, cel shading and outlines; the head and body silhouettes of a view.
  */
-import { type Box3, type Cast, type Grid, type P2, type Sdf, type V3, type View, type ViewLike, cast, contours, curvePath, depthOf, ellipsoid, fieldPath, gridFor, normal, toCam } from "../volume";
+import { type Box3, type Cast, type Grid, type P2, type Sdf, type V3, type View, type ViewLike, cast, contours, curvePath, depthOf, ellipsoid, fieldPath, gridFor, normal, project, toCam } from "../volume";
 import { type CartoonLook } from "./look";
-import { SW, lw, stc } from "./draw";
+import { SW, lw, pts, stc } from "./draw";
 import { natural } from "./anatomy";
 import { type Model } from "./model";
 
@@ -53,6 +53,11 @@ export interface PieceOpts {
    * half turned away). Lower keeps the form shadow to a rim (an anime face: `FACE_SHADE_AT`).
    */
   shadeAt?: number;
+  /**
+   * The shortest run of the kept outline drawn, and the smallest island and hole of the piece, in units:
+   * hair cut into locks leaves crumbs no longer than the line is wide, dots of ink on the face.
+   */
+  least?: number;
   /** Draw the `edges` regions' lines only where this holds (cells): not along a cut the drawing goes on from. */
   edgeKeep?: (i: number, j: number) => boolean;
 }
@@ -65,7 +70,7 @@ export const SNUG = { on: false };
  * (the side turned away from the light, cast shadows) and an outline in a dark tone of its colour.
  */
 export function piece(c: Cast, g: Grid, o: PieceOpts): string {
-  const field = o.field ?? c.val;
+  const field = o.least ? withoutCrumbs(o.field ?? c.val, g, o.least) : (o.field ?? c.val);
   const outline = fieldPath(field, g);
   if (!outline) return "";
   const n = g.w * g.h;
@@ -107,14 +112,37 @@ export function piece(c: Cast, g: Grid, o: PieceOpts): string {
   }
   const line = o.line ?? o.base;
   if (o.keep) {
-    const d = strokeWhere(field, g, o.keep);
+    const d = strokeWhere(field, g, o.keep, o.least);
     return out + (d ? `<path d="${d}" fill="none" ${stc(line)}/>` : "");
   }
   return out + `<path d="${outline}" fill="none" fill-rule="evenodd" ${stc(line)}/>`;
 }
 
+/** A field without its islands and holes (connected cells inside, or outside) narrower than `least` units both ways. */
+function withoutCrumbs(val: ArrayLike<number>, g: Grid, least: number): ArrayLike<number> {
+  const out = Float32Array.from(val), seen = new Uint8Array(val.length), max = least / g.step;
+  for (let s = 0; s < val.length; s++) {
+    if (seen[s]) continue;
+    const inside = val[s] < 0, cells = [s];
+    seen[s] = 1;
+    let x0 = s % g.w, x1 = x0, y0 = Math.floor(s / g.w), y1 = y0;
+    for (let k = 0; k < cells.length; k++) {
+      const i = cells[k] % g.w, j = Math.floor(cells[k] / g.w);
+      x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j);
+      for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) {
+        const q = b * g.w + a;
+        if (a < 0 || b < 0 || a >= g.w || b >= g.h || seen[q] || val[q] < 0 !== inside) continue;
+        seen[q] = 1;
+        cells.push(q);
+      }
+    }
+    if (x1 - x0 < max && y1 - y0 < max) for (const c of cells) out[c] = inside ? g.step : -g.step;
+  }
+  return out;
+}
+
 /** Open outline pieces of a field, keeping only points where `keep` holds. */
-function strokeWhere(val: ArrayLike<number>, g: Grid, keep: (i: number, j: number) => boolean): string {
+function strokeWhere(val: ArrayLike<number>, g: Grid, keep: (i: number, j: number) => boolean, least = 0): string {
   let d = "";
   for (const loop of contours(val, g.w, g.h)) {
     const n = loop.length;
@@ -126,7 +154,8 @@ function strokeWhere(val: ArrayLike<number>, g: Grid, keep: (i: number, j: numbe
     const start = ok.indexOf(false);
     let run: P2[] = [];
     const flush = () => {
-      if (run.length > 3) d += " " + curvePath(run, g.step, false);
+      const long = !least || run.reduce((l, p, i) => l + (i ? Math.hypot(p[0] - run[i - 1][0], p[1] - run[i - 1][1]) : 0), 0) >= least;
+      if (run.length > 3 && long) d += " " + curvePath(run, g.step, false);
       run = [];
     };
     for (let s = 1; s <= n; s++) {
@@ -194,7 +223,7 @@ export function headView(m: Model, vw: View): HeadView {
     if (earF[i] < 0) earOut++;
   }
   // (An ear all but covered by the hair is covered: a sliver of it was a blot of ink on the hair.)
-  const earShown = earOut > 0.12 * earAll;
+  const earShown = earOut > (m.style.eyes === "anime" ? 0.4 : 0.12) * earAll;
   for (let i = 0; i < n; i++) {
     // Head and ears together: what the hair can be in front of.
     const hv = Math.min(head.val[i], ears.val[i]), hd = earShown ? Math.max(head.depth[i], ears.depth[i]) : head.depth[i];
@@ -319,7 +348,8 @@ export function headView(m: Model, vw: View): HeadView {
   // (Over the hair too: hair at the side of the face never hides the nose.)
   // (Anime faces: the form shadow kept to a rim.)
   const face = m.style.eyes === "anime" ? { shadeAt: FACE_SHADE_AT } : {};
-  const noseOver = m.nose && theta < 1.6 ? piece(head, g, { ...face, shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", field: noseVal, keep: (i, j) => jump(i, j) && at(noseVal, i, j) < u * 0.02 }) : "";
+  // (Anime: the nose is one small mark, `faceView`, or the face's own outline from the side.)
+  const noseOver = m.nose && !m.fineNose && theta < 1.6 ? piece(head, g, { ...face, shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", field: noseVal, keep: (i, j) => jump(i, j) && at(noseVal, i, j) < u * 0.02 }) : "";
   const tailArt = m.tail ? piece(cast(m.tail.sdf, g, vw), g, { shade: m.shade, sdf: m.tail.sdf, theta: vw, color: m.tail.color, base: "hair", edges: ["accent"] }) : "";
   const tailInFront = !!m.tail && depthOf(m.tail.pivot, vw) > depthOf([0, m.y.head, 0], vw) + u * 0.2;
   // The front hair's outline is drawn against the face only, not where it meets the hair behind.
@@ -332,13 +362,28 @@ export function headView(m: Model, vw: View): HeadView {
     const face = byFace(cell(i, j));
     return !(at(hair.val, i, j) < -0.5 && past(i, j) > (face ? line * 0.8 : 1)) && !(alongRim(i, j) && !face);
   };
+  // The lines between the locks: where the hair is what is seen there, thick where the locks part and
+  // tapering up to the crown.
+  const strands = (m.strands ?? []).map((q) => {
+    const seen = q.map((p) => {
+      const [X, Y] = project(p, vw), k = cell(Math.round((X - g.x0) / g.step), Math.round((Y - g.y0) / g.step));
+      return hair.val[k] < 0 && Math.abs(hair.depth[k] - depthOf(p, vw)) < u * 0.25 && head.depth[k] < hair.depth[k] ? ([X, Y] as P2) : undefined;
+    });
+    const from = seen.findIndex((p) => p), run = seen.slice(from).findIndex((p) => !p), line2 = seen.slice(from, run < 0 ? undefined : from + run) as P2[];
+    if (from < 0 || line2.length < 4) return "";
+    const side = (s: number) => line2.map(([x, y], i): P2 => {
+      const a = line2[Math.max(0, i - 1)], b = line2[Math.min(line2.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = (line * 0.42 * (1 - i / (line2.length - 1)) + 0.12) * s;
+      return [x - ((b[1] - a[1]) / l) * w, y + ((b[0] - a[0]) / l) * w];
+    });
+    return `<path d="M${pts([...side(1), ...side(-1).reverse()])} Z" fill="palette(ink)"/>`;
+  }).join("");
   return {
     hairBack: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], smooth: u * 0.18 }),
     earsBack: piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin" }),
     head: piece(head, g, { ...face, shade: m.shade, sdf: m.head, theta: vw, color: m.headColor, base: "skin", shadow: underHair }),
     noseOver,
     earsFront: theta > 0.2 && theta < 2 && earShown ? piece(ears, g, { shade: m.shade, sdf: m.ears, theta: vw, base: "skin", field: earF }) : "",
-    hairFront: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], field: front, keep: onBack ? undefined : keepHair, smooth: u * 0.18 }),
+    hairFront: piece(hair, g, { shade: m.shade, sdf: m.hairNormals ?? m.hair, theta: vw, color: m.hairColor, base: "hair", edges: ["accent", "earItem", "earTip", "hat", "hatDark"], field: front, keep: onBack ? undefined : keepHair, smooth: u * 0.18, ...(m.style.eyes === "anime" ? { least: u * 0.13 } : {}) }) + strands,
     ...(cover && covers ? { underHair: covers } : {}),
     hairCover: cover ? `<path d="${cover}" fill-rule="evenodd"/>` : "",
     tailBack: tailArt && !tailInFront ? tailArt : "",

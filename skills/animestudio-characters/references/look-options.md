@@ -12,7 +12,7 @@ win. Colours are any CSS hex (`#333` works).
 | `name` | display name (string; also used in error messages) |
 | `build` | `baby` `child` `kid` `teen` `woman` `man` `big` `elder` |
 | `skin` | colour |
-| `hair` | `bowl` `sidePart` `afro` `puffs` `ponytail` `long` `perm` `mullet` `buzz` `bald` `bun` `braids` `rollers` `tuft` `receding` `slick` `bob` `curtains` `spiky`; anime: `animeSpiky` `animeShort` `animeLong` `animePonytail` `animeTwintails` (locks and bangs; ponytail/twintails ties in `accent`) |
+| `hair` | `bowl` `sidePart` `afro` `puffs` `ponytail` `long` `perm` `mullet` `buzz` `bald` `bun` `braids` `rollers` `tuft` `receding` `slick` `bob` `curtains` `spiky`; anime: `animeSpiky` `animeShort` `animeLong` `animePonytail` `animeTwintails` (locks and bangs; ponytail/twintails ties in `accent`). With `style: "anime"`, `spiky` `bob` `long` `ponytail` are drawn as `animeSpiky` `animeShort` `animeLong` `animePonytail` |
 | `hairColor` | colour |
 | `top` | `tee` `stripes` `polo` `shirt` `tank` `jersey` `blouse` `dress` `overalls` `jacket` `cardigan` `blazer` |
 | `topColor` | colour (see the table below for what it paints) |
@@ -120,11 +120,11 @@ Preset styles:
   slouch, a bigger head on a thinner neck.
 - `anime` — six to seven heads tall (`proportions: "anime"`), sloping shoulders, slim tapering
   limbs, a pointed jaw, a face of flat skin (a shadow rim on the far cheek and under the jaw only),
-  modern TV-anime eyes (`eyes: "anime"`: about an eighth of the head's height, wider than tall, an
+  modern TV-anime eyes (`eyes: "anime"`: about a seventh of the head's height, wider than tall, an
   eye apart; a tapered lash line with a wing, no outline round the eye, an iris under the lid in
   tones of `eyeColor`, two shines; a man's narrower, a child's bigger, chibi's a quarter of the head),
   thin brows, a one-tick nose, a small mouth with Japanese vowels (`visemes: "japanese"`), a plum ink `#2a2233` at
-  2.2, cel shadows, open hands. Pair it with the anime hairs.
+  1.7, cel shadows, open hands. Pair it with the anime hairs.
   Registers (`anime` option; `animeStyle(register)` returns the style):
   - `tv` — the default, as above.
   - `adventure` — shōnen adventure: round eyes about 14 % of the head with a heavy upper lid, a

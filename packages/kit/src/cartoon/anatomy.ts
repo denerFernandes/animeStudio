@@ -159,7 +159,7 @@ export function styleOf(style: CartoonOptions["style"], anime?: AnimeRegister): 
  * (`{ ...animeStyle("film"), line: 2 }`).
  */
 export function animeStyle(anime: AnimeRegister = "tv"): Required<CartoonStyle> {
-  const tv: Required<CartoonStyle> = { ink: "#2a2233", shade: true, line: 2.2, limbs: "tapered", hands: "open", eyes: "anime", posture: "upright", proportions: "anime", blush: false, visemes: "japanese", anime: "tv" };
+  const tv: Required<CartoonStyle> = { ink: "#2a2233", shade: true, line: 1.7, limbs: "tapered", hands: "open", eyes: "anime", posture: "upright", proportions: "anime", blush: false, visemes: "japanese", anime: "tv" };
   if (anime === "adventure") return { ...tv, ink: "#16121a", line: 2.9, anime };
   if (anime === "film") return { ...tv, ink: "", line: 1.8, blush: true, anime };
   return tv;
@@ -272,7 +272,8 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     const total0 = a.body.hip + a.body.torso + a.body.neck + a.body.head * 2.06;
     const total = total0 * TALL[build];
     const u = total / HEADS[build] / (1.14 + a.face.chinY);
-    const neck = u * (young ? 0.38 : 0.55);
+    // (A neck to see between the chin and the collar.)
+    const neck = u * (young ? 0.46 : film ? 0.55 : 0.72);
     const trunk = total - neck - u * 2.06;
     const legShare = build === "baby" ? 0.5 : young ? 0.6 : 0.66;
     out.body.head = r(u);
@@ -322,16 +323,17 @@ export function styledAnatomy(a: CartoonAnatomy, style: CartoonOptions["style"],
     // the eyes about one eye width apart, the brows just above the lash line (closer on a man), a
     // single small nose at about 0.73 of the head, a short mouth a third of the way to the chin.
     const young = ["baby", "child", "kid"].includes(look?.build ?? ""), male = !look?.female && !young;
-    const [erx, ery] = young ? [0.235, 0.19] : male ? [0.205, 0.13] : [0.215, 0.155];
+    // (Eye height by age, of the head: a child's 0.18, a girl's 0.16, a woman's 0.15, a man's 0.13.)
+    const [erx, ery] = young ? [0.25, 0.205] : male ? [0.225, 0.15] : look?.build === "teen" ? [0.235, 0.185] : [0.23, 0.17];
     out.face.eye = [erx, ery];
-    out.face.eyeX = r(erx * 1.95);
-    out.face.eyeY = young ? 0.16 : male ? 0.09 : 0.06;
+    out.face.eyeX = r(erx * 1.9);
+    out.face.eyeY = young ? 0.18 : 0.12;
     out.face.pupil = r(erx * 0.22);
     out.face.brow = male ? 0.12 : 0.16;
     out.face.nose = [0.045, 0.03, 0.06];
     out.face.noseOut = 0.025;
-    out.face.noseY = young ? 0.55 : 0.52;
-    out.face.mouthY = r(Math.min(young ? 0.75 : 0.72, a.face.chinY - 0.36));
+    out.face.noseY = young ? 0.57 : 0.55;
+    out.face.mouthY = r(Math.min(0.77, a.face.chinY - 0.34));
     out.face.mouthW = 0.15;
     out.face.mouthMargin = 0.4;
     if (st.anime === "adventure") {

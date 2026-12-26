@@ -87,7 +87,8 @@ describe("solid pieces (bodies sharing a join tag and an ink)", () => {
     const ys = fold.map((q) => q[1]);
     expect(Math.hypot(fold[0][0] - fold.at(-1)![0], fold[0][1] - fold.at(-1)![1])).toBeGreaterThan(12);
     expect(Math.min(...ys)).toBeGreaterThan(0);
-    expect(Math.max(...ys)).toBeLessThan(40);
+    // (To the elbow, 40, and a few points on under the outline it comes from.)
+    expect(Math.max(...ys)).toBeLessThan(43);
     // Bent a little at the elbow, nothing over anything: there is none.
     expect(lines([upper(["skin"]), lower(["skin"])], arm((30 * Math.PI) / 180))).toHaveLength(1);
   });
@@ -229,6 +230,17 @@ describe("fieldStroke", () => {
     expect(Math.max(...points(d).map((p) => Math.abs(p[1])))).toBeGreaterThan(6);
     // (A number: how many points one counts for.)
     expect(fieldStroke(val, g, (x) => x > 0, (x, y) => (core(x, y) ? 40 : 0), 40)).not.toBe("");
+  });
+
+  it("carries a stretch on past its ends where `lap` holds, a few points and no more", () => {
+    const right = points(fieldStroke(val, g, (x) => x > 0)), least = (p: number[][]) => Math.min(...p.map((q) => q[0]));
+    const on = points(fieldStroke(val, g, (x) => x > 0, undefined, 1, 3, undefined, () => true));
+    expect(least(on)).toBeLessThan(least(right) - 2);
+    expect(least(on)).toBeGreaterThan(-9);
+    // (At the top end only: the other one stays where it was.)
+    const top = points(fieldStroke(val, g, (x) => x > 0, undefined, 1, 3, undefined, (_, y) => y < 0));
+    expect(least(top.filter((p) => p[1] < 0))).toBeLessThan(least(right) - 2);
+    expect(least(top.filter((p) => p[1] > 0))).toBeCloseTo(least(right.filter((p) => p[1] > 0)), 5);
   });
 
   it("leaves out specks, and crosses between two cells where it is told", () => {

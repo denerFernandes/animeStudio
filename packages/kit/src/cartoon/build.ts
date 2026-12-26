@@ -7,10 +7,10 @@ import { humanClips } from "../human";
 import { type P, cartoonHands, characterClips, emotions, fluid, limbBones, limbIk } from "../rig";
 import { aimForward, mix, shade } from "../util";
 import { type P2, type V3, type View, onSurface, project, surfaceZ } from "../volume";
-import { type CartoonLook, type CartoonOptions, type CartoonStyle } from "./look";
+import { type CartoonHair, type CartoonLook, type CartoonOptions, type CartoonStyle } from "./look";
 import { type ViewKey, deg, HAND_MIRROR, HEAD_PITCH, headAngle, INK, lw, r, SUFFIX, SW, VIEWS, WEIGHT, withTones } from "./draw";
 import { armLength, cartoonAnatomy, checkAnatomy, natural, resolveStyle, styledAnatomy } from "./anatomy";
-import { registerEmotions, registerOf, registerPalette, registerTones, teethStroke } from "./registers";
+import { tone, registerEmotions, registerOf, registerPalette, registerTones, teethStroke } from "./registers";
 import { headKeepOut, model, torsoKeepOut } from "./model";
 import { type HeadView, bodyView, headView, SNUG } from "./piece";
 import { faceView } from "./face";
@@ -29,9 +29,16 @@ const FOREARM_LEAST = 0.9;
 /** How far from the shoulder's corner an arm is of one piece with the torso, in radii of the corner. */
 const SHOULDER_JOIN = 1.7;
 
+/**
+ * How the anime style draws the everyday haircuts that have an anime one: locks and a fringe of clumps
+ * instead of a smooth cap (which read as a helmet over an anime face).
+ */
+const ANIME_HAIR: Partial<Record<CartoonHair, CartoonHair>> = { spiky: "animeSpiky", long: "animeLong", bob: "animeShort", ponytail: "animePonytail" };
+
 export function cartoonCharacter(look: CartoonLook, opts: CartoonOptions = {}): ToonDoc {
   // Lipstick colours the lips (a thicker outline); the inside of the mouth stays dark.
   const style = resolveStyle(opts);
+  if (style.eyes === "anime") look = { ...look, hair: ANIME_HAIR[look.hair] ?? look.hair };
   // (Anime faces: a pointed chin unless the look says otherwise — the film register's a round one.)
   if (style.eyes === "anime" && !look.jaw) look = { ...look, jaw: registerOf(style) === "film" ? "round" : "pointy" };
   WEIGHT.w = style.line ?? SW;
@@ -432,7 +439,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     ...(eyeSides
       ? animeEyeParts(F, "", art)
       : [
-          { id: "pupils", type: "rigid", bone: "pupils", art: "pupils", visibleWhen: { part: "eyes", variant: irisOf(F.eyeVariants) } },
+          { id: "pupils", type: "rigid", bone: "pupils", art: "pupils", visibleWhen: { part: "eyes", variant: irisOf(F.eyeVariants, "wide" in F.pupilVariants) } },
           ...Object.keys(F.pupilVariants).map((k) => ({ id: `pupils_${k}`, type: "rigid", bone: "pupils", art: `pupils_${k}`, visibleWhen: { part: "eyes", variant: k } })),
           ...Object.keys(F.lashVariants).map((k) => ({ id: `lash_${k}`, type: "rigid", bone: "head", art: `lash_${k}`, visibleWhen: { part: "eyes", variant: k } })),
           { id: "lids", type: "rigid", bone: "head", art: "lids", visibleWhen: { part: "eyes", variant: "half" } },
@@ -547,17 +554,20 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       strap: look.suspenders ?? "#4a3426",
       watch: look.watch ?? "#d4af37",
       earTip: look.earItem === "pencil" ? "#e8d2a8" : "#d9894a",
-      brow: shade(look.hairColor, look.hairColor === "#d8d4cc" ? 0.8 : 0.6),
+      // (Anime: near the outline's tone, so they read over the bangs too.)
+      brow: shade(look.hairColor, look.hairColor === "#d8d4cc" ? 0.8 : style.eyes === "anime" ? 0.42 : 0.6),
       veil: look.veil ?? "#ffffff",
       flower: look.boutonniere ?? "#e23d5a",
       cape: look.cape ?? "#c8282e",
       ...(look.backpack ? { pack: look.backpack.color, packTrim: look.backpack.trim ?? shade(look.backpack.color, 0.55), packEmblem: look.backpack.emblem ?? look.backpack.color } : {}),
+      // (Anime: the blush's hatching in red, not in the outline's ink — under an eye it read as lashes.)
+      ...(style.eyes === "anime" ? { flushMark: mix(mix(look.skin, "#e0584f", 0.32), "#c8382f", 0.55) } : {}),
       // Anime eyes: the iris, darker at the top, lighter at the bottom, a deep pupil; the hair's shine.
       iris: look.eyeColor ?? "#7a4a2c",
       irisDark: shade(look.eyeColor ?? "#7a4a2c", 0.55),
-      irisLight: mix(look.eyeColor ?? "#7a4a2c", "#ffffff", 0.45),
+      irisLight: tone(look.eyeColor ?? "#7a4a2c", 1.2, 0.2),
       irisDeep: shade(look.eyeColor ?? "#7a4a2c", 0.3),
-      hairLight: mix(look.hairColor, "#ffffff", 0.38),
+      hairLight: style.eyes === "anime" ? tone(look.hairColor, 1.1, 0.14) : mix(look.hairColor, "#ffffff", 0.38),
     },
     art,
     skeleton,

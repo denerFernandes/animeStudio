@@ -59,7 +59,7 @@ export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, 
       doc.art[`pupils${s}`] = F.pupils;
       doc.art[`lids${s}`] = F.lids;
       list.push(
-        before("arms", { id: `pupils${s}`, type: "rigid", bone: "pupils", art: `pupils${s}`, visibleWhen: { part: "eyes", variant: irisOf(F.eyeVariants) } }),
+        before("arms", { id: `pupils${s}`, type: "rigid", bone: "pupils", art: `pupils${s}`, visibleWhen: { part: "eyes", variant: irisOf(F.eyeVariants, "wide" in F.pupilVariants) } }),
         ...Object.entries(F.pupilVariants).map(([k, art]) => {
           doc.art[`pupils${s}_${k}`] = art;
           return before("arms", { id: `pupils${s}_${k}`, type: "rigid", bone: "pupils", art: `pupils${s}_${k}`, visibleWhen: { part: "eyes", variant: k } });
@@ -197,7 +197,7 @@ function withHeadTurn(out: Record<string, any>, others: ViewKey[]) {
   const added: Record<string, any>[] = [];
   const morphMirrors: Record<string, string> = {};
   const gate = (v: string) => ({ part: "headView", variant: v });
-  const iris = irisOf(out.parts.find((p: { id?: string }) => p.id === "eyes").variants);
+  const iris = irisOf(out.parts.find((p: { id?: string }) => p.id === "eyes").variants, out.parts.some((p: { id?: string }) => p.id === "pupils_wide"));
   for (const p of out.parts) {
     const m = HEAD_PART.exec(p.id ?? "");
     if (!m) continue;

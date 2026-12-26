@@ -135,13 +135,13 @@ const hiro = humanCharacter({ name: "Hiro", skin: "#f1c7a3", hair: "spiky", hair
 
 `style: "anime"` is the same 2.5D figure as the modern style (twelve angles, every clip, prop and
 control), drawn as anime: 6 heads tall for a teen (6.4 woman, 6.7 man, fewer for the young), slim
-tapering limbs, a pointed jaw, modern TV-anime eyes (about an eighth of the head's height, wider
-than tall, an eye apart: a tapered lash line with a wing, no outline round the eye, an iris under the
-lid in tones of `eyeColor`, two shines; bigger in `chibi`), thin brows, a one-tick
-nose, a small mouth that speaks Japanese vowels (`visemes: "japanese"`) and opens as a cup (a flat
+tapering limbs, a face with an outline of its own (full cheeks, a small pointed chin), modern TV-anime
+eyes (about a seventh of the head's height, a girl's a little more, wider than tall, an eye apart: a tapered lash line with a wing, no outline round the eye, an iris under the
+lid in tones of `eyeColor`, two shines; bigger in `chibi`; the lids lowered for `angry` and `sad`), thin dark brows, a nose of one
+small hook, a small mouth that speaks Japanese vowels (`visemes: "japanese"`) and opens as a cup (a flat
 top lip over a round lower edge, a fine lip line; from the side it sits on the cheek). Use the anime hairs:
-`animeSpiky` `animeShort` `animeLong` `animePonytail` `animeTwintails` (the older hairs work but read
-as western cartoon hair). Every cartoon style (modern included) also gets the anime emotions
+`animeSpiky` `animeShort` `animeLong` `animePonytail` `animeTwintails` (`spiky`, `bob`, `long` and
+`ponytail` are drawn as them here; the other hairs work but read as western cartoon hair). Every cartoon style (modern included) also gets the anime emotions
 (`dizzy` `teary` `crying` `flustered` `embarrassed` `starry` `blank` `wince` `fuming` `nervous`),
 the `faceFx` control (`blush` `sweat` `vein` `teary` `tears` `crying` over any emotion) and the
 `proportions` control (`chibi` / `normal`: a pose with a `duration` of 0.2–0.3 s pops a character to

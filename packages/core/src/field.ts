@@ -132,9 +132,10 @@ const area = (pts: P2[]) => {
  * stretches with at least `min` points where `core` holds too: a line that runs on where it is
  * faint, to where it ends, but is not drawn for a faint stretch alone. (A number from `core` is how
  * many points that one counts for.) Outlines round less than `minArea` cells are left out, as in
- * `fieldPath`: a speck is a blot of ink as thick as the line.
+ * `fieldPath`: a speck is a blot of ink as thick as the line. With `lap`, a stretch drawn is carried on
+ * for a few points past each end while `lap` holds there: under the line it leaves, so the two join.
  */
-export function fieldStroke(val: ArrayLike<number>, g: Grid, keep: (x: number, y: number) => boolean, core?: (x: number, y: number) => boolean | number, min = 1, minArea = 3, cross?: Crossing): string {
+export function fieldStroke(val: ArrayLike<number>, g: Grid, keep: (x: number, y: number) => boolean, core?: (x: number, y: number) => boolean | number, min = 1, minArea = 3, cross?: Crossing, lap?: (x: number, y: number) => boolean): string {
   let d = "";
   for (const loop of contours(val, g.w, g.h, cross)) {
     if (Math.abs(area(loop)) < minArea) continue;
@@ -147,8 +148,18 @@ export function fieldStroke(val: ArrayLike<number>, g: Grid, keep: (x: number, y
     }
     const start = ok.indexOf(false);
     let run: P2[] = [], cores = 0;
-    const flush = () => {
-      if (run.length > 3 && (!strong || cores >= min)) d += " " + curvePath(run, g.step, false);
+    /** Up to `LAP` points of the outline on from one (`by` −1: back), while `lap` holds. */
+    const on = (i: number, by: number): P2[] => {
+      const out: P2[] = [];
+      for (let q = i, k = 0; lap && k < LAP; k++, q += by) {
+        const p = pts[(q + 2 * pts.length) % pts.length];
+        if (!lap(p[0], p[1])) break;
+        out.push(p);
+      }
+      return out;
+    };
+    const flush = (next: number) => {
+      if (run.length > 3 && (!strong || cores >= min)) d += " " + curvePath(lap ? [...on(next - run.length - 1, -1).reverse(), ...run, ...on(next, 1)] : run, g.step, false);
       run = [];
       cores = 0;
     };
@@ -157,12 +168,15 @@ export function fieldStroke(val: ArrayLike<number>, g: Grid, keep: (x: number, y
       if (ok[i]) {
         run.push(pts[i]);
         if (strong) cores += strong[i];
-      } else flush();
+      } else flush(start + s);
     }
-    flush();
+    flush(start + pts.length + 1);
   }
   return d.trim();
 }
+
+/** How many points of an outline a run is carried on for, onto the line it leaves (`fieldStroke`'s `lap`). */
+const LAP = 3;
 
 /**
  * Puts the zero crossing of a cast field where the silhouette is. A cast gives an outside cell its

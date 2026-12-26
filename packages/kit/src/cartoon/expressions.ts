@@ -9,12 +9,12 @@ import { type CartoonAnatomy } from "./anatomy";
 import { type Model } from "./model";
 import { LIGHT } from "./piece";
 
-/** The eye variants that show the iris (pupils) — and, on anime eyes, the lash line over it. */
-export const IRIS = ["open", "wide", "half", "teary"] as const;
+/** The variants of an anime eye that show the iris (pupils) and the lash line over it. */
+export const IRIS = ["open", "wide", "half", "teary", "mad", "droop"] as const;
 /** The same for a round eye: under the slanted lids too, but not startled (`wide` has pupils of its own). */
 export const ROUND_IRIS = ["open", "half", "teary", "mad", "droop"] as const;
-/** The variants a face's pupils show in. */
-export const irisOf = (eyeVariants: Record<string, unknown>): string[] => [...("mad" in eyeVariants ? ROUND_IRIS : IRIS)];
+/** The variants a face's pupils show in; `ownWide`: its startled eyes have pupils of their own (a round eye). */
+export const irisOf = (eyeVariants: Record<string, unknown>, ownWide: boolean): string[] => (ownWide ? ROUND_IRIS : IRIS).filter((k) => k in eyeVariants);
 
 /**
  * The face details: a switch per detail (its states besides `off`), each state drawn per angle as

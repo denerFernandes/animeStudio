@@ -34,7 +34,7 @@ const fromHsl = (h: number, s: number, l: number) => {
   return `#${[a, b, d].map((v) => Math.round(Math.max(0, Math.min(1, v + m)) * 255).toString(16).padStart(2, "0")).join("")}`;
 };
 /** A colour with its saturation scaled (`k`) and its lightness moved (`dl`). */
-const tone = (hex: string, k: number, dl = 0) => {
+export const tone = (hex: string, k: number, dl = 0) => {
   const [h, s, l] = toHsl(hex);
   return fromHsl(h, Math.min(1, s * k), Math.max(0, Math.min(1, l + dl)));
 };
@@ -108,7 +108,15 @@ export function registerEmotions(style: Required<CartoonStyle>): Record<string, 
       fuming: { "parts.eyes.variant": "open", "parts.vein.variant": "on", "parts.mouth.morph.shout": 0.9, "parts.brows.morph.cross": 1, "bones.head.rotation": 4 },
       surprised: { "parts.eyes.variant": "wide", "parts.mouth.morph.E": 0.8, "parts.brows.morph.up": 1, "bones.head.rotation": -5 },
     };
-  return scared;
+  // (TV: anger lowers the lids towards the nose, sorrow at the outer corners — open eyes under other
+  // brows read as the same face.)
+  return {
+    ...scared,
+    sad: { "parts.eyes.variant": "droop", "parts.mouth.morph.frown": 1, "parts.brows.morph.sad": 1, "bones.head.rotation": 8 },
+    angry: { "parts.eyes.variant": "mad", "parts.mouth.morph.frown": 1, "parts.brows.morph.cross": 1, "bones.head.rotation": 4 },
+    fuming: { "parts.eyes.variant": "mad", "parts.vein.variant": "on", "parts.mouth.morph.frown": 0.9, "parts.mouth.morph.B": 0.4, "parts.brows.morph.cross": 1, "bones.head.rotation": 4 },
+    determined: { "parts.eyes.variant": "mad", "parts.mouth.morph.frown": 0.4, "parts.brows.morph.cross": 0.8 },
+  };
 }
 
 /**

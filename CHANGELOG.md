@@ -8,6 +8,10 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Fixed
 
+- The line of a fold between two bodies of one piece (a forearm over its upper arm) joins the outline it
+  comes from: with a thin line there was a hair's gap at the corner. API: `fieldStroke`'s `lap`.
+- Anime hair leaves no dots of ink or pinholes on the face; tears run in with the cheeks instead of past the
+  jaw.
 - **Outlines that disappeared in some poses** (cartoon characters, every style):
   - a thigh raised over the shirt or the lap of a dress (falling, sneaking, running scared) is outlined;
     bits of the trousers no longer come out through the shirt's hem;
@@ -45,6 +49,24 @@ change defaults and drawings; documents written for an earlier version keep vali
 - **Lines of one thickness**: a border two bodies share (a sleeve's hem on the arm, the shorts' on the
   thigh, a shoe under the trousers) is one line; it was two, a hair apart. Specks of a body seen through
   a gap no longer leave a dot of ink.
+
+### Changed
+
+- **Anime faces redrawn** (`style: "anime"`): they were the cartoon head with other eyes.
+  - The face has an outline of its own: full cheeks that run in to a small chin (rounder on a child, longer
+    on a man, fuller on a heavy character), small flat ears, a neck to see under it.
+  - Bigger, boxier eyes (15 % of the head on a woman, 16 % on a girl, 13 % on a man, 18 % on a child) with a
+    larger iris, brighter glints and a finer nose, one small hook from every angle.
+  - Anger and sorrow are in the eyes, not only in the brows: the lids come down towards the nose (eye variant
+    `mad`: `angry`, `fuming`, `determined`) or at the outer corners (`droop`: `sad`). Darker brows, tapering at
+    both ends, that tilt further.
+  - Hair in locks: a swept fringe of uneven clumps, lines between the locks, spikes of every size leaning one
+    way, long hair that grows out of the crown with no ledge, a shine in a lighter tone of the hair.
+  - `spiky`, `long`, `bob` and `ponytail` are drawn in the anime style as `animeSpiky`, `animeLong`,
+    `animeShort` and `animePonytail`: a smooth cartoon cap read as a helmet over an anime face.
+  - A finer line (1.7, was 2.2), and red blush marks (they were in the outline's ink, like lashes).
+  - `adventure` takes the new face, neck, nose and ears; `film` keeps its round face, with hair that closes at
+    the side of the head.
 
 ### Added
 

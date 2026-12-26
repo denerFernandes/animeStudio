@@ -228,7 +228,8 @@ from [code](#using-the-core-directly) and from the [command line](#cli).
   monster that hops), both with an optional robot trim (`robot`: LED eyes, antenna, bolted plates, piston legs), and `livingPropCharacter` (a talking teapot, mug, lamp, box or can). All take
   the same emotions, lip sync, `walkTo` and director as the human cast.
 - **Anime characters**: `style: "anime"` — six to seven heads tall, modern TV-anime eyes (a
-  tapered lash line, an iris under the lid, two shines, no outline round the eye), locks of hair, anime emotions (spiral, `><`, sparkle and dot eyes, tears,
+  tapered lash line, an iris under the lid, two shines, no outline round the eye), a face that runs in to
+  a small chin, locks of hair, anime emotions (spiral, `><`, sparkle and dot eyes, tears,
   blush, a sweat drop, an anger vein) and a chibi switch at runtime, on every angle.
 - **Lip sync**: Preston Blair visemes from Rhubarb (any language via its phonetic recognizer),
   TTS timestamps, text + audio alignment, text only, or audio amplitude; Japanese vowel mouths

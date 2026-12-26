@@ -7,7 +7,7 @@ import { restAngle } from "../util";
 import { type P2 } from "../volume";
 import { type ViewKey, r, SUFFIX, VIEWS } from "./draw";
 import { type faceView } from "./face";
-import { IRIS } from "./expressions";
+import { irisOf } from "./expressions";
 
 type Doc = Record<string, any>;
 type Face = ReturnType<typeof faceView>;
@@ -54,7 +54,7 @@ export function animeEyeParts(F: Face, s: string, art: Record<string, string>): 
   const rigid = (id: string, bone: string, drawing: string, visibleWhen: Doc) => ((art[id] = drawing), { id, type: "rigid", bone, art: id, visibleWhen });
   return [
     ...Object.keys(F.eyeVariants).flatMap((k) => sides.map(({ e, i }) => rigid(`eye${s}_${k}-${i}`, `eyeB${s}${i}`, e.eyeVariants[k], { part: "eyes", variant: k }))),
-    ...sides.map(({ e, i }) => rigid(`pupils${s}-${i}`, `irisB${s}${i}`, e.pupils, { part: "eyes", variant: [...IRIS] })),
+    ...sides.map(({ e, i }) => rigid(`pupils${s}-${i}`, `irisB${s}${i}`, e.pupils, { part: "eyes", variant: irisOf(F.eyeVariants, false) })),
     ...Object.keys(F.lashVariants).flatMap((k) => sides.map(({ e, i }) => rigid(`lash${s}_${k}-${i}`, `eyeB${s}${i}`, e.lashVariants[k], { part: "eyes", variant: k }))),
     ...sides.map(({ e, i }) => rigid(`lids${s}-${i}`, `eyeB${s}${i}`, e.lids, { part: "eyes", variant: "half" })),
   ];

@@ -1350,7 +1350,14 @@ function castSolid(bodies: SolidBody[], posed: ViewShape[][], step: number, shap
     const ends = openTest(field, [k], () => k);
     if (members.length > 1) {
       const fold = foldTest(k, field), occ = b.seamless || hems[k] ? occluderTest(k, field) : undefined, weight = seamWeight(field, [k], SEAM_FOLD, JOIN_FOLD);
-      line(k, fieldStroke(field, g, (x, y) => fold.edge(x, y) && !(occ && occ(x, y)) && !ends?.(x, y), (x, y) => (fold.clear(x, y) ? weight?.(x, y) ?? SEAM_FOLD : 0), JOIN_FOLD * SEAM_FOLD, 3, border));
+      // (Where the body's edge comes out on the piece's own outline the fold's line runs on under it: a
+      // thin line that stopped at the corner left a hair's gap there.)
+      const cut = cutTest(k, field);
+      const lap = (x: number, y: number): boolean => {
+        const e = edgeAt(field, x, y), c = e ? cellAt(e[0], e[1]) : -1;
+        return c >= 0 && !(nearest[c] >= 0 && piece[nearest[c]] === piece[k]) && !cut?.(x, y) && !ends?.(x, y);
+      };
+      line(k, fieldStroke(field, g, (x, y) => fold.edge(x, y) && !(occ && occ(x, y)) && !ends?.(x, y), (x, y) => (fold.clear(x, y) ? weight?.(x, y) ?? SEAM_FOLD : 0), JOIN_FOLD * SEAM_FOLD, 3, border, lap));
     } else {
       const cut = cutTest(k, field);
       line(k, cut || ends ? fieldStroke(field, g, (x, y) => !cut?.(x, y) && !ends?.(x, y), seamWeight(field, [k], SEAM_FOLD, 1), SEAM_FOLD, 3, border) : outline);
