@@ -854,6 +854,18 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "clip": {
+                "description": "A `solid` part drawn before it: the shape is drawn only over what that one, and the parts painted over it, show in the shape's own `fill`, up to their lines (the skin over a wrist, only where a forearm's skin is seen and not a sleeve or the body in front of it).",
+                "type": "string"
+              },
+              "covers": {
+                "description": "With `clip`: the parts between the two that do not hide it, as it is drawn to cover them (the hands, whose outline would show as a line inside the arm)",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [

@@ -524,8 +524,12 @@ export function subdividePath(path: CubicPath, maxLen: number): CubicPath {
 export interface DeformTemplate {
   /** Text around the shapes: `chunks[i]`, shape i, `chunks[i + 1]`… (one more chunk than shapes). */
   chunks: string[];
-  /** Each shape: its opening tag up to its path data, its path (own coordinates) and the matrix to the drawing's root. */
-  shapes: { open: string; close: string; path: CubicPath; T: Mat | null }[];
+  /**
+   * Each shape: its opening tag up to its path data, its path (own coordinates), the matrix to the
+   * drawing's root, and whether it is not painted as it is (`held`: in defs, a clip path or a mask,
+   * or drawn only inside one).
+   */
+  shapes: { open: string; close: string; path: CubicPath; T: Mat | null; held: boolean }[];
 }
 
 const TOKEN = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<(\/?)([A-Za-z][\w:.-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g;
@@ -542,7 +546,7 @@ const SKIP = new Set(["pattern", "marker", "symbol", "text", "filter", "linearGr
 export function deformTemplate(markup: string, maxLen: number): DeformTemplate {
   const chunks: string[] = [];
   const shapes: DeformTemplate["shapes"] = [];
-  const stack: { tag: string; T: Mat | null; skip: boolean; rename?: boolean }[] = [];
+  const stack: { tag: string; T: Mat | null; skip: boolean; held: boolean; rename?: boolean }[] = [];
   let text = "";
   let last = 0;
   for (const m of markup.matchAll(TOKEN)) {
@@ -571,6 +575,7 @@ export function deformTemplate(markup: string, maxLen: number): DeformTemplate {
       (parent?.skip ?? false) ||
       SKIP.has(tag) ||
       ((tag === "clipPath" && map.get("clipPathUnits") === "objectBoundingBox") || (tag === "mask" && map.get("maskContentUnits") === "objectBoundingBox"));
+    const held = (parent?.held ?? false) || tag === "defs" || tag === "clipPath" || tag === "mask" || /(^|[\s"';])(clip-path|mask)\s*[=:]/.test(attrs);
     const geometry = GEOMETRY[tag];
     let d: string | undefined;
     let path: CubicPath | undefined;
@@ -589,12 +594,12 @@ export function deformTemplate(markup: string, maxLen: number): DeformTemplate {
       const rest = attrs.replace(ATTR, (a, name: string) => (geometry.includes(name) ? "" : a)).replace(/\s+$/, "");
       chunks.push(text);
       text = "";
-      shapes.push({ open: `<path${rest} d="`, close: selfClose ? `"/>` : `">`, path, T });
-      if (!selfClose) stack.push({ tag, T, skip, rename: tag !== "path" });
+      shapes.push({ open: `<path${rest} d="`, close: selfClose ? `"/>` : `">`, path, T, held });
+      if (!selfClose) stack.push({ tag, T, skip, held, rename: tag !== "path" });
       continue;
     }
     text += whole;
-    if (!selfClose) stack.push({ tag, T, skip });
+    if (!selfClose) stack.push({ tag, T, skip, held });
   }
   text += markup.slice(last);
   chunks.push(text);
@@ -654,29 +659,72 @@ function cachedTemplate(owner: object, markup: string, maxLen: number): DeformTe
   return t;
 }
 
+/** A path a node paints, in character space: its geometry and its paint. */
+export interface PaintedPath {
+  path: CubicPath;
+  evenodd: boolean;
+  /** Its own `fill` ("none": only stroked; undefined: not written on the shape itself). */
+  fill?: string;
+  /** The width of its own stroke, scaled as the node is (0: none). */
+  line: number;
+  /** Seen through (an `opacity` or `fill-opacity` of its own). */
+  faint: boolean;
+  /** Not painted as it is: in defs, a clip path or a mask, or drawn only inside one (a shirt's stripes). */
+  held: boolean;
+}
+
+/**
+ * The paths a part's node paints, in paint order: its transforms and deformers applied, then `back`
+ * (from character space to another one).
+ */
+export function nodePaths(node: RenderNode, frames: DeformerFrame[], owner: object, back: Mat | null = null): PaintedPath[] {
+  const active = frames.filter((fr) => !fr.identity);
+  const maxLen = active.length ? Math.min(...active.map((fr) => fr.deformer.subdivide)) : 0;
+  const out: PaintedPath[] = [];
+  const add = (path: CubicPath, m: Mat | null, attr: (name: string) => string | number | undefined, faint: boolean, held = false) => {
+    const place = (p: Vec2): Vec2 => {
+      let q = m ? apply(m, p) : p;
+      for (const fr of active) q = fr.map(q);
+      return back ? apply(back, q) : q;
+    };
+    const stroke = attr("stroke"), scale = m ? Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) : 1;
+    const plain = !m && !back && !active.length;
+    out.push({
+      path: plain ? path : withPoints(path, pathPoints(path).map(place)),
+      evenodd: attr("fill-rule") === "evenodd",
+      fill: attr("fill") as string | undefined,
+      line: stroke === undefined || stroke === "none" ? 0 : Number(attr("stroke-width") ?? 1) * scale,
+      faint: faint || Number(attr("opacity") ?? 1) < 1 || Number(attr("fill-opacity") ?? 1) < 1,
+      held,
+    });
+  };
+  const walk = (n: RenderNode, outer: Mat | null, faint: boolean): void => {
+    const m = "transform" in n && n.transform ? (outer ? multiply(outer, n.transform) : n.transform) : outer, dim = faint || (n.opacity ?? 1) < 1;
+    if (n.kind === "group") for (const c of n.children) walk(c, m, dim);
+    else if (n.kind === "path") {
+      if (n.d) add(subdividePath(parsePath(n.d), maxLen), m, (k) => n.attrs?.[k], dim);
+    } else {
+      for (const s of cachedTemplate(owner, n.markup, maxLen).shapes) {
+        const attr = (k: string) => new RegExp(`\\s${k}\\s*=\\s*["']([^"']*)["']`).exec(s.open)?.[1] ?? new RegExp(`\\sstyle\\s*=\\s*["'](?:[^"']*;)?\\s*${k}\\s*:\\s*([^;"']*)`).exec(s.open)?.[1];
+        add(s.path, s.T ? (m ? multiply(m, s.T) : s.T) : m, attr, dim, s.held);
+      }
+    }
+  };
+  walk(node, null, false);
+  return out;
+}
+
 /**
  * The shapes a part's node fills, as plain paths: its transforms and deformers applied, then
  * `back` (from character space to that of the drawing they clip). What a `<clipPath>` is made of,
  * where groups are not allowed.
  */
 export function nodeShapes(node: RenderNode, frames: DeformerFrame[], owner: object, back: Mat | null = null): string {
-  const active = frames.filter((fr) => !fr.identity);
-  const maxLen = active.length ? Math.min(...active.map((fr) => fr.deformer.subdivide)) : 0;
-  const place = (m: Mat | null) => (p: Vec2): Vec2 => {
-    let q = m ? apply(m, p) : p;
-    for (const fr of active) q = fr.map(q);
-    return back ? apply(back, q) : q;
-  };
-  const shape = (path: CubicPath, m: Mat | null, attrs: string) =>
-    `<path d="${pathToString(withPoints(path, pathPoints(path).map(place(m))))}"${/fill-rule\s*[=:]\s*["']?evenodd/.test(attrs) ? ' clip-rule="evenodd"' : ""}/>`;
-  const walk = (n: RenderNode, outer: Mat | null): string => {
-    const m = "transform" in n && n.transform ? (outer ? multiply(outer, n.transform) : n.transform) : outer;
-    if (n.kind === "group") return n.children.map((c) => walk(c, m)).join("");
-    if (n.kind === "path") return n.d ? shape(subdividePath(parsePath(n.d), maxLen), m, n.attrs?.["fill-rule"] === "evenodd" ? "fill-rule=evenodd" : "") : "";
-    // (What is only stroked fills nothing.)
-    return cachedTemplate(owner, n.markup, maxLen).shapes.filter((s) => !/\sfill\s*=\s*["']none["']/.test(s.open)).map((s) => shape(s.path, s.T ? (m ? multiply(m, s.T) : s.T) : m, s.open)).join("");
-  };
-  return walk(node, null);
+  // (What is only stroked fills nothing.)
+  return nodePaths(node, frames, owner, back)
+    .filter((s) => s.fill !== "none")
+    .map((s) => `<path d="${pathToString(s.path)}"${s.evenodd ? ' clip-rule="evenodd"' : ""}/>`)
+    .join("");
 }
 
 /**

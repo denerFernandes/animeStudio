@@ -173,18 +173,20 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   // (A tube arm of one width is thicker at the wrist than a TV arm: its hand as wide as it at
   // least — narrower than the arm it ends, a hand is a stub on it.)
   const handR = (side: "F" | "B") => Math.max(b.hand, tv ? 0 : wristR * 1.9) * (side === "F" ? 1.2 : 1.16);
-  const handOpts = (side: "F" | "B") => weld ? { wrist: wristR, cuff: longSleeves, dir: r((Math.atan2(j[`hand${side}`][1] - j[`elbow${side}`][1], j[`hand${side}`][0] - j[`elbow${side}`][0]) * 180) / Math.PI) } : {};
+  const handOpts = (side: "F" | "B") => weld ? { wrist: wristR, cuff: longSleeves, heel: !longSleeves, dir: r((Math.atan2(j[`hand${side}`][1] - j[`elbow${side}`][1], j[`hand${side}`][0] - j[`elbow${side}`][0]) * 180) / Math.PI) } : {};
   // (Both hands in the skin's own colour, as the arms they end: a darker far hand reads as a glove.)
   const handArt = (side: "F" | "B", mirror = false) => cartoonHands(j[`hand${side}`], { r: handR(side), fill: "palette(skin)", line: "palette(skinLine)", stroke: lw(2.2), detail: lw(2.2 * 0.7), merged: style.limbs === "tube" && style.proportions === "cartoon", ...handOpts(side), ...(mirror ? { mirror } : {}) });
   // The forearm's skin over the heel of the hand (welded hands, bare wrists): a hand bent at the
   // wrist (a limp hand, a wave, a tipped glass) lies over the end of its own forearm there, and its
-  // outline would show as a line inside the arm. Stretched from the wrist back along the forearm as
-  // posed, so it follows the bend and shortens with a forearm seen on end (at a fixed length it came
-  // out past the elbow, a blob of skin with no outline).
+  // outline would show as a line inside the arm. Only where that skin is seen (`clip`): where a
+  // sleeve or the body is in front of the forearm, the heel of the hand keeps its line. Stretched
+  // from the wrist back along the forearm as posed, so it follows the bend and shortens with a
+  // forearm seen on end (at a fixed length it came out past the elbow, a blob of skin with no
+  // outline).
   const wristPart = (side: "F" | "B") => {
     const [hx, hy] = j[`hand${side}`], [ex, ey] = j[`elbow${side}`], l = Math.hypot(hx - ex, hy - ey) || 1;
-    const rw = r(Math.max(0.5, wristR - lw(2.2) * 0.5)), back = Math.min(l * 0.3, b.hand * 0.6);
-    return { id: `wrist${side}`, type: "hull", fill: "palette(skin)", points: [
+    const rw = r(wristR + lw(2.2) * 0.1), back = Math.min(l * 0.3, b.hand * 0.6);
+    return { id: `wrist${side}`, type: "hull", fill: "palette(skin)", clip: side === "F" ? "arms" : "armsB", covers: ["handF", "handB", "wristF", "wristB"], points: [
       { bone: `wrist${side}`, at: [r(hx), r(hy)], r: rw },
       { bone: `arm${side}2`, at: [r(hx + ((ex - hx) / l) * back), r(hy + ((ey - hy) / l) * back)], r: rw },
     ] };

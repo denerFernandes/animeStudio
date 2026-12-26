@@ -164,7 +164,7 @@ part shows one of these variants; `and: { part, variant }` adds a second conditi
 | `switch` | Swappable variants (mouths, eyes, hands, views) | `bone`, `variants: {name → art}`, `default`, `space`, `alt?` (`[{ when: { part, variant }, variants: {name → art} }]`: other drawings of some variants while another switch part shows one of `when.variant` — a hand drawn mirrored in the views it is seen from the other side; the first entry that holds and draws the current variant is used, the variant itself — what tracks, controls and holds set — does not change), `clip?` (below) |
 | `skinned` | Path whose points are deformed by several bones (bending limbs) | `path`, `bones`, `weights?`, `falloff`, style |
 | `hose` | Procedural "rubber hose" limb through a bone chain | `bones`, `width`, `cap`, `smooth`, style |
-| `hull` | A soft shape stretched over points of the skeleton: the rounded convex hull of circles (a skirt over the waist and the knees, a cape) | `points: [{ bone, at, r }]` (setup space), style |
+| `hull` | A soft shape stretched over points of the skeleton: the rounded convex hull of circles (a skirt over the waist and the knees, a cape) | `points: [{ bone, at, r }]` (setup space), style, `clip?`, `covers?` |
 | `solid` | Volumes on the bones of a 2.5D rig, drawn from the view every frame: cel shaded, composited per pixel by depth (legs, a lap, a skirt) | `bodies: [{ fill?, shade?, stroke?, strokeWidth?, blend?, shapes }]`, `step?` |
 | `morph` | Blend shapes on a path (expressions, squish) | `bone`, `base`, `shapes: {name → path}`, `space`, `clip?` (another morph part whose current shape clips it: teeth and tongue inside the mouth), style |
 
@@ -188,6 +188,20 @@ behind them however the body leans:
 ```
 
 A Lottie export leaves such a part out (clip paths are not exported), with a warning.
+
+On a `hull`, `clip` is a `solid` part drawn before it: the shape is drawn only over what that solid, and
+the parts painted over it, show in the shape's own `fill`, up to their lines. Whatever is painted between
+the two in another colour hides it — a sleeve, the body in front of the arm — but for the parts named in
+`covers`, which it is there to cover, and for what is seen through (an `opacity` under 1). It is a path
+like any other (no clip path in the drawing: a Lottie export has it too), worked out on every frame, and
+nothing is drawn where the solid does not show. The cartoon characters' skin over the wrist is one: it
+covers the line round the heel of the hand where the forearm's skin goes on into it, and leaves it where
+the hand lies over the sleeve or the shirt:
+
+```json
+{ "id": "wristF", "type": "hull", "fill": "palette(skin)", "clip": "arms", "covers": ["handF", "handB"],
+  "points": [{ "bone": "wristF", "at": [38, -196], "r": 7 }, { "bone": "armF2", "at": [36, -206], "r": 7 }] }
+```
 
 **`skinned`** — `bones` lists influencing bones. Without `weights`, each path point is weighted
 automatically by inverse distance to each bone segment (`weight ∝ 1 / distance^falloff`,

@@ -98,7 +98,7 @@ export type RigPart =
       style: PathStyle;
     })
   | (RigPartBase & { type: "hose"; bones: number[]; widths: number[]; cap: "round" | "butt"; smooth: number; style: PathStyle })
-  | (RigPartBase & { type: "hull"; points: { bone: number; at: Vec2; r: number }[]; style: PathStyle })
+  | (RigPartBase & { type: "hull"; points: { bone: number; at: Vec2; r: number }[]; style: PathStyle; /** The solid part it is drawn only over, where that one and what is over it show its own `fill`. */ clip?: number; /** The parts that do not hide it. */ covers?: number[] })
   | (RigPartBase & { type: "solid"; step: number; bodies: SolidBody[] })
   | (RigPartBase & {
       type: "morph";
@@ -809,6 +809,18 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
       const c = partIndex.get(id), type = c === undefined ? undefined : parts[c].type;
       if (c === undefined || c === self.index || (type !== "rigid" && type !== "switch" && type !== "morph")) throw new RigError(`clip "${id}" is not another rigid, switch or morph part`, `parts.${def.id}`);
       return c;
+    });
+  }
+  for (const def of doc.parts) {
+    if (def.type !== "hull" || def.clip === undefined) continue;
+    const self = parts[partIndex.get(def.id)!], c = partIndex.get(def.clip);
+    if (c === undefined || parts[c].type !== "solid") throw new RigError(`clip "${def.clip}" is not a solid part`, `parts.${def.id}`);
+    if (self.type !== "hull") continue;
+    self.clip = c;
+    self.covers = def.covers?.map((id) => {
+      const k = partIndex.get(id);
+      if (k === undefined) throw new RigError(`covers: unknown part "${id}"`, `parts.${def.id}`);
+      return k;
     });
   }
   // Solids are posed by the 3D skeleton: their bones must be 3D bones.

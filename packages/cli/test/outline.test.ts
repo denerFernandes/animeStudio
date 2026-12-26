@@ -106,6 +106,9 @@ const CASES: [string, string, string, number][] = [
   // The fringe's line, down to the head's outline.
   ["shorts", "punch", "half", 0.45], ["shorts", "teeter", "half", 0.15], ["shorts", "jump", "q24", 0.15],
   ["heavy", "idle", "front", 0.2], ["heavy", "walk", "q24", 0.4], ["heavy", "sneak", "q24", 0.46], ["heavy", "walk", "back", 0.4],
+  // The heel of the hand over the sleeve or the body that hides its own forearm.
+  ["heavy", "phone", "away", 0.45], ["heavy", "phone", "q158", 0.15], ["heavy", "phone", "q112", 0.15], ["heavy", "cue", "back", 0.9],
+  ["heavy", "read", "q24", 0.45], ["heavy", "textingTwo", "profile", 0.45], ["heavy", "sneak", "q64", 0.15], ["heavy", "laugh", "front", 0.9],
 ];
 
 describe("the outline of a cartoon character", () => {
@@ -125,6 +128,34 @@ const near = (px: Buffer, c: number, hex: string) => {
   const [r, g, b] = rgb(hex);
   return px[c * 4 + 3] > 250 && Math.hypot(px[c * 4] - r, px[c * 4 + 1] - g, px[c * 4 + 2] - b) < 12;
 };
+
+describe("a bare wrist", () => {
+  // The skin runs on from the forearm into the hand: a line across the wrist would part the two.
+  const joined = (look: string, clip: string, view: string, t: number) => {
+    const all = pixels(look, clip, view, t, /^(arms|handF|wristF)$/), arm = pixels(look, clip, view, t, /^arms$/), n = W * H, seen = new Uint8Array(n);
+    let best = 0;
+    for (let c = 0; c < n; c++) {
+      if (seen[c] || !near(all, c, SKIN)) continue;
+      const stack = [c];
+      let hand = 0, fore = 0;
+      seen[c] = 1;
+      while (stack.length) {
+        const p = stack.pop()!;
+        if (near(arm, p, SKIN)) fore++;
+        else if (arm[p * 4 + 3] < 10) hand++;
+        for (const q of [p - 1, p + 1, p - W, p + W]) if (!seen[q] && near(all, q, SKIN)) { seen[q] = 1; stack.push(q); }
+      }
+      best = Math.max(best, Math.min(hand, fore));
+    }
+    return best;
+  };
+  it("has no line across it, straight or bent", () => {
+    const cases: [string, string, string, number][] = ["heavy", "shorts", "long"].flatMap((look) => [
+      [look, "idle", "front", 0.2], [look, "wave", "front", 0.4], [look, "texting", "half", 0.4], [look, "sneak", "q64", 0.45], [look, "drink", "q24", 0.9], [look, "phone", "side", 0.45],
+    ] as [string, string, string, number][]);
+    expect(cases.map((c) => [...c, joined(...c)] as const).filter((c) => c[4] < 60)).toEqual([]);
+  });
+});
 
 describe("long hair and the arms", () => {
   // Where an arm crosses the hair, which of the two shows. (An arm was drawn over the hair with the

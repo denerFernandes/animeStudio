@@ -19,6 +19,9 @@ change defaults and drawings; documents written for an earlier version keep vali
   - two legs pressed together (heavy characters, a stride) are parted by a whole line, where it was
     missing or in dashes;
   - the wrist's skin follows a forearm pointing at the viewer (it came out past the elbow, unlined);
+  - the heel of the hand is outlined where it lies over a sleeve or the body (`phone`, `cue`, `read`,
+    `toss`: a round patch of skin with no line, heavy characters most), and the wrist's skin no longer
+    cuts the line between two forearms side by side;
   - the chin and the jaw keep their line in front of long, bobbed, braided and permed hair, and hair
     falling over the face has its edge drawn all along; from behind, hair lying over the ears too;
   - the collar keeps its line under long hair, from every angle and however the body leans: the shoulders
@@ -47,8 +50,10 @@ change defaults and drawings; documents written for an earlier version keep vali
   its line is left out only where it is level with what it joins) and `crease` (a line between two
   bodies of one piece that run into each other). See FORMAT.md, "solid".
 - `clip` on `rigid` and `switch` parts: drawn only inside other parts' current drawings, posed and
-  deformed. Solid bodies: `drawing` (an occluder bends with the part it stands for). API: `nodeShapes`,
-  `SolidBend` and `drawSolid`'s `bendOf`.
+  deformed. Solid bodies: `drawing` (an occluder bends with the part it stands for). API: `nodePaths`,
+  `nodeShapes`, `SolidBend` and `drawSolid`'s `bendOf`.
+- `clip` and `covers` on `hull` parts: drawn only over what a solid behind it shows in the hull's own
+  colour (the skin over a wrist, never over a sleeve). `cartoonHands`: `heel`.
 
 ### Changed
 

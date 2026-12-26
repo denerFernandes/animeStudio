@@ -2,8 +2,9 @@ import { type Mat, type Vec2, apply, formatNumber, invert, isIdentity, matToStri
 import { type CubicPath, hoseOutline, pathPoints, pathToString, withPoints } from "./paths";
 import { type EvaluatedPose, currentVariant } from "./pose";
 import { type SolidBend, drawSolid } from "./solid";
+import { type Painted, shapeOver } from "./over";
 import { type PathStyle, type Rig, type RigPart, namespaceIds } from "./rig";
-import { type DeformerFrame, deformNode, nodeShapes, poseDeformer } from "./deform";
+import { type DeformerFrame, deformNode, nodePaths, nodeShapes, poseDeformer } from "./deform";
 
 /**
  * How a node is composited with what is under it, on a screen-space wrapper around everything else
@@ -241,12 +242,28 @@ export function renderCharacter(rig: Rig, pose: EvaluatedPose, keyPrefix = "", o
     const id = `clip-${node.key.replace(/[^\w-]/g, "_")}`;
     return { ...node, markup: `<clipPath id="${id}">${shapes}</clipPath><g clip-path="url(#${id})" data-inside="parts">${node.markup}</g>` };
   };
+  // What has been drawn so far, part by part (not yet deformed), for the shapes drawn over it.
+  const drawn: { part: number; node: RenderNode; frames: DeformerFrame[] }[] = [], keep = rig.parts.some((p) => p.type === "hull" && p.clip !== undefined);
+  // A shape kept over what a solid drawn before it, and what is painted over that one, show in the
+  // shape's own fill (null: none of it is seen; whole when the solid is not drawn).
+  const over = (node: Extract<RenderNode, { kind: "path" }>, clip: number, covers: number[] = []): RenderNode | null => {
+    const from = drawn.findIndex((p) => p.part === clip), solid = rig.parts[clip];
+    if (from < 0 || solid.type !== "solid") return node;
+    const own = new Set<unknown>([node.attrs.fill, ...solid.bodies.flatMap((b) => (b.fill === node.attrs.fill ? [b.shade] : []))]);
+    const painted = drawn.slice(from).flatMap((p) => (covers.includes(p.part) ? [] : nodePaths(p.node, p.frames, rig))).filter((p) => !p.faint && !p.held)
+      .map((p): Painted => ({ path: p.path, line: p.line, ...(p.fill === "none" ? {} : { fill: own.has(p.fill) ? "own" : "other" }) }));
+    const d = shapeOver(node.d, painted);
+    return d ? { ...node, d } : null;
+  };
   for (const part of pose.drawOrder ?? rig.drawOrder) {
     if (only && !only(part.id)) continue;
     let node = renderPart(rig, pose, part, keyPrefix, bend);
-    const ds = rig.partDeformers[part.index];
+    if (node?.kind === "path" && part.type === "hull" && part.clip !== undefined) node = over(node, part.clip, part.covers);
+    const ds = rig.partDeformers[part.index], clip = part.type === "rigid" || part.type === "switch" ? part.clip : undefined;
+    // (A part drawn only inside others is a piece of them drawn again: it hides nothing they do not.)
+    if (node && keep && !clip) drawn.push({ part: part.index, node, frames: ds.map(frame) });
     if (node && ds?.length) node = deformNode(node, ds.map(frame), rig);
-    if (node?.kind === "markup" && (part.type === "rigid" || part.type === "switch") && part.clip) node = clipped(node, part.clip);
+    if (node?.kind === "markup" && clip) node = clipped(node, clip);
     if (node) out.push(node);
   }
   return out;

@@ -162,6 +162,11 @@ export const HullPartSchema = z.strictObject({
   points: z
     .array(z.strictObject({ bone: z.string(), at: Vec2Schema.describe("Setup space"), r: z.number().min(0).describe("Radius around the point") }))
     .min(2),
+  clip: z
+    .string()
+    .optional()
+    .describe("A `solid` part drawn before it: the shape is drawn only over what that one, and the parts painted over it, show in the shape's own `fill`, up to their lines (the skin over a wrist, only where a forearm's skin is seen and not a sleeve or the body in front of it)."),
+  covers: z.array(z.string()).min(1).optional().describe("With `clip`: the parts between the two that do not hide it, as it is drawn to cover them (the hands, whose outline would show as a line inside the arm)"),
 }).describe("A soft shape stretched over points of the skeleton (the rounded convex hull of circles): a skirt over the waist and the knees, a cape, a belly");
 
 const SolidPointSchema = z.strictObject({

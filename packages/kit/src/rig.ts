@@ -1618,7 +1618,7 @@ function smoothLoop(p: [number, number, boolean?][], at: (x: number, y: number) 
  * — that goes on back into the forearm as wide as it (`wrist`: the forearm's half width there) with
  * no line across the wrist: the arm's outline runs on into the hand's. Fingers along +x, then turned.
  */
-function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; stroke?: number; dir?: number; wrist: number; cuff?: boolean; mirror?: boolean }) {
+function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; stroke?: number; dir?: number; wrist: number; cuff?: boolean; heel?: boolean; mirror?: boolean }) {
   const [x, y] = at, R = o.r, ink = o.line ?? "palette(ink)", w = o.stroke ?? 2.6;
   const P_ = (dx: number, dy: number) => `${r(x + dx * R)} ${r(y + dy * R)}`;
   // The wrist's half width (hand radii) where the hand's outline starts: on the forearm's outline.
@@ -1630,13 +1630,14 @@ function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; str
   const draw = (pts: Pt[], inner = "") => {
     const body: Pt[] = [[-0.1, -ww, true], ...pts, [-0.1, ww, true]];
     // A disc on the wrist, so a bent wrist (a limp hand, a tipped glass) stays a round joint inside
-    // the forearm's end: a square stub would stick out of the arm as a cut-off corner.
-    const stub = `<circle cx="${r(x)}" cy="${r(y)}" r="${r(ws * R)}" fill="${o.fill}"/><path d="M${P_(0.15, -ws)} L${P_(0, -ws)} L${P_(0, ws)} L${P_(0.15, ws)} Z" fill="${o.fill}"/>`;
+    // the forearm's end: a square stub would stick out of the arm as a cut-off corner. (`heel`:
+    // outlined, under the hand: its line shows round the back of it, up to the forearm's outline.)
+    const stub = `<circle cx="${r(x)}" cy="${r(y)}" r="${r(ws * R)}" fill="${o.fill}"${o.heel ? ` stroke="${ink}" stroke-width="${w}"` : ""}/><path d="M${P_(0.15, -ws)} L${P_(0, -ws)} L${P_(0, ws)} L${P_(0.15, ws)} Z" fill="${o.fill}"/>`;
     // The outline open at the wrist: from one side of the forearm round the hand to the other.
     const d = smoothLoop(body, P_);
     // (Out of a sleeve, `cuff`: closed — the sleeve's edge is a line where the colour changes.)
     const open = o.cuff ? d : d.replace(/ C[^C]*Z$/, "");
-    return `<path d="${d}" fill="${o.fill}"/>${o.cuff ? "" : stub}<path d="${open}${inner}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    return `${o.cuff ? "" : stub}<path d="${d}" fill="${o.fill}"/><path d="${open}${inner}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
   };
   // (Relaxed: the thumb along the fingers, a little apart; the fingers' tips in a gentle curve.)
   const thumbOpen: Pt[] = [[0.12, -0.36], [0.32, -0.47], [0.56, -0.57], [0.74, -0.57], [0.8, -0.48], [0.7, -0.4], [0.62, -0.37, true]];
@@ -1688,9 +1689,10 @@ function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; str
   };
 }
 
-export function cartoonHands(at: P, o: { r: number; fill: string; line?: string; stroke?: number; dir?: number; shade?: string; detail?: number; merged?: boolean; wrist?: number; cuff?: boolean; mirror?: boolean }) {
+export function cartoonHands(at: P, o: { r: number; fill: string; line?: string; stroke?: number; dir?: number; shade?: string; detail?: number; merged?: boolean; wrist?: number; cuff?: boolean; heel?: boolean; mirror?: boolean }) {
   // `wrist` (the forearm's half width at the wrist): one silhouette welded into the forearm (`cuff`:
-  // out of a sleeve, a line across the wrist; `mirror`: drawn as the other hand, the thumb across the
+  // out of a sleeve, a line across the wrist; `heel`: a line round the heel of the hand, for a rig
+  // that draws the forearm's skin over it; `mirror`: drawn as the other hand, the thumb across the
   // fingers' axis).
   if (o.wrist !== undefined) return silhouetteHands(at, { ...o, wrist: o.wrist });
   // (`detail`: the knuckle lines' weight, thinner than the outline unless a style draws every line alike.)

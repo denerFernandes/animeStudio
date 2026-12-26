@@ -150,6 +150,4 @@ bubbles; `toon check` and `toon sheet` review an animation on its frames.
   [docs/EDITOR.md](docs/EDITOR.md#next-steps).
 - `.toon` zip bundles and `.toon.svg` (SVG with the document embedded in `<metadata>`).
 - Actor ↔ actor collisions and ragdoll mode.
-- Heavy characters: the wrist's skin over a forearm the sleeve hides shows as a patch with no line
-  (`phone`, seen from behind). Shorter, it bares the hand's line inside the arm in other poses.
 - The bakes (springs, foot locking) are made over the whole scene before its first frame.
