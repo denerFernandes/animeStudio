@@ -51,7 +51,8 @@ Useful commands:
 | `docs/` | Format spec, API reference, director and editor guides, AI authoring guide |
 
 `apps/video/sandbox/` is git-ignored: use it for local experiments and throwaway render scripts. The repository holds
-only the library, its apps, its documentation and its examples: cartoons and series made with it live elsewhere.
+only the library, its apps, its documentation and its examples: cartoons and series made with it live elsewhere. Rendered videos are
+not committed (`*.mp4` is git-ignored): attach them to a release or link them on YouTube.
 
 ### Where things are: the scene engine
 

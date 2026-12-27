@@ -182,11 +182,15 @@ function stageDocument(src: string, content: string, images: Set<string>, page?:
 // ---------------------------------------------------------------------------------------------
 // The gallery: the example videos and scripts, described by their own leading comments.
 
+const RELEASES = `${REPO}/releases/download`;
+
 interface Example {
   path: string;
   title: string;
   poster?: string;
+  /** The video attached to a release (videos are not in the repository). */
   video?: string;
+  /** The video on YouTube: played from there when there is one. */
   watch?: string;
   /** A description, when the script's leading comment is about how it works rather than what it shows. */
   text?: string;
@@ -201,7 +205,6 @@ const EXAMPLES: { section: string; intro: string; items: Example[] }[] = [
         path: "examples/story-0.5/build.ts",
         title: "Out of Line (0.5), a short film",
         poster: "examples/story-0.5/poster.jpg",
-        video: "examples/story-0.5/animestudio-story.mp4",
         watch: "https://youtu.be/uuXYDwaCGdM",
         text: "A 3-minute short film: a doodle girl chases her dog through the worlds of the engine, and every world redraws her in its own style. Every shot is a scene JSON written by the script; the voices, score and effects come from ElevenLabs.",
       },
@@ -209,7 +212,7 @@ const EXAMPLES: { section: string; intro: string; items: Example[] }[] = [
         path: "examples/promo-0.4/build.ts",
         title: "Promo (0.4)",
         poster: "examples/promo-0.4/poster.jpg",
-        video: "examples/promo-0.4/animestudio-promo-0.4.mp4",
+        video: `${RELEASES}/v0.4.0/animestudio-promo-0.4.mp4`,
         watch: "https://youtu.be/u-Oc9embCUc",
         text: "A 53-second trailer cut on the music's beats: an anime clash, faces and chibi, walks and falls, lip sync, physics, the effects library, a creature parade, deformers, compositing and the tools.",
       },
@@ -217,7 +220,6 @@ const EXAMPLES: { section: string; intro: string; items: Example[] }[] = [
         path: "examples/promo/render.ts",
         title: "Feature promo (0.2)",
         poster: "examples/promo/poster.jpg",
-        video: "examples/promo/animestudio-promo.mp4",
         watch: "https://www.youtube.com/watch?v=Drc0mmkj6pA",
         text: "A 30-second tour of the features. The cast, the sets, the sound mix and every shot are code.",
       },
@@ -225,21 +227,21 @@ const EXAMPLES: { section: string; intro: string; items: Example[] }[] = [
         path: "examples/whats-new-0.4/build.ts",
         title: "What's new in 0.4",
         poster: "examples/whats-new-0.4/poster.jpg",
-        video: "examples/whats-new-0.4/whats-new.mp4",
+        video: `${RELEASES}/v0.4.0/whats-new.mp4`,
         text: "The anime toolkit (anime characters, afterimages, impact frames, twos, scrolling sets), particles and an effects library, animals and creatures with their own gaits, deformers, compositing and the new tools, in 40 seconds.",
       },
       {
         path: "examples/whats-new-0.3/build.ts",
         title: "What's new in 0.3",
         poster: "examples/whats-new-0.3/poster.jpg",
-        video: "examples/whats-new-0.3/whats-new.mp4",
+        video: `${RELEASES}/v0.3.0/whats-new.mp4`,
         text: "One shot per change of the release: video export without a browser, music that ducks under speech, effects in the right place, faster frames. Rendered with `toon video`.",
       },
       {
         path: "examples/whats-new/render.ts",
         title: "What's new in 0.2",
         poster: "examples/whats-new/poster.jpg",
-        video: "examples/whats-new/whats-new.mp4",
+        video: `${RELEASES}/v0.2.0/whats-new.mp4`,
         text: "The 0.2 release in 26 seconds: the modern TV-cartoon look, longer walks that turn round, arms that clear the head, cartoon runs and knock-downs.",
       },
     ],
@@ -307,6 +309,10 @@ function describe(path: string, title: string): { text: string; run: string } {
   return { text, run };
 }
 
+/** YouTube's player (privacy-enhanced embed). */
+const youtubePlayer = (id: string, title: string) =>
+  `<iframe class="as-youtube" src="https://www.youtube-nocookie.com/embed/${id}" title="${title}" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`;
+
 /** Inline markdown code → HTML (inside the HTML cards, markdown is not rendered). */
 const codeToHtml = (s: string) => s.replace(/`([^`]+)`/g, "<code>$1</code>");
 
@@ -329,23 +335,22 @@ function gallery(images: Set<string>): string {
       const text = e.text ?? described.text;
       const run = described.run;
       if (e.poster) {
-        images.add(e.poster);
-        const href = e.watch ?? blob(e.video ?? e.path);
-        if (e.video) {
-          videos.add(e.video);
-          posters.add(e.poster);
-        }
-        // A video plays in the page: its file is copied to site/videos/ after rendering, and the
-        // `https://as-video.invalid/…` placeholder (left alone by the link rewriting) becomes its relative URL.
-        const media = e.video
-          ? `<video controls preload="none" playsinline poster="https://as-video.invalid/${e.poster}" width="480"><source src="https://as-video.invalid/${e.video}" type="video/mp4">` +
-            `<a href="${href}"><img src="${e.poster}" alt="${e.title} — poster" width="480"></a></video>`
-          : `<a href="${href}"><img src="${e.poster}" alt="${e.title} — poster" width="480"></a>`;
+        // A video plays in the page, from YouTube or from the release it is attached to. Its poster is
+        // copied to site/videos/ after rendering: the `https://as-video.invalid/…` placeholder (left
+        // alone by the link rewriting) becomes its relative URL.
+        const youtubeId = e.watch && /([\w-]{11})$/.exec(e.watch)?.[1];
+        if (e.video && !youtubeId) posters.add(e.poster);
+        else if (!youtubeId) images.add(e.poster);
+        const media = youtubeId
+          ? youtubePlayer(youtubeId, e.title)
+          : e.video
+            ? `<video controls preload="none" playsinline poster="https://as-video.invalid/${e.poster}" width="480"><source src="${e.video}" type="video/mp4"></video>`
+            : `<a href="${blob(e.path)}"><img src="${e.poster}" alt="${e.title} — poster" width="480"></a>`;
         out.push(
           '<figure class="as-card">',
           media,
           `<figcaption><strong>${e.title}</strong><br>${codeToHtml(text)}<br>`,
-          `<a href="${blob(e.path)}">source</a>${e.video ? ` · <a href="${blob(e.video)}">mp4</a>` : ""}${e.watch ? ` · <a href="${e.watch}">watch on YouTube</a>` : ""}`,
+          `<a href="${blob(e.path)}">source</a>${e.video ? ` · <a href="${e.video}">mp4</a>` : ""}${e.watch ? ` · <a href="${e.watch}">watch on YouTube</a>` : ""}`,
           "</figcaption>",
           "</figure>",
           "",
@@ -373,25 +378,13 @@ function gallery(images: Set<string>): string {
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 const images = new Set<string>();
-/** Example videos played in the gallery (repo paths), copied to site/videos/. */
-const videos = new Set<string>();
-/** Their posters, copied along. */
+/** Posters of the gallery's videos (repo paths), copied to site/videos/. */
 const posters = new Set<string>();
 
 const readme = readFileSync(join(root, "README.md"), "utf8");
 // The page already carries the project name as its title: drop the README's own.
-// On the site the README's video posters (a poster linking to a release) become players.
-// A poster that links to a YouTube video becomes YouTube's own player (privacy-enhanced embed).
-const youtube = readme.replace(/<a href="https:\/\/(?:youtu\.be\/|www\.youtube\.com\/watch\?v=)([\w-]{11})">\s*<img src="[^"]*" alt="([^"]*)"[^>]*>\s*<\/a>/g, (_m, id: string, alt: string) =>
-  `<iframe class="as-youtube" src="https://www.youtube-nocookie.com/embed/${id}" title="${alt}" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`,
-);
-const playable = youtube.replace(/<a href="[^"]*">\s*<img src="(examples\/[^"]+)\/poster\.jpg" alt="([^"]*)"[^>]*>\s*<\/a>/g, (m, dir: string, alt: string) => {
-  const video = ["whats-new.mp4", "animestudio-promo-0.4.mp4", "animestudio-promo.mp4", "animestudio-desktop.mp4"].map((f) => `${dir}/${f}`).find((v) => existsSync(join(root, v)));
-  if (!video) return m;
-  videos.add(video);
-  posters.add(`${dir}/poster.jpg`);
-  return `<video controls preload="none" playsinline poster="https://as-video.invalid/${dir}/poster.jpg" width="720" title="${alt}"><source src="https://as-video.invalid/${video}" type="video/mp4"></video>`;
-});
+// A poster that links to a YouTube video becomes YouTube's own player.
+const playable = readme.replace(/<a href="https:\/\/(?:youtu\.be\/|www\.youtube\.com\/watch\?v=)([\w-]{11})">\s*<img src="[^"]*" alt="([^"]*)"[^>]*>\s*<\/a>/g, (_m, id: string, alt: string) => youtubePlayer(id, alt));
 stageDocument("README.md", playable.replace(/^(# animeStudio|<h1 align="center">[\s\S]*?<\/h1>)\n+/, ""), images);
 for (const p of pages) {
   const content = p.src === "gallery.md" ? gallery(images) : readFileSync(join(root, p.src), "utf8");
@@ -491,9 +484,9 @@ if (check) {
 } else {
   await app.generateDocs(project, out);
   if (app.logger.hasErrors() || app.logger.hasWarnings()) process.exit(1);
-  // The gallery's videos and their posters: copy each file to site/videos/<its repo path> and point
-  // the players at it.
-  for (const v of [...videos, ...posters]) {
+  // The posters of the gallery's videos: copy each file to site/videos/<its repo path> and point the
+  // players at it.
+  for (const v of posters) {
     mkdirSync(dirname(join(out, "videos", v)), { recursive: true });
     copyFileSync(join(root, v), join(out, "videos", v));
   }

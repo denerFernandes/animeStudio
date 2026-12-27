@@ -443,8 +443,11 @@
   line-height: 10px;
 }
 
+/* Set in full: the desktop app has a `.row` of its own (centred, with a gap) that would move the lanes. */
 .editor .row {
   display: flex;
+  align-items: stretch;
+  gap: 0;
   height: 24px;
   border-bottom: 1px solid var(--line);
 }

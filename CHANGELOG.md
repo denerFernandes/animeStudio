@@ -14,7 +14,8 @@ change defaults and drawings; documents written for an earlier version keep vali
 - `bonesShown(rig, pose, bones)` (core): whether anything is drawn on some bones in a pose.
 - Documentation: a short README with pictures drawn by the engine as it is now (`pnpm readme:images`); what it
   held in detail is in [docs/FEATURES.md](docs/FEATURES.md), [docs/CLI.md](docs/CLI.md) and
-  [examples/README.md](examples/README.md).
+  [examples/README.md](examples/README.md). The example videos are no longer in the repository: they are on YouTube
+  or attached to the releases.
 
 ### Changed
 
@@ -23,6 +24,8 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Fixed
 
+- Desktop app: the blocks of the scene timeline sit in their own actor's row again and start where the ruler
+  says; they were drawn half a row lower, over the next actor's.
 - **A prop on the floor goes under whoever lies down on it** (director), or falls on it: it was drawn across
   them. It changes sides while nobody stands over it, and is in front again once picked up and put down.
 - **A prop rolled to the far ground is behind everyone from when it leaves** (director), until it is back; it
@@ -819,7 +822,7 @@ the default anime drawing is unchanged.
 
 ## [0.4.0] — 2026-12-05
 
-▶ [What's new in 0.4 — the video](examples/whats-new-0.4/whats-new.mp4) (40 s, rendered with `toon video`).
+▶ [What's new in 0.4 — the video](https://github.com/denerFernandes/animeStudio/releases/download/v0.4.0/whats-new.mp4) (40 s, rendered with `toon video`).
 
 This release brings both the 0.4 roadmap ("an anime toolkit") and the 0.5 roadmap ("beyond humans
 and code"): the anime style, timing and compositing, particles and an effects library, animals and
@@ -1002,7 +1005,7 @@ from the same `HumanLook`. Its drawing and its parts change; the previous flat d
 
 ## [0.3.0] — 2026-12-05
 
-▶ [What's new in 0.3 — the video](examples/whats-new-0.3/whats-new.mp4) (30 s, rendered with `toon video`).
+▶ [What's new in 0.3 — the video](https://github.com/denerFernandes/animeStudio/releases/download/v0.3.0/whats-new.mp4) (30 s, rendered with `toon video`).
 
 Upgrading: a scene that names a pose its character does not have (an unknown emotion or view) no
 longer validates; the error lists the valid poses. Everything else written for 0.2 works as before.
@@ -1093,7 +1096,7 @@ longer validates; the error lists the valid poses. Everything else written for 0
 
 ## [0.2.0] — 2026-12-04
 
-▶ [What's new in 0.2 — the video](examples/whats-new/whats-new.mp4) (26 s, made with animeStudio).
+▶ [What's new in 0.2 — the video](https://github.com/denerFernandes/animeStudio/releases/download/v0.2.0/whats-new.mp4) (26 s, made with animeStudio).
 
 ### Added
 

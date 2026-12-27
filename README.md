@@ -164,7 +164,7 @@ cartoon.
 
 ![animeStudio Desktop: a bus stop scene on the stage, with the cast on the left and the timeline below](docs/images/desktop.jpg)
 
-[Watch the demo](examples/desktop-demo/animestudio-desktop.mp4) (under 3 minutes) · [Read the guide](docs/DESKTOP.md)
+[Watch the demo](https://github.com/denerFernandes/animeStudio/releases/download/v0.6.2/animestudio-desktop-demo.mp4) (under 3 minutes) · [Read the guide](docs/DESKTOP.md)
 
 ### Download
 

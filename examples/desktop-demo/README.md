@@ -1,6 +1,7 @@
 # animeStudio Desktop demo video
 
-`animestudio-desktop.mp4` walks through animeStudio Desktop with "The Queue", a 36-second wordless
+[The video](https://github.com/denerFernandes/animeStudio/releases/download/v0.6.2/animestudio-desktop-demo.mp4) (attached to the 0.6.2 release, not in the
+repository) walks through animeStudio Desktop with "The Queue", a 36-second wordless
 city short (`project/`, made by the generator in `story/`), with an English narration, and ends
 with the film the project makes. `poster.jpg` is its poster.
 

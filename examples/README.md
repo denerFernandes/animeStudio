@@ -1,7 +1,8 @@
 # Examples
 
 The videos, scenes and characters of the project. Every video is rendered from a script in this folder;
-the [documentation site](https://denerfernandes.github.io/animeStudio/) has them as a gallery.
+the [documentation site](https://denerfernandes.github.io/animeStudio/) has them as a gallery. The files themselves
+are not in the repository (`*.mp4` is git-ignored): they are on YouTube or attached to a release.
 
 ## Videos
 
@@ -17,7 +18,7 @@ falls, lip sync, props in hand, rigid bodies, the effects library, the creature 
 compositing, `toon video`, the tools and the end card. `pnpm promo:0.4` renders it with `renderVideo`.
 
 [`examples/motion-0.7`](motion-0.7) is a 30-second video of the motion-quality work
-([mp4](motion-0.7/motion.mp4)): foot locking shown as the same slow dog walk before and
+([mp4](https://github.com/denerFernandes/animeStudio/releases/download/v0.7.0/animestudio-motion-0.7.mp4)): foot locking shown as the same slow dog walk before and
 after, with a print left where each paw comes down; spring easing next to a plain `easeOut`; and
 `toon check` catching a dog that turns round mid-walk, its real report on screen.
 `npx tsx examples/motion-0.7/build.ts video` renders it.
@@ -43,7 +44,8 @@ and renders them with `toon video`'s `renderVideo`, one music track carried acro
 [`examples/whats-new`](whats-new) is 0.2's.
 
 [`desktop-demo`](desktop-demo) walks through animeStudio Desktop with "The Queue", a city short made in
-the app. It is the app's own UI, recorded with a script (see its [README](desktop-demo/README.md)).
+the app. It is the app's own UI, recorded with a script (see its [README](desktop-demo/README.md);
+[mp4](https://github.com/denerFernandes/animeStudio/releases/download/v0.6.2/animestudio-desktop-demo.mp4)).
 
 ## Scenes and characters
 

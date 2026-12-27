@@ -7,6 +7,10 @@ out
 .env*
 # Local experiments (never committed)
 apps/video/sandbox/
+# Rendered videos: they are watched on YouTube or attached to a release, never committed
+*.mp4
+*.webm
+*.mov
 # Comparison sheets made while working
 .claude/*.png
 # Patch leftovers
