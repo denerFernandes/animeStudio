@@ -68,9 +68,10 @@ describe("1. extent measured from the real drawing", () => {
     // Before the drawing was measured: kid 62.46 / 66.77, height 450.15; man 58 / 58, height 550.15.
     // (The man is `heavy` 0.5: his belly sags forward of the 58 it reached when `heavy` only
     // deepened it, and the roll over his waistband and his seat reach further back.)
-    const MAN_FRONT = 71.5, MAN_BACK = 66.3;
+    // (The kid's fringe, drawn in locks, stands a little further out over the face, and the ponytail behind.)
+    const MAN_FRONT = 71.5, MAN_BACK = 66.3, KID_FRONT = 68.8, KID_BACK = 74.6;
     const k = cartoonInfo(cartoonCharacter(kid, { style: "painted" }), kid), m = cartoonInfo(manDoc, gringo);
-    for (const [got, was] of [[k.extent.front, 62.46], [k.extent.back, 66.77], [k.height, 450.15], [m.extent.front, MAN_FRONT], [m.extent.back, MAN_BACK], [m.height, 550.15]]) {
+    for (const [got, was] of [[k.extent.front, KID_FRONT], [k.extent.back, KID_BACK], [k.height, 450.15], [m.extent.front, MAN_FRONT], [m.extent.back, MAN_BACK], [m.height, 550.15]]) {
       expect(Math.abs(got / was - 1), `${got} vs ${was}`).toBeLessThan(0.1);
     }
   });
@@ -81,8 +82,8 @@ describe("1. extent measured from the real drawing", () => {
       const parts = rendered(chibiDoc, view);
       const head = [...parts.entries()].filter(([id]) => /^(head|hairBack|hairFront|over)[A-Z]?$/.test(id)).map(([, n]) => partBounds(n)!).filter(Boolean);
       const x0 = Math.min(...head.map((b) => b[0])), x1 = Math.max(...head.map((b) => b[2])), y0 = Math.min(...head.map((b) => b[1]));
-      // The head's own drawn radius (half its width) and its reach.
-      expect(info.extent.front).toBeGreaterThanOrEqual((x1 - x0) / 2);
+      // The head's own drawn radius (half its width; hair stands a little wider at the sides than in front) and its reach.
+      expect(info.extent.front).toBeGreaterThanOrEqual(((x1 - x0) / 2) * 0.95);
       expect(info.extent.back).toBeGreaterThanOrEqual((x1 - x0) / 2 - 8);
       if (view === "profile") {
         expect(info.extent.front).toBeGreaterThanOrEqual(x1 - 0.5);

@@ -3,7 +3,7 @@
  * redraws her — and Comma is her dog. The townsfolk are a modern TV-cartoon crowd of every build.
  */
 import type { ToonDoc } from "@anime-studio/core";
-import { type CartoonLook, type CartoonStyle, animalCharacter, cartoonCharacter } from "@anime-studio/kit";
+import { animeStyle, type CartoonLook, type CartoonStyle, animalCharacter, cartoonCharacter } from "@anime-studio/kit";
 
 /** Nib: a kid with a ponytail, a coral tee and a pencil behind her ear (her name is a pen's nib). */
 export const NIB: CartoonLook = {
@@ -32,9 +32,9 @@ export const nibs = (): Record<string, ToonDoc> => ({
   nibModern: cartoonCharacter(NIB, { style: "modern" }),
   nibFlat: cartoonCharacter(NIB, { style: "flat" }),
   nibPainted: cartoonCharacter(NIB, { style: "painted" }),
-  nibTv: cartoonCharacter(ANIME_NIB, { style: "anime", anime: "tv" }),
-  nibHero: cartoonCharacter(ANIME_NIB, { style: "anime", anime: "adventure" }),
-  nibFilm: cartoonCharacter(ANIME_NIB, { style: "anime", anime: "film" }),
+  nibTv: cartoonCharacter(ANIME_NIB, { style: "anime" }),
+  nibHero: cartoonCharacter(ANIME_NIB, { style: { ...animeStyle(), line: 2.9, ink: "#16121a" } }),
+  nibFilm: cartoonCharacter(ANIME_NIB, { style: "chibi" }),
 });
 
 /** Comma: a small white dog with one black ear (the comma) and a red collar. */

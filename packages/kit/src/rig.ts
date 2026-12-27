@@ -29,7 +29,7 @@ export const r = (n: number) => Math.round(n * 100) / 100;
  * lower edge a round **U** between the corners (a "D" lying down; a round shape — `o`, `u` — arches
  * its top lip too: an oval), as two cubic curves. The corners are where the lens has them and the
  * opening is as deep, so both read the same table. `lens` names the shapes a cup mouth still draws
- * as the lens (a register's crescent grin), in the cup's commands; `name` is the shape being drawn.
+ * as the lens (a crescent grin), in the cup's commands; `name` is the shape being drawn.
  */
 export interface MouthStyle { symmetric?: boolean; lift?: number; lifts?: [number, number]; visemes?: "preston" | "japanese"; table?: Record<string, [number, number, number, number?]>; shape?: "lens" | "cup"; lens?: readonly string[] }
 /**

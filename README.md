@@ -136,7 +136,7 @@ from [code](#using-the-core-directly) and from the [command line](#cli).
 
 <p align="center">
   <img src="docs/images/animals-0.5.1.jpg" alt="The ten animal species of the kit: dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse and dragon" width="410">
-  <img src="docs/images/anime-registers.jpg" alt="The same four characters in the three anime registers: tv, adventure and film" width="410">
+  <img src="docs/images/anime-and-chibi.jpg" alt="The same four characters in the anime and chibi styles, from the front, in three-quarter view and from the side" width="410">
 </p>
 
 - **Open JSON format** (`*.toon.json`, `*.scene.json`) — written by humans, code or AI, validated
@@ -227,10 +227,14 @@ from [code](#using-the-core-directly) and from the [command line](#cli).
   planted under `walkTo`; `birdCharacter` (walk, hop, flap, fly, peck), `blobCharacter` (a jelly
   monster that hops), both with an optional robot trim (`robot`: LED eyes, antenna, bolted plates, piston legs), and `livingPropCharacter` (a talking teapot, mug, lamp, box or can). All take
   the same emotions, lip sync, `walkTo` and director as the human cast.
-- **Anime characters**: `style: "anime"` — six to seven heads tall, modern TV-anime eyes (a
-  tapered lash line, an iris under the lid, two shines, no outline round the eye), a face that runs in to
-  a small chin, locks of hair, anime emotions (spiral, `><`, sparkle and dot eyes, tears,
-  blush, a sweat drop, an anger vein) and a chibi switch at runtime, on every angle.
+- **Anime characters**: `style: "anime"` — six to seven heads tall, tall round eyes (a tapered lash
+  line, an iris under the lid with a deep pupil and a glow, two shines, no outline round the eye), a
+  face with an outline of its own from every angle, anime emotions (spiral, `><`, sparkle and dot
+  eyes, tears, blush, a sweat drop, an anger vein); `style: "chibi"` — the same drawing with a big
+  round head on a small body — and a chibi switch at runtime.
+- **Hair lock by lock**, in every style: 24 haircuts drawn as tapered locks over the volume of the
+  hair, each with its own line and shadow, from the front, the sides and the back; hats, veils and
+  tails fit them.
 - **Lip sync**: Preston Blair visemes from Rhubarb (any language via its phonetic recognizer),
   TTS timestamps, text + audio alignment, text only, or audio amplitude; Japanese vowel mouths
   (a i u e o n) with cues straight from romaji or kana.

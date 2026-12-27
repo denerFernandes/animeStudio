@@ -194,7 +194,7 @@ describe("B19: head points follow the head's pitch correction", () => {
     const hy = neckTop - u * 0.92, eyeY = hy + u * 0.12;
     const dy = neckTop * (Math.cos(p) - Math.cos(pp));
     const proj = (y: number, z: number): [number, number] => [z * Math.sin(Q), y * Math.cos(pp) + z * Math.cos(Q) * Math.sin(pp) + dy];
-    return { top: proj(top, 0), head: proj(eyeY - u * 0.1, u * 0.45), face: proj(eyeY + u * 0.2, u * 0.9), tail: proj(hy - u * 0.62, -u) };
+    return { top: proj(top, 0), head: proj(eyeY - u * 0.1, u * 0.45), face: proj(eyeY + u * 0.2, u * 0.9), tail: proj(hy - u * 0.78, -u * 1.06) };
   };
   it("top, the head and face anchors and the ponytail's pivot are where the drawn head puts them, at pitch 0 and 18", () => {
     for (const pitch of [0, 18]) {

@@ -15,7 +15,8 @@ Pick the path:
 | You need | Path | Effort |
 |---|---|---|
 | A human for a TV-cartoon series (sitcom, family, school, office) | `cartoonCharacter(look)` | minutes |
-| An anime character (modern TV-anime eyes, locks of hair, 6–7 heads tall, chibi swaps, Japanese mouths), all twelve angles | `cartoonCharacter(look, { style: "anime" })`, or `humanCharacter(look)` from a short look | minutes |
+| An anime character (anime eyes and profile, 6–7 heads tall, chibi swaps, Japanese mouths), all twelve angles | `cartoonCharacter(look, { style: "anime" })`, or `humanCharacter(look)` from a short look | minutes |
+| A chibi (the anime drawing, a big round head on a small body) | `cartoonCharacter(look, { style: "chibi" })` | minutes |
 | The old flat anime hero (profile + front only, glowing eyes, headband, scarf) | `humanClassic(look)` | minutes |
 | A four-legged animal (dog, cat, fox, horse, hog, rabbit, bear, sheep, mouse, dragon) | `animalCharacter(look)` | minutes |
 | A bird, a jelly monster, or a talking object (teapot, mug, lamp, box, can) | `birdCharacter` / `blobCharacter` / `livingPropCharacter` | minutes |
@@ -135,27 +136,26 @@ const hiro = humanCharacter({ name: "Hiro", skin: "#f1c7a3", hair: "spiky", hair
 
 `style: "anime"` is the same 2.5D figure as the modern style (twelve angles, every clip, prop and
 control), drawn as anime: 6 heads tall for a teen (6.4 woman, 6.7 man, fewer for the young), slim
-tapering limbs, a face with an outline of its own (full cheeks, a small pointed chin), modern TV-anime
-eyes (about a seventh of the head's height, a girl's a little more, wider than tall, an eye apart: a tapered lash line with a wing, no outline round the eye, an iris under the
-lid in tones of `eyeColor`, two shines; bigger in `chibi`; the lids lowered for `angry` and `sad`), thin dark brows, a nose of one
-small hook, a small mouth that speaks Japanese vowels (`visemes: "japanese"`) and opens as a cup (a flat
-top lip over a round lower edge, a fine lip line; from the side it sits on the cheek). Use the anime hairs:
-`animeSpiky` `animeShort` `animeLong` `animePonytail` `animeTwintails` (`spiky`, `bob`, `long` and
-`ponytail` are drawn as them here; the other hairs work but read as western cartoon hair). Every cartoon style (modern included) also gets the anime emotions
+tapering limbs, a face with an outline of its own (cheeks that run in to a small chin; a drawn
+profile from the side), tall round eyes (a child's 22 % of the head's height, a girl's 20, a woman's 18, a
+boy's 16, a man's 14: a tapered lash line with a wing, no outline round the eye, an iris in tones of
+`eyeColor` dark under the lid with a glow at the bottom, two shines; the lids lowered for `angry`
+and `sad`), thin dark brows, a nose that is one touch of shadow, a small mouth that speaks Japanese
+vowels (`visemes: "japanese"`) and opens as a cup (a flat top lip over a round lower edge, a fine lip
+line; from the side it sits on the cheek). There is one anime style. Any haircut works in it; the ones made for it are
+`animeSpiky` `animeShort` `animeLong` `animePonytail` `animeTwintails` (`spiky` is drawn as
+`animeSpiky`). Every cartoon style (modern included) also gets the anime emotions
 (`dizzy` `teary` `crying` `flustered` `embarrassed` `starry` `blank` `wince` `fuming` `nervous`),
 the `faceFx` control (`blush` `sweat` `vein` `teary` `tears` `crying` over any emotion) and the
 `proportions` control (`chibi` / `normal`: a pose with a `duration` of 0.2–0.3 s pops a character to
 2.6 heads tall and back) — see `references/rig-surface.md`.
 
-Pick the anime tradition with `anime` (with `style: "anime"`, or as an option of `humanCharacter`):
-`"tv"` (the default, above), `"adventure"` (shōnen adventure: round eyes with a heavy upper lid and a small
-black pupil, thick angular brows, a wide crescent grin of white teeth when happy and a big shout
-when angry, angular pointed hair, a thick near-black line, saturated clothes, a wiry long-limbed
-body) or `"film"` (hand-drawn feature film: a round soft
-face, small dark oval eyes, rosy cheeks, a calm mouth that laughs wide with a tongue, soft hair
-masses, thin lines in a darker shade of each fill, muted colours). `animeStyle("film")` is the
-register as a `CartoonStyle` to refine. Keep one register per cast, and design original characters
-for it: borrow the line, never a known character's signature costume or marks.
+`style: "chibi"` is the same drawing on a small body with a big round head (a teen 3.3 heads tall, a
+woman 3.6, a child 2.7), bigger eyes, rosy cheeks and a line of 2: a whole cast of chibis, or the
+mascot of an anime one. To pop an anime character into a chibi for a gag use the `proportions`
+control instead. `animeStyle()` and `chibiStyle()` give the settings to refine
+(`style: { ...animeStyle(), line: 2.4 }`). Keep one style per cast, and design original characters:
+borrow the line, never a known character's signature costume or marks.
 
 `humanCharacter(look)` builds a `HumanLook` (`hair`: spiky mane messy ponytail cap short curly hood
 long twintails · `outfit`: tee hoodie gi coat armor · `topDark`, `accent`, `glasses`, `cape`, `bulk`,

@@ -9,7 +9,6 @@ import { lw, PROFILE_EYE, pts, r, st, WEIGHT } from "./draw";
 import { type Model, frontHalf } from "./model";
 import { emotionMouths } from "./emotions";
 import { gapeView } from "./expressions";
-import { registerMouths, registerOf, registerTeeth } from "./registers";
 
 /** The least width an anime mouth keeps on a face turned away, as a share of its width seen from the front. */
 export const ANIME_MOUTH_TURNED = 0.62;
@@ -55,7 +54,21 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   const fvw: View = cheat ? { ...vw, yaw: PROFILE_EYE } : vw;
   // (Eyes that reach the nose — wide, oval, big — on the face without it: on the nose's slope the
   // eye's inner corner stood out towards the profile's edge as a point.)
-  const se = cheat ? onSurface(m.style.eyes === "round" || m.style.eyes === "anime" ? m.head : m.face, fvw) : s;
+  const sem = cheat ? onSurface(m.style.eyes === "round" || m.style.eyes === "anime" ? m.head : m.face, fvw) : s;
+  // An anime face from the side has a profile of its own: one eye, a wedge — tall and open at the front,
+  // closing to the outer corner — set back from the bridge of the nose, not the front's eye squeezed.
+  const prof = m.style.eyes === "anime" && theta > 1.27 && theta < 1.62;
+  /** The face's front edge as seen, at a height (without the nose). */
+  const rim = (yy: number) => { let x = -Infinity; for (let i = -10; i <= 10; i++) { const z = surfaceZ(m.face, (i / 10) * u * 0.5, yy); if (z !== undefined) x = Math.max(x, project([(i / 10) * u * 0.5, yy, z], vw)[0]); } return x; };
+  const eyeAt = prof ? rim(ey) - u * 0.125 : 0;
+  const se = !prof ? sem : {
+    visible: sem.visible,
+    // (The front of the eye leans: under the lid it stands forward, down to the lower lid it goes back.)
+    point: (x: number, yy: number, _lift = 0): P2 => {
+      const t = (Math.abs(x) - (ex - rx)) / (2 * rx), down = Math.max(0, Math.min(1.2, ((yy - ey) / ry + 0.5) / 1.4));
+      return [eyeAt - (t * 1.2 + 0.24 * down * down * Math.max(0, 1 - Math.max(0, t))) * rx, project([0, yy, u * 0.6], vw)[1]];
+    },
+  };
   const ring = (cx: number, cy: number, ax: number, ay: number, lift = 0, n = 28) =>
     Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2;
@@ -65,7 +78,7 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   const eyes = [-1, 1].map((side) => side * ex);
   // An eye turned well away is left out (the classic near-profile: one eye), not drawn as a sliver
   // on the face's edge.
-  const vis = eyes.map((x, i) => (!cheat || i === 0) && se.visible(x, ey, 0.4));
+  const vis = eyes.map((x, i) => (!(cheat || prof) || i === 0) && sem.visible(x, ey, 0.4));
   // (`only`: one eye alone — anime eyes are drawn eye by eye too, each on its own bone.)
   let only = -1;
   const each = (fn: (x: number, i: number) => string) => eyes.map((x, i) => (vis[i] && (only < 0 || only === i) ? fn(x, i) : "")).join("");
@@ -134,38 +147,29 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     const a = se.point(x - rx * 0.6, ey - ry * 0.5), b = se.point(x + rx * 0.6, ey + ry * 0.5), c = se.point(x + rx * 0.6, ey - ry * 0.5), d = se.point(x - rx * 0.6, ey + ry * 0.5);
     return `<path d="M${r(a[0])} ${r(a[1])} L${r(b[0])} ${r(b[1])} M${r(c[0])} ${r(c[1])} L${r(d[0])} ${r(d[1])}" ${st(3.6)}/>`;
   });
-  // ---- Anime eyes (`eyes: "anime"`), drawn in the modern TV-anime register (the anime-faces rules):
-  // no outline round the eye — a strong upper lash line, thick over the middle and the outer part,
-  // tapering at both ends, with a small wing turning down at the outer corner; a short thin lower
-  // line under the outer half; the white only where the iris leaves it (mainly at the sides), a light
-  // shadow under the lid; the iris a vertical oval as tall as the eye, its top hidden under the lid,
-  // its bottom on the lower lid, a darker top (the lid's shadow), a lighter bottom, a pupil and two
-  // shines with no outline, on the same side in both eyes. A man's eye has a smaller iris and pupil
-  // and no lash flicks; a woman's a crease over the lid and two flicks at the outer corner. Shapes
-  // are made in face coordinates (x across, y down) and laid on the face's surface.
+  // ---- Anime eyes (`eyes: "anime"`): no outline round the eye — a strong upper lash line, thick over the
+  // middle and the outer part, tapering at both ends, with a small wing turning down at the outer
+  // corner; a short thin lower line; the white only where the iris leaves it (mainly at the sides), a
+  // light shadow under the lid; a tall iris whose top is hidden under the lid — dark there, its colour
+  // below, a glow along the bottom —, a pupil and two shines with no outline, on the same side in both
+  // eyes. A man's eye has a smaller iris and no lash flicks; a woman's a crease over the lid and two
+  // flicks at the outer corner. Shapes are made in face coordinates (x across, y down) and laid on the
+  // face's surface.
   const anime = m.style.eyes === "anime";
-  // The register (`CartoonStyle.anime`): `tv` (above), `adventure` (shōnen adventure TV: big round
-  // white eyes outlined all round — a thick upper arc, a thinner lower one — a small solid black
-  // pupil with a tiny glint, no coloured iris) or `film` (hand-drawn feature film: small dark ovals
-  // with one glint, an upper lid line on girls and adults only, no lower line).
-  const reg = registerOf(m.style);
-  const adv = reg === "adventure", film = reg === "film";
-  const young = ["baby", "child", "kid"].includes(look.build);
-  /** Film eyes with a lid line (girls and adults); the others are the dark oval alone. */
-  const lidLine = film && !young && (!!look.female || ["woman", "man", "big", "elder"].includes(look.build));
   const P = (x: number, yy: number, lift = 0) => se.point(x, yy, lift);
   const poly = (q: P2[]) => `M${pts(q)} Z`;
   const male = !look.female;
   /** The line weights of the anime eye (px): the upper lash line's thickest, the lower line. */
   const LW = WEIGHT.w;
-  const lashT = (k: number) => (adv ? Math.min(LW * 2.1, ry * k * 0.5) : film ? Math.min(LW * 1.5, ry * k * 0.42) : Math.min(LW * 2.6, ry * k * 0.56));
+  const lashT = (k: number) => (ry * k * (male ? 0.2 : 0.24));
   // The eye's shape: `sN` from −1 (inner corner) to 1 (outer). The corners lie on a line rising a
   // little to the outer corner; the upper lid arches over it (its top a little inward of the
-  // middle), the lower lid is a flatter curve under it. (Adventure and film: an upright oval.)
-  const aCorner = (k: number, sN: number) => (adv || film ? ey - ry * k * 0.03 * (sN + 1) / 2 : ey + ry * k * (0.12 - 0.14 * (sN + 1) / 2));
-  // (Adventure: the top flattened a little — a heavy lid over the eye, not a perfect circle.)
-  const aTop = (k: number, sN: number) => (adv ? aCorner(k, sN) - ry * k * 0.86 * Math.pow(Math.max(0, 1 - sN * sN), 0.3) : film ? aCorner(k, sN) - ry * k * Math.sqrt(Math.max(0, 1 - sN * sN)) : aCorner(k, sN) - ry * k * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(sN), 2.4)), 0.55) * (1.04 - 0.08 * sN));
-  const aBot = (k: number, sN: number) => (adv || film ? aCorner(k, sN) + ry * k * (adv ? 0.97 : 1) * Math.sqrt(Math.max(0, 1 - sN * sN)) : aCorner(k, sN) + ry * k * 0.92 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(sN + 0.04), 2.3)), 0.95));
+  // middle), the lower lid is a round curve under it.
+  const aCorner = (k: number, sN: number) => ey - ry * k * 0.06 * (sN + 1) / 2;
+  /** From the side (`prof`): from the open front of the eye (0) to its outer corner (1). */
+  const back = (sN: number) => Math.max(0, Math.min(1, (sN + 1) / 2));
+  const aTop = (k: number, sN: number) => (prof ? ey - ry * k * (0.06 + 0.9 * Math.pow(1 - Math.pow(back(sN), 2.3), 0.85) * (1 - 0.16 * Math.pow(1 - back(sN), 6))) : aCorner(k, sN) - ry * k * 0.92 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(sN), 2.2)), 0.55));
+  const aBot = (k: number, sN: number) => (prof ? ey + ry * k * (0.92 * Math.pow(1 - Math.pow(back(sN), 1.7), 0.9) * (1 - 0.22 * Math.pow(1 - back(sN), 5))) : aCorner(k, sN) + ry * k * 1.02 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(sN), 2)), 0.62));
   const across = (x: number, k: number, sN: number) => x + Math.sign(x || 1) * sN * rx * k;
   /** A tapered ink stroke along points (face coordinates): `th(t)` its thickness at t (0..1), `up` the share of it above the line. */
   const taper = (q: [number, number][], th: (t: number) => number, up = 0.5, fill = "palette(ink)") => {
@@ -180,21 +184,12 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   const sweep = (from: number, to: number, n: number) => Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
   const aWhite = (k: number) =>
     each((x) => {
-      const S = sweep(-1, 1, 16);
-      if (adv || film) {
-        const top = S.map((sN) => P(across(x, k, sN), aTop(k, sN))), bot = S.map((sN) => P(across(x, k, sN), aBot(k, sN)));
-        // Film: the white only round the dark oval of a lidded eye (none on the others).
-        if (film) return lidLine ? `<path d="${poly([...top, ...bot.reverse()])}" fill="#fff"/>` : "";
-        // Adventure: a thin lower line, broken off short of both corners (the heavy upper lid,
-        // `aLash`, carries the eye).
-        const lower = taper(sweep(-0.72, 0.8, 12).map((sN) => [across(x, k, sN), aBot(k, sN)]), (t) => LW * 0.42 * Math.sin(Math.PI * (0.08 + t * 0.84)), 0.4);
-        return `<path d="${poly([...top, ...bot.reverse()])}" fill="#fff"/>` + lower;
-      }
+      const S = sweep(-1, 1, 26);
       const top = S.map((sN) => P(across(x, k, sN), aTop(k, sN))), bot = S.map((sN) => P(across(x, k, sN), aBot(k, sN)));
       // (The lid's shadow over the top of the white.)
       const sh = S.map((sN) => P(across(x, k, sN), Math.min(aBot(k, sN), aTop(k, sN) + ry * k * 0.42 * Math.pow(Math.max(0, 1 - sN * sN), 0.3))));
       // The lower lid: a short thin line under the outer half, thickest in its middle.
-      const lower = taper(sweep(0.12, 0.98, 8).map((sN) => [across(x, k, sN), aBot(k, sN) + LW * 0.25]), (t) => LW * 0.75 * Math.sin(Math.PI * (0.15 + t * 0.75)));
+      const lower = taper((prof ? sweep(-0.62, 0.5, 8) : sweep(-0.45, 0.62, 8)).map((sN) => [across(x, k, sN), aBot(k, sN) + LW * 0.25]), (t) => LW * 0.75 * Math.sin(Math.PI * (0.15 + t * 0.75)));
       // A woman's crease: a thin line over the middle of the lid, following it.
       const crease = male ? "" : taper(sweep(-0.35, 0.7, 8).map((sN) => [across(x, k, sN), aTop(k, sN) - ry * k * 0.3 - lashT(k) * 0.6]), (t) => LW * 0.4 * Math.sin(Math.PI * t), 0.5, "palette(skinShade)");
       return `<path d="${poly([...top, ...bot.reverse()])}" fill="#fff"/><path d="${poly([...top, ...sh.reverse()])}" fill="#dcd6e6"/>` + lower + crease;
@@ -203,7 +198,13 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
    * The upper lash line along a lid (`lid(sN)`, face y): thin at the inner corner, thickest over the
    * outer half, then past the outer corner in a wing turning down that tapers to a point.
    */
-  const lashLine = (x: number, k: number, lid: (sN: number) => number, T: number, wing = true) => {
+  const lashLine = (x: number, k: number, lid: (sN: number) => number, T: number, wing = true, curl = wing ? 1 : 0) => {
+    // (From the side: the lashes stand out in front of the eye, turned up to a point; heaviest over the
+    // iris, the line thins out along the lid to the outer corner.)
+    if (prof) {
+      const a = !curl ? -1.06 : look.female ? -1.34 : -1.16, e = 1.08, q = sweep(a, e, 24).map((sN): [number, number] => [across(x, k, sN), lid(Math.max(-1, Math.min(1, sN))) - (sN < -0.95 ? Math.pow((-0.95 - sN) / (-0.95 - a), 1.4) * ry * k * (look.female ? 0.17 : 0.03) * curl : sN > 1 ? -(sN - 1) * ry * k * 0.9 : 0)]);
+      return taper(q, (t) => { const sN = a + t * (e - a); return T * (sN < -0.75 ? Math.pow(Math.max(0, (sN - a) / (-0.75 - a)), 0.65) : 0.28 + 0.72 * Math.pow(Math.max(0, 1 - (sN + 0.75) / (e + 0.75)), 0.8)); }, 0.7);
+    }
     const end = wing ? 1.24 : 1;
     const S = sweep(-1, end, 22);
     const yc = lid(1);
@@ -216,28 +217,15 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     };
     return taper(q, th, 0.72);
   };
-  /** The upper arc of a round eye (adventure, film): even over the middle, thinning at both corners; `from`/`to` its ends (`sN`). */
-  const arcLine = (x: number, k: number, lid: (sN: number) => number, T: number, from = -1, to = 1) =>
-    taper(sweep(from, to, 20).map((sN): [number, number] => [across(x, k, sN), lid(Math.max(-1, Math.min(1, sN))) + (Math.abs(sN) > 1 ? (Math.abs(sN) - 1) * ry * k * 0.8 : 0)]), (t) => T * (0.35 + 0.65 * Math.pow(Math.sin(Math.PI * t), 0.6)), 0.7);
   const aLash = (k: number) =>
     each((x) => {
       const T = lashT(k), o = Math.sign(x || 1);
-      if (adv || film) {
-        // (A woman's flick: one short pointed lash off the outer end, out and up.)
-        const flick = () => {
-          const a = P(across(x, k, 0.62), aTop(k, 0.62) - T * 0.3), b = P(across(x, k, 0.92), aTop(k, 0.92) - T * 0.3), c = P(x + o * rx * k * (adv ? 1.32 : 1.45), ey - ry * k * (adv ? 0.92 : 0.95));
-          return `<path d="${poly([a, c, b])}" fill="palette(ink)"/>`;
-        };
-        // Film: a lid line on girls and adults only, a little past the outer corner.
-        if (film) return lidLine ? arcLine(x, k, (sN) => aTop(k, sN), T, -0.85, 1.12) + (look.female ? flick() : "") : "";
-        return arcLine(x, k, (sN) => aTop(k, sN), T, -1.02, 1.14) + (look.female ? flick() : "");
-      }
       // (A woman's two lash flicks off the outer end, pointing out and up.)
       const flick = (s0: number, tx: number, ty: number) => {
         const a = P(across(x, k, s0 - 0.1), aTop(k, s0 - 0.1) - T * 0.5), b = P(across(x, k, s0 + 0.08), aTop(k, s0 + 0.08) - T * 0.5), c = P(x + o * rx * k * tx, ey + ry * k * ty);
         return `<path d="${poly([a, c, b])}" fill="palette(ink)"/>`;
       };
-      return lashLine(x, k, (sN) => aTop(k, sN), T) + (male ? "" : flick(0.74, 1.04, -0.98) + flick(0.93, 1.27, -0.56));
+      return lashLine(x, k, (sN) => aTop(k, sN), T) + (male || prof ? "" : flick(0.74, 1.04, -0.98) + flick(0.93, 1.27, -0.56));
     });
   // An ellipse of the face as a polygon; `cut` keeps the part between two heights (a band), `inEye`
   // keeps it inside the eye (the lids hide the rest).
@@ -245,18 +233,20 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     const q: P2[] = [];
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      const xx = cx + Math.cos(a) * ax;
+      let xx = cx + Math.cos(a) * ax;
       let yy = cy + Math.sin(a) * ay;
       if (cut) yy = Math.max(cut[0], Math.min(cut[1], yy));
       if (inEye) {
         const sN = Math.max(-1, Math.min(1, (xx - inEye.x) * Math.sign(inEye.x || 1) / (rx * inEye.k)));
-        yy = Math.max(aTop(inEye.k, sN) + ry * 0.04, Math.min(aBot(inEye.k, sN) - ry * 0.1, yy));
+        // (From the side the front of the eye cuts it off.)
+        if (prof) xx = across(inEye.x, inEye.k, sN);
+        yy = Math.max(aTop(inEye.k, sN) + ry * 0.04, Math.min(aBot(inEye.k, sN) - ry * (prof ? 0.02 : 0.1), yy));
       }
       q.push(P(xx, yy, lift));
     }
     return q;
   };
-  const shineAt = (cx: number, cy: number, ax: number, ay: number, lift: number) => `<path d="${poly(oval(cx, cy, ax, ay, lift, 14))}" fill="#fff"/>`;
+  const shineAt = (cx: number, cy: number, ax: number, ay: number, lift: number) => `<path d="${poly(oval(cx, cy, ax, ay, lift, 22))}" fill="#fff"/>`;
   const star = (cx: number, cy: number, k: number, lift: number) => {
     const q: P2[] = [];
     for (let i = 0; i < 8; i++) {
@@ -265,59 +255,44 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     }
     return `<path d="${poly(q)}" fill="#fff"/>`;
   };
-  // The iris: a vertical oval half the eye's width and as tall as the eye, laid in the eye (the lid
-  // hides its top, its bottom on the lower lid): its colour with a thin darker rim, the lid's shadow
-  // across the top, a lighter bottom, the pupil, then the shines (the big one up on the light's side,
-  // the small one low across from it — the same side in both eyes).
+  // The iris: a tall oval in a big eye — dark under the lid down to the pupil, its colour below, a glow
+  // along the bottom, one big round shine up on the light's side and a spark low across from it (the
+  // same side in both eyes; stars for the shine variants).
   const aIris = (k = 1, stars = false) =>
     each((x) => {
-      if (adv) {
-        // A small solid black pupil, a third of the eye, a little below the middle; one tiny glint
-        // (stars and a bigger pupil for the shine variants).
-        // (Set a little up and towards the nose: a determined look, not a startled stare.)
-        const pr = Math.min(rx, ry) * k * (stars ? 0.5 : 0.32), cx = x - Math.sign(x || 1) * rx * k * 0.12, cy = ey - ry * k * 0.04, L = u * 0.01, eye = { x, k };
-        return `<path d="${poly(oval(cx, cy, pr, pr * 1.08, L, 20, undefined, eye))}" fill="palette(ink)"/>` +
-          (stars ? star(cx - pr * 0.25, cy - pr * 0.3, pr * 0.75, L * 2) + star(cx + pr * 0.4, cy + pr * 0.42, pr * 0.38, L * 2) : shineAt(cx - pr * 0.38, cy - pr * 0.4, pr * 0.24, pr * 0.24, L * 2));
-      }
-      if (film) {
-        // The dark oval: nearly the whole eye of a lidded eye (white only at its sides), the whole
-        // eye otherwise; one white glint up on the light's side (stars for the shine variants).
-        const ax = rx * k * (lidLine ? 0.8 : 1), ay = ry * k * (lidLine ? 0.94 : 1), cx = x, cy = ey + ry * k * (lidLine ? 0.06 : 0), L = u * 0.01;
-        const eye = lidLine ? { x, k } : undefined;
-        return `<path d="${poly(oval(cx, cy, ax, ay, L, 22, undefined, eye))}" fill="palette(irisDeep)"/>` +
-          (stars ? star(cx - ax * 0.2, cy - ay * 0.3, ax * 0.75, L * 2) + star(cx + ax * 0.4, cy + ay * 0.42, ax * 0.38, L * 2) : shineAt(cx - ax * 0.32, cy - ay * 0.38, ax * 0.3, ay * 0.22, L * 2));
-      }
-      const ax = rx * (male ? 0.54 : 0.62) * k, ay = ry * k * (male ? 1 : 1.04), L = u * 0.01;
-      const cx = x - Math.sign(x || 1) * rx * k * 0.03, cy = aBot(k, 0) - ay * 0.95;
-      const eye = { x, k };
-      return `<path d="${poly(oval(cx, cy, ax, ay, L, 26, undefined, eye))}" fill="palette(iris)" stroke="palette(irisDeep)" stroke-width="${r(LW * 0.45)}" stroke-linejoin="round"/>` +
-        `<path d="${poly(oval(cx, cy, ax * 0.96, ay * 0.98, L, 26, [cy - ay * 2, cy - ay * 0.12], eye))}" fill="palette(irisDark)"/>` +
-        `<path d="${poly(oval(cx, cy + ay * 0.42, ax * 0.78, ay * 0.46, L, 18, [cy + ay * 0.3, cy + ay], eye))}" fill="palette(irisLight)"/>` +
-        `<path d="${poly(oval(cx, cy + ay * 0.02, ax * (male ? 0.4 : 0.44), ay * (male ? 0.4 : 0.44), L, 18, undefined, eye))}" fill="palette(irisDeep)"/>` +
+      const ax = rx * (prof ? (male ? 0.5 : 0.56) : male ? 0.6 : 0.66) * k, ay = ry * k * 0.93, L = u * 0.01, eye = { x, k };
+      const cx = x - Math.sign(x || 1) * (prof ? rx * k - ax * 0.72 : rx * k * 0.04), cy = prof ? ey + ry * k * 0.02 : aBot(k, 0) - ay * 1.02;
+      // (The glow: a crescent along the iris's lower edge.)
+      const lowArc = (fx: number, fy: number, dy: number) => sweep(0.1, 0.9, 12).map((t): P2 => P(cx + Math.cos(Math.PI * t) * ax * fx, cy + dy * ay + Math.sin(Math.PI * t) * ay * fy, L));
+      const glow = [...lowArc(0.8, 0.82, 0), ...lowArc(0.74, 0.4, 0.12).reverse()];
+      return `<path d="${poly(oval(cx, cy, ax, ay, L, 44, undefined, eye))}" fill="palette(iris)" stroke="palette(irisDeep)" stroke-width="${r(LW * 0.7)}" stroke-linejoin="round"/>` +
+        `<path d="${poly(oval(cx, cy, ax * 0.98, ay * 0.98, L, 44, [cy - ay * 2, cy + ay * 0.12], eye))}" fill="palette(irisDark)"/>` +
+        `<path d="${poly(oval(cx, cy, ax * 0.98, ay * 0.98, L, 44, [cy - ay * 2, cy - ay * 0.32], eye))}" fill="palette(irisDeep)"/>` +
+        `<path d="${poly(glow)}" fill="palette(irisLight)"/>` +
+        `<path d="${poly(oval(cx, cy - ay * 0.08, ax * 0.52, ay * 0.52, L, 30, undefined, eye))}" fill="palette(irisDeep)"/>` +
         (stars
           ? star(cx - ax * 0.25, cy - ay * 0.28, ax * 0.85, L * 2) + star(cx + ax * 0.4, cy + ay * 0.42, ax * 0.42, L * 2)
-          : shineAt(cx - ax * 0.38, cy - ay * 0.36, ax * 0.36, ay * 0.26, L * 2) + shineAt(cx + ax * 0.42, cy + ay * 0.44, ax * 0.18, ax * 0.18, L * 2));
+          : shineAt(cx - ax * 0.36, cy - ay * 0.36, ax * 0.34, ay * 0.27, L * 2) + shineAt(cx + ax * 0.42, cy + ay * 0.3, ax * 0.13, ax * 0.13, L * 2));
     });
-  // A lid lowered at one corner (TV): over the inner one for anger (`mad`), the outer one for sorrow
+  // A lid lowered at one corner: over the inner one for anger (`mad`), the outer one for sorrow
   // (`droop`) — skin down to it, the lash line on it.
   const aSlant = (inner: number, outer: number) => each((x) => {
     const at = (sN: number) => { const c = Math.max(-1, Math.min(1, sN)); return aTop(1, c) + (aBot(1, c) - aTop(1, c)) * (inner + ((outer - inner) * (c + 1)) / 2); };
-    const S = sweep(-1.04, 1.04, 16), clear = (c: number) => P(across(x, 1, c), aTop(1, Math.max(-1, Math.min(1, c))) - LW * 0.7);
-    return `<path d="${poly([...S.map(clear), ...S.map((sN) => P(across(x, 1, sN), at(sN))).reverse()])}" fill="palette(skin)"/>` + lashLine(x, 1, at, lashT(1) * 0.95);
+    const S = sweep(prof ? -1.25 : -1.04, 1.04, 16), clear = (c: number) => P(across(x, 1, c), aTop(1, Math.max(-1, Math.min(1, c))) - LW * 0.7);
+    return `<path d="${poly([...S.map(clear), ...S.map((sN) => P(across(x, 1, sN), at(sN))).reverse()])}" fill="palette(skin)"/>` + lashLine(x, 1, at, lashT(1) * 0.95, true, inner > outer ? 0 : 1);
   });
   // Half-closed (`half`): skin over the top of the eye down to the lowered lid, its lash line there.
   const aLids = () => each((x) => {
-    const S = sweep(-1.15, 1.5, 16);
+    // (From the side: out past the lashes in front of the eye.)
+    const S = sweep(prof ? -1.5 : -1.15, 1.5, 16);
     const lid = (sN: number) => aTop(1, sN) + (aBot(1, sN) - aTop(1, sN)) * 0.42;
     const up = S.map((sN) => P(across(x, 1, sN), ey - ry * 2.1));
     const down = S.map((sN) => { const c = Math.max(-1, Math.min(1, sN)); return P(across(x, 1, sN), c === sN ? lid(c) : sN > 1 ? lid(1) + (sN - 1) * ry * 0.9 : lid(-1)); });
-    // (Adventure, film: the lid's line an even arc, no wing — on every film eye, so it reads half closed.)
-    return `<path d="${poly([...up, ...down.reverse()])}" fill="palette(skin)"/>` + (adv || film ? arcLine(x, 1, lid, lashT(1) * (film ? 0.8 : 1), -1.02, 1.04) : lashLine(x, 1, lid, lashT(1) * 0.9));
+    return `<path d="${poly([...up, ...down.reverse()])}" fill="palette(skin)"/>` + lashLine(x, 1, lid, lashT(1) * 0.9);
   });
   // Closed: the lid line come down and curving down; happy: an upward arc (both tapered).
-  // (Adventure, film: even arcs, no wing.)
-  const aClosed = () => each((x) => (adv || film ? arcLine(x, 1, (sN) => ey + ry * 0.1 + ry * 0.28 * (1 - sN * sN), lashT(1) * (film ? 0.8 : 1)) : lashLine(x, 1, (sN) => ey + ry * 0.12 + ry * 0.3 * (1 - sN * sN) - ry * 0.1 * sN, lashT(1) * 0.8)));
-  const aHappy = () => each((x) => (adv || film ? arcLine(x, 1, (sN) => ey + ry * 0.4 - ry * 0.6 * (1 - sN * sN), lashT(1) * (film ? 0.85 : 1)) : lashLine(x, 1, (sN) => ey + ry * 0.45 - ry * 0.65 * (1 - sN * sN), lashT(1) * 0.8, false)));
+  const aClosed = () => each((x) => lashLine(x, 1, (sN) => ey + ry * 0.12 + ry * 0.3 * (1 - sN * sN) - ry * 0.1 * sN, lashT(1) * 0.8));
+  const aHappy = () => each((x) => lashLine(x, 1, (sN) => ey + ry * 0.45 - ry * 0.65 * (1 - sN * sN), lashT(1) * 0.8, false));
   // ---- Eyes every style draws for the anime emotions.
   // Dot eyes (a blank stare): a small solid oval in the middle of each eye.
   const dots = () => each((x) => anime ? `<path d="${poly(oval(x, ey + ry * 0.1, ry * 0.26, ry * 0.36, 0, 12))}" fill="palette(ink)"/>` : `<path d="${poly(oval(x, ey + ry * 0.05, Math.min(rx, ry) * 0.2, Math.min(rx, ry) * 0.28, 0, 12))}" fill="palette(ink)"/>`);
@@ -349,8 +324,7 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   const eyeArt = () => ({
     eyeVariants: (anime
       ? {
-          open: aWhite(1), wide: aWhite(1.12), half: aWhite(1), teary: aWhite(1.04),
-          ...(adv || film ? {} : { mad: aWhite(1), droop: aWhite(1) }),
+          open: aWhite(1), wide: aWhite(1.12), half: aWhite(1), teary: aWhite(1.04), mad: aWhite(1), droop: aWhite(1),
           closed: aClosed(), happy: aHappy(), dead: dead(),
           shine: aWhite(1.06) + aIris(1.06, true) + aLash(1.06), sparkle: aWhite(1.06) + aIris(1.06, true) + aLash(1.06),
           dot: dots(), squeeze: squeeze(), spiral: spiral(),
@@ -363,7 +337,7 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
           dot: dots(), squeeze: squeeze(), spiral: spiral(),
         }) as Record<string, string>,
     // Anime: the lash line over the iris, one drawing per variant that shows the iris.
-    lashVariants: (anime ? { open: aLash(1), wide: aLash(1.12), half: aLash(1), teary: aLash(1.04), ...(adv || film ? {} : { mad: aSlant(0.4, 0.04), droop: aSlant(0.02, 0.36) }) } : { mad: slant(-0.02, -0.72), droop: slant(-0.72, -0.06) }) as Record<string, string>,
+    lashVariants: (anime ? { open: aLash(1), wide: aLash(1.12), half: aLash(1), teary: aLash(1.04), mad: aSlant(0.4, 0.04), droop: aSlant(0.02, 0.36) } : { mad: slant(-0.02, -0.72), droop: slant(-0.72, -0.06) }) as Record<string, string>,
     // (Startled eyes: small pupils in a lot of white.)
     pupilVariants: (anime ? {} : { wide: pupil(m.style.eyes === "round" || m.style.eyes === "wide" ? 0.8 : 0.58) }) as Record<string, string>,
     pupils: anime ? aIris() : pupil(),
@@ -463,37 +437,35 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   const by = m.y.brow;
   // (Round eyes: thin brows of one width, like a stroke of the outline's pen.)
   const roundEyes = m.style.eyes === "round";
-  // (Anime: thin tapering strokes, a little thicker on a man, a lower arch.)
-  // (Adventure: thick, short, angular wedges, blunt at the outer end, a little lower at the inner
-  // end; film: thin short arcs.)
-  const thick = adv ? u * (look.female ? 0.075 : 0.1) : film ? u * (look.female ? 0.048 : 0.056) : anime ? u * (look.female ? 0.045 : 0.065) : roundEyes ? u * 0.05 : u * 0.085;
-  const tip = adv ? 0.5 : film ? 0.55 : anime ? 0.3 : roundEyes ? 0.7 : 0.25;
-  const arch = adv ? u * 0.012 : film ? u * 0.035 : anime ? u * (look.female ? 0.06 : 0.035) : u * 0.08;
-  const [bIn, bOut] = adv ? [0.85, 1.05] : film ? [1.5, 1.6] : [0.95, 1.1];
-  const [i0, o0] = adv ? [u * 0.035, -u * 0.02] : [0, 0];
-  // (TV: a stroke of the pen, thin at both ends and thickest inside its middle.)
-  const tv = anime && !adv && !film, root = tv ? 0.5 : 1, belly = tv ? 1.5 : 0.75;
+  // (Anime: a stroke of the pen, a little thicker on a man, thin at both ends and thickest inside its middle.)
+  const thick = anime ? u * (look.female ? 0.036 : 0.055) : roundEyes ? u * 0.05 : u * 0.085;
+  const tip = anime ? 0.3 : roundEyes ? 0.7 : 0.25;
+  const arch = anime ? u * (look.female ? 0.1 : 0.06) : u * 0.08;
+  const [bIn, bOut] = [0.95, 1.1];
+  const root = prof ? 0.35 : anime ? 0.5 : 1, belly = anime ? 1.5 : 0.75;
+  // (From the side it starts at the front of the forehead, over the lashes, and runs back over the eye.)
+  const browAt = prof ? rim(by) - u * 0.075 : 0;
+  const bp = !prof ? se.point : (x: number, yy: number): P2 => [browAt - ((Math.abs(x) - (ex - rx * bIn)) / (rx * (bIn + bOut))) * u * 0.36, project([0, yy, u * 0.6], vw)[1]];
   const brow = (dys: number | [number, number], inners: number | [number, number], outers: number | [number, number]) =>
     eyes
       .map((x, i) => {
         const of = (v: number | [number, number]) => (typeof v === "number" ? v : v[i]);
-        const dy = of(dys), inner = of(inners) + i0, outer = of(outers) + o0;
+        const dy = of(dys), inner = of(inners), outer = of(outers);
         // The brow of an eye turned away is collapsed onto the other one (same path commands).
         const shown = vis[i] || !vis[1 - i];
         const xx = shown ? x : eyes[1 - i];
         const o = Math.sign(xx);
         // A filled, tapered stroke: thick at the inner end, thin at the outer one.
-        const a = se.point(xx - o * rx * bIn, by + dy + inner), c = se.point(xx, by + dy - arch), e = se.point(xx + o * rx * bOut, by + dy + outer + u * 0.02);
-        const a2 = se.point(xx - o * rx * bIn, by + dy + inner + thick * root), c2 = se.point(xx - o * rx * (tv ? 0.25 : 0), by + dy - arch + thick * belly), e2 = se.point(xx + o * rx * bOut, by + dy + outer + u * 0.02 + thick * tip);
+        const a = bp(xx - o * rx * bIn, by + dy + inner), c = bp(xx, by + dy - arch), e = bp(xx + o * rx * bOut, by + dy + outer + u * 0.02);
+        const a2 = bp(xx - o * rx * bIn, by + dy + inner + thick * root), c2 = bp(xx - o * rx * (anime ? 0.25 : 0), by + dy - arch + thick * belly), e2 = bp(xx + o * rx * bOut, by + dy + outer + u * 0.02 + thick * tip);
         const q = shown ? [a, c, e, e2, c2, a2] : [a, a, a, a, a, a];
         return `M${r(q[0][0])} ${r(q[0][1])} Q${r(q[1][0])} ${r(q[1][1])} ${r(q[2][0])} ${r(q[2][1])} L${r(q[3][0])} ${r(q[3][1])} Q${r(q[4][0])} ${r(q[4][1])} ${r(q[5][0])} ${r(q[5][1])} Z`;
       })
       .join(" ");
-  const k = u * (adv ? 0.11 : film ? 0.06 : anime ? 0.11 : 0.1);
-  // (Adventure brows are very mobile: anger dives them into the nose.)
-  const brows = { base: brow(0, 0, 0), shapes: { up: anime ? brow(-k * (tv ? 0.95 : 1.2), 0, 0) : brow(-k * 1.6, 0, 0),
-    sad: tv ? brow(0, -k * 0.95, k * 0.85) : anime ? brow(-k * 0.4, -k * 0.9, k * 0.6) : brow(-k * 0.3, -k * 1.5, k * 0.9),
-    cross: adv ? brow(k * 0.3, k * 1.5, -k * 0.7) : tv ? brow(k * 0.55, k * 1.15, -k * 0.85) : anime ? brow(k * 0.4, k * 1.1, -k * 0.5) : brow(k * 0.5, k * 1.6, -k * 0.9),
+  const k = u * (anime ? 0.11 : 0.1);
+  const brows = { base: brow(0, 0, 0), shapes: { up: anime ? brow(-k * 0.95, 0, 0) : brow(-k * 1.6, 0, 0),
+    sad: anime ? brow(0, -k * 0.95, k * 0.85) : brow(-k * 0.3, -k * 1.5, k * 0.9),
+    cross: anime ? brow(k * 0.55, k * 1.15, -k * 0.85) : brow(k * 0.5, k * 1.6, -k * 0.9),
     // (One brow up, the other down: a TV-cartoon face doubts with both.)
     smug: anime ? brow(-k * 0.3, k * 0.5, -k * 0.4) : brow([k * 0.35, -k * 1.5], [k * 0.6, 0], [-k * 0.1, 0]) } };
 
@@ -502,8 +474,8 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   // the side is short: its far corner goes round the face, out of sight).
   const corner = (side: number, my: number, k: number) => {
     let x = side * m.mouthW * k;
-    for (let i = 0; i < 20 && !se.visible(x, my, m.mouthMargin); i++) x *= 0.88;
-    return se.point(x, my);
+    for (let i = 0; i < 20 && !sem.visible(x, my, m.mouthMargin); i++) x *= 0.88;
+    return sem.point(x, my);
   };
   // The rules: every mouth shape (expressions and the visemes of speech) stays on the face, inside its
   // outline, and never touches the nose — from every angle. The nose as drawn here (where the face's
@@ -525,21 +497,18 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     const i = Math.round((p[0] - ng.x0) / ng.step), j = Math.round((p[1] - ng.y0) / ng.step);
     return i >= 0 && j >= 0 && i < ng.w && j < ng.h && hc.val[j * ng.w + i] < edge;
   };
-  let my = m.y.mouth, kL = 1, kR = 1, lift = Math.max(0.6, Math.min(1, m.mouthW / (u * 0.3)));
+  let my = m.y.mouth, kL = 1, kR = 1, lift = Math.max(0.6, Math.min(1, m.mouthW / (u * 0.3))) * (prof ? 0.4 : 1);
   // (A TV-cartoon face turned towards a profile: how much the far corner — under the nose — still
   // lifts in a smile; the near one on the cheek keeps it, so a smile reads from the side.)
-  let farLift = 1;
-  let mid = se.point(0, my)[0];
+  let farLift = prof ? 0.12 : 1;
+  let mid = sem.point(0, my)[0];
   const check = (shapes: { base: string; shapes: Record<string, string> }) => {
     // Every shape, and every expression with every viseme on top (smiling while talking: the
     // morphs add up).
     const base = pathPoints(parsePath(shapes.base));
     const of = (k: string) => pathPoints(parsePath(shapes.shapes[k]));
-    // (A register's big grin and its shout — adventure, film — are held, not talked through: no
-    // visemes over them.)
-    const exprs = ["smile", "grin", "frown"].filter((k) => shapes.shapes[k]), visemes = Object.keys(shapes.shapes).filter((k) => !exprs.includes(k) && k !== "shout");
-    const talked = table ? exprs.filter((k) => k !== "grin") : exprs;
-    const combos = talked.flatMap((e) => visemes.map((v) => {
+    const exprs = ["smile", "grin", "frown"].filter((k) => shapes.shapes[k]), visemes = Object.keys(shapes.shapes).filter((k) => !exprs.includes(k));
+    const combos = exprs.flatMap((e) => visemes.map((v) => {
       const E = of(e), V = of(v);
       return base.map((b, i): [number, number] => [b[0] + (E[i][0] - b[0]) + (V[i][0] - b[0]), b[1] + (E[i][1] - b[1]) + (V[i][1] - b[1])]);
     }));
@@ -558,9 +527,9 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     const pts = [shapes.base, ...Object.values(shapes.shapes)].flatMap((d) => drawn(pathPoints(parsePath(d)) as [number, number][])).concat(combos.flatMap(drawn));
     const v = { noseL: 0, noseR: 0, sideL: 0, sideR: 0, below: 0 };
     for (const p of pts) {
-      if (noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap)) p[0] < mid ? v.noseL++ : v.noseR++;
+      if (!prof && noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap)) p[0] < mid ? v.noseL++ : v.noseR++;
       if (!onFace(p)) {
-        if (p[1] > se.point(0, my)[1] + u * 0.12) v.below++;
+        if (p[1] > sem.point(0, my)[1] + u * 0.12) v.below++;
         else p[0] < mid ? v.sideL++ : v.sideR++;
       }
     }
@@ -568,11 +537,8 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   };
   const open0 = Math.min((u / 50) * 1.0, m.chinRoom / 27);
   let open = open0;
-  // (A register's own mouth shapes: adventure's wide grin, film's open laugh.)
-  const table = registerMouths(m.style, theta);
-  // Anime mouths are cups (a flat top lip over a round lower edge), not pointed lenses; adventure's
-  // crescent grin keeps its shape (its teeth are fitted to it).
-  const cup = anime ? { shape: "cup" as const, ...(adv ? { lens: ["grin"] } : {}) } : {};
+  // Anime mouths are cups (a flat top lip over a round lower edge), not pointed lenses.
+  const cup = anime ? { shape: "cup" as const } : {};
   // An anime face turned well away keeps a mouth wide enough to read: where the far corner goes
   // round the face the near one moves out over the cheek (the anime convention: a mouth seen from
   // the side is drawn on the cheek, never a dot on the face's edge).
@@ -582,12 +548,14 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   // (A TV-cartoon face turned towards a profile does the same, to `CARTOON_MOUTH_TURNED` of its
   // width: the classic three-quarter mouth on the near cheek, its far end at the front of the face.)
   const turned = theta >= 0.35 && theta <= 2.8;
-  const farSide = !turned ? 0 : se.point(0, m.y.mouth)[0] - corner(-1, m.y.mouth, 1)[0] < corner(1, m.y.mouth, 1)[0] - se.point(0, m.y.mouth)[0] ? -1 : 1;
-  const least = (side: number, off: number) => (farSide === side && off ? -0.8 : table ? 0.4 : 0.5);
-  const less = (side: number, k: number) => (farSide === side && k <= (table ? 0.4 : 0.5) ? k - 0.08 : k * 0.92);
+  const farSide = !turned ? 0 : sem.point(0, m.y.mouth)[0] - corner(-1, m.y.mouth, 1)[0] < corner(1, m.y.mouth, 1)[0] - sem.point(0, m.y.mouth)[0] ? -1 : 1;
+  const least = (side: number, off: number) => (farSide === side && off ? -0.8 : 0.5);
+  const less = (side: number, k: number) => (farSide === side && k <= 0.5 ? k - 0.08 : k * 0.92);
   const corners = (): [P2, P2] => {
     const L = corner(-1, my, kL), R = corner(1, my, kR);
     if (!turned) return [L, R];
+    // (An anime profile: from the lips, on the face's edge, a short way back.)
+    if (prof) { const x = rim(my) - u * 0.01, y = project([0, my, u * 0.6], vw)[1]; return [[x - m.mouthW * 1.1 * Math.max(0.5, kL), y], [x, y]]; }
     // (Shortening the near corner — a rule broken on its side — gives up at most a quarter of it.)
     const want = anime ? m.mouthW * 2 * Math.max(0.75, Math.min(1, farSide < 0 ? kR : kL)) * ANIME_MOUTH_TURNED : m.mouthW * 2 * CARTOON_MOUTH_TURNED;
     if (R[0] - L[0] >= want) return [L, R];
@@ -595,19 +563,19 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     let x = side * Math.max(0.2, k) * m.mouthW, near = side < 0 ? L : R;
     for (let i = 0; i < 40 && Math.abs(x) < m.mouthW * 3; i++) {
       // (Out past the part of the cheek still turned away, then as far as the face looks at the camera.)
-      const nx = x * 1.05, seen = se.visible(nx, my, m.mouthMargin);
-      if (!seen && se.visible(x, my, m.mouthMargin)) break;
+      const nx = x * 1.05, seen = sem.visible(nx, my, m.mouthMargin);
+      if (!seen && sem.visible(x, my, m.mouthMargin)) break;
       x = nx;
       if (!seen) continue;
-      near = se.point(x, my);
+      near = sem.point(x, my);
       if (Math.abs(near[0] - (side < 0 ? R : L)[0]) >= want) break;
     }
     return side < 0 ? [near, R] : [L, near];
   };
   const build = () => {
     const lifts: [number, number] | undefined = farLift < 1 ? (farSide < 0 ? [farLift, 1] : [1, farLift]) : undefined;
-    const style = { symmetric: theta < 0.35 || theta > 2.8, lift, ...(lifts ? { lifts } : {}), visemes: m.style.visemes, ...(table ? { table } : {}), ...cup };
-    mid = se.point(0, my)[0];
+    const style = { symmetric: theta < 0.35 || theta > 2.8, lift, ...(lifts ? { lifts } : {}), visemes: m.style.visemes, ...cup };
+    mid = sem.point(0, my)[0];
     const [L, R] = corners();
     return { L, R, style, shapes: mouthShapes(L as P, R as P, open, style) };
   };
@@ -628,8 +596,7 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     else if ((v.noseR || v.sideR) && v.noseR + v.sideR >= v.noseL + v.sideL && kR > least(1, v.sideR)) kR = less(1, kR);
     else if ((v.noseL || v.sideL) && kL > least(-1, v.sideL)) kL = less(-1, kL);
     else if ((v.noseL || v.noseR) && lift > 0.3) lift *= 0.85;
-    // (A register — its big mouths held to the rule — may close the talking mouth a little more.)
-    else if (v.below && open > open0 * (table ? 0.32 : 0.45)) open *= 0.9;
+    else if (v.below && open > open0 * 0.45) open *= 0.9;
     else if ((v.noseL || v.noseR) && my - m.y.mouth < m.chinRoom * 0.4) {
       my += u * 0.015;
       open = Math.min(open, (m.chinRoom - (my - m.y.mouth)) / 27);
@@ -652,7 +619,7 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   // the jaw drops, as a drawn profile's does — never up into the nose. The rest mouth and the
   // expressions keep the rules above.
   if (!anime && turned && theta <= 1.65) {
-    const visemes = Object.keys(mouth.shapes).filter((k) => !["smile", "grin", "frown", "shout"].includes(k));
+    const visemes = Object.keys(mouth.shapes).filter((k) => !["smile", "grin", "frown"].includes(k));
     const hD = (o: number) => drawnHeight(mouthShapes(L as P, R as P, o, style).shapes.D);
     const slope = (hD(open * 2) - hD(open)) / open;
     let talk = slope > 0 ? Math.max(open, open + (PROFILE_TALK * 2 * u - hD(open)) / slope) : open;
@@ -671,7 +638,7 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
       }
     }
   }
-  const gape = gapeView(m, vw, { mid: se.point(0, my), nose: se.point(0, m.y.nose)[1], mouth: mouth.base, teeth: inside.teeth.base, tongue: inside.tongue.base, corners: [L, R] as [P2, P2] }, (p) => noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap));
+  const gape = gapeView(m, vw, { mid: sem.point(0, my), nose: sem.point(0, m.y.nose)[1], mouth: mouth.base, teeth: inside.teeth.base, tongue: inside.tongue.base, corners: [L, R] as [P2, P2] }, (p) => noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap));
   (mouth.shapes as Record<string, string>).gape = gape.mouth;
   // The shocked mouth (the `gape` emotion's on a cartoon face: `SHOCK_MOUTH`).
   if (gape.shock) {
@@ -679,15 +646,12 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
     (inside.teeth.shapes as Record<string, string>).shock = gape.shock.teeth;
     (inside.tongue.shapes as Record<string, string>).shock = gape.shock.tongue;
   }
-  // (A register's teeth: adventure's grin all teeth with tooth lines, film's laugh none.)
-  const regTeeth = registerTeeth(m.style, inside.teeth, L as P, R as P, open, style, gape.teeth);
-  inside.teeth = regTeeth.teeth as typeof inside.teeth;
-  inside.teeth.shapes.gape = regTeeth.gape;
+  inside.teeth.shapes.gape = gape.teeth;
   inside.tongue.shapes.gape = gape.tongue;
   // The mouths of the emotions (`EMOTION_MOUTHS`), held to the same rules; every shape of the teeth
   // takes the lines between clenched teeth along.
   if (!anime) {
-    const own = emotionMouths({ mouth: mouth.base, teeth: inside.teeth.base, tongue: inside.tongue.base, corners: [L, R] as [P2, P2], y: se.point(0, my)[1], half: m.mouthW, u }, (p) =>
+    const own = emotionMouths({ mouth: mouth.base, teeth: inside.teeth.base, tongue: inside.tongue.base, corners: [L, R] as [P2, P2], y: sem.point(0, my)[1], half: m.mouthW, u }, (p) =>
       onFace([p[0], p[1] + u * 0.05]) && onFace(p) && !noseCells.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap));
     for (const k of Object.keys(inside.teeth.shapes)) (inside.teeth.shapes as Record<string, string>)[k] += own.rest((inside.teeth.shapes as Record<string, string>)[k]);
     inside.teeth.base += own.rest(inside.teeth.base);
@@ -700,22 +664,10 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   const ny = m.y.nose;
   let nose = "";
   // (Anime noses have no nostrils: the small tip alone.)
-  // (Anime noses facing the camera, where the small tip has no outline of its own: one short tick
-  // under it on the shadow side, and nothing else.)
-  // (Adventure: one short ink stroke, a little longer; film: a tiny curve under the tip.)
-  if (adv && theta < 0.2) {
-    const a = s.point(u * 0.04, ny - u * 0.025, u * 0.02), b = s.point(u * 0.005, ny + u * 0.03, u * 0.02);
-    nose += `<path d="M${r(a[0])} ${r(a[1])} L${r(b[0])} ${r(b[1])}" fill="none" stroke="palette(ink)" stroke-width="${r(WEIGHT.w * 0.7)}" stroke-linecap="round"/>`;
-  } else if (film && theta < 0.3) {
-    const a = s.point(-u * 0.03, ny + u * 0.035, u * 0.03), c = s.point(0, ny + u * 0.065, u * 0.03), b = s.point(u * 0.035, ny + u * 0.03, u * 0.03);
-    nose += `<path d="M${r(a[0])} ${r(a[1])} Q${r(c[0])} ${r(c[1])} ${r(b[0])} ${r(b[1])}" fill="none" stroke="palette(skinLine)" stroke-width="${r(WEIGHT.w * 0.9)}" stroke-linecap="round"/>`;
-  } else if (m.fineNose && theta < 1.2) {
-    // The far edge of the ridge near its tip and the turn under it: next to nothing from the front, a
-    // small hook as the face turns.
-    const zt = surfaceZ(m.head, 0, ny) ?? u * 0.9, turn = Math.min(1, theta / 0.6);
-    const at = (x: number, yy: number, back: number) => project([x * u, ny + yy * u, zt - back * u], vw);
-    const a = at(0.02, -0.03 - 0.05 * turn, 0.04 * turn), b = at(0.02, 0, 0), c = at(-0.03 - 0.01 * turn, 0.04, 0.04);
-    nose += `<path d="M${r(a[0])} ${r(a[1])} L${r(b[0])} ${r(b[1])} L${r(c[0])} ${r(c[1])}" fill="none" stroke="palette(${adv ? "ink" : "skinLine"})" stroke-width="${r(WEIGHT.w * (adv ? 0.7 : 0.8))}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // (Anime: a touch of shadow on the far side of the tip, no line, until the face's own outline draws it.)
+  if (anime && theta < 1.2) {
+    const q: P2[] = [[-0.005, -0.045], [0.05, -0.012], [0.055, 0.022], [0, 0.05], [0.022, 0.008]].map(([x, yy]) => s.point(x * u, ny + yy * u, u * 0.015));
+    nose += `<path d="M${r(q[0][0])} ${r(q[0][1])} Q${r(q[1][0])} ${r(q[1][1])} ${r(q[2][0])} ${r(q[2][1])} Q${r((q[2][0] + q[3][0]) / 2)} ${r(q[3][1])} ${r(q[3][0])} ${r(q[3][1])} Q${r(q[4][0])} ${r(q[4][1])} ${r(q[0][0])} ${r(q[0][1])} Z" fill="palette(noseMark)"/>`;
   }
   if (theta < 1.6 && !anime) {
     const w = look.nose === "wide" ? u * 0.11 : look.nose === "round" ? u * 0.09 : u * 0.065;
@@ -732,9 +684,9 @@ export function faceView(m: Model, look: CartoonLook, vw: View) {
   if (theta < 1.6 && m.style.blush && !look.flushed)
     // Soft rosy cheeks under the eyes, flattened by the turn of the face.
     for (const sx of [-1, 1]) {
-      const x = sx * u * 0.5, yy = ey + ry + u * 0.14;
+      const x = sx * u * (anime ? 0.56 : 0.5), yy = ey + ry + u * (anime ? 0.15 : 0.14);
       if (!s.visible(x, yy, 0.3)) continue;
-      const c = s.point(x, yy, 0.2), e = s.point(x + u * 0.16, yy, 0.2);
+      const c = s.point(x, yy, 0.2), e = s.point(x + u * (anime ? 0.2 : 0.16), yy, 0.2);
       const rx = Math.max(u * 0.05, Math.hypot(e[0] - c[0], e[1] - c[1]));
       extras += `<ellipse cx="${r(c[0])}" cy="${r(c[1])}" rx="${r(rx)}" ry="${r(u * 0.085)}" fill="palette(flush)" opacity="0.45"/>`;
     }

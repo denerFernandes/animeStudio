@@ -1297,56 +1297,56 @@
     -126.152
    ],
    "facepalm/profile/0.13/handF": [
-    47.2,
-    -221.214
+    47.226,
+    -221.152
    ],
    "facepalm/profile/0.13/handB": [
     33.944,
     -125.084
    ],
    "facepalm/profile/0.27/handF": [
-    56.752,
-    -333.797
+    56.846,
+    -333.694
    ],
    "facepalm/profile/0.27/handB": [
     32.242,
     -125.445
    ],
    "facepalm/profile/0.4/handF": [
-    51.741,
-    -351.228
+    51.853,
+    -351.121
    ],
    "facepalm/profile/0.4/handB": [
     31.345,
     -125.683
    ],
    "facepalm/profile/0.5/handF": [
-    52.066,
-    -349.747
+    52.439,
+    -348.965
    ],
    "facepalm/profile/0.5/handB": [
     31.063,
     -125.764
    ],
    "facepalm/profile/0.63/handF": [
-    52.392,
-    -347.818
+    52.503,
+    -347.705
    ],
    "facepalm/profile/0.63/handB": [
     31.215,
     -125.72
    ],
    "facepalm/profile/0.77/handF": [
-    58.843,
-    -296.158
+    58.924,
+    -296.062
    ],
    "facepalm/profile/0.77/handB": [
     32.043,
     -125.496
    ],
    "facepalm/profile/0.9/handF": [
-    35.439,
-    -198.166
+    35.455,
+    -198.117
    ],
    "facepalm/profile/0.9/handB": [
     36.439,
@@ -1361,48 +1361,48 @@
     -126.006
    ],
    "facepalm/half/0.13/handF": [
-    4.161,
-    -221.214
+    4.159,
+    -221.152
    ],
    "facepalm/half/0.13/handB": [
     38.51,
     -125.128
    ],
    "facepalm/half/0.27/handF": [
-    18.544,
-    -333.797
+    18.577,
+    -333.694
    ],
    "facepalm/half/0.27/handB": [
     38.375,
     -125.507
    ],
    "facepalm/half/0.4/handF": [
-    18.55,
-    -351.228
+    18.591,
+    -351.121
    ],
    "facepalm/half/0.4/handB": [
     38.3,
     -125.744
    ],
    "facepalm/half/0.5/handF": [
-    18.681,
-    -349.747
+    18.753,
+    -348.965
    ],
    "facepalm/half/0.5/handB": [
     38.275,
     -125.824
    ],
    "facepalm/half/0.63/handF": [
-    18.789,
-    -347.818
+    18.831,
+    -347.705
    ],
    "facepalm/half/0.63/handB": [
     38.289,
     -125.78
    ],
    "facepalm/half/0.77/handF": [
-    15.033,
-    -296.158
+    15.061,
+    -296.062
    ],
    "facepalm/half/0.77/handB": [
     38.359,
@@ -1410,7 +1410,7 @@
    ],
    "facepalm/half/0.9/handF": [
     -2.823,
-    -198.166
+    -198.117
    ],
    "facepalm/half/0.9/handB": [
     39.118,
@@ -1425,40 +1425,40 @@
     -126.006
    ],
    "facepalm/front/0.13/handF": [
-    -18.114,
-    -221.214
+    -18.129,
+    -221.152
    ],
    "facepalm/front/0.13/handB": [
     37.432,
     -125.128
    ],
    "facepalm/front/0.27/handF": [
-    -2.212,
-    -333.797
+    -2.211,
+    -333.694
    ],
    "facepalm/front/0.27/handB": [
     37.298,
     -125.507
    ],
    "facepalm/front/0.4/handF": [
-    0.359,
-    -351.228
+    0.36,
+    -351.121
    ],
    "facepalm/front/0.4/handB": [
     37.216,
     -125.744
    ],
    "facepalm/front/0.5/handF": [
-    0.382,
-    -349.747
+    0.385,
+    -349.638
    ],
    "facepalm/front/0.5/handB": [
     37.189,
     -125.824
    ],
    "facepalm/front/0.63/handF": [
-    0.371,
-    -347.818
+    0.375,
+    -347.705
    ],
    "facepalm/front/0.63/handB": [
     37.204,
@@ -1466,15 +1466,15 @@
    ],
    "facepalm/front/0.77/handF": [
     -8.355,
-    -296.158
+    -296.062
    ],
    "facepalm/front/0.77/handB": [
     37.28,
     -125.557
    ],
    "facepalm/front/0.9/handF": [
-    -22.194,
-    -198.166
+    -22.203,
+    -198.117
    ],
    "facepalm/front/0.9/handB": [
     37.397,
@@ -1489,40 +1489,40 @@
     -126.006
    ],
    "facepalm/back/0.13/handF": [
-    18.114,
-    -221.214
+    18.129,
+    -221.152
    ],
    "facepalm/back/0.13/handB": [
     -37.432,
     -125.128
    ],
    "facepalm/back/0.27/handF": [
-    2.212,
-    -333.797
+    2.211,
+    -333.694
    ],
    "facepalm/back/0.27/handB": [
     -37.298,
     -125.507
    ],
    "facepalm/back/0.4/handF": [
-    -0.359,
-    -351.228
+    -0.36,
+    -351.121
    ],
    "facepalm/back/0.4/handB": [
     -37.216,
     -125.744
    ],
    "facepalm/back/0.5/handF": [
-    -0.382,
-    -349.747
+    -0.385,
+    -349.638
    ],
    "facepalm/back/0.5/handB": [
     -37.189,
     -125.824
    ],
    "facepalm/back/0.63/handF": [
-    -0.371,
-    -347.818
+    -0.375,
+    -347.705
    ],
    "facepalm/back/0.63/handB": [
     -37.204,
@@ -1530,15 +1530,15 @@
    ],
    "facepalm/back/0.77/handF": [
     8.355,
-    -296.158
+    -296.062
    ],
    "facepalm/back/0.77/handB": [
     -37.28,
     -125.557
    ],
    "facepalm/back/0.9/handF": [
-    22.194,
-    -198.166
+    22.203,
+    -198.117
    ],
    "facepalm/back/0.9/handB": [
     -37.397,
@@ -2057,256 +2057,256 @@
     -346.957
    ],
    "phone/profile/0/handF": [
-    -22.935,
-    -327.324
+    -22.491,
+    -326.696
    ],
    "phone/profile/0/handB": [
     42.817,
     -126.152
    ],
    "phone/profile/0.13/handF": [
-    -22.761,
-    -327.938
+    -22.317,
+    -327.309
    ],
    "phone/profile/0.13/handB": [
     39.692,
     -126.629
    ],
    "phone/profile/0.27/handF": [
-    -22.641,
-    -328.358
+    -22.197,
+    -327.727
    ],
    "phone/profile/0.27/handB": [
     37.436,
     -127.016
    ],
    "phone/profile/0.4/handF": [
-    -22.627,
-    -328.397
+    -22.183,
+    -327.762
    ],
    "phone/profile/0.4/handB": [
     37.178,
     -127.068
    ],
    "phone/profile/0.5/handF": [
-    -22.684,
-    -328.186
+    -22.24,
+    -327.549
    ],
    "phone/profile/0.5/handB": [
     38.175,
     -126.877
    ],
    "phone/profile/0.63/handF": [
-    -22.828,
-    -327.673
+    -22.384,
+    -327.035
    ],
    "phone/profile/0.63/handB": [
     40.935,
     -126.444
    ],
    "phone/profile/0.77/handF": [
-    -23.021,
-    -326.999
+    -22.579,
+    -326.36
    ],
    "phone/profile/0.77/handB": [
     44.148,
     -125.93
    ],
    "phone/profile/0.9/handF": [
-    -23.175,
-    -326.469
+    -22.734,
+    -325.83
    ],
    "phone/profile/0.9/handB": [
     46.168,
     -125.538
    ],
    "phone/half/0/handF": [
-    -37.814,
-    -327.324
+    -37.322,
+    -326.696
    ],
    "phone/half/0/handB": [
     40.085,
     -126.006
    ],
    "phone/half/0.13/handF": [
-    -37.61,
-    -327.938
+    -37.118,
+    -327.309
    ],
    "phone/half/0.13/handB": [
     39.875,
     -126.627
    ],
    "phone/half/0.27/handF": [
-    -37.48,
-    -328.358
+    -36.988,
+    -327.727
    ],
    "phone/half/0.27/handB": [
     39.728,
     -127.067
    ],
    "phone/half/0.4/handF": [
-    -37.477,
-    -328.397
+    -36.985,
+    -327.762
    ],
    "phone/half/0.4/handB": [
     39.709,
     -127.122
    ],
    "phone/half/0.5/handF": [
-    -37.551,
-    -328.186
+    -37.059,
+    -327.549
    ],
    "phone/half/0.5/handB": [
     39.778,
     -126.915
    ],
    "phone/half/0.63/handF": [
-    -37.72,
-    -327.673
+    -37.227,
+    -327.035
    ],
    "phone/half/0.63/handB": [
     39.954,
     -126.394
    ],
    "phone/half/0.77/handF": [
-    -37.939,
-    -326.999
+    -37.446,
+    -326.36
    ],
    "phone/half/0.77/handB": [
     40.191,
     -125.698
    ],
    "phone/half/0.9/handF": [
-    -38.112,
-    -326.469
+    -37.619,
+    -325.83
    ],
    "phone/half/0.9/handB": [
     40.38,
     -125.149
    ],
    "phone/front/0/handF": [
-    -42.922,
-    -327.324
+    -42.438,
+    -326.696
    ],
    "phone/front/0/handB": [
     37.58,
     -126.006
    ],
    "phone/front/0.13/handF": [
-    -42.716,
-    -327.938
+    -42.232,
+    -327.309
    ],
    "phone/front/0.13/handB": [
     37.365,
     -126.627
    ],
    "phone/front/0.27/handF": [
-    -42.59,
-    -328.358
+    -42.106,
+    -327.727
    ],
    "phone/front/0.27/handB": [
     37.214,
     -127.067
    ],
    "phone/front/0.4/handF": [
-    -42.593,
-    -328.397
+    -42.109,
+    -327.762
    ],
    "phone/front/0.4/handB": [
     37.195,
     -127.122
    ],
    "phone/front/0.5/handF": [
-    -42.67,
-    -328.186
+    -42.186,
+    -327.549
    ],
    "phone/front/0.5/handB": [
     37.266,
     -126.915
    ],
    "phone/front/0.63/handF": [
-    -42.841,
-    -327.673
+    -42.356,
+    -327.035
    ],
    "phone/front/0.63/handB": [
     37.445,
     -126.394
    ],
    "phone/front/0.77/handF": [
-    -43.059,
-    -326.999
+    -42.572,
+    -326.36
    ],
    "phone/front/0.77/handB": [
     37.688,
     -125.698
    ],
    "phone/front/0.9/handF": [
-    -43.23,
-    -326.469
+    -42.743,
+    -325.83
    ],
    "phone/front/0.9/handB": [
     37.881,
     -125.149
    ],
    "phone/back/0/handF": [
-    42.922,
-    -327.324
+    42.438,
+    -326.696
    ],
    "phone/back/0/handB": [
     -37.58,
     -126.006
    ],
    "phone/back/0.13/handF": [
-    42.716,
-    -327.938
+    42.232,
+    -327.309
    ],
    "phone/back/0.13/handB": [
     -37.365,
     -126.627
    ],
    "phone/back/0.27/handF": [
-    42.59,
-    -328.358
+    42.106,
+    -327.727
    ],
    "phone/back/0.27/handB": [
     -37.214,
     -127.067
    ],
    "phone/back/0.4/handF": [
-    42.593,
-    -328.397
+    42.109,
+    -327.762
    ],
    "phone/back/0.4/handB": [
     -37.195,
     -127.122
    ],
    "phone/back/0.5/handF": [
-    42.67,
-    -328.186
+    42.186,
+    -327.549
    ],
    "phone/back/0.5/handB": [
     -37.266,
     -126.915
    ],
    "phone/back/0.63/handF": [
-    42.841,
-    -327.673
+    42.356,
+    -327.035
    ],
    "phone/back/0.63/handB": [
     -37.445,
     -126.394
    ],
    "phone/back/0.77/handF": [
-    43.059,
-    -326.999
+    42.572,
+    -326.36
    ],
    "phone/back/0.77/handB": [
     -37.688,
     -125.698
    ],
    "phone/back/0.9/handF": [
-    43.23,
-    -326.469
+    42.743,
+    -325.83
    ],
    "phone/back/0.9/handB": [
     -37.881,

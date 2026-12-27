@@ -193,6 +193,12 @@ export function gridFor(boxes: Box3[], view: ViewLike, step: number): Grid & { z
   return { x0, y0, w: Math.ceil((x1 - x0) / step) + 3, h: Math.ceil((y1 - y0) / step) + 3, step, zr: [z0 - step, z1 + step] };
 }
 
+/** A screen grid over a rectangle of a view (`from`, `to`: its corners), as deep as `zr`. */
+export function gridAt(from: P2, to: P2, step: number, view: ViewLike, zr: [number, number]): Grid & { zr: [number, number] } {
+  const dy = toView(view).dy ?? 0;
+  return { x0: from[0], y0: from[1] + dy, w: Math.ceil((to[0] - from[0]) / step) + 1, h: Math.ceil((to[1] - from[1]) / step) + 1, step, zr };
+}
+
 /** Ray marches a volume on a view's grid. */
 export function cast(f: Sdf, g: Grid & { zr: [number, number] }, view: ViewLike): Cast {
   const n = g.w * g.h;
@@ -228,6 +234,17 @@ export function cast(f: Sdf, g: Grid & { zr: [number, number] }, view: ViewLike)
   // (The crossing put on the silhouette: a clean outline.)
   refineEdges(val, g.w, g.h, g.step);
   return { val, depth, hit };
+}
+
+/** Whether the ray through a screen point meets a volume (`near`, `far`: the depths it is looked for between), exact to a fraction of a unit: for edges finer than a grid's cell. */
+export function rayHits(f: Sdf, view: ViewLike, X: number, Y: number, near: number, far: number): boolean {
+  const y0 = Y - (toView(view).dy ?? 0);
+  for (let Z = near; Z > far; ) {
+    const [x, y, z] = fromCam(X, y0, Z, view), d = f(x, y, z);
+    if (d <= 0) return true;
+    Z -= Math.max(0.12, d * 0.8);
+  }
+  return false;
 }
 
 // ------------------------------------------------------------------ outlines

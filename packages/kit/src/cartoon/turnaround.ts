@@ -26,7 +26,7 @@ export function jawParts(F: ReturnType<typeof faceView>, s: string): Record<stri
  */
 export function withTurnaround(doc: Record<string, any>, views: Record<ViewKey, { face: ReturnType<typeof faceView>; head: { overArms: boolean } }>, sx: number, hx: number, tail: boolean, headPoints: Record<ViewKey, Record<"ear" | "earB" | "mouth" | "eye" | "top", P2>>): ToonDoc {
   const { stroke: LIPS, strokeWidth: LIPS_W } = doc.parts.find((p: { id: string }) => p.id === "mouth");
-  // (Inked teeth — the adventure register's — are inked in every angle.)
+  // (Inked teeth are inked in every angle.)
   const { stroke: TS, strokeWidth: TW, attrs: TA } = doc.parts.find((p: { id: string }) => p.id === "teeth") ?? {};
   const teethInk = TS ? { stroke: TS, strokeWidth: TW, attrs: TA } : {};
   const cq = Math.cos(Q);

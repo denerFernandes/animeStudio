@@ -20,12 +20,17 @@ export const deg = (d: number) => (d * Math.PI) / 180;
 /** How much of the camera's pitch the head is drawn with. */
 export const HEAD_PITCH = 0.3;
 /**
+ * The angle an anime head is drawn at from nearly the side (the view at 64°): turned a little further, for
+ * its fine nose to stand out past the far cheek — at 64° it was lost in it, a face with no nose.
+ */
+const NEAR_PROFILE = deg(71);
+/**
  * The view the head is drawn in at a camera pitch: nearly level (`HEAD_PITCH` of the pitch — seen
  * from above, the nose would come down over the mouth) and put back where the camera's pitch puts
  * the top of the neck. Everything placed on the head (its points, anchors, the ponytail's pivot,
  * the measurements) is projected with it.
  */
-export const headAngle = (m: Model, yaw: number, pitch: number): View => ({ yaw, pitch: pitch * HEAD_PITCH, dy: m.y.neckTop * (Math.cos(pitch) - Math.cos(pitch * HEAD_PITCH)) });
+export const headAngle = (m: Model, yaw: number, pitch: number): View => ({ yaw: m.fineNose && yaw === VIEWS.q64 ? NEAR_PROFILE : yaw, pitch: pitch * HEAD_PITCH, dy: m.y.neckTop * (Math.cos(pitch) - Math.cos(pitch * HEAD_PITCH)) });
 /** Drawn angles, in turning order (the in-betweens make turns fluid). */
 export const VIEWS = {
   front: 0, half: deg(12), q24: deg(24), profile: Q, q50: deg(50), q64: deg(64), q77: deg(77), side: deg(90),

@@ -1,7 +1,7 @@
 /**
  * The emotions of a TV-cartoon face (every eye style but `anime`): each one a different mouth, a
  * different pair of eyes and brows — told apart at a glance and from afar — and the mouths they are
- * drawn with. An anime face, and its registers, have their own (`ANIME_EMOTIONS`, `registerEmotions`).
+ * drawn with. An anime face has its own (`ANIME_EMOTIONS`, `ANIME_FACES`).
  */
 import { morphTowards } from "../rig";
 import { type P2 } from "../volume";

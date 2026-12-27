@@ -82,8 +82,6 @@ describe("cast look descriptions", () => {
     const keys = (look: Record<string, unknown>, o: Record<string, unknown> = {}) => visibleFields("cartoon", look, o).map((f) => f.key);
     expect(keys({ hair: "bowl" })).not.toContain("hairLine");
     expect(keys({ hair: "buzz" })).toContain("hairLine");
-    expect(keys({}, { style: "modern" })).not.toContain("anime");
-    expect(keys({}, { style: "anime" })).toContain("anime");
   });
 
   it("lookForSource names the look after the id and drops unset keys", () => {

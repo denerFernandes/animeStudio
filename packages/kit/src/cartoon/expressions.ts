@@ -3,10 +3,10 @@
  */
 import { parsePath, pathPoints, pathToString, withPoints } from "@anime-studio/core";
 import { type P, gapeMouth, morphTowards } from "../rig";
-import { type P2, type V3, type View, cast, gridFor, smoothstep } from "../volume";
+import { type P2, type V3, type View, cast, gridFor, rayHits, smoothstep } from "../volume";
 import { r } from "./draw";
 import { type CartoonAnatomy } from "./anatomy";
-import { type Model } from "./model";
+import { type Model, inProfile } from "./model";
 import { LIGHT } from "./piece";
 
 /** The variants of an anime eye that show the iris (pupils) and the lash line over it. */
@@ -42,11 +42,12 @@ export const fxParts = (fxs: Record<string, string>, suffix: string): Record<str
 export const CHIBI_HEADS = 2.6;
 /**
  * The `proportions` control of an anatomy: `normal`, or `chibi` — the root at half scale (the body
- * and the limbs, the 3D pose with them) and the head scaled up so the figure is `CHIBI_HEADS` tall.
+ * and the limbs, the 3D pose with them) and the head scaled up so the figure is `CHIBI_HEADS` tall (a
+ * figure of few heads already keeps its head's size: only its body shrinks, less than by half).
  */
 export function chibiControl(a: CartoonAnatomy) {
   const B = a.body, headH = (1.14 + a.face.chinY) * B.head, H = B.hip + B.torso + B.neck + B.head * 2.06;
-  const s = 0.5, hk = r(Math.max(1, (H / headH - 1) / (CHIBI_HEADS - 1)));
+  const grow = (H / headH - 1) / (CHIBI_HEADS - 1), s = r(Math.min(1, Math.max(0.5, 1 / grow))), hk = r(Math.max(1, grow));
   return { type: "pose", poses: { normal: {}, chibi: { "bones.root.scaleX": s, "bones.root.scaleY": s, "bones.head.scaleX": hk, "bones.head.scaleY": hk } } };
 }
 
@@ -78,6 +79,20 @@ export const ANIME_EMOTIONS: Record<string, Record<string, unknown>> = {
   wince: { "parts.eyes.variant": "squeeze", "parts.mouth.morph.D": 0.55, "parts.mouth.morph.frown": 0.5, "parts.brows.morph.sad": 1, "bones.head.rotation": 4 },
   fuming: { "parts.eyes.variant": "open", "parts.vein.variant": "on", "parts.mouth.morph.frown": 0.9, "parts.mouth.morph.B": 0.4, "parts.brows.morph.cross": 1, "bones.head.rotation": 4 },
   nervous: { "parts.eyes.variant": "open", "parts.sweat.variant": "on", "parts.mouth.morph.smile": 0.5, "parts.brows.morph.sad": 0.8 },
+};
+
+/**
+ * The emotions an anime face draws its own way: at rest the mouth turned up a little; anger lowers the
+ * lids towards the nose, sorrow at the outer corners (open eyes under other brows read as the same
+ * face); fear opens the mouth a little, its corners down (a closed line read as merely serious).
+ */
+export const ANIME_FACES: Record<string, Record<string, unknown>> = {
+  neutral: { "parts.mouth.morph.smile": 0.85 },
+  scared: { "parts.eyes.variant": "wide", "parts.mouth.morph.frown": 0.6, "parts.mouth.morph.D": 0.4, "parts.brows.morph.sad": 1 },
+  sad: { "parts.eyes.variant": "droop", "parts.mouth.morph.frown": 1, "parts.brows.morph.sad": 1, "bones.head.rotation": 8 },
+  angry: { "parts.eyes.variant": "mad", "parts.mouth.morph.frown": 1, "parts.brows.morph.cross": 1, "bones.head.rotation": 4 },
+  fuming: { "parts.eyes.variant": "mad", "parts.vein.variant": "on", "parts.mouth.morph.frown": 0.9, "parts.mouth.morph.B": 0.4, "parts.brows.morph.cross": 1, "bones.head.rotation": 4 },
+  determined: { "parts.eyes.variant": "mad", "parts.mouth.morph.frown": 0.4, "parts.brows.morph.cross": 0.8 },
 };
 
 /** Weight of the `gape` morph that draws the jaw fully unhinged (weight 1: a big cartoon gape). */
@@ -193,6 +208,7 @@ export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth:
     xmin = Math.min(xmin, g.x0 + i * g.step);
     xmax = Math.max(xmax, g.x0 + i * g.step);
   }
+  const profile = inProfile(m, vw.yaw), exact = !!m.fineNose;
   // The jaw hinges between the nose and the mouth; rays from there to the outline below.
   const Yj = (at.nose + at.mid[1]) / 2;
   const cx = Math.max(xmin + u * 0.35, Math.min(xmax - u * 0.35, at.mid[0]));
@@ -203,15 +219,17 @@ export function gapeView(m: Model, vw: View, at: { mid: P2; nose: number; mouth:
       if (field(cx + dx * t, Yj + dy * t) > 0) { t1 = t; break; }
       t0 = t;
     }
+    // (An anime face: the outline itself, as the head's is drawn close up, not between the grid's points.)
+    if (exact) { t0 = Math.max(0, t0 - g.step); t1 += g.step; }
     for (let k = 0; k < 14; k++) {
-      const t = (t0 + t1) / 2;
-      if (field(cx + dx * t, Yj + dy * t) > 0) t1 = t;
+      const t = (t0 + t1) / 2, x = cx + dx * t, y = Yj + dy * t;
+      if (exact ? !rayHits(m.head, vw, x, y, g.zr[1], g.zr[0]) : field(x, y) > 0) t1 = t;
       else t0 = t;
     }
     const t = (t0 + t1) / 2;
     return [cx + dx * t, Yj + dy * t];
   };
-  const N = 16;
+  const N = profile ? 40 : exact ? 28 : 16;
   // (An anime face keeps its own jaw: only the outline under the cheeks is redrawn — the jaw's
   // ends stay where they are, under the hair at the sides of the face.)
   const anime = m.style.eyes === "anime" && !!at.corners;

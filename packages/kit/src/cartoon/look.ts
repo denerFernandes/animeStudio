@@ -158,9 +158,11 @@ export interface CartoonStyle {
    * `cartoon` (the default): a little over three heads tall — a big head, short legs, a compact torso,
    * noodle arms, big hands and shoes. `tv` (`modern`): a natural figure, about five heads tall (fewer for
    * the young) — narrow hips the torso goes straight down into, long slim legs, thin tapering arms to
-   * mid-thigh, simple four-finger hands drawn as one silhouette, the shirt's hem one ink line.
+   * mid-thigh, simple four-finger hands drawn as one silhouette, the shirt's hem one ink line. `anime`: a natural
+   * figure six to seven heads tall, slim tapering limbs, a neck to see. `chibi`: a big round head on a
+   * small body, three to four heads tall (with `eyes: "anime"`, a rounder face and bigger eyes too).
    */
-  proportions?: "normal" | "bigHead" | "cartoon" | "tv" | "anime";
+  proportions?: "normal" | "bigHead" | "cartoon" | "tv" | "anime" | "chibi";
   /** Soft rosy cheeks (off in the preset styles). */
   blush?: boolean;
   /**
@@ -169,20 +171,7 @@ export interface CartoonStyle {
    * small anime mouths; see `@anime-studio/lipsync` `JAPANESE_VISEMES`).
    */
   visemes?: "preston" | "japanese";
-  /**
-   * The register anime faces are drawn in (with `eyes: "anime"`; default `tv`): `tv` (modern TV
-   * anime — sharp eyes with a lash line and a coloured iris), `adventure` (shōnen adventure TV —
-   * big round outlined eyes with a small black pupil, thick angular brows, a huge toothy grin,
-   * chunky angular hair, a thick black line, saturated colours) or `film` (hand-drawn feature film
-   * — small dark oval eyes with one glint, thin high brows, a small mouth that opens big, rosy
-   * cheeks, hair in large soft masses, a thin line in a dark tone of each colour, muted colours).
-   * See `ANIME_REGISTERS`.
-   */
-  anime?: AnimeRegister;
 }
-
-/** The registers anime faces can be drawn in (`CartoonStyle.anime`, `CartoonOptions.anime`). */
-export type AnimeRegister = "tv" | "adventure" | "film";
 
 /**
  * Options of `cartoonCharacter`: `pitch` (degrees) — how far above the camera sees the character
@@ -194,17 +183,14 @@ export interface CartoonOptions {
    * Inking, painting and proportions: `"cartoon"` (default: a big head on a short, chunky body, big
    * eyes, noodle limbs, big hands and shoes, one thick ink line, flat colours), `"modern"` (a natural
    * TV-cartoon figure, big round eyes with dot pupils, one thin even ink line), `"painted"` (the
-   * look's own proportions, coloured lines, fists), `"flat"` (one near-black ink and one line weight, no cel shadow, tube arms, open hands), or a
+   * look's own proportions, coloured lines, fists), `"flat"` (one near-black ink and one line weight, no cel shadow, tube arms, open hands), `"anime"` (a pointed
+   * face with anime eyes on a figure six to seven heads tall, a fine even line, cel shadows), `"chibi"`
+   * (the same drawing, cute: a big round head with bigger eyes on a small body), or a
    * `CartoonStyle` refining `painted`.
    */
-  style?: "cartoon" | "modern" | "painted" | "flat" | "anime" | CartoonStyle;
+  style?: "cartoon" | "modern" | "painted" | "flat" | "anime" | "chibi" | CartoonStyle;
   /** The mouth shapes of the visemes (overrides the style's `visemes`). */
   visemes?: "preston" | "japanese";
-  /**
-   * The anime register (`"tv"` default, `"adventure"`, `"film"`; overrides the style's `anime`).
-   * With `style: "anime"` it also picks the register's ink, line weight and blush.
-   */
-  anime?: AnimeRegister;
   /**
    * How much the body takes part in the gestures (`act`: the weight shift, the lean, the head, the
    * face): 1 as made (default), less for a restrained character, more for a broad one, 0 for the arms

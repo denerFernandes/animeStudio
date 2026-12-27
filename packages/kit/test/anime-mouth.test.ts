@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePath } from "@anime-studio/core";
-import { type CartoonLook, ANIME_GAPE, ANIME_REGISTERS, cartoonCharacter, cupFrame, mouthInside, mouthPath, mouthShapes } from "../src";
+import { type CartoonLook, ANIME_GAPE, cartoonCharacter, cupFrame, mouthInside, mouthPath, mouthShapes } from "../src";
 
 type Doc = Record<string, any>;
 type Pt = [number, number];
@@ -93,10 +93,10 @@ describe("the cup mouth (MouthStyle.shape)", () => {
 
 const girl: CartoonLook = { name: "Girl", build: "kid", female: true, skin: "#f3c9a5", hair: "animePonytail", hairColor: "#3a2440", eyeColor: "#3f7fd0", top: "tee", topColor: "#ff6b5b", bottom: "shorts", bottomColor: "#2d3e74", shoes: "sneakers" };
 const man: CartoonLook = { name: "Man", build: "man", skin: "#f3cfae", hair: "animeShort", hairColor: "#2a2a30", top: "jacket", topColor: "#2f4f8a", top2: "#e8e2d0", bottom: "pants", bottomColor: "#3a3a44", shoes: "sneakers" };
-const docs = ANIME_REGISTERS.flatMap((anime) => [girl, man].map((look) => [`${anime} ${look.name}`, cartoonCharacter(look, { style: "anime", anime }) as unknown as Doc] as const));
+const docs = (["anime", "chibi"] as const).flatMap((style) => [girl, man].map((look) => [`${style} ${look.name}`, cartoonCharacter(look, { style }) as unknown as Doc] as const));
 const modern = cartoonCharacter(girl, { style: "modern" }) as unknown as Doc;
 
-describe("anime mouths on a face (every register)", () => {
+describe("anime mouths on a face (anime and chibi)", () => {
   it("are cups with a fine lip line; other styles keep the lens", () => {
     for (const [name, d] of docs) {
       for (const id of ["mouth", "mouthF", "mouthH", "mouthV"]) {
@@ -106,10 +106,7 @@ describe("anime mouths on a face (every register)", () => {
       }
       expect(d.meta.anatomyIssues.filter((x: Doc) => x.severity === "error"), name).toEqual([]);
     }
-    const [tv, adv, film] = [docs[0][1], docs[2][1], docs[4][1]];
-    expect(part(tv, "mouth").strokeWidth / part(modern, "mouth").strokeWidth).toBeLessThan(0.75);
-    expect(part(film, "mouth").strokeWidth).toBeCloseTo(1.26, 2);
-    expect(part(adv, "mouth").strokeWidth).toBeCloseTo(1.74, 1);
+    for (const [name, d] of docs) expect(part(d, "mouth").strokeWidth / part(modern, "mouth").strokeWidth, name).toBeLessThan(0.75);
     expect(part(modern, "mouthF").base).toMatch(/^M[^C]*Q[^C]*Q[^C]*Z$/);
   }, 60_000);
   it("keep a readable width on a face turned away: the near corner moves out over the cheek", () => {

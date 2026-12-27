@@ -4,7 +4,6 @@ import type {
   AnimalMarking,
   AnimalSpecies,
   AnimalTail,
-  AnimeRegister,
   BirdKind,
   BirdLook,
   BlobLook,
@@ -198,8 +197,7 @@ const BACKPACK_SHAPES = values<NonNullable<NonNullable<CartoonLook["backpack"]>[
 
 /** `CartoonOptions.style` as a name (the custom `CartoonStyle` object is not offered by the form). */
 type StyleName = Extract<NonNullable<CartoonOptions["style"]>, string>;
-export const CARTOON_STYLES = values<StyleName>()(["cartoon", "modern", "painted", "flat", "anime"]);
-export const ANIME_REGISTERS_OPTIONS = values<AnimeRegister>()(["tv", "adventure", "film"], { tv: "TV", adventure: "Adventure", film: "Film" });
+export const CARTOON_STYLES = values<StyleName>()(["cartoon", "modern", "painted", "flat", "anime", "chibi"]);
 const VISEMES = values<NonNullable<CartoonOptions["visemes"]>>()(["preston", "japanese"], { preston: "Preston Blair", japanese: "Japanese vowels" });
 
 export const HUMAN_HAIRS = values<HumanHair>()(["spiky", "mane", "messy", "ponytail", "cap", "hood", "short", "curly", "long", "twintails"], { cap: "Under a cap" });
@@ -244,13 +242,10 @@ const robotField = (group: Group, hint: string): ObjectField => ({
   ],
 });
 
-const isAnime = (_l: Look, o: BuildOptions) => o.style === "anime";
-
 /** The `cartoonCharacter` / `humanCharacter` build options (the style group). */
 function styleFields(defaultStyle: StyleName): LookField[] {
   return [
-    enumF("style", "Style", "style", CARTOON_STYLES, { target: "options", segmented: true, hint: defaultStyle === "anime" ? "How it is inked and painted (anime is the human builder's own)." : "How it is drawn: a broad cartoon, a natural modern figure, painted, flat, or anime." }),
-    optEnum("anime", "Anime register", "style", ANIME_REGISTERS_OPTIONS, "TV", { target: "options", when: isAnime, segmented: true, defaultValue: "tv" }),
+    enumF("style", "Style", "style", CARTOON_STYLES, { target: "options", segmented: true, hint: defaultStyle === "anime" ? "How it is inked and painted (anime is the human builder's own)." : "How it is drawn: a broad cartoon, a natural modern figure, painted, flat, anime, or chibi (anime with a big head on a small body)." }),
     optEnum("visemes", "Mouth shapes", "style", VISEMES, "The style's", { target: "options", hint: "The lip-sync mouths: Preston Blair letters or Japanese vowels." }),
     num("pitch", "Camera pitch", "style", 0, 45, 1, 0, { target: "options", unit: "°", hint: "How far above the camera sees the character (a room camera's pitch)." }),
   ];
@@ -354,7 +349,8 @@ const cartoon: BuilderDesc = {
     { id: "baker", label: "Baker", look: { build: "big", heavy: 1, skin: "#c98f6a", hair: "receding", hairColor: "#2a1c14", top: "shirt", topColor: "#fbf6ea", top2: "#e8e0cf", bottom: "pants", bottomColor: "#3b4a6b", shoes: "dress", shoeColor: "#3b2a24", apron: "#f2b544", moustache: true, nose: "round", jaw: "chubby" } },
     { id: "reader", label: "Man with a tie", look: { build: "man", tall: 1.12, skin: "#f2d2b6", hair: "slick", hairColor: "#6b4a2b", top: "blazer", topColor: "#f6efe0", top2: "#5b6b8c", bottom: "pants", bottomColor: "#2f3a5c", shoes: "dress", shoeColor: "#1d1b26", glasses: true, tie: "#c0392b", nose: "long" } },
     { id: "kai", label: "Teen in a cap", look: { build: "teen", skin: "#e8b991", hair: "spiky", hairColor: "#2b3a8c", top: "jacket", topColor: "#ffc93c", top2: "#2a2f4a", bottom: "pants", bottomColor: "#3b3f5c", shoes: "sneakers", shoeColor: "#e2584a", hat: "capBack", hatColor: "#e2584a" } },
-    { id: "anime", label: "Anime girl", look: { build: "kid", female: true, skin: "#f3c9a5", hair: "animePonytail", hairColor: "#3a2440", accent: "#ffc93c", top: "tee", topColor: "#ff6b5b", bottom: "shorts", bottomColor: "#2d3e74", shoes: "sneakers", shoeColor: "#ffc93c", socks: "#ffffff", eyeColor: "#3f7fd0" }, options: { style: "anime", anime: "tv" } },
+    { id: "anime", label: "Anime girl", look: { build: "kid", female: true, skin: "#f3c9a5", hair: "animePonytail", hairColor: "#3a2440", accent: "#ffc93c", top: "tee", topColor: "#ff6b5b", bottom: "shorts", bottomColor: "#2d3e74", shoes: "sneakers", shoeColor: "#ffc93c", socks: "#ffffff", eyeColor: "#3f7fd0" }, options: { style: "anime" } },
+    { id: "chibi", label: "Chibi", look: { build: "kid", female: true, skin: "#f3c9a5", hair: "animeTwintails", hairColor: "#e8a03a", accent: "#ffc93c", top: "tee", topColor: "#ff6b5b", bottom: "shorts", bottomColor: "#2d3e74", shoes: "sneakers", shoeColor: "#ffc93c", socks: "#ffffff", eyeColor: "#3f8f6a" }, options: { style: "chibi" } },
   ],
   random(rng) {
     const build = pick(rng, ["child", "kid", "kid", "teen", "woman", "man", "big", "elder"] as const);

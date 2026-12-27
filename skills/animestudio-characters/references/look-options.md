@@ -12,7 +12,7 @@ win. Colours are any CSS hex (`#333` works).
 | `name` | display name (string; also used in error messages) |
 | `build` | `baby` `child` `kid` `teen` `woman` `man` `big` `elder` |
 | `skin` | colour |
-| `hair` | `bowl` `sidePart` `afro` `puffs` `ponytail` `long` `perm` `mullet` `buzz` `bald` `bun` `braids` `rollers` `tuft` `receding` `slick` `bob` `curtains` `spiky`; anime: `animeSpiky` `animeShort` `animeLong` `animePonytail` `animeTwintails` (locks and bangs; ponytail/twintails ties in `accent`). With `style: "anime"`, `spiky` `bob` `long` `ponytail` are drawn as `animeSpiky` `animeShort` `animeLong` `animePonytail` |
+| `hair` | `bowl` `sidePart` `afro` `puffs` `ponytail` `long` `perm` `mullet` `buzz` `bald` `bun` `braids` `rollers` `tuft` `receding` `slick` `bob` `curtains` `spiky`; made for anime, usable in any style: `animeSpiky` `animeShort` (a man's layered cut, a bob with `female`) `animeLong` `animePonytail` `animeTwintails`. Every cut is drawn lock by lock; ties, beads and rollers in `accent`. In the anime styles `spiky` is drawn as `animeSpiky` |
 | `hairColor` | colour |
 | `top` | `tee` `stripes` `polo` `shirt` `tank` `jersey` `blouse` `dress` `overalls` `jacket` `cardigan` `blazer` |
 | `topColor` | colour (see the table below for what it paints) |
@@ -80,8 +80,8 @@ What `topColor` and `top2` paint, per `top` (read from `topKey` in `cartoon/mode
 | `earrings` | boolean |
 | `watch` | colour (one solid per wrist, kept on the same wrist when the actor flips) |
 
-A hat sits on the hair: ordinary cuts show only below the band; big hair (`afro`, `puffs`, `perm`,
-`long`, `braids`) keeps its volume round it. Glasses are built from the face's own measures.
+A hat sits on the hair: every cut shows only below the band, pressed in there (an `afro` swells out
+under it, tails are tied lower). Glasses are built from the face's own measures.
 
 ## Asymmetric details and the `side` control
 
@@ -98,12 +98,11 @@ cartoonCharacter(look, { style?, pitch?, anatomy?, visemes?, acting? })
 
 | Option | Values |
 |---|---|
-| `style` | `"cartoon"` (the default when omitted), `"modern"`, `"painted"`, `"flat"`, `"anime"`, or a `CartoonStyle` object (refines `painted`) |
+| `style` | `"cartoon"` (the default when omitted), `"modern"`, `"painted"`, `"flat"`, `"anime"`, `"chibi"`, or a `CartoonStyle` object (refines `painted`) |
 | `pitch` | degrees the camera looks down (a room camera's pitch). Heads are drawn at 30% of it so the nose never drops over the mouth |
 | `anatomy` | an edited `CartoonAnatomy` (see SKILL.md, "Tune the anatomy") |
 | `visemes` | `"preston"` (Preston Blair mouths; default) or `"japanese"` (the letters drawn as a i u e o n; the anime default) |
 | `acting` | how much the body joins in the gestures — weight shift, lean, head, face (default 1; 0: the arms alone) |
-| `anime` | with `style: "anime"`: `"tv"` (default), `"adventure"` or `"film"` — the anime register (below) |
 
 Preset styles:
 
@@ -119,24 +118,15 @@ Preset styles:
   one-silhouette hands welded into them (open at rest, three fingers and a thumb), wide eyes, a
   slouch, a bigger head on a thinner neck.
 - `anime` — six to seven heads tall (`proportions: "anime"`), sloping shoulders, slim tapering
-  limbs, a pointed jaw, a face of flat skin (a shadow rim on the far cheek and under the jaw only),
-  modern TV-anime eyes (`eyes: "anime"`: about a seventh of the head's height, wider than tall, an
-  eye apart; a tapered lash line with a wing, no outline round the eye, an iris under the lid in
-  tones of `eyeColor`, two shines; a man's narrower, a child's bigger, chibi's a quarter of the head),
-  thin brows, a small hook of a nose, a small mouth with Japanese vowels (`visemes: "japanese"`), a plum ink `#2a2233` at
-  1.7, cel shadows, open hands. Pair it with the anime hairs.
-  Registers (`anime` option; `animeStyle(register)` returns the style):
-  - `tv` — the default, as above.
-  - `adventure` — shōnen adventure: round eyes about 14 % of the head with a heavy upper lid, a
-    thin broken lower line and a small black pupil, thick angular brows, a very wide crescent grin
-    filled by one white tooth band (`happy`, `joy`, `excited`, `starry`) and a big red-brown shout
-    (`angry`, `fuming`), a one-stroke nose, angular hair of straight pointed locks with no shine,
-    ink `#16121a` at 2.9 (lips 0.6 of it), saturated clothes, slim long limbs and big hands.
-  - `film` — hand-drawn feature film: a round face (`jaw: "round"`), about 5.6 heads for a teen,
-    small dark oval eyes about 10 % of the head with one glint (a lid line on girls and grown-ups
-    only), thin high brows darker than the hair, a tiny nose, rosy cheeks, a calm mouth that laughs as a big D with a
-    tongue (`joy`), hair in soft masses with one highlight, lines in a darker shade of each fill at
-    1.8, a soft shadow, muted clothes.
+  limbs, a pointed jaw, a face of flat skin (a shadow rim on the far cheek and under the jaw only) with
+  a drawn profile, tall round eyes (`eyes: "anime"`: 14 % of the head's height on a man to 22 % on a child, an
+  eye apart; a tapered lash line with a wing, no outline round the eye, an iris in tones of `eyeColor`,
+  dark under the lid with a glow at the bottom, two shines), thin brows, a touch of shadow for a nose,
+  a small mouth with Japanese vowels (`visemes: "japanese"`), a plum ink `#2a2233` at 1.7, cel shadows,
+  a ring of light on the hair, open hands. `animeStyle()` returns these settings.
+- `chibi` — the anime drawing with a big round head on a small body (`proportions: "chibi"`: a teen 3.3
+  heads tall, a woman 3.6, a man 3.8, a child 2.7), eyes 16–24 % of the head, rosy cheeks, a line of 2.
+  `chibiStyle()` returns these settings.
 
 `CartoonStyle` fields (each optional, unspecified fields come from `painted`):
 
@@ -149,10 +139,9 @@ Preset styles:
 | `hands` | `fist` (default) `open` — resting hand shape |
 | `eyes` | `oval` `wide` `big` `round` `anime` |
 | `posture` | `upright` (default) `slouch` |
-| `proportions` | `normal` `bigHead` `cartoon` (about three heads tall) `tv` (about five) `anime` (six to seven) |
+| `proportions` | `normal` `bigHead` `cartoon` (about three heads tall) `tv` (about five) `anime` (six to seven) `chibi` (three to four, with `eyes: "anime"`) |
 | `blush` | boolean |
 | `visemes` | `preston` `japanese` |
-| `anime` | `tv` `adventure` `film` (with `eyes: "anime"`) |
 
 Rosy cheeks on the cartoon figure: `{ proportions: "cartoon", eyes: "big", blush: true }` (over `painted`: coloured
 lines and cel shadows).

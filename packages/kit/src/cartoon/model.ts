@@ -3,8 +3,9 @@
  */
 import { type Sdf, type V3, above, blend, box, bumpy, capsule, ellipsoid, grow, intersect, normal, smoothstep, sphere, subtract, surfaceZ, taper, union } from "../volume";
 import { type CartoonJaw, type CartoonLook, type CartoonStyle } from "./look";
-import { type Build, type CartoonAnatomy, cartoonAnatomy, m_ry, natural, styleOf, THIGH_R } from "./anatomy";
-import { registerOf } from "./registers";
+import { type Build, type CartoonAnatomy, cartoonAnatomy, m_ry, isChibi, natural, styleOf, THIGH_R } from "./anatomy";
+import { haircut } from "./haircuts";
+import { type Lock } from "./locks";
 
 // ------------------------------------------------------------------ the model
 
@@ -26,10 +27,17 @@ export interface Model {
   hairColor: (p: V3) => string;
   /** A ponytail on its own spring bone: the volume, where it is tied and where it ends. */
   tail?: { sdf: Sdf; color: (p: V3) => string; pivot: V3; end: V3 };
-  /** A smoother volume the hair is shaded by (anime locks). */
-  hairNormals?: Sdf;
-  /** The lines between the locks of anime hair (on its surface), from where two locks part up towards the crown. */
-  strands?: V3[][];
+  /** The locks of the hair, drawn one by one over its mass (`locksView`). */
+  locks: Lock[];
+  /** What is worn over the hair (part of `hair`): a hat, a veil, something behind an ear — drawn over the locks. */
+  worn?: Sdf;
+  /** Its main colour (a palette key). */
+  wornBase?: string;
+  tailLocks?: Lock[];
+  /** The hair covers the ears: they are not drawn. */
+  overEars?: boolean;
+  /** An ear: how far out its middle is, and its radii. */
+  ear: { x: number; r: V3 };
   /** How far below the head's middle the hair goes (head radii; drawn on a taller grid). */
   hairDown: number;
   /** Big hair that bounces (perm, afro, puffs, long hair). */
@@ -201,84 +209,81 @@ function rollOf(g: Girth, b: Build, hipsR: V3, hipsFwd: number, cut: number, hx:
 }
 
 /**
- * The outline of an anime face, as drawn (head radii below the head's middle): half width seen from the
- * front, front and back seen from the side. Full to the cheekbones, then the jaw in one clean line to a
- * small chin — an inverted egg on a girl, longer with a marked jaw on a man, rounder and shorter on a
- * child; from the side a nearly flat face: the brow, the dip of the eyes, the cheek, the mouth, the chin.
+ * The outline of an anime face from the front, as drawn (head radii below the head's middle): its half
+ * width, and how far back it goes. Full to the cheekbones, then the jaw in one clean line to a small
+ * chin — an inverted egg on a girl, longer with a marked jaw on a man, rounder and shorter on a child.
+ * From the side `back` is the jaw: straight up from the chin to its corner under the ear.
  */
-const ANIME_FACE: Record<"female" | "male" | "young", [y: number, half: number, front: number, back: number][]> = {
-  female: [[-0.4, 0.93, 0.9, -0.8], [0, 0.945, 0.92, -0.72], [0.16, 0.93, 0.885, -0.6], [0.36, 0.875, 0.9, -0.42], [0.56, 0.75, 0.9, -0.16], [0.74, 0.58, 0.87, 0.08], [0.9, 0.39, 0.845, 0.26], [1.02, 0.235, 0.83, 0.38], [1.1, 0.13, 0.78, 0.46], [1.14, 0.03, 0.68, 0.56]],
-  male: [[-0.4, 0.93, 0.9, -0.8], [0, 0.94, 0.92, -0.72], [0.16, 0.925, 0.88, -0.6], [0.36, 0.875, 0.895, -0.42], [0.56, 0.785, 0.89, -0.16], [0.74, 0.645, 0.87, 0.06], [0.9, 0.47, 0.855, 0.22], [1.02, 0.31, 0.845, 0.34], [1.1, 0.19, 0.8, 0.42], [1.14, 0.05, 0.7, 0.52]],
-  young: [[-0.4, 0.94, 0.9, -0.8], [0, 0.965, 0.92, -0.72], [0.2, 0.96, 0.885, -0.56], [0.4, 0.915, 0.9, -0.36], [0.6, 0.81, 0.9, -0.12], [0.76, 0.67, 0.87, 0.08], [0.9, 0.5, 0.845, 0.24], [1.02, 0.34, 0.82, 0.36], [1.09, 0.21, 0.76, 0.46], [1.13, 0.05, 0.66, 0.54]],
+const ANIME_FACE: Record<"female" | "male" | "young" | "chibi" | "chibiWoman" | "chibiMale", [y: number, half: number, back: number][]> = {
+  female: [[-0.4, 0.93, -0.8], [0, 0.945, -0.72], [0.16, 0.93, -0.6], [0.36, 0.875, -0.42], [0.56, 0.775, -0.2], [0.67, 0.686, -0.1], [0.745, 0.625, -0.02], [0.79, 0.575, 0.05], [0.835, 0.526, 0.12], [0.9, 0.455, 0.22], [1.0, 0.326, 0.37], [1.08, 0.206, 0.49], [1.12, 0.12, 0.56], [1.14, 0.05, 0.63]],
+  male: [[-0.4, 0.93, -0.8], [0, 0.94, -0.72], [0.16, 0.925, -0.6], [0.36, 0.875, -0.42], [0.56, 0.785, -0.2], [0.67, 0.699, -0.12], [0.745, 0.64, -0.06], [0.79, 0.59, 0], [0.835, 0.541, 0.07], [0.9, 0.47, 0.17], [1.0, 0.337, 0.33], [1.08, 0.22, 0.46], [1.12, 0.13, 0.55], [1.14, 0.05, 0.64]],
+  young: [[-0.4, 0.94, -0.8], [0, 0.965, -0.72], [0.2, 0.96, -0.56], [0.4, 0.915, -0.36], [0.67, 0.749, -0.1], [0.745, 0.683, -0.01], [0.79, 0.634, 0.06], [0.835, 0.579, 0.13], [0.9, 0.5, 0.23], [0.99, 0.38, 0.36], [1.07, 0.247, 0.47], [1.11, 0.13, 0.54], [1.13, 0.05, 0.6]],
+  // (Chibi: full round cheeks down to the mouth, then a short, wide, soft chin.)
+  chibi: [[-0.4, 0.95, -0.8], [0, 0.98, -0.72], [0.22, 0.965, -0.56], [0.42, 0.91, -0.36], [0.58, 0.84, -0.2], [0.67, 0.787, -0.12], [0.745, 0.741, -0.03], [0.79, 0.7, 0.04], [0.835, 0.66, 0.11], [0.9, 0.592, 0.21], [0.99, 0.465, 0.34], [1.07, 0.3, 0.45], [1.11, 0.19, 0.52], [1.13, 0.12, 0.59]],
+  chibiWoman: [[-0.4, 0.95, -0.8], [0, 0.975, -0.72], [0.22, 0.955, -0.56], [0.42, 0.895, -0.38], [0.58, 0.815, -0.2], [0.67, 0.75, -0.12], [0.745, 0.695, -0.03], [0.79, 0.646, 0.04], [0.835, 0.598, 0.11], [0.9, 0.522, 0.21], [0.99, 0.394, 0.35], [1.07, 0.249, 0.46], [1.11, 0.14, 0.53], [1.13, 0.07, 0.59]],
+  chibiMale: [[-0.4, 0.95, -0.8], [0, 0.965, -0.72], [0.22, 0.945, -0.56], [0.42, 0.89, -0.38], [0.58, 0.82, -0.2], [0.67, 0.767, -0.12], [0.745, 0.72, -0.05], [0.79, 0.679, 0.01], [0.835, 0.637, 0.08], [0.9, 0.568, 0.18], [0.99, 0.444, 0.32], [1.07, 0.29, 0.44], [1.11, 0.16, 0.52], [1.13, 0.08, 0.59]],
 };
 
 /**
- * The lines between the locks of a head of anime hair: from the top of every notch of the fringe up over
- * the crown, and a few down the sides and the back — what makes a mass of one colour read as hair.
+ * The profile of an anime face, as drawn: how far forward the middle of the face comes (head radii), from
+ * the forehead round under the chin — a round forehead, the dip of the bridge between the eyes, a short
+ * nose rising to a small pointed tip, back under it to the lip, the mouth, the chin a little behind them.
+ * Heights go by the features, so the line stays on them wherever a face has them: 0 the eyes, 1 the tip
+ * of the nose, 2 the mouth, 3 the bottom of the chin; above the eyes, head radii over them.
  */
-function hairStrands(hair: Sdf, skull: Sdf, hy: number, u: number): V3[][] {
-  const out: V3[][] = [];
-  const line = (n: number, at: (t: number) => V3 | undefined) => {
-    let q = Array.from({ length: n + 1 }, (_, i) => at(i / n)).filter((p): p is V3 => p !== undefined);
-    if (q.length <= n / 2) return;
-    // (One stroke of the pen: not up and down over every bump of the locks it crosses.)
-    for (let r = 0; r < 6; r++) q = q.map((p, i): V3 => (i === 0 || i === q.length - 1 ? p : [0, 1, 2].map((c) => (q[i - 1][c] + 2 * p[c] + q[i + 1][c]) / 4) as V3));
-    out.push(q);
-  };
-  // The fringe's lower edge seen from the front: how far down the hair is in front of the skull.
-  const xs = Array.from({ length: 57 }, (_, i) => (i / 56) * 1.4 - 0.7);
-  const edge = xs.map((x) => {
-    for (let y = 0.1; y > -0.9; y -= 0.02) if ((surfaceZ(hair, x * u, hy + y * u) ?? -Infinity) > (surfaceZ(skull, x * u, hy + y * u) ?? -Infinity) + u * 0.02) return y;
-    return -0.9;
-  });
-  for (let i = 2; i < xs.length - 2; i++) {
-    const y = edge[i];
-    if (y > Math.min(edge[i - 1], edge[i - 2]) || y >= Math.min(edge[i + 1], edge[i + 2]) || Math.max(...edge.slice(Math.max(0, i - 7), i)) < y + 0.08 || Math.max(...edge.slice(i + 1, i + 8)) < y + 0.08) continue;
-    line(8, (t) => {
-      // (It starts on the outline at the top of the notch, as deep as the hair a little above it.)
-      const yy = y - 0.02 - t * (0.3 + 0.1 * ((i * 7) % 3) / 2), x = xs[i] * (1 - 0.32 * t), z = surfaceZ(hair, x * u, hy + yy * u);
-      return z === undefined ? undefined : [x * u, hy + (yy + 0.035 * (1 - t)) * u, z];
-    });
-  }
-  // Round the head: azimuth (degrees, 0 the face) and height at both ends.
-  const round: [number, number, number, number][] = [[74, 0.1, 62, -0.4], [-80, 0.02, -66, -0.46], [112, 0.3, 104, -0.28], [-108, 0.34, -100, -0.2], [142, 0.22, 138, -0.4], [-146, 0.3, -140, -0.34], [176, 0.36, 172, -0.3]];
-  for (const [a0, y0, a1, y1] of round)
-    line(8, (t) => {
-      const a = ((a0 + (a1 - a0) * t) * Math.PI) / 180, y = hy + (y0 + (y1 - y0) * t) * u, d: V3 = [Math.sin(a), 0, Math.cos(a)];
-      for (let k = 1.7; k > 0.5; k -= 0.02) if (hair(d[0] * k * u, y, d[2] * k * u - u * 0.1) < 0) return [d[0] * k * u, y, d[2] * k * u - u * 0.1];
-      return undefined;
-    });
-  return out;
-}
+const ANIME_PROFILE: Record<"female" | "male" | "young" | "chibi", [at: number, front: number][]> = {
+  female: [[-0.58, 0.8], [-0.4, 0.92], [-0.22, 0.934], [-0.06, 0.9], [0.12, 0.872], [0.36, 0.88], [0.62, 0.908], [0.84, 0.956], [0.96, 0.991], [1.02, 0.993], [1.1, 0.963], [1.28, 0.912], [1.48, 0.898], [1.72, 0.91], [1.88, 0.906], [2, 0.882], [2.08, 0.894], [2.18, 0.888], [2.36, 0.857], [2.55, 0.864], [2.7, 0.854], [2.84, 0.815], [2.94, 0.755], [3, 0.665]],
+  male: [[-0.58, 0.8], [-0.4, 0.92], [-0.18, 0.94], [-0.04, 0.914], [0.1, 0.886], [0.34, 0.9], [0.62, 0.945], [0.86, 1.005], [0.97, 1.03], [1.02, 1.03], [1.11, 0.982], [1.28, 0.922], [1.5, 0.906], [1.72, 0.912], [1.88, 0.908], [2, 0.888], [2.08, 0.898], [2.18, 0.892], [2.36, 0.868], [2.55, 0.884], [2.72, 0.878], [2.86, 0.84], [2.94, 0.78], [3, 0.68]],
+  young: [[-0.58, 0.8], [-0.4, 0.92], [-0.22, 0.934], [-0.06, 0.9], [0.12, 0.87], [0.36, 0.875], [0.64, 0.9], [0.86, 0.945], [0.98, 0.976], [1.04, 0.972], [1.14, 0.94], [1.32, 0.905], [1.55, 0.895], [1.78, 0.902], [2, 0.874], [2.1, 0.884], [2.36, 0.848], [2.55, 0.85], [2.7, 0.838], [2.84, 0.8], [2.94, 0.735], [3, 0.64]],
+  chibi: [[-0.62, 0.8], [-0.44, 0.92], [-0.24, 0.938], [-0.06, 0.906], [0.14, 0.876], [0.4, 0.88], [0.68, 0.904], [0.88, 0.944], [0.98, 0.97], [1.04, 0.966], [1.14, 0.942], [1.32, 0.908], [1.55, 0.898], [1.78, 0.902], [2, 0.876], [2.1, 0.884], [2.36, 0.85], [2.55, 0.85], [2.7, 0.836], [2.84, 0.798], [2.94, 0.73], [3, 0.63]],
+};
+/** Where the nose is on the profile, and how wide it is there (half, head radii): the rest of the line is the face's. */
+const PROFILE_NOSE: [at: number, half: number][] = [[0.05, 0.05], [0.6, 0.055], [1, 0.075], [1.3, 0.07]];
 
-/** The volume of `ANIME_FACE`: elliptical slices, the outline a smooth curve through its rows. */
-function animeFace(hy: number, u: number, kind: keyof typeof ANIME_FACE, jaw: CartoonJaw, heavy: number): Sdf {
-  // (The other jaws are this one fuller at the cheeks, wider at the chin or narrower.)
-  const near = (y: number, at: number, w: number) => Math.max(0, 1 - ((y - at) / w) ** 2);
-  const more = (y: number) => (jaw === "chubby" ? 0.13 * near(y, 0.72, 0.5) : jaw === "square" ? 0.15 * near(y, 0.88, 0.42) : jaw === "pointy" ? -0.05 * near(y, 0.75, 0.4) : 0) + (heavy > 0 ? (0.1 + heavy * 0.08) * near(y, 0.72, 0.52) : 0);
-  const rows = ANIME_FACE[kind].map(([y, w, a, b]) => [y, w + more(y), a, b]), N = 96, y0 = rows[0][0], y1 = rows[rows.length - 1][0];
-  // (Monotone cubic: no bulge between two rows. Read once into a table: a slice is looked up often.)
-  const slope = (c: number, i: number) => {
-    const d = (a: number) => (rows[a + 1][c] - rows[a][c]) / (rows[a + 1][0] - rows[a][0]);
+/** A smooth curve through points, never past them (monotone cubic: no bulge between two), read from a table: it is looked up often. */
+function tableOf(rows: [at: number, v: number][], n = 192): (at: number) => number {
+  const slope = (i: number) => {
+    const d = (a: number) => (rows[a + 1][1] - rows[a][1]) / (rows[a + 1][0] - rows[a][0]);
     if (i === 0) return d(0);
     if (i === rows.length - 1) return d(i - 1);
     const [p, q] = [d(i - 1), d(i)];
     return p * q <= 0 ? 0 : (2 * p * q) / (p + q);
   };
-  const at = (c: number, y: number) => {
+  const exact = (y: number) => {
     let i = 0;
     while (i < rows.length - 2 && y > rows[i + 1][0]) i++;
     const h = rows[i + 1][0] - rows[i][0], t = (y - rows[i][0]) / h, t2 = t * t, t3 = t2 * t;
-    return (2 * t3 - 3 * t2 + 1) * rows[i][c] + (t3 - 2 * t2 + t) * h * slope(c, i) + (3 * t2 - 2 * t3) * rows[i + 1][c] + (t3 - t2) * h * slope(c, i + 1);
+    return (2 * t3 - 3 * t2 + 1) * rows[i][1] + (t3 - 2 * t2 + t) * h * slope(i) + (3 * t2 - 2 * t3) * rows[i + 1][1] + (t3 - t2) * h * slope(i + 1);
   };
-  const table = [1, 2, 3].map((c) => Float64Array.from({ length: N + 1 }, (_, i) => at(c, y0 + ((y1 - y0) * i) / N)));
-  return (x, y, z) => {
-    const v = (y - hy) / u, f = Math.max(0, Math.min(N, ((v - y0) / (y1 - y0)) * N)), i = Math.min(N - 1, Math.floor(f)), t = f - i;
-    const [w, a, b] = table.map((q) => q[i] + (q[i + 1] - q[i]) * t);
-    const d = (a - b) / 2, k = Math.hypot(x / u / w, (z / u - (a + b) / 2) / d);
+  const y0 = rows[0][0], y1 = rows[rows.length - 1][0], table = Float64Array.from({ length: n + 1 }, (_, i) => exact(y0 + ((y1 - y0) * i) / n));
+  return (y) => {
+    const f = Math.max(0, Math.min(n, ((y - y0) / (y1 - y0)) * n)), i = Math.min(n - 1, Math.floor(f));
+    return table[i] + (table[i + 1] - table[i]) * (f - i);
+  };
+}
+
+/** Whether an anime face is seen as a profile: its outline is the profile's own line (`ANIME_PROFILE`), traced close up. */
+export const inProfile = (m: Model, theta: number) => !!m.fineNose && theta > 1.1 && theta < 1.62;
+
+/** The volumes of an anime face (`ANIME_FACE`, `ANIME_PROFILE`) and of its nose: elliptical slices. `at` its features' heights (head radii below the head's middle). */
+function animeFace(hy: number, u: number, kind: keyof typeof ANIME_FACE, jaw: CartoonJaw, heavy: number, at: { eye: number; nose: number; mouth: number }): { face: Sdf; nose: Sdf; tip: number } {
+  // (The other jaws are this one fuller at the cheeks, wider at the chin or narrower.)
+  const near = (y: number, at: number, w: number) => Math.max(0, 1 - ((y - at) / w) ** 2);
+  const more = (y: number) => (jaw === "chubby" ? 0.13 * near(y, 0.72, 0.5) : jaw === "square" ? 0.15 * near(y, 0.88, 0.42) : jaw === "pointy" ? -0.05 * near(y, 0.75, 0.4) : 0) + (heavy > 0 ? (0.1 + heavy * 0.08) * near(y, 0.72, 0.52) : 0);
+  const rows = ANIME_FACE[kind], y0 = rows[0][0], y1 = rows[rows.length - 1][0];
+  const marks = [at.eye, at.nose, at.mouth, y1], down = (t: number) => (t < 0 ? at.eye + t : marks[Math.min(2, Math.floor(t))] + (t - Math.min(2, Math.floor(t))) * (marks[Math.min(2, Math.floor(t)) + 1] - marks[Math.min(2, Math.floor(t))]));
+  const line = ANIME_PROFILE[kind === "chibiWoman" || kind === "chibiMale" ? "chibi" : kind].map(([t, z]): [number, number] => [down(t), z]);
+  const half = tableOf(rows.map(([y, w]) => [y, w + more(y)])), back = tableOf(rows.map(([y, , b]) => [y, b])), profile = tableOf(line);
+  // (The face under its nose: straight from the bridge to the lip.)
+  const n0 = down(PROFILE_NOSE[0][0]), n1 = down(PROFILE_NOSE[PROFILE_NOSE.length - 1][0]), z0 = profile(n0), z1 = profile(n1);
+  const front = tableOf([...line.filter(([y]) => y < n0 - 1e-6), [n0, z0], [n1, z1], ...line.filter(([y]) => y > n1 + 1e-6)]);
+  const wide = tableOf(PROFILE_NOSE.map(([t, w]) => [down(t), w]));
+  const slices = (w: (y: number) => number, a: (y: number) => number, b: (y: number) => number, top: number, low: number): Sdf => (x, y, z) => {
+    const v = (y - hy) / u, W = w(v), A = a(v), B = b(v), d = (A - B) / 2, k = Math.hypot(x / u / W, (z / u - (A + B) / 2) / d);
     // (The walls lean in towards the chin: the distance across them is shorter than the level one.)
-    return Math.max((k - 1) * Math.min(w, d) * u * 0.7, (y0 - v) * u, (v - y1) * u);
+    return Math.max((k - 1) * Math.min(W, d) * u * 0.7, (top - v) * u, (v - low) * u);
   };
+  return { face: slices(half, front, back, y0, y1), nose: slices(wide, profile, (y) => front(y) - 0.22, n0, n1), tip: profile(at.nose) };
 }
 
 /** A heavy face's cheeks (head radii): centre, radii at `heavy` 0 and what `heavy` 1 adds to them. */
@@ -305,19 +310,20 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   // Head: a cranium and a face (jaw), blended, and a nose (its ellipsoids kept: the head's occluder).
   const headParts: [V3, V3][] = [];
   const hell = (c: V3, rad: V3) => (headParts.push([c, rad]), ellipsoid(c, rad));
-  const cranium = hell([0, hy - u * 0.12, -u * 0.08], [u, u * 1.02, u]);
+  // (Anime: shallower below — from the side the back of the head turns in to the nape and the jaw goes up
+  // to the ear, where a whole ball made a flat underside with the chin hung in front of it.)
+  const skullTop = hell([0, hy - u * 0.12, -u * 0.08], [u, u * 1.02, u]), skullLow = ellipsoid([0, hy - u * 0.12, -u * 0.08], [u, u * 0.8, u]);
+  const cranium: Sdf = style.eyes === "anime" ? (x, yy, z) => (yy > hy - u * 0.12 ? skullLow(x, yy, z) : skullTop(x, yy, z)) : skullTop;
   const jaw = look.jaw ?? "round";
-  const reg = registerOf(style);
+  const chibi = isChibi(style);
   // (An anime face is drawn to its own outline: only its top melts into the cranium.)
-  const drawnFace = style.eyes === "anime" && reg !== "film";
+  const drawnFace = style.eyes === "anime";
+  const young = ["kid", "child", "baby"].includes(look.build);
+  const animeHead = drawnFace ? animeFace(hy, u, chibi ? (look.female || young ? (["woman", "elder", "big"].includes(look.build) ? "chibiWoman" : "chibi") : "chibiMale") : young ? "young" : look.female ? "female" : "male", jaw, heavy, { eye: F.eyeY, nose: F.noseY, mouth: F.mouthY }) : undefined;
   const face =
-    // Film anime: a round, soft face — full cheeks, a short rounded chin.
-    reg === "film" && jaw !== "square" && jaw !== "chubby"
-      ? blend(u * 0.16, hell([0, hy + u * 0.3, u * 0.1], [u * 0.84, u * 0.62, u * 0.8]), hell([0, hy + u * 0.66, u * 0.2], [u * 0.6, u * 0.36, u * 0.54]), hell([0, hy + u * 0.94, u * 0.3], [u * 0.24, u * 0.17, u * 0.26]))
     // Anime: cheeks full at the eyes, the jaw narrowing in straight lines to a small pointed chin.
-    : drawnFace
-      ? (hell([0, hy + u * 0.28, u * 0.1], [u * 0.84, u * 0.6, u * 0.78]), hell([0, hy + u * 0.66, u * 0.22], [u * 0.56, u * 0.34, u * 0.52]), hell([0, hy + u * 0.99, u * 0.32], [u * 0.16, u * 0.15, u * 0.24]),
-        animeFace(hy, u, look.build === "kid" || look.build === "child" || look.build === "baby" ? "young" : look.female ? "female" : "male", jaw, heavy))
+    animeHead
+      ? (hell([0, hy + u * 0.28, u * 0.1], [u * 0.84, u * 0.6, u * 0.78]), hell([0, hy + u * 0.66, u * 0.22], [u * 0.56, u * 0.34, u * 0.52]), hell([0, hy + u * 0.99, u * 0.32], [u * 0.16, u * 0.15, u * 0.24]), animeHead.face)
       : jaw === "square" ? blend(u * 0.18, hell([0, hy + u * 0.42, u * 0.1], [u * 0.86, u * 0.7, u * 0.8]), hell([-u * 0.46, hy + u * 0.74, u * 0.02], [u * 0.36, u * 0.32, u * 0.5]), hell([u * 0.46, hy + u * 0.74, u * 0.02], [u * 0.36, u * 0.32, u * 0.5]), hell([0, hy + u * 0.92, u * 0.32], [u * 0.36, u * 0.24, u * 0.36]))
       : jaw === "pointy" ? blend(u * 0.2, hell([0, hy + u * 0.42, u * 0.1], [u * 0.74, u * 0.7, u * 0.76]), hell([0, hy + u * 0.9, u * 0.3], [u * 0.24, u * 0.24, u * 0.3]))
         : jaw === "chubby" ? hell([0, hy + u * 0.42, u * 0.1], [u * 0.94, u * 0.72, u * 0.86])
@@ -337,352 +343,51 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   // an arm ahead of the face in profile clears the nose, and one behind the head stays behind it.)
   const noseParts: [V3, V3][] = [];
   const nell = (c: V3, rad: V3) => (noseParts.push([c, rad]), ellipsoid(c, rad));
-  const tip = nell([0, y.nose, zn + u * F.noseOut], ns);
-  // Anime: a fine ridge from between the eyes to a small pointed tip — seen from the side; from the
-  // front it is one small mark (`faceView`).
-  const ridge = drawnFace ? blend(u * 0.05, capsule([0, y.eye + u * 0.12, (surfaceZ(skullFace, 0, y.eye + u * 0.12) ?? zn) - u * 0.05], [0, y.nose - u * 0.02, zn + u * 0.09], u * 0.03, u * 0.022), capsule([0, y.nose - u * 0.02, zn + u * 0.09], [0, y.nose + u * 0.07, zn - u * 0.02], u * 0.022, u * 0.03)) : undefined;
-  const nose = ridge ? ridge : noseKind === "long" ? blend(u * 0.06, nell([0, y.nose - u * 0.16, zn], [ns[0] * 0.78, u * 0.26, ns[2]]), tip) : tip;
-  const head = blend(u * 0.05, skullFace, nose);
+  const tip = animeHead ? nell([0, y.nose, u * (animeHead.tip - 0.06)], [u * 0.05, u * 0.04, u * 0.06]) : nell([0, y.nose, zn + u * F.noseOut], ns);
+  // Anime: a fine nose, the profile's own line (`ANIME_PROFILE`) — seen from the side; from the front it is
+  // one small mark (`faceView`).
+  const nose = animeHead ? animeHead.nose : noseKind === "long" ? blend(u * 0.06, nell([0, y.nose - u * 0.16, zn], [ns[0] * 0.78, u * 0.26, ns[2]]), tip) : tip;
+  const head = blend(u * (animeHead ? 0.02 : 0.05), skullFace, nose);
   // (Anime: smaller, flat against the head, from the eyes down to the nose.)
-  const [earX, earR]: [number, V3] = drawnFace ? [0.93, [u * 0.12, u * 0.25, u * 0.17]] : [0.98, [u * 0.17, u * 0.3, u * 0.23]];
+  const [earX, earR]: [number, V3] = chibi ? [0.95, [u * 0.15, u * 0.28, u * 0.18]] : drawnFace ? [0.93, [u * 0.12, u * 0.25, u * 0.17]] : [0.98, [u * 0.17, u * 0.3, u * 0.23]];
   const ears = union(ellipsoid([-u * earX, y.ear, -u * 0.06], earR), ellipsoid([u * earX, y.ear, -u * 0.06], earR));
 
-  // Hair.
+  // Hair: the mass under the locks, and the locks (`haircut`).
   // (The hair sits on the lean head: fuller cheeks come out under it, they do not push it out.)
   const skull = lean;
-  const shell = (g: number) => grow(skull, g);
-  /** Hairline: `front` at the middle of the forehead, lower by `temple` at the sides, `back` at the nape. */
-  // Where a long fall of hair stops towards the face: beside the temple as far forward as `front`,
-  // from the ear down behind it. (As far forward all the way down, it cut the jaw of a turned face
-  // off with a straight line, a bite out of a round face.)
-  // (Halved: the distance along a slope this steep, for the rays not to step through it.)
-  const behindJaw = (front: number, back = -u * 0.24, y0 = y.ear - u * 0.25, y1 = y.ear + u * 0.25): Sdf => (_x, yy, z) => (z - (front + (back - front) * smoothstep(y0, y1, yy))) * 0.5;
-  const line = (front: number, temple: number, back: number) => (x: number, z: number) => {
-    const f = front + temple * Math.min(1, (x / u) ** 2);
-    const s = smoothstep(u * 0.35, -u * 0.45, z);
-    return f * (1 - s) + back * s;
-  };
   const accent = (inside: Sdf) => (p: V3) => (inside(p[0], p[1], p[2]) < 0 ? "accent" : "hair");
-  let hair: Sdf;
-  let hairNormals: Sdf | undefined;
-  let hairColor: (p: V3) => string = () => "hair";
-  let tail: Model["tail"];
-  switch (look.hair) {
-    case "bowl": {
-      // A bowl cut: a round cap cut straight at the brows, a little lower at the back.
-      const cap = blend(u * 0.2, shell(u * 0.12), ellipsoid([0, hy - u * 0.5, -u * 0.05], [u * 1.16, u * 0.78, u * 1.14]));
-      hair = above(cap, (x, z) => y.brow - u * 0.1 + u * 0.85 * smoothstep(u * 0.45, -u * 0.5, z));
-      break;
-    }
-    case "sidePart": {
-      const quiff = ellipsoid([-M * u * 0.22, hy - u * 0.92, u * 0.22], [u * 0.8, u * 0.34, u * 0.74]);
-      hair = above(blend(u * 0.15, shell(u * 0.1), quiff), line(hy - u * 0.56, u * 0.4, hy + u * 0.45));
-      break;
-    }
-    case "afro":
-      hair = above(union(shell(u * 0.06), bumpy(sphere([0, hy - u * 0.4, -u * 0.15], u * 1.42), u * 0.05, u * 0.34)), line(hy - u * 0.52, u * 0.55, hy + u * 0.55));
-      break;
-    case "puffs": {
-      const puff = (s: number) => bumpy(sphere([s * u * 0.82, hy - u * 0.92, -u * 0.12], u * 0.5), u * 0.04, u * 0.25);
-      const ties = union(ellipsoid([-u * 0.6, hy - u * 0.62, -u * 0.05], [u * 0.2, u * 0.12, u * 0.22]), ellipsoid([u * 0.6, hy - u * 0.62, -u * 0.05], [u * 0.2, u * 0.12, u * 0.22]));
-      hair = union(above(shell(u * 0.07), line(hy - u * 0.56, u * 0.4, hy + u * 0.42)), puff(-1), puff(1), ties);
-      hairColor = accent(ties);
-      break;
-    }
-    case "ponytail": {
-      const fringe = above(intersect(ellipsoid([u * 0.1, hy - u * 0.62, u * 0.5], [u * 0.88, u * 0.4, u * 0.56]), shell(u * 0.14)), () => y.brow + u * 0.04);
-      const fall = blend(u * 0.2, capsule([0, hy - u * 0.62, -u * 1.02], [0, hy + u * 0.2, -u * 1.5], u * 0.3, u * 0.24), capsule([0, hy + u * 0.2, -u * 1.5], [0, hy + u * 1.35, -u * 1.38], u * 0.24, u * 0.08));
-      const tie = ellipsoid([0, hy - u * 0.62, -u * 1.0], [u * 0.3, u * 0.18, u * 0.3]);
-      hair = union(above(shell(u * 0.08), line(hy - u * 0.56, u * 0.42, hy + u * 0.45)), fringe);
-      tail = { sdf: union(fall, tie), color: accent(tie), pivot: [0, hy - u * 0.62, -u * 1.0], end: [0, hy + u * 1.35, -u * 1.38] };
-      break;
-    }
-    case "long": {
-      // Off the back of the skull without a corner (as deep as the skull where it leaves it), opening
-      // a little towards the tips.
-      const fall = intersect(taper(hy - u * 0.4, hy + u * 2.1, [u * 1.02, u * 0.84], [u * 1.16, u * 0.62], -u * 0.3), behindJaw(u * 0.3));
-      const fringe = above(intersect(ellipsoid([0, hy - u * 0.62, u * 0.5], [u * 0.9, u * 0.4, u * 0.56]), shell(u * 0.14)), () => y.brow + u * 0.02);
-      hair = union(blend(u * 0.16, above(shell(u * 0.1), line(hy - u * 0.56, u * 0.4, hy + u * 0.6)), fall), fringe);
-      break;
-    }
-    case "perm":
-      hair = above(bumpy(ellipsoid([0, hy - u * 0.22, -u * 0.12], [u * 1.48, u * 1.36, u * 1.36]), u * 0.07, u * 0.3), line(hy - u * 0.55, u * 1.15, hy + u * 1.0));
-      break;
-    case "mullet": {
-      const back = ellipsoid([0, hy + u * 0.7, -u * 0.72], [u * 0.78, u * 1.0, u * 0.42]);
-      hair = union(above(shell(u * 0.11), line(hy - u * 0.6, u * 0.4, hy + u * 0.5)), back);
-      break;
-    }
-    case "buzz":
-      hair = above(shell(u * 0.045), line(hy - u * 0.62, u * 0.32, hy + u * 0.5));
-      if (look.hairLine) hairColor = (p) => (M * p[0] < -u * 0.5 && Math.abs(p[1] - (hy - u * 0.42 + (p[2] / u) * u * 0.12)) < u * 0.035 ? "skin" : "hair");
-      break;
-    case "receding": {
-      // Receding at the temples (an M-shaped hairline), a little tuft left in front.
-      const tuft = ellipsoid([u * 0.05, hy - u * 0.82, u * 0.55], [u * 0.22, u * 0.14, u * 0.2]);
-      hair = union(above(shell(u * 0.07), (x, z) => {
-        const f = hy - u * 0.5 - u * 0.32 * Math.min(1, (x / (u * 0.55)) ** 2) * smoothstep(-u * 0.1, u * 0.5, z);
-        const s = smoothstep(u * 0.2, -u * 0.5, z);
-        return f * (1 - s) + (hy + u * 0.45) * s;
-      }), intersect(tuft, shell(u * 0.12)));
-      break;
-    }
-    case "slick":
-      // Combed straight back with gel: smooth, a little volume on top.
-      hair = above(blend(u * 0.2, shell(u * 0.08), intersect(ellipsoid([0, hy - u * 0.72, -u * 0.12], [u * 1.04, u * 0.5, u * 1.08]), shell(u * 0.2))), line(hy - u * 0.62, u * 0.32, hy + u * 0.45));
-      break;
-    case "bob": {
-      // A bob: straight to the jaw, a straight fringe.
-      const fall = intersect(taper(hy - u * 0.4, hy + u * 0.92, [u * 1.12, u * 1.08], [u * 1.06, u * 0.86], -u * 0.2), (x, yy, z) => z - u * 0.32);
-      const fringe = above(intersect(ellipsoid([0, hy - u * 0.62, u * 0.5], [u * 0.92, u * 0.42, u * 0.58]), shell(u * 0.15)), () => y.brow + u * 0.03);
-      hair = union(above(blend(u * 0.2, shell(u * 0.12), ellipsoid([0, hy - u * 0.62, -u * 0.05], [u * 1.2, u * 0.7, u * 1.18])), line(hy - u * 0.56, u * 0.4, hy + u * 0.8)), fall, fringe);
-      break;
-    }
-    case "curtains": {
-      // Parted in the middle, two curtains over the forehead (a curtained haircut).
-      const curtain = (s: number) => intersect(ellipsoid([s * u * 0.46, hy - u * 0.5, u * 0.55], [u * 0.5, u * 0.44, u * 0.42]), shell(u * 0.14), (x, yy) => yy - (y.eye - m_ry(u)), (x) => -s * x + u * 0.03);
-      hair = union(above(blend(u * 0.2, shell(u * 0.1), ellipsoid([0, hy - u * 0.6, -u * 0.1], [u * 1.12, u * 0.6, u * 1.12])), line(hy - u * 0.62, u * 0.3, hy + u * 0.62)), curtain(-1), curtain(1));
-      break;
-    }
-    case "spiky": {
-      // Spiked up with gel.
-      const spikes: Sdf[] = [];
-      for (let i = 0; i < 9; i++) {
-        const a = ((-70 + (i * 140) / 8) * Math.PI) / 180, b2 = i % 3;
-        const base: V3 = [Math.sin(a) * u * 0.62, hy - u * 0.82, (b2 - 1) * u * 0.38];
-        spikes.push(capsule(base, [base[0] * 1.35, hy - u * (1.42 + (i % 2) * 0.1), base[2] * 1.3 + u * 0.05], u * 0.17, u * 0.02));
-      }
-      hair = blend(u * 0.04, above(shell(u * 0.08), line(hy - u * 0.62, u * 0.35, hy + u * 0.45)), ...spikes);
-      break;
-    }
-    case "bald":
-      // A fringe round the back, from ear to ear (cartoon proportions: rounded off, no square ends).
-      hair = style.proportions === "cartoon"
-        ? intersect(shell(u * 0.07), ellipsoid([0, hy + u * 0.12, -u * 0.52], [u * 1.6, u * 0.46, u * 0.66]))
-        : intersect(shell(u * 0.08), (x, yy, z) => hy - u * 0.32 - yy, (x, yy) => yy - (hy + u * 0.42), (x, yy, z) => z - u * 0.05);
-      break;
-    case "bun": {
-      const bun = sphere([0, hy - u * 0.98, -u * 0.55], u * 0.42);
-      hair = union(above(shell(u * 0.06), line(hy - u * 0.6, u * 0.4, hy + u * 0.42)), bun);
-      break;
-    }
-    case "braids": {
-      const braids: Sdf[] = [];
-      for (let i = 0; i < 9; i++) {
-        const a = ((70 + (i * 220) / 8) * Math.PI) / 180;
-        braids.push(capsule([Math.sin(a) * u * 0.92, hy - u * 0.32, Math.cos(a) * u * 0.92], [Math.sin(a) * u * 1.08, hy + u * 1.55, Math.cos(a) * u * 0.62 - u * 0.25], u * 0.09));
-      }
-      hair = union(above(shell(u * 0.06), line(hy - u * 0.58, u * 0.42, hy + u * 0.42)), ...braids);
-      hairColor = (p) => (p[1] > hy + u * 1.3 ? "accent" : "hair");
-      break;
-    }
-    case "rollers": {
-      const rollers = [-0.5, 0, 0.5].map((x) => capsule([x * u - u * 0.18, hy - u * 1.12, -u * 0.15], [x * u + u * 0.18, hy - u * 1.12, -u * 0.15], u * 0.17));
-      const sides = [-1, 1].map((s) => capsule([s * u * 0.92, hy - u * 0.62, -u * 0.25], [s * u * 0.92, hy - u * 0.62, u * 0.15], u * 0.15));
-      const all = union(...rollers, ...sides);
-      hair = union(above(shell(u * 0.06), line(hy - u * 0.58, u * 0.45, hy + u * 0.45)), all);
-      hairColor = accent(grow(all, 0.5));
-      break;
-    }
-    case "tuft": {
-      const tufts = [-0.35, 0, 0.32].map((x, i) => capsule([x * u, hy - u * 0.95, u * 0.2], [x * u * 1.4 + u * 0.08, hy - u * (1.48 + (i % 2) * 0.1), u * 0.38], u * 0.16, u * 0.03));
-      hair = blend(u * 0.05, above(shell(u * 0.07), line(hy - u * 0.6, u * 0.4, hy + u * 0.45)), ...tufts);
-      break;
-    }
-    case "animeSpiky":
-    case "animeShort":
-    case "animeLong":
-    case "animePonytail":
-    case "animeTwintails": {
-      // Anime hair: a cap over the skull and locks — pointed cones in two segments — that make the
-      // silhouette: bangs over the forehead down to the brows, a lock in front of each ear framing
-      // the face, and, by style, spikes up and back (`animeSpiky`), short locks down the back
-      // (`animeShort`), a long fall to the middle of the back (`animeLong`), a high ponytail
-      // (`animePonytail`) or two tails (`animeTwintails`).
-      const kind = look.hair;
-      const front = (x: number, yy: number) => surfaceZ(skull, x, yy) ?? u * 0.6;
-      const locks: Sdf[] = [];
-      let falls: Sdf | undefined, ear: Sdf | undefined;
-      // (The register: adventure's locks are straight cones — wide at the root, a sharp point a little
-      // past the tip — so the silhouette is angular, jagged triangles (the side locks keep their bend
-      // round the cheek);
-      // film's broader, blunt clumps that melt into large masses.)
-      const adv = reg === "adventure", film = reg === "film";
-      const tipR = adv ? u * 0.004 : film ? u * 0.06 : u * 0.015, chunk = adv ? 1.25 : film ? 1.3 : 1;
-      const lock = (a: V3, c: V3, r0: number, bend: V3 = [0, 0, 0], straight = adv) => {
-        if (straight) {
-          // (One straight cone: the root pushed a little along the bend, a point a little past the
-          // tip.)
-          const a2: V3 = [a[0] + bend[0] * 0.3, a[1] + bend[1] * 0.3, a[2] + bend[2] * 0.3];
-          const c2: V3 = [c[0] + (c[0] - a2[0]) * 0.08, c[1] + (c[1] - a2[1]) * 0.08, c[2] + (c[2] - a2[2]) * 0.08];
-          locks.push(capsule(a2, c2, r0 * chunk, tipR));
-          return;
-        }
-        const mid: V3 = [(a[0] + c[0]) / 2 + bend[0], (a[1] + c[1]) / 2 + bend[1], (a[2] + c[2]) / 2 + bend[2]];
-        locks.push(capsule(a, mid, r0 * chunk, r0 * chunk * 0.62), capsule(mid, c, r0 * chunk * 0.62, tipR));
-      };
-      // The bangs: from the front of the crown down over the forehead, the tips just above the eyes
-      // (in front of the face: its surface where they end, a little out).
-      // (Separate clumps: the skin shows in a deep V between their tips; the middle one, between the
-      // eyes, the longest.)
-      // (Adventure: seven jagged clumps, long and short in turn.)
-      // (TV: five broad clumps swept to both sides of an off-centre parting, no two alike — a row of
-      // even teeth read as a saw. Root and tip across, the tip below the brow, the width.)
-      const swept: [number, number, number, number][] = kind === "animeSpiky"
-        ? [[-0.66, -0.84, 0.14, 0.2], [-0.36, -0.52, 0.08, 0.24], [-0.02, -0.12, 0.27, 0.23], [0.3, 0.3, 0.1, 0.23], [0.62, 0.74, 0.14, 0.22]]
-        : [[-0.68, -0.8, 0.16, 0.2], [-0.42, -0.54, 0.1, 0.22], [-0.12, -0.2, 0.25, 0.2], [0.18, 0.2, 0.12, 0.23], [0.52, 0.62, 0.13, 0.23]];
-      if (!adv && !film) for (const [x0, x1, dy, w] of swept) {
-        const tx = x1 * u, ty = y.brow + dy * u;
-        lock([x0 * u * 0.72, hy - u * 0.74, u * 0.52], [tx, ty, front(Math.max(-u * 0.8, Math.min(u * 0.8, tx)), ty) + u * 0.05], u * w, [(x1 - x0) * -u * 0.35 + x0 * u * 0.12, 0, u * 0.2]);
-      }
-      const n = adv ? 7 : film ? 5 : 0;
-      for (let i = 0; i < n; i++) {
-        const t = (i / (n - 1)) * 2 - 1;
-        const mid = Math.abs(t) < 0.2;
-        const tx = t * u * 0.66, ty = y.brow + (film ? -u * 0.04 : 0) + (mid ? u * (film ? 0.12 : 0.26) : u * (0.1 - Math.abs(t) * 0.02 - (i % 2 ? (adv ? 0.16 : 0.08) : 0)));
-        const tz = front(tx, ty) + u * 0.06;
-        lock([t * u * 0.42, hy - u * 0.78, u * (adv ? 0.68 : 0.5)], [tx + t * u * 0.08, ty, tz + (adv ? u * 0.07 : 0)], u * (kind === "animeSpiky" ? 0.2 : 0.16), [t * u * 0.05, 0, u * 0.2]);
-      }
-      // The side locks in front of the ears, framing the face.
-      const sideTo = kind === "animeLong" ? y.mouth + u * 0.9 : kind === "animeSpiky" ? y.mouth - u * 0.1 : y.mouth + u * 0.25;
-      for (const sx of [-1, 1]) {
-        // (TV: slim, out by the ear and in to the jaw: the cheek's own line shows.)
-        if (film || (adv && kind !== "animeSpiky")) lock([sx * u * 0.78, hy - u * 0.62, u * 0.28], [sx * u * 0.84, sideTo, u * 0.3], u * 0.2, [sx * u * 0.14, 0, u * 0.08], false);
-        else if (kind === "animeSpiky") lock([sx * u * 0.86, hy - u * 0.5, u * 0.3], [sx * u * 0.87, y.ear + u * 0.06, u * 0.3], u * 0.13, [sx * u * 0.1, 0, u * 0.02], false);
-        else lock([sx * u * 0.86, hy - u * 0.6, u * 0.2], [sx * u * 0.86, sideTo, u * 0.22], u * 0.17, [sx * u * 0.17, 0, u * 0.02], false);
-        // (Under a long fall, down to the chin and wider: from the side, between the front lock and the fall
-        // that recedes behind the jaw.)
-        if (kind === "animeLong") lock([sx * u * 0.88, hy - u * 0.5, u * 0.04], [sx * u * 0.94, sideTo + u * 0.35, u * 0.2], u * 0.25, [sx * u * 0.08, 0, u * 0.08], false);
-        // (Wide enough to close the side of the head, from the front lock to the nape. Spikes leave the ear
-        // bare: a lock across it cut it into bits.)
-        else if (kind !== "animeSpiky") for (const [z, r0, dy] of [[0.04, 0.27, -0.02], [-0.14, 0.27, 0.06], [-0.34, 0.27, 0.1]]) lock([sx * u * 0.88, hy - u * 0.4, z * u], [sx * u * 0.9, sideTo + dy * u, (z + 0.06) * u], u * r0, [sx * u * 0.1, 0, 0], false);
-        else if (film) lock([sx * u * 0.9, hy - u * 0.5, -u * 0.05], [sx * u * 0.98, sideTo - u * 0.3, -u * 0.06], u * 0.2, [sx * u * 0.12, 0, 0], false);
-      }
-      if (kind === "animeSpiky") {
-        // Spikes up, out and back over the top and the back of the head.
-        // (TV: a mop of clumps of every size, all leaning one way — evenly spread they made a crown.
-        // Azimuth, elevation, length, width.)
-        const mop: [number, number, number, number][] = [[4, 80, 0.44, 0.34], [44, 64, 0.54, 0.32], [-46, 60, 0.6, 0.34], [74, 40, 0.52, 0.31], [-76, 34, 0.58, 0.32], [92, 12, 0.36, 0.27], [-94, 8, 0.4, 0.27], [146, 62, 0.52, 0.34], [-140, 58, 0.54, 0.34], [180, 46, 0.62, 0.34], [128, 28, 0.55, 0.32], [-126, 24, 0.55, 0.32], [162, 14, 0.56, 0.32], [-160, 10, 0.5, 0.3], [112, -10, 0.32, 0.26], [-114, -12, 0.34, 0.26], [180, -16, 0.4, 0.28]];
-        const dir = (az: number, el: number): V3 => {
-          const A = (az * Math.PI) / 180, E = (el * Math.PI) / 180;
-          return [Math.sin(A) * Math.cos(E), -Math.sin(E), Math.cos(A) * Math.cos(E)];
-        };
-        const c0: V3 = [0, hy - u * 0.22, -u * 0.1];
-        const out = (d: V3, k: number): V3 => [c0[0] + d[0] * u * k, c0[1] + d[1] * u * k, c0[2] + d[2] * u * k];
-        // (Each clump turns a little on its way out: a swirl from the crown.)
-        if (!adv && !film) for (const [az, el, len, w] of mop) lock(out(dir(az - 10, el - 4), 0.55), out(dir(az + 6, el + 5), 0.98 + len), u * w, [0, 0, 0]);
-        const dirs: [number, number][] = !adv && !film ? [] : [[0, 70], [30, 62], [-30, 62], [70, 45], [-70, 45], [115, 40], [-115, 40], [150, 55], [-150, 55], [180, 30], [140, 15], [-140, 15], [180, 0]];
-        for (const [az, el] of dirs) {
-          const A = (az * Math.PI) / 180, E = (el * Math.PI) / 180;
-          const d: V3 = [Math.sin(A) * Math.cos(E), -Math.sin(E), Math.cos(A) * Math.cos(E)];
-          const c0: V3 = [0, hy - u * 0.3, -u * 0.1];
-          const len = u * (az === 0 ? 0.62 : 0.8 + (Math.abs(az) > 100 ? 0.15 : 0));
-          lock([c0[0] + d[0] * u * 0.5, c0[1] + d[1] * u * 0.5, c0[2] + d[2] * u * 0.5], [c0[0] + d[0] * (u * 0.95 + len), c0[1] + d[1] * (u * 0.95 + len) - u * 0.12, c0[2] + d[2] * (u * 0.95 + len)], u * 0.36, [0, -u * 0.1, 0]);
-        }
-      } else if (kind === "animeShort" || kind === "animePonytail" || kind === "animeTwintails") {
-        // Short locks down the back to the nape, the tips a little out.
-        for (const az of [-150, -120, -90, 90, 120, 150, 180]) {
-          const A = (az * Math.PI) / 180;
-          lock([Math.sin(A) * u * 0.7, hy - u * 0.55, Math.cos(A) * u * 0.7 - u * 0.08], [Math.sin(A) * u * 1.02, hy + u * (kind === "animeShort" ? 0.55 : 0.35), Math.cos(A) * u * 1.0 - u * 0.12], u * 0.3, [Math.sin(A) * u * 0.14, 0, Math.cos(A) * u * 0.14]);
-        }
-      } else {
-        // A long fall down the back, its bottom cut into locks.
-        // (Wide enough at the top to cover the ears.)
-        // (It grows out of the crown, with no ledge where it starts.)
-        const fall = intersect(!film ? blend(u * 0.3, taper(hy - u * 0.3, hy + u * 2.3, [u * 1.12, u * 1.02], [u * 1.14, u * 0.64], -u * 0.32), ellipsoid([0, hy - u * 0.5, -u * 0.25], [u * 1.08, u * 0.6, u * 0.98])) : taper(hy - u * 0.5, hy + u * 2.3, [u * 1.26, u * 1.1], [u * 1.12, u * 0.64], -u * 0.32), behindJaw(u * 0.25, u * 0.13, y.ear + u * 0.3, y.mouth + u * 0.35));
-        if (!film) falls = fall;
-        else locks.push(fall);
-        for (let i = 0; i < 7; i++) {
-          const t = (i / 6) * 2 - 1;
-          lock([t * u * 0.9, hy + u * 1.9, -u * 0.55 + Math.abs(t) * u * 0.35], [t * u * 1.0, hy + u * (2.75 + (i % 2) * 0.2), -u * 0.7 + Math.abs(t) * u * 0.4], u * 0.26);
-        }
-      }
-      if (kind === "animeSpiky" && !film) ear = (x, yy, z) => (Math.hypot((yy - y.ear) / (u * 0.31), (z + u * 0.03) / (u * 0.25)) - 1) * u * 0.25;
-      const cap = blend(u * 0.16, shell(u * 0.11), ellipsoid([0, hy - u * 0.6, -u * 0.1], [u * 1.1, u * 0.66, u * 1.12]));
-      const crown = above(cap, line(hy - u * 0.55, u * 0.45, hy + u * 1.02)), capped = falls ? blend(u * 0.22, crown, falls) : crown;
-      hair = blend(adv ? u * 0.01 : film ? u * 0.07 : u * 0.03, capped, ...locks);
-      // (Short spikes are cut round the ear.)
-      if (ear) hair = subtract(hair, ear);
-      // (Shaded as the cap's smooth volume: the locks' bumps would scatter little shadows.)
-      hairNormals = grow(cap, u * 0.1);
-      if (kind === "animePonytail" || kind === "animeTwintails") {
-        const tie = (c: V3) => ellipsoid(c, [u * 0.2, u * 0.16, u * 0.2]);
-        if (kind === "animePonytail") {
-          // High on the back of the head, falling in a curve and ending in a point.
-          const pv: V3 = [0, hy - u * 0.85, -u * 0.92];
-          const fall = blend(u * 0.18, capsule(pv, [0, hy - u * 0.4, -u * 1.55], u * 0.32, u * 0.3), capsule([0, hy - u * 0.4, -u * 1.55], [0, hy + u * 0.8, -u * 1.62], u * 0.3, u * 0.17), capsule([0, hy + u * 0.8, -u * 1.62], [0, hy + u * 1.75, -u * 1.38], u * 0.17, u * 0.015));
-          const t0 = tie(pv);
-          tail = { sdf: union(fall, t0), color: accent(t0), pivot: pv, end: [0, hy + u * 1.75, -u * 1.38] };
-        } else {
-          // Two tails tied high at the sides (they swing with the head).
-          const tails: Sdf[] = [], ties: Sdf[] = [];
-          for (const sx of [-1, 1]) {
-            const pv: V3 = [sx * u * 0.86, hy - u * 0.72, -u * 0.35];
-            ties.push(tie(pv));
-            tails.push(blend(u * 0.16, capsule(pv, [sx * u * 1.45, hy - u * 0.3, -u * 0.55], u * 0.3, u * 0.27), capsule([sx * u * 1.45, hy - u * 0.3, -u * 0.55], [sx * u * 1.5, hy + u * 0.9, -u * 0.5], u * 0.27, u * 0.14), capsule([sx * u * 1.5, hy + u * 0.9, -u * 0.5], [sx * u * 1.25, hy + u * 1.8, -u * 0.35], u * 0.14, u * 0.015)));
-          }
-          const allTies = union(...ties);
-          hair = union(hair, ...tails, allTies);
-          hairColor = accent(allTies);
-        }
-      }
-      // The anime shine: a broken band of light across the crown, on the side facing the camera.
-      // (Adventure: none — solid colour and its shadow tone; film: one soft, smooth highlight.)
-      const prevColor = hairColor;
-      if (adv) break;
-      if (film) {
-        hairColor = (p) => {
-          const k = prevColor(p);
-          if (k !== "hair") return k;
-          const a = Math.atan2(p[0], p[2]);
-          const band = hy - u * 0.58 - Math.cos(a) * u * 0.06;
-          return p[2] > -u * 0.1 && Math.abs(p[1] - band) < u * 0.085 * Math.cos(a * 0.9) && Math.abs(a) < 1.05 ? "hairLight" : "hair";
-        };
-        break;
-      }
-      hairColor = (p) => {
-        const k = prevColor(p);
-        if (k !== "hair") return k;
-        const a = Math.atan2(p[0], p[2]);
-        // A ring of light, not a line: a smooth upper edge, the lower one in points (the light
-        // caught lock by lock), tapering to nothing at both ends — an even wavy stripe read as a
-        // stray line over the fringe.
-        const taper = Math.cos(Math.min(1, Math.abs(a) / 1.15) * (Math.PI / 2));
-        const saw = Math.abs((((a * 8.5) / Math.PI) % 2 + 2) % 2 - 1);
-        // (The ring goes round the crown: higher in the middle of the forehead, and broken between locks.)
-        const top = hy - u * 0.66 - Math.cos(a) * u * 0.14, tall = u * 0.24 * (saw - 0.22) * Math.sqrt(taper);
-        return p[2] > -u * 0.2 && tall > 0 && p[1] > top - tall * 0.35 && p[1] < top + tall * 0.65 ? "hairLight" : "hair";
-      };
-      break;
-    }
-  }
-
-  // Below the brows, hair stays beside and behind the face (a perm frames it, never covers an eye);
-  // anime bangs come a little lower in the middle, and the side locks frame the face down the cheeks.
-  const animeHair = look.hair.startsWith("anime");
-  const styled = hair;
-  const clearX = eye.x + eye.rx * 1.1;
-  const midX = eye.x - eye.rx * 0.7;
-  hair = (x, yy, z) => Math.max(styled(x, yy, z), yy > y.brow + (animeHair ? (Math.abs(x) < midX ? u * 0.3 : u * 0.12) : 0) && !(animeHair && Math.abs(x) > clearX) ? z - u * 0.3 : -Infinity);
-  const strands = animeHair && reg === "tv" && !look.hat && !look.veil ? hairStrands(hair, skull, hy, u) : undefined;
-  const bulk = hair;
+  // A hat's band: hair is gathered and seen from there down. Each hat is made for the head as drawn (all in
+  // head radii): its bottom never below the forehead line — just above the brows, wherever the face puts
+  // them (big eyes put them higher: the hat sits higher on the head, the crown cut there).
+  const brimmed = look.hat === "top" || look.hat === "bowler" || look.hat === "cowboy";
+  // (Each hat's lowest edge for the default face — the crown's, the brim's — and how far the forehead
+  // line lifts the hat.)
+  const hatUp = Math.min(0, y.brow - u * 0.05 - (hy - u * (look.hat === "flatCap" ? 0.26 : brimmed ? 0.55 : 0.32)));
+  const bandY = (brimmed ? hy - u * 0.6 : look.hat === "flatCap" ? hy - u * 0.5 : hy - u * 0.32) + hatUp;
+  /** How far a volume reaches to the side at a height. */
+  const halfWidth = (f: Sdf, yy: number, step: number) => { let x = step * 1.6; while (x > 0 && f(x, yy, 0) > 0) x -= step * 0.01; return x; };
+  const cut = haircut(look.hair, {
+    u, hy, skull, eyeTop: (y.eye - eye.ry - hy) / u, eyeOut: (eye.x + eye.rx) / u, ear: (y.ear - hy) / u, mouth: (y.mouth - hy) / u,
+    fine: style.eyes === "anime" ? 1 : 0.5, female: !!look.female,
+    ...(look.hat ? { band: (bandY - hy) / u } : {}), ...(look.hairLine ? { shaved: -M } : {}), ...(look.hair === "sidePart" ? { side: M } : {}),
+  });
+  const tied = cut.accent ? accent(cut.accent) : () => "hair";
+  let hairColor = (p: V3): string => (cut.bare && cut.bare(p[0], p[1], p[2]) < 0 ? "skin" : tied(p) === "hair" && cut.inner?.(p) ? "hairDark" : tied(p));
+  const tail: Model["tail"] = cut.tail ? { sdf: cut.tail.sdf, color: accent(cut.tail.tie), pivot: cut.tail.pivot, end: cut.tail.end } : undefined;
+  // Below the brows the mass stays beside and behind the face: only locks come down over it.
+  let hair: Sdf = (x, yy, z) => Math.max(cut.base(x, yy, z), yy > y.brow ? z - u * 0.3 : -Infinity);
+  const bulk = hair, worn: Sdf[] = [];
   if (look.hat) {
     // Hats sit on the hair: the crown over the skull, a peak (cap) or a short brim (flat cap).
-    // Hats with a brim all round (top hat, bowler, cowboy): a crown on the skull, the brim a disc.
-    // Each is made for the head as drawn (all in head radii): its bottom never below the forehead
-    // line — just above the brows, wherever the face puts them (big eyes put them higher: the hat
-    // sits higher on the head, the crown cut there) — the peak on the crown's front where it is cut.
-    const brimmed = look.hat === "top" || look.hat === "bowler" || look.hat === "cowboy";
-    const forehead = y.brow - u * 0.05;
-    // Each hat's lowest edge for the default face (the crown's, the brim's) and how far the
-    // forehead line lifts the hat.
-    const bottom0 = hy - u * (look.hat === "flatCap" ? 0.26 : brimmed ? 0.55 : 0.32);
-    const dy = Math.min(0, forehead - bottom0);
+    // Hats with a brim all round (top hat, bowler, cowboy): a crown on the skull, the brim a disc. The
+    // peak is on the crown's front where it is cut.
+    const dy = hatUp;
     const crownTop = hy - u * (look.hat === "top" ? 2.0 : look.hat === "cowboy" ? 1.55 : 1.35) + dy;
     const crown = look.hat === "flatCap"
       ? ellipsoid([0, hy - u * 0.72 + dy, u * 0.05], [u * 1.16, u * 0.46, u * 1.22])
       : look.hat === "top"
-        ? box([0, (crownTop + hy - u * 0.62 + dy) / 2, -u * 0.02], [u * 0.78, (hy - u * 0.62 - crownTop + dy) / 2, u * 0.78], u * 0.12)
+        // (As wide as the head where it sits on it.)
+        ? box([0, (crownTop + hy - u * 0.62 + dy) / 2, -u * 0.02], [Math.max(u * 0.78, halfWidth(skull, bandY, u) + u * 0.03), (hy - u * 0.62 - crownTop + dy) / 2, Math.max(u * 0.78, halfWidth((x, yy, z) => skull(z, yy, x), bandY, u) + u * 0.05)], u * 0.12)
         : look.hat === "bowler"
           ? intersect(ellipsoid([0, hy - u * 0.75 + dy, -u * 0.02], [u * 1.02, u * 0.62, u * 1.02]), (x, yy) => yy - (hy - u * 0.58 + dy))
           : look.hat === "cowboy"
@@ -707,11 +412,9 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
         : intersect(ellipsoid([0, peakY, back * u * 0.95 + out], [u * 0.66, u * 0.065, u * 0.62]), (x, yy, z) => u * 0.55 + back * out - back * z);
     const hat = union(crown, peak);
     const under = hair, prevColor = hairColor;
-    // A hat sits on the hair: nothing of an ordinary haircut shows above its band, outside the crown
-    // (big hair — an afro, puffs, a perm, long hair, braids — keeps its volume round the hat).
-    const big = ["perm", "afro", "puffs", "long", "braids"].includes(look.hair);
-    const bandY = (brimmed ? hy - u * 0.6 : look.hat === "flatCap" ? hy - u * 0.5 : hy - u * 0.32) + dy;
-    hair = union(intersect(under, (x, yy, z) => -crown(x, yy, z) + 0.5, ...(big ? [] : [((x, yy) => bandY - yy) as Sdf])), hat);
+    // A hat sits on the hair: nothing of it shows above the band, outside the crown.
+    hair = union(intersect(under, (x, yy, z) => -crown(x, yy, z) + 0.5, (_x, yy) => bandY - yy), hat);
+    worn.push(hat);
     hairColor = (p) => (hat(p[0], p[1], p[2]) < 0.6 ? (peak(p[0], p[1], p[2]) < 0.6 ? "hatDark" : "hat") : prevColor(p));
   }
   if (look.veil) {
@@ -719,26 +422,39 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     // Over the head it is a dome round the cranium as drawn (its section at each height, over the
     // hair), below its widest it flares out down the back.
     const [cc, cr] = headParts[0];
+    // (Clear of the hair on top, at the sides and at the back.)
+    const back: Sdf = (x, yy, z) => bulk(z, yy, -x), over = (x: number, z: number) => { let v = hy - u * 1.9; while (v < hy && bulk(x, v, z) > 0) v += u * 0.01; return v; };
+    const out = Math.max(u * 0.12, halfWidth(bulk, cc[1], u) - cr[0] + u * 0.07, halfWidth(back, cc[1], u) - u * 0.1 - cr[0] + u * 0.07);
+    const crown = Math.max(cr[1] + u * 0.12, cc[1] - over(0, -u * 0.15) + u * 0.07);
     const veilShell = (x: number, yy: number, z: number) => {
-      const top = hy - u * 0.95, bottom = shoulder + T * 0.35, crown = cr[1] + u * 0.12;
+      const top = hy - u * 0.95, bottom = shoulder + T * 0.35;
       if (yy < cc[1] - crown || yy > bottom) return 1;
       const t = Math.max(0, (yy - top) / (bottom - top));
-      const dome = (yy < cc[1] ? cr[0] * Math.sqrt(Math.max(0, 1 - ((yy - cc[1]) / crown) ** 2)) : cr[0] + (yy - cc[1]) * 0.6) + u * 0.12;
-      const rad = Math.min(dome, u * (1.08 + t * 0.55)), cz = -u * (0.1 + t * 0.35);
+      const dome = (yy < cc[1] ? cr[0] * Math.sqrt(Math.max(0, 1 - ((yy - cc[1]) / crown) ** 2)) : cr[0] + (yy - cc[1]) * 0.6) + out;
+      const rad = Math.min(dome, u * (0.96 + t * 0.55) + out), cz = -u * (0.1 + t * 0.35);
       const d = Math.hypot(x, z - cz) - rad;
       return Math.max(Math.abs(d) - u * 0.03, z - (u * 0.35 - t * u * 0.6));
     };
     const under = hair, prev = hairColor;
     hair = union(under, veilShell);
+    worn.push(veilShell);
     hairColor = (p) => (veilShell(p[0], p[1], p[2]) < 0.8 ? "veil" : prev(p));
   }
   if (look.earItem) {
     // Resting in the fold above the near ear; its tip (a filter, a sharpened point) towards the face.
     const pencil = look.earItem === "pencil";
-    const a: V3 = [-M * u * 1.04, y.ear - u * 0.26, -u * 0.48], c: V3 = [-M * u * 1.0, y.ear - u * 0.38, u * (pencil ? 0.42 : 0.32)];
+    // (Lying on the hair, where that covers the fold.)
+    const by = (yy: number, z: number, least: number) => { let x = u * 1.6; while (x > least && bulk(-M * x, yy, z) > u * 0.02) x -= u * 0.01; return -M * x; };
+    const a: V3 = [by(y.ear - u * 0.26, -u * 0.48, u * 1.04), y.ear - u * 0.26, -u * 0.48], c: V3 = [by(y.ear - u * 0.38, u * (pencil ? 0.42 : 0.32), u), y.ear - u * 0.38, u * (pencil ? 0.42 : 0.32)];
+    // (Straight, clear of the round of the hair between its ends.)
+    let bulge = 0;
+    for (let t = 0.1; t < 1; t += 0.1) bulge = Math.max(bulge, -M * by(a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t, u) + M * (a[0] + (c[0] - a[0]) * t));
+    a[0] -= M * bulge;
+    c[0] -= M * bulge;
     const item = capsule(a, c, u * (pencil ? 0.055 : 0.05), u * (pencil ? 0.02 : 0.05));
     const styled2 = hair, prev = hairColor;
     hair = union(styled2, item);
+    worn.push(item);
     hairColor = (p) => (item(p[0], p[1], p[2]) < 0.6 ? (p[2] > u * (pencil ? 0.28 : 0.12) ? "earTip" : "earItem") : prev(p));
   }
 
@@ -746,17 +462,20 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   // (Heavy: thicker across the shoulders and as deep as a lean one — as thick front to back, it
   // stood from the side as a column nearly as wide as the jaw, not a neck under the head.)
   const neckWide = 1 + heavy * 0.2 + heavy * 0.12;
-  const neckR = u * (look.build === "big" ? 0.5 : look.build === "man" ? 0.36 : 0.26) * neckWide * (style.proportions === "bigHead" ? 0.85 : 1);
+  const neckR = u * (look.build === "big" ? 0.5 : look.build === "man" ? 0.36 : 0.26) * neckWide * (chibi ? 0.78 : style.proportions === "bigHead" ? 0.85 : 1);
   // (Its base in the middle of the shoulders, inside the torso's top from every side — set back,
   // its end showed as a square stub behind the chest in profile: a neck broken off the body.)
   const neckZ = 0;
   // (… and straight up under the middle of the skull: leaning back to it, the head read as set back.)
-  const neckFrom: V3 = [0, torsoTop + 10, neckZ], neckTo: V3 = [0, hy + u * 0.55, 0];
+  // (Anime, a head deeper than its face: the neck goes up into it a little behind the middle, to the nape.)
+  const nape = style.eyes === "anime" ? 1 : 0;
+  const neckFrom: V3 = [0, torsoTop + 10, neckZ], neckTo: V3 = [0, hy + u * (nape ? 0.3 : 0.55), -u * 0.04 * nape];
   const neckRound = capsule(neckFrom, neckTo, neckR);
   // (The same capsule, flattened front to back about its axis.)
-  const neck: Sdf = neckWide === 1 ? neckRound : (x, yy, z) => {
+  const neck: Sdf = neckWide === 1 && !nape ? neckRound : (x, yy, z) => {
     const zc = neckFrom[2] + (neckTo[2] - neckFrom[2]) * Math.max(0, Math.min(1, (yy - neckFrom[1]) / (neckTo[1] - neckFrom[1])));
-    return neckRound(x, yy, zc + (z - zc) * neckWide) / neckWide;
+    const up = nape * Math.max(0, Math.min(1, (yy - neckFrom[1]) / (neckTo[1] + u * 0.55 - neckFrom[1]))), k = neckWide / (1 + 0.12 * up);
+    return neckRound(x, yy, zc + (z - zc) * k) / Math.max(1, k);
   };
   // The shoulders: round caps the arms come out of (a blouse's puffed), or, with tube arms, flush
   // with the arm — no ball shoulders.
@@ -784,7 +503,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
   const yoke = capsule([-b.S + sh * 0.6 - girth.shoulder, shoulder, 0], [b.S - sh * 0.6 + girth.shoulder, shoulder, 0], sh);
   // Anime proportions: the shoulder line slopes from the base of the neck down to the shoulder's
   // end (the trapezius), not a straight bar with square corners.
-  const slopes: Model["slopes"] = style.proportions === "anime" ? [-1, 1].map((sd) => ({ from: [0, shoulder - T * SHOULDER_SLOPE, -b.D * 0.1], to: [sd * (b.S - sh * 0.6 + girth.shoulder), shoulder, 0], r: sh * 0.8 })) : [];
+  const slopes: Model["slopes"] = style.proportions === "anime" || style.proportions === "chibi" ? [-1, 1].map((sd) => ({ from: [0, shoulder - T * SHOULDER_SLOPE, -b.D * 0.1], to: [sd * (b.S - sh * 0.6 + girth.shoulder), shoulder, 0], r: sh * 0.8 })) : [];
   const slope: Sdf[] = slopes.map((s) => capsule(s.from, s.to, s.r));
   const leanTorso = blend(T * 0.12, upper[0], upper[1], ellipsoid([0, -L + T * 0.02, hipsFwd], hipsR), yoke, ...slope);
   // Heavy: the weight rolls over the waistband all round — a soft roll at the hip line, wider and
@@ -1003,7 +722,7 @@ export function model(look: CartoonLook, mirror = false, a: CartoonAnatomy = car
     if (look.stubble && z > -u * 0.1 && nose(x, yy, z) > u * 0.02 && (yy > y.mouth + u * 0.1 || (yy > y.nose + u * 0.16 && yy < y.mouth - u * 0.06 && Math.abs(x) < u * 0.34))) return "stubble";
     return "skin";
   };
-  return { shade, sh, chest, belly, hipsZ, cutY, ...(hemY !== undefined ? { hemY } : {}), girth, roll, slopes, coat, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, face: skullFace, headParts, noseParts, headColor, ...(strands ? { strands } : {}), ears, nose, ...(drawnFace ? { fineNose: true } : {}), hair, hairNormals, hairDown: look.veil || look.hair === "animeLong" ? 3.6 : 2.4, bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
+  return { shade, sh, chest, belly, hipsZ, cutY, ...(hemY !== undefined ? { hemY } : {}), girth, roll, slopes, coat, thigh: thighR, hipHalf: Math.max(W * 0.98, H * 0.95), style, b, y, head, face: skullFace, headParts, noseParts, headColor, locks: cut.locks, ...(worn.length ? { worn: union(...worn), wornBase: look.hat ? "hat" : look.veil ? "veil" : "earItem" } : {}), overEars: !!cut.overEars, ...(cut.tail ? { tailLocks: cut.tail.locks } : {}), ears, ear: { x: u * earX, r: earR }, nose, ...(drawnFace ? { fineNose: true } : {}), hair, hairDown: look.veil ? 3.6 : Math.max(2.4, (cut.down ?? 0) + 0.3), bulk, hairColor, tail, torsoItem: item, bouncy: ["perm", "afro", "puffs", "long", "braids", "animeLong", "animeTwintails"].includes(look.hair), veil: !!look.veil, neck, neckR, torso: union(torsoCut, ...(item ? [item] : []), ...(sweater ? [sweater] : [])), torsoColor, skirt, skirtColor, eye, mouthW: Math.min(u * F.mouthW, frontHalf(head, y.mouth, u) * 0.82), mouthMargin: F.mouthMargin, pupil: F.pupil, chinRoom: chinBottom(head, y.mouth, u) - y.mouth - u * 0.1 };
 }
 
 /** How far above the shoulders' ends the shoulder line starts at the neck (anime proportions), as a fraction of the torso's length. */

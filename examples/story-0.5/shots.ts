@@ -585,21 +585,21 @@ function alleyShot(): Shot {
   const BLAST = SWAP + 2.8, HIT = BLAST + 0.9;
   const REUNION = HIT + 1.6;
   const L = REUNION + 5.6;
-  // The code card: a screen panel; "tv" is replaced by "adventure", typed in.
+  // The code card: a screen panel; the line's width, 1.7, is replaced by 2.9, typed in.
   const CW = 18.06, CX = 140, CY = 820;
   const tok = (s: string, c: string) => `<tspan fill="${c}">${esc(s)}</tspan>`;
   const line = (y: number, parts: string) => `<text x="${CX}" y="${y}" font-family="${MONO}" font-size="30" xml:space="preserve">${parts}</text>`;
-  const PRE = `  anime: `;
+  const PRE = `    line: `;
   const cardBase = `<rect x="${CX - 30}" y="${CY - 60}" width="760" height="190" rx="18" fill="#12131f" stroke="#7ef0ff" stroke-width="3" opacity="0.94"/>
     ${line(CY, tok("const nib = cartoonCharacter(look, {", "#e8e6ff"))}
-    ${line(CY + 42, tok("  style: ", "#e8e6ff") + tok(`"anime"`, C.sun) + tok(",", "#e8e6ff"))}`;
-  const lineTv = line(CY + 84, tok(PRE, "#e8e6ff") + tok(`"tv"`, C.sun) + tok(",", "#e8e6ff"));
-  const lineEmpty = line(CY + 84, tok(PRE, "#e8e6ff") + tok(`"`, C.sun));
-  const lineAdv = line(CY + 84, tok(PRE, "#e8e6ff") + tok(`"adventure"`, "#ff9ad5") + tok(",", "#e8e6ff"));
-  const VX = CX + PRE.length * CW + CW; // where the value's first letter starts
+    ${line(CY + 42, tok("  style: ", "#e8e6ff") + tok("{ ...animeStyle(),", "#e8e6ff"))}`;
+  const lineTv = line(CY + 84, tok(PRE, "#e8e6ff") + tok("1.7", C.sun) + tok(",", "#e8e6ff"));
+  const lineEmpty = line(CY + 84, tok(PRE, "#e8e6ff"));
+  const lineAdv = line(CY + 84, tok(PRE, "#e8e6ff") + tok("2.9", "#ff9ad5") + tok(" },", "#e8e6ff"));
+  const VX = CX + PRE.length * CW; // where the value's first digit starts
   const codeRain = Array.from({ length: 22 }, (_, i) => {
     const r = rng(70 + i);
-    const words = ['"bones"', '"parts"', '"clips"', '{', '}', '"head"', '"arm"', '"rotation":', '12.5,', '"view": "q64"', '"emotion"', '"anime"', '"tv"', '[0, -120]', '"walk"', '"run"'];
+    const words = ['"bones"', '"parts"', '"clips"', '{', '}', '"head"', '"arm"', '"rotation":', '12.5,', '"view": "q64"', '"emotion"', '"anime"', '"chibi"', '[0, -120]', '"walk"', '"run"'];
     const s = Array.from({ length: 9 }, () => words[Math.floor(r() * words.length)]).join("  ");
     return `<text x="${-40 + (i % 3) * 30}" y="${30 + i * 50}" font-family="${MONO}" font-size="30" fill="#5dff9a">${esc(s)}</text>`;
   }).join("");
@@ -654,9 +654,9 @@ function alleyShot(): Shot {
         "props.lineEmpty.opacity": [[0, 0], [ERASE, 0], [ERASE + 0.001, 1], [TYPE, 1], [TYPE + 0.001, 0]],
         "props.lineAdv.opacity": [[0, 0], [TYPE, 0], [TYPE + 0.001, 1], [SWAP - 0.05, 1], [SWAP + 0.2, 0]],
         "props.typeCover.opacity": [[0, 0], [TYPE, 0], [TYPE + 0.001, 1], [TYPED + 0.1, 1], [TYPED + 0.11, 0]],
-        "props.typeCover.x": [[0, VX], [TYPE, VX, "step"], [TYPED, VX + 10 * CW, "linear"]],
+        "props.typeCover.x": [[0, VX], [TYPE, VX, "step"], [TYPED, VX + 3 * CW, "linear"]],
         "props.caret.opacity": [[0, 0], [ERASE - 0.3, 0], [ERASE - 0.29, 1], [TYPED + 0.4, 1], [TYPED + 0.41, 0], [TYPED + 0.6, 0], [TYPED + 0.61, 1], [SWAP, 1], [SWAP + 0.01, 0]],
-        "props.caret.x": [[0, VX + 3 * CW], [ERASE, VX + 3 * CW, "step"], [ERASE + 0.3, VX, "linear"], [TYPE, VX, "step"], [TYPED, VX + 10 * CW, "linear"]],
+        "props.caret.x": [[0, VX + 3 * CW], [ERASE, VX + 3 * CW, "step"], [ERASE + 0.3, VX, "linear"], [TYPE, VX, "step"], [TYPED, VX + 3 * CW, "linear"]],
         "lights.hero.intensity": [[0, 0], [SWAP - 1.4, 0], [SWAP, 1], [HIT + 0.6, 0.7]],
         "lighting.ambient.opacity": [[0, 0.5], [HIT, 0.5], [HIT + 2, 0.3]],
         ...Object.fromEntries(crates.map((c) => [`props.${c.id}.opacity`, [[0, 1], [HIT + 0.45, 1], [HIT + 0.75, 0]] as Track])),
@@ -702,7 +702,7 @@ function alleyShot(): Shot {
         cam(CARD - 0.4, { x: HEAP + 120, y: 640, zoom: 1.4, duration: 1.2 }),
         ...[0, 0.12, 0.24, 0.36, 0.48].map((d) => sfx(ERASE - 0.3 + d * 0.6, "click", 0.4)),
         ...Array.from({ length: 9 }, (_, i) => sfx(TYPE + i * 0.1, "tap", 0.35, { duration: 0.08 })),
-        // The new style takes: a magic circle, an aura, a flash — the adventure register.
+        // The new style takes: a magic circle, an aura, a flash.
         fx(TYPED + 0.1, "magicCircle", { actor: "nib", scale: 0.9, duration: 2.6 }), sfx(TYPED + 0.1, "magic", 0.7),
         fx(TYPED + 0.4, "aura", { actor: "nib", duration: 1.2 }),
         act({ at: SWAP - 0.12, action: "transition", type: "flash", duration: 0.3 }), sfx(SWAP, "sparkle", 0.6),

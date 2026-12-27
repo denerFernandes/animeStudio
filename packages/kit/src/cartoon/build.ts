@@ -5,16 +5,15 @@ import { type ToonDoc } from "@anime-studio/core";
 import { act } from "../acting";
 import { humanClips } from "../human";
 import { type P, cartoonHands, characterClips, emotions, fluid, limbBones, limbIk } from "../rig";
-import { aimForward, mix, shade } from "../util";
+import { aimForward, mix, shade, tone } from "../util";
 import { type P2, type V3, type View, onSurface, project, surfaceZ } from "../volume";
-import { type CartoonHair, type CartoonLook, type CartoonOptions, type CartoonStyle } from "./look";
+import { type CartoonLook, type CartoonOptions, type CartoonStyle } from "./look";
 import { type ViewKey, deg, HAND_MIRROR, HEAD_PITCH, headAngle, INK, lw, r, SUFFIX, SW, VIEWS, WEIGHT, withTones } from "./draw";
-import { armLength, cartoonAnatomy, checkAnatomy, natural, resolveStyle, styledAnatomy } from "./anatomy";
-import { tone, registerEmotions, registerOf, registerPalette, registerTones, teethStroke } from "./registers";
+import { armLength, cartoonAnatomy, checkAnatomy, isChibi, natural, resolveStyle, styledAnatomy } from "./anatomy";
 import { headKeepOut, model, torsoKeepOut } from "./model";
 import { type HeadView, bodyView, headView, SNUG } from "./piece";
 import { faceView } from "./face";
-import { ANIME_EMOTIONS, ANIME_GAPE, chibiControl, FACE_FX, FACE_FX_CONTROL, fxId, fxParts, irisOf, EMOTION_GAPE, JAW_TURN, jawCones, SHOULDER_UNDER } from "./expressions";
+import { ANIME_EMOTIONS, ANIME_FACES, ANIME_GAPE, chibiControl, FACE_FX, FACE_FX_CONTROL, fxId, fxParts, irisOf, EMOTION_GAPE, JAW_TURN, jawCones, SHOULDER_UNDER } from "./expressions";
 import { SHOULDER_IN, capeBodies, clothBones, legsSolid, shoulderEnd, torsoOccluder } from "./solids";
 import { BACKPACK_BACK_VIEWS, BACKPACK_FRONT_VIEWS, backpackBodies } from "./backpack";
 import { gestures3d } from "./gestures";
@@ -29,18 +28,13 @@ const FOREARM_LEAST = 0.9;
 /** How far from the shoulder's corner an arm is of one piece with the torso, in radii of the corner. */
 const SHOULDER_JOIN = 1.7;
 
-/**
- * How the anime style draws the everyday haircuts that have an anime one: locks and a fringe of clumps
- * instead of a smooth cap (which read as a helmet over an anime face).
- */
-const ANIME_HAIR: Partial<Record<CartoonHair, CartoonHair>> = { spiky: "animeSpiky", long: "animeLong", bob: "animeShort", ponytail: "animePonytail" };
-
 export function cartoonCharacter(look: CartoonLook, opts: CartoonOptions = {}): ToonDoc {
   // Lipstick colours the lips (a thicker outline); the inside of the mouth stays dark.
   const style = resolveStyle(opts);
-  if (style.eyes === "anime") look = { ...look, hair: ANIME_HAIR[look.hair] ?? look.hair };
-  // (Anime faces: a pointed chin unless the look says otherwise — the film register's a round one.)
-  if (style.eyes === "anime" && !look.jaw) look = { ...look, jaw: registerOf(style) === "film" ? "round" : "pointy" };
+  // (Gelled spikes are tousled ones over an anime face.)
+  if (style.eyes === "anime" && look.hair === "spiky") look = { ...look, hair: "animeSpiky" };
+  // (Anime faces: a pointed chin unless the look says otherwise — a chibi's a round one.)
+  if (style.eyes === "anime" && !look.jaw) look = { ...look, jaw: isChibi(style) ? "round" : "pointy" };
   WEIGHT.w = style.line ?? SW;
   WEIGHT.uniform = style.line !== undefined;
   SNUG.on = natural(style);
@@ -55,9 +49,8 @@ export function cartoonCharacter(look: CartoonLook, opts: CartoonOptions = {}): 
 
 function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<CartoonStyle>): ToonDoc {
   const [LIPS, LIPS_W0] = look.lipstick ? ["palette(lips)", lw(3.6)] : ["palette(mouthLine)", lw(2.4)];
-  // (Adventure: a thin lip line round the big mouths, about 0.6 of the outline; the other anime
-  // registers a fine one too — 0.7 — so a small open mouth is a shape, not a ring of ink.)
-  const LIPS_W = look.lipstick || style.eyes !== "anime" ? LIPS_W0 : r(LIPS_W0 * (registerOf(style) === "adventure" ? 0.6 : 0.7));
+  // (Anime: a fine lip line, so a small open mouth is a shape, not a ring of ink.)
+  const LIPS_W = look.lipstick || style.eyes !== "anime" ? LIPS_W0 : r(LIPS_W0 * 0.7);
   const anatomy = opts.anatomy ?? styledAnatomy(cartoonAnatomy(look), style, look);
   const broken = checkAnatomy(anatomy).filter((x) => x.severity === "error");
   if (broken.length) throw new Error(`${look.name}: anatomy breaks ${broken.length} rule(s): ${broken.map((x) => `${x.rule} — ${x.message}`).join("; ")}`);
@@ -447,7 +440,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     { id: "mouth", type: "morph", bone: "head", fill: "palette(mouth)", stroke: LIPS, strokeWidth: LIPS_W, attrs: { "stroke-linejoin": "round" }, base: F.mouth.base, shapes: F.mouth.shapes },
     // Inside the mouth: clipped by its shape (never past the lips).
     { id: "tongue", type: "morph", bone: "head", fill: "palette(tongue)", base: F.tongue.base, shapes: F.tongue.shapes, clip: "mouth" },
-    { id: "teeth", type: "morph", bone: "head", fill: "#ffffff", ...(style.eyes === "anime" ? teethStroke(style, WEIGHT.w) : toothInk(lw(SW))), base: F.teeth.base, shapes: F.teeth.shapes, clip: "mouth" },
+    { id: "teeth", type: "morph", bone: "head", fill: "#ffffff", ...(style.eyes === "anime" ? {} : toothInk(lw(SW))), base: F.teeth.base, shapes: F.teeth.shapes, clip: "mouth" },
     { id: "hairFront", type: "rigid", bone: "hair", art: "hairFront" },
     ...(tail ? [{ id: "tailFront", type: "rigid", bone: "tail", art: "tailFront" }] : []),
     { id: "earsFront", type: "rigid", bone: "head", art: "earsFront" },
@@ -561,7 +554,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       cape: look.cape ?? "#c8282e",
       ...(look.backpack ? { pack: look.backpack.color, packTrim: look.backpack.trim ?? shade(look.backpack.color, 0.55), packEmblem: look.backpack.emblem ?? look.backpack.color } : {}),
       // (Anime: the blush's hatching in red, not in the outline's ink — under an eye it read as lashes.)
-      ...(style.eyes === "anime" ? { flushMark: mix(mix(look.skin, "#e0584f", 0.32), "#c8382f", 0.55) } : {}),
+      ...(style.eyes === "anime" ? { flushMark: mix(mix(look.skin, "#e0584f", 0.32), "#c8382f", 0.55), noseMark: mix(look.skin, "#c8583f", 0.42) } : {}),
       // Anime eyes: the iris, darker at the top, lighter at the bottom, a deep pupil; the hair's shine.
       iris: look.eyeColor ?? "#7a4a2c",
       irisDark: shade(look.eyeColor ?? "#7a4a2c", 0.55),
@@ -681,9 +674,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
           ...(style.eyes === "anime" ? { "parts.mouth.morph.gape": emotionGape } : { "parts.mouth.morph.shock": 1, "parts.jaw.morph.gape": emotionGape }),
           "bones.jaw.rotation": r(jawTurn * emotionGape), "parts.brows.morph.up": 1, "bones.head.rotation": -4,
         },
-        // (A register's own: adventure's grin and shout, film's open laugh.)
-        ...registerEmotions(style),
-        ...(style.eyes === "anime" ? {} : CARTOON_EMOTIONS),
+        ...(style.eyes === "anime" ? ANIME_FACES : CARTOON_EMOTIONS),
       }, style.eyes === "anime" ? undefined : EMOTION_TAKE),
       // The jaw on its own: `gape` (weighted: `{ gape: 2 }` unhinges it) or `shut`.
       jaw: { type: "pose", poses: { shut: {}, gape: { "parts.mouth.morph.gape": 1, "bones.jaw.rotation": jawTurn } } },
@@ -723,7 +714,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
       ...humanClips(),
     }), { leg: legLen }, opts.acting),
   };
-  (doc as { palette: Record<string, string> }).palette = registerTones(withTones(registerPalette(doc.palette, style), style.ink ? { ink: style.ink } : {}), style);
+  (doc as { palette: Record<string, string> }).palette = withTones(doc.palette, style.ink ? { ink: style.ink } : {});
   // (The torso's front as drawn at a height — a heavy look's belly — and the forearm's thickness: hands
   // held in front of the body stay clear of it.)
   const torsoFront = (y: number) => {

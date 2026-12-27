@@ -54,17 +54,18 @@ describe("the anime style", () => {
     // The eyes switch keeps the variants (emotions, blinks) and draws nothing itself.
     expect(Object.values(doc.parts.find((p: Doc) => p.id === "eyes").variants).every((a) => a === "")).toBe(true);
   });
-  it("draws modern TV-anime eyes: wider than tall, 12–15 % of the head (a girl's and a child's bigger), about an eye apart", () => {
-    for (const [look, lo, hi] of [[{ ...aoi, build: "woman" as const }, 0.14, 0.15], [aoi, 0.155, 0.17], [ren, 0.12, 0.135], [{ ...aoi, build: "kid" as const }, 0.165, 0.19]] as const) {
+  it("draws big anime eyes: 22 % of the head on a child, 20 on a girl, 17 on a woman, 14 on a man, about an eye apart", () => {
+    for (const [look, lo, hi] of [[{ ...aoi, build: "woman" as const }, 0.165, 0.185], [aoi, 0.185, 0.205], [{ ...ren, build: "man" as const }, 0.13, 0.15], [{ ...aoi, build: "kid" as const }, 0.21, 0.23]] as const) {
       const f = styledAnatomy(cartoonAnatomy(look), "anime", look).face;
       const share = (f.eye[1] * 2) / (1.14 + f.chinY);
       expect(share, look.name).toBeGreaterThanOrEqual(lo);
       expect(share, look.name).toBeLessThanOrEqual(hi);
-      expect(f.eye[0] / f.eye[1], look.name).toBeGreaterThan(1.2);
-      // The gap between the eyes about one eye width; the eye line about half the head.
-      expect((f.eyeX - f.eye[0]) / f.eye[0]).toBeCloseTo(0.95, 1);
+      // (Wider than tall, the more the older.)
+      expect(f.eye[0] / f.eye[1], look.name).toBeGreaterThan(look.build === "man" ? 1.3 : look.build === "woman" ? 1.15 : 1);
+      // The gap between the eyes about one eye width; the eye line a little under half the head.
+      expect((f.eyeX - f.eye[0]) / f.eye[0]).toBeCloseTo(0.9, 1);
       expect((1.14 + f.eyeY) / (1.14 + f.chinY)).toBeGreaterThan(0.5);
-      expect((1.14 + f.eyeY) / (1.14 + f.chinY)).toBeLessThan(0.58);
+      expect((1.14 + f.eyeY) / (1.14 + f.chinY)).toBeLessThan(0.61);
     }
   });
   it("draws no outline round the eye: a filled white, the lash line a filled shape, the shines without a stroke", () => {
@@ -76,14 +77,14 @@ describe("the anime style", () => {
 });
 
 describe("an anime face, not a cartoon one with other eyes", () => {
-  it.each([["spiky", "animeSpiky"], ["long", "animeLong"], ["bob", "animeShort"], ["ponytail", "animePonytail"]] as const)("draws the everyday `%s` as `%s`", (plain, cut) => {
-    const a = cartoonCharacter({ ...ren, hair: plain }, { style: "anime" }) as unknown as Doc, b = cartoonCharacter({ ...ren, hair: cut }, { style: "anime" }) as unknown as Doc;
+  it.each([["spiky", "animeSpiky", ren], ["long", "animeLong", ren], ["ponytail", "animePonytail", ren], ["bob", "animeShort", aoi]] as const)("draws the everyday `%s` as `%s`", (plain, cut, look) => {
+    const a = cartoonCharacter({ ...look, hair: plain }, { style: "anime" }) as unknown as Doc, b = cartoonCharacter({ ...look, hair: cut }, { style: "anime" }) as unknown as Doc;
     expect(a.art.hairFrontF).toBe(b.art.hairFrontF);
     expect(a.art.hairBackS).toBe(b.art.hairBackS);
     // Only there: the default style keeps its own.
-    expect((cartoonCharacter({ ...ren, hair: plain }) as unknown as Doc).art.hairFrontF).not.toBe(a.art.hairFrontF);
+    expect((cartoonCharacter({ ...look, hair: plain }) as unknown as Doc).art.hairFrontF).not.toBe(a.art.hairFrontF);
   }, 120_000);
-  it("lowers the lids for anger and sorrow (tv), and keeps the iris in every variant that shows an eye", () => {
+  it("lowers the lids for anger and sorrow, and keeps the iris in every variant that shows an eye", () => {
     expect(doc.controls.emotion.poses.angry["parts.eyes.variant"]).toBe("mad");
     expect(doc.controls.emotion.poses.sad["parts.eyes.variant"]).toBe("droop");
     expect(new Set(["open", "mad", "droop"].map((k) => doc.art[`lashF_${k}-0`])).size).toBe(3);
@@ -92,10 +93,6 @@ describe("an anime face, not a cartoon one with other eyes", () => {
       const ids = keys(renderCharacter(rig, evaluatePose(rig, { time: 0, controls: { view, emotion } })));
       expect(ids.some((k) => /^pupils\w?-\d/.test(k)), `${emotion} ${view}`).toBe(true);
     }
-    // (The other registers shout with open eyes.)
-    const film = cartoonCharacter(aoi, { style: "anime", anime: "film" }) as unknown as Doc;
-    expect(film.controls.emotion.poses.angry["parts.eyes.variant"]).toBe("open");
-    expect(film.parts.find((p: Doc) => p.id === "eyes").variants.mad).toBeUndefined();
   }, 60_000);
   it("narrows to the chin, with a neck to see under it", () => {
     const xs = (d: string) => pathPoints(parsePath(d));
@@ -123,9 +120,13 @@ describe("an anime face, not a cartoon one with other eyes", () => {
     }
   }, 120_000);
   it("draws the lines between the locks on the hair, none across a hat", () => {
-    const lines = (d: Doc) => (d.art.hairFrontF.match(/ Z" fill="palette\(ink\)"/g) ?? []).length;
-    expect(lines(doc)).toBeGreaterThan(3);
-    expect(lines(cartoonCharacter({ ...aoi, hat: "cap" }, { style: "anime" }) as unknown as Doc)).toBe(0);
+    const inks = (d: Doc) => [...d.art.hairFrontF.matchAll(/<path d="([^"]+)" fill="palette\(ink\)"/g)].map((m) => pathPoints(parsePath(m[1])).map((p) => p[1]));
+    expect(inks(doc).length).toBeGreaterThan(3);
+    // Under a hat only their ends show: none starts above its band.
+    const capped = cartoonCharacter({ ...aoi, hat: "cap" }, { style: "anime" }) as unknown as Doc, u = capped.meta.anatomy.body.head;
+    const band = Math.max(...pathPoints(parsePath(/<path d="([^"]+)" fill="palette\(hat\)"/.exec(capped.art.hairFrontF)![1])).map((p) => p[1]));
+    expect(inks(capped).length).toBeGreaterThan(3);
+    for (const ys of inks(capped)) expect(Math.min(...ys)).toBeGreaterThan(band - u * 0.2);
   }, 60_000);
 });
 

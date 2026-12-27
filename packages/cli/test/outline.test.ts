@@ -12,7 +12,8 @@ const W = 520;
 const H = 640;
 const raster = new Rasterizer({ width: W, height: H, fonts: [] });
 
-const SKIN = "#e8b08a", HAIR = "#c8803c", TOP = "#d86a5a", BOTTOM = "#7a9fd0", INK = "#1f1b2e";
+// (`HAIR_IN`: the inner side of hair that hangs behind the face.)
+const SKIN = "#e8b08a", HAIR = "#c8803c", HAIR_IN = "#905c2b", TOP = "#d86a5a", BOTTOM = "#7a9fd0", INK = "#1f1b2e";
 const base = { skin: SKIN, hairColor: HAIR, topColor: TOP, bottomColor: BOTTOM, shoeColor: "#8fbf6f" };
 const LOOKS: Record<string, CartoonLook> = {
   shirt: { ...base, name: "shirt", build: "man", top: "shirt", bottom: "pants", hair: "bowl", shoes: "dress" } as CartoonLook,
@@ -210,8 +211,8 @@ describe("long hair and the arms", () => {
       const a = pixels(look, clip, view, t, parts);
       let over = 0, under = 0;
       for (let c = 0; c < W * H; c++) {
-        if (!near(hair, c, HAIR) || !(near(a, c, SKIN) || near(a, c, TOP))) continue;
-        if (near(all, c, HAIR)) under++;
+        if (!(near(hair, c, HAIR) || near(hair, c, HAIR_IN)) || !(near(a, c, SKIN) || near(a, c, TOP))) continue;
+        if (near(all, c, HAIR) || near(all, c, HAIR_IN)) under++;
         else if (near(all, c, SKIN) || near(all, c, TOP)) over++;
       }
       return { arm, over, under };
@@ -234,8 +235,8 @@ describe("long hair and the arms", () => {
 
 describe("the face under long hair", () => {
   it("keeps its round jaw as it turns (the hair cut the cheek off with a straight line)", () => {
-    // The face's own colour below the mouth, against the head drawn alone: hair falling behind the
-    // shoulders covers next to none of it up to a three-quarter view.
+    // The face's own colour below the mouth, against the head drawn alone: the hair falls behind the
+    // shoulders, and only the lock by the side of the face lies over the back of the jaw as it turns.
     const covered = (view: string) => {
       const all = pixels("long", "idle", view, 0.2), head = pixels("long", "idle", view, 0.2, /^(head|jaw)[A-Z]?$/), hair = pixels("long", "idle", view, 0.2, /^hairFront/);
       let y0 = H, y1 = 0;
@@ -244,8 +245,7 @@ describe("the face under long hair", () => {
       for (let c = Math.round(y0 + (y1 - y0) * 0.68) * W; c < W * H; c++) if (near(head, c, SKIN)) { jaw++; if (hair[c * 4 + 3] > 128 && !near(all, c, SKIN)) under++; }
       return under / jaw;
     };
-    // (From three quarters on, what is behind the ear starts to be covered.)
-    const most: [string, number][] = [["front", 0.01], ["half", 0.01], ["q24", 0.01], ["profile", 0.01], ["q50", 0.06]];
+    const most: [string, number][] = [["front", 0.01], ["half", 0.03], ["q24", 0.07], ["profile", 0.15], ["q50", 0.26]];
     expect(most.flatMap(([view, max]) => (covered(view) > max ? [`${view}: ${(covered(view) * 100).toFixed(1)} % of the jaw under the hair`] : []))).toEqual([]);
   });
 });

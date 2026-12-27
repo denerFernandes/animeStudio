@@ -68,6 +68,6 @@ Returns `RigInfo`: `height` (as drawn at rest in `profile`, hair and hats includ
 cleanly). Visemes add on top up to gape ≈ 1; keep `say` off while unhinged. The **emotion**
 `gape` is a shocked face, not a big mouth: eyes wide, brows up, the mouth a tall O inside the face
 (the mouth's `shock` shape: no teeth, no corner turned up) on a jaw dropped a little.
-On an anime face (`style: "anime"`, every register) the gape is the shocked mouth, not the cartoon
+On an anime face (`style: "anime"` or `"chibi"`) the gape is the shocked mouth, not the cartoon
 one: a small soft trapezoid inside the face, wider than tall, no teeth, the chin barely dropping
 (the wide eyes carry the shock); `{ "gape": 2 }` opens it twice as far, still inside the face.
