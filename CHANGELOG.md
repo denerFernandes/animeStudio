@@ -6,6 +6,28 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- **`view` on the `lie` and `sleep` beats** (director): the view a flat rig lies in.
+
+### Changed
+
+- **Four-legged animals lie down and sleep on their belly** (director): `lie` and `sleep` play the rig's own
+  `lie` / `sleep` clip, side-on, and hold it until `getUp`. They were tipped over onto their back.
+
+### Fixed
+
+- **A prop at rest stays where it is** (director). One dropped, rolled or thrown, or put on the floor by the
+  block, slid slowly towards the place of its next `drop`, `roll`, `throw`, `fly` or `dribble` — or was
+  there from the start of the scene. Its height, size and rotation too: a ball rose before it was thrown,
+  spun backwards between two rolls, and rolled back from the far ground at the wrong size. One picked up
+  halfway through a roll stops there.
+- **Lying down from the side** (director): a flat rig in profile turns to the front as it goes down and back
+  as it gets up. Its profile head stuck up across the body, snout in the air.
+- **Into a shell and out of it** (director): a rig whose `tuck` pose changes the drawing was see-through for
+  0.4 s both ways, and got up standing on top of the sofa before it slid to the floor. The drawings now
+  swap at one instant, at the same height, and it hops on and off the furniture tucked in.
+
 ## [0.8.0] — 2026-12-27
 
 ### Changed

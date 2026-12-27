@@ -128,10 +128,10 @@ export function beat(this: BlockScene, b: Beat) {
       for (const w of who) this.sit(w, (b.on as string | undefined) ?? null, at, b.view as string | undefined, { legs: b.legs as string | undefined, hands: b.hands as "knees" | "lap" | undefined });
       break;
     case "lie":
-      for (const w of who) this.lie(w, (b.on as string | undefined) ?? null, at);
+      for (const w of who) this.lie(w, (b.on as string | undefined) ?? null, at, false, b.view as string | undefined);
       break;
     case "sleep":
-      for (const w of who) this.lie(w, (b.on as string | undefined) ?? null, at, true);
+      for (const w of who) this.lie(w, (b.on as string | undefined) ?? null, at, true, b.view as string | undefined);
       break;
     case "getUp":
       for (const w of who) this.getUp(w, at);
@@ -281,7 +281,8 @@ export function beat(this: BlockScene, b: Beat) {
       // Put down in front (the way they face).
       const x = this.xAt(one, at) + (this.facing(one, at) ? 1 : -1) * 60 * this.scaleOf(one);
       this.release(prop, at);
-      this.propKeys(prop, [[at, x, this.groundY(one, at) - this.propStates.get(prop)!.radius, 1]]);
+      const s = this.depthAt(one, at);
+      this.propKeys(prop, [[at, x, this.groundY(one, at) - this.propStates.get(prop)!.radius * s, s]]);
       break;
     }
     case "throw":

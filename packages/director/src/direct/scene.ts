@@ -45,7 +45,8 @@ export class BlockScene {
   /** The drawings back to the old view after a turn around (dropped if a new view follows). */
   turnBack = new Set<Action>();
   busy: { actor: string; t0: number; t1: number }[] = [];
-  views: { actor: string; t: number; view: string }[] = [];
+  /** Views taken, by time (`back`: turning back after lying down, dropped if a new view comes first). */
+  views: { actor: string; t: number; view: string; back?: boolean }[] = [];
   holds: { actor: string; t0: number; t1: number }[] = [];
   /** 2.5D rigs: the pose set in 3D (sitting), what the arms rest at, props hung on the body. */
   pose3d = new Map<string, Rig3dValues>();
@@ -86,7 +87,9 @@ export class BlockScene {
   /** Block furniture (id → kind, scale). */
   furnitureOf = new Map<string, { kind: string; scale: number; y: number; cover?: string }>();
   /** Sitting / lying (on furniture or the ground) and lying after a fall, until they get up. */
-  rests: { actor: string; kind: "sit" | "lie" | "fallen"; on: string | null; t0: number; t1: number; y?: number; front?: boolean; tuck?: boolean; sleep?: boolean; woke?: number; hipY?: number; seatX?: number; seatFront?: boolean; clip?: Action; fold?: { rotation: number; dir: number; mount?: { on: string; anchor: string; point: [number, number] }; ground?: { x: number; y: number; floor: number } } }[] = [];
+  rests: { actor: string; kind: "sit" | "lie" | "fallen"; on: string | null; t0: number; t1: number; y?: number; front?: boolean; tuck?: boolean; sleep?: boolean; woke?: number; hipY?: number; seatX?: number; seatFront?: boolean; clip?: Action; /** Turned to another view to lie down (from which one). */ turned?: { from: string; to: string }; /** Lying in a way of the rig's own (tucked in, or its lying clip): from when it is down, and where when that is up on something. */ own?: { down: number; up?: [number, number] }; fold?: { rotation: number; dir: number; mount?: { on: string; anchor: string; point: [number, number] }; ground?: { x: number; y: number; floor: number } } }[] = [];
+  /** How high a character's tucked drawing is, as a share of the standing one, by character and view. */
+  tuckShares = new Map<string, number>();
   /** Compiled rigs of the kit's characters (the lying geometry of `lyingPose`), by character. */
   rigs = new Map<string, Rig>();
   propStates = new Map<string, PropState>();

@@ -15,6 +15,8 @@ import { wardrobeOf, NOT_WORN, closest } from "./vocabulary";
 export function walk(this: BlockScene, actor: string, x: number, abs: number, dur: number, o: { clip?: string; y?: number; ease?: string; until?: number } = {}): number {
   // Sitting or lying: stand up first.
   this.standUp(actor, abs, 0.6);
+  // (One coming out of its shell sets off once it is out.)
+  for (const r of this.rests) if (r.actor === actor && r.own && r.t0 < abs && r.t1 > abs && r.t1 !== Infinity) abs = r.t1;
   // Still on the way somewhere: this walk starts when that one arrives (two walks at once would
   // pull the body both ways: walking backwards).
   const going = this.walks.filter((w) => w.actor === actor && w.t0 < abs && w.t1 > abs + 0.05).sort((a, b) => b.t1 - a.t1)[0];
@@ -186,6 +188,7 @@ export function view(this: BlockScene, actor: string, v: string, abs: number, tu
     const a = this.script[i];
     if (this.turnBack.has(a) && a.actor === actor && a.at >= this.t(abs) - 1e-6) this.script.splice(i, 1);
   }
+  this.views = this.views.filter((x) => !(x.back && x.actor === actor && x.t >= abs));
   const from = this.viewAt(actor, abs);
   this.views.push({ actor, t: abs, view: v });
   if (!this.hasControl(actor, "view")) return this.issue("warning", `${actor} has no "view" control`);
@@ -205,6 +208,12 @@ export function view(this: BlockScene, actor: string, v: string, abs: number, tu
   if (this.hasControl(actor, "head")) this.push({ at: this.t(abs), actor, action: "pose", control: "head", value: null, duration: 0 });
   // Facing the camera means looking at the camera.
   if (v === "front") this.push({ at: this.t(abs), actor, action: "lookAt", target: null });
+}
+
+/** Whether a rig draws a view (a pose of its `view` control). */
+export function drawsView(this: BlockScene, actor: string, view: string) {
+  const c = this.kit.characters[this.characterOf(actor)]?.controls?.view as { poses?: Record<string, unknown> } | undefined;
+  return !!c?.poses && view in c.poses;
 }
 
 /** The views of a rig drawn at in-between angles, in turning order (`meta.views.order`). */

@@ -1,35 +1,68 @@
 /**
  * Lying, sleeping, falling down and getting up.
  */
+import type { ToonDoc } from "@anime-studio/core";
+import { drawnBounds } from "@anime-studio/kit";
 import type { BlockScene } from "./scene";
-import { r3 } from "./shared";
+import { r3, type Action } from "./shared";
 
-/** Lies down face up on furniture (`bed` anchor, else `seat`), a set place (mark with `seat` and `lie`) or the ground; head towards the back. */
-export function lie(this: BlockScene, actor: string, on: string | null, at: number, sleep = false) {
+/**
+ * Lies down face up on furniture (`bed` anchor, else `seat`), a set place (mark with `seat` and
+ * `lie`) or the ground; head towards the back. A flat rig seen from the side turns to the camera for
+ * it: its profile head, drawn straight ahead of the body, would stick up across it, muzzle in the
+ * air. A rig with a lying clip lies side-on, as the clip draws it. `view`: another view to lie in.
+ */
+export function lie(this: BlockScene, actor: string, on: string | null, at: number, sleep = false, view?: string) {
   if (this.ridingAt(actor, at)) return this.issue("error", `${actor} cannot lie down: riding then (dismount first)`);
   const rest = this.restAt(actor, at);
   if (rest?.kind === "lie" && rest.on === on) {
-    if (sleep && !rest.sleep) this.fallAsleep(actor, rest, at);
+    if (sleep && !rest.sleep) {
+      // (Lying in its own clip already: into the sleeping one, from its end — down already.)
+      const clip = rest.clip && this.lyingClip(actor, true);
+      if (clip && clip !== rest.clip!.clip) {
+        const own = this.kit.characters[this.characterOf(actor)]!.clips![clip] as { duration: number };
+        rest.clip = this.layDown(actor, clip, Math.max(at, rest.own?.down ?? at), 0.6);
+        rest.clip.from = own.duration;
+      }
+      this.fallAsleep(actor, rest, at);
+    }
     return;
   }
   const place = this.restPlace(actor, on, "lie");
   if (!place) return;
   this.standUp(actor, at, 1.6);
-  // Characters that tuck in (a turtle into its shell, a hedgehog curling up) do that instead.
-  if (this.tucks(actor)) {
+  // Characters with a way of their own do that instead: tucked in (a turtle into its shell, a
+  // hedgehog curling up), or lying as their rig draws it (a four-legged animal, on its belly).
+  const clip = this.tucks(actor) ? undefined : this.lyingClip(actor, sleep);
+  // (Turned as they go down, once they are there; back to how they stood when they get up.)
+  const before = this.viewAt(actor, at), to = view ?? (clip ? "profile" : before === "profile" ? "front" : before);
+  const turned = !this.is3d(actor) && !this.tucks(actor) && to !== before && this.drawsView(actor, to) && this.drawsView(actor, before) ? { from: before, to } : undefined;
+  if (this.tucks(actor) || clip) {
+    const s = this.scaleOf(actor);
+    let spot: [number, number] | undefined, mount: { on: string; anchor: string } | undefined;
     if ("furniture" in place) {
       const anchor = this.furniturePoint(place.furniture, "bed") ? "bed" : "seat";
-      const bed = this.furniturePoint(place.furniture, anchor);
-      if (!bed) return this.issue("error", `"${place.furniture}" has no "bed" or "seat" anchor to lie on`);
-      if (Math.abs(this.xAt(actor, at - 0.9) - bed[0]) > 30) at = Math.max(at, this.walk(actor, bed[0], at - 0.9, 0.8) + 0.1);
-      this.push({ at: this.t(at), actor, action: "mount", on: place.furniture, anchor, point: [0, 0], duration: 0.5 });
-      this.coverUp(place.furniture, at);
-    } else {
-      if (place.x !== undefined && Math.abs(this.xAt(actor, at - 0.9) - place.x) > 30) at = Math.max(at, this.walk(actor, place.x, at - 0.9, 0.8) + 0.1);
-      if (place.h) this.set(actor, "y", Math.round(this.groundY(actor, at) - place.h), at, 0.5, "sineInOut");
+      spot = this.furniturePoint(place.furniture, anchor);
+      if (!spot) return this.issue("error", `"${place.furniture}" has no "bed" or "seat" anchor to lie on`);
+      mount = { on: place.furniture, anchor };
+    } else if (place.x !== undefined) spot = [place.x, this.groundY(actor, at) - place.h];
+    if (spot && Math.abs(this.xAt(actor, at - 0.9) - spot[0]) > 30) at = Math.max(at, this.walk(actor, spot[0], at - 0.9, 0.8) + 0.1);
+    const y = this.groundY(actor, at), up = spot && y - spot[1] > 1 ? spot : undefined;
+    const r: BlockScene["rests"][number] = { actor, kind: "lie", on, t0: at, t1: Infinity, y, ...(turned ? { turned } : {}) };
+    if (turned) this.view(actor, turned.to, at);
+    // Tucked in on the floor, then up onto the place in one hop; an animal gets up there and lies down.
+    let t = at;
+    if (this.tucks(actor)) [r.tuck, t] = [true, this.tuckTo(actor, "in", at)];
+    if (up) {
+      this.hop(actor, [this.xAt(actor, at), y], up, t, 0.35);
+      t += 0.35;
+      this.set(actor, "scale", [r3(s * 1.08), r3(s * 0.9)], t, 0.06, "easeOut");
+      this.set(actor, "scale", s, t + 0.06, 0.12, "sineInOut");
+      if (mount) this.push({ at: this.t(t), actor, action: "mount", ...mount, point: [0, 0], duration: 0, facing: "own" });
     }
-    this.push({ at: this.t(at + 0.2), actor, action: "pose", control: "tuck", value: "in", duration: 0.4 });
-    const r = { actor, kind: "lie" as const, on, t0: at, t1: Infinity, y: this.groundY(actor, at), tuck: true };
+    if (mount) this.coverUp(mount.on, t);
+    if (clip) r.clip = this.layDown(actor, clip, t);
+    r.own = { down: t, ...(up ? { up } : {}) };
     this.rests.push(r);
     if (sleep) this.fallAsleep(actor, r, at);
     return;
@@ -59,6 +92,7 @@ export function lie(this: BlockScene, actor: string, on: string | null, at: numb
       if (sleep) this.fallAsleep(actor, r, settled - 0.4);
       return;
     }
+    if (turned) this.view(actor, turned.to, at);
     this.set(actor, "rotation", g.rotation, at, 0.6, "sineInOut");
     this.bendNeck(actor, g.neck, at, 0.6);
     this.push({ at: this.t(at), actor, action: "mount", on: place.furniture, anchor, point, duration: 0.6 });
@@ -82,12 +116,13 @@ export function lie(this: BlockScene, actor: string, on: string | null, at: numb
       if (sleep) this.fallAsleep(actor, r, settled - 0.4);
       return;
     }
+    if (turned) this.view(actor, turned.to, at);
     this.set(actor, "rotation", g.rotation, at, 0.6, "sineInOut");
     this.set(actor, "y", Math.round(y - place.h - g.offset[1]), at, 0.6, "sineInOut");
     this.bendNeck(actor, g.neck, at, 0.6);
     this.shadow(actor, at, { hide: true }, 0.4);
   }
-  const r = { actor, kind: "lie" as const, on, t0: at, t1: Infinity, y: this.groundY(actor, at) };
+  const r = { actor, kind: "lie" as const, on, t0: at, t1: Infinity, y: this.groundY(actor, at), ...(turned ? { turned } : {}) };
   this.rests.push(r);
   if (sleep) this.fallAsleep(actor, r, at);
 }
@@ -256,8 +291,82 @@ export function tucks(this: BlockScene, actor: string) {
   return c?.type === "pose" && !!c.poses?.in;
 }
 
+/**
+ * Whether tucking in changes the drawing (parts hidden or shown, another variant: a shell for a whole
+ * turtle) instead of folding the limbs. Such a pose cannot be eased into: half way there both
+ * drawings would be see-through.
+ */
+export function tuckSwaps(this: BlockScene, actor: string) {
+  const poses = (this.kit.characters[this.characterOf(actor)]?.controls as Record<string, { poses?: Record<string, object> }> | undefined)?.tuck?.poses ?? {};
+  return Object.values(poses).some((p) => Object.keys(p).some((ch) => /^parts\..+\.(opacity|variant)$/.test(ch)));
+}
+
+/** How high the tucked drawing is, as a share of the standing one (measured as drawn, in the actor's view). */
+export function tuckedHeight(this: BlockScene, actor: string, abs: number): number {
+  const character = this.characterOf(actor), view = this.viewAt(actor, abs), key = `${character}|${view}`;
+  let share = this.tuckShares.get(key);
+  if (share === undefined) {
+    const top = (tuck: string) => -(drawnBounds(this.kit.characters[character] as ToonDoc, view, { controls: { tuck } })?.[1] ?? -1);
+    this.tuckShares.set(key, (share = Math.min(1, Math.max(0.25, top("in") / Math.max(1, top("out"))))));
+  }
+  return share;
+}
+
+/**
+ * Tucks in or comes out, where they are. Limbs that fold, fold. A drawing that changes, changes at
+ * once, as high as the other at that moment: in, the body squashes down to the height of the shell;
+ * out, it pops up from it, a little past its height, and settles. Returns when it is done.
+ */
+export function tuckTo(this: BlockScene, actor: string, value: "in" | "out", at: number): number {
+  const pose = (t: number, duration: number) => this.push({ at: this.t(t), actor, action: "pose", control: "tuck", value, duration });
+  if (!this.tuckSwaps(actor)) {
+    pose(at, 0.3);
+    return at + 0.3;
+  }
+  const { base } = this.scaleAt(actor, at), low = this.tuckedHeight(actor, at), wide = 1 + (1 - low) * 0.3;
+  const size = (w: number, h: number, t: number, dur: number, ease?: string) => this.set(actor, "scale", [r3(base[0] * w), r3(base[1] * h)], t, dur, ease);
+  // (A pair from here on: a number would step to a pair instead of easing into it.)
+  size(1, 1, at - 0.002, 0);
+  if (value === "in") {
+    size(wide, low, at, 0.16, "easeIn");
+    pose(at + 0.16, 0);
+    size(1, 1, at + 0.162, 0);
+    size(1.05, 0.93, at + 0.164, 0.06, "easeOut");
+    size(1, 1, at + 0.224, 0.1, "sineInOut");
+    return at + 0.324;
+  }
+  size(1.05, 0.93, at, 0.06, "easeOut");
+  pose(at + 0.06, 0);
+  size(wide, low * 0.93, at + 0.062, 0);
+  size(0.96, 1.05, at + 0.064, 0.14, "easeOut");
+  size(1, 1, at + 0.204, 0.09, "sineInOut");
+  return at + 0.294;
+}
+
+/** One hop from a scene point to another (up onto a seat, down off it): a little over the higher of the two, rising and falling as things fall. */
+export function hop(this: BlockScene, actor: string, from: [number, number], to: [number, number], at: number, dur: number) {
+  const top = Math.min(from[1], to[1]) - 40 * this.scaleOf(actor);
+  const rise = Math.sqrt(from[1] - top), up = (dur * rise) / (rise + Math.sqrt(to[1] - top));
+  this.walks.push({ actor, t0: at, t1: at + dur, x0: from[0], x1: to[0] });
+  this.set(actor, "x", Math.round(to[0]), at, dur, "linear");
+  this.set(actor, "y", Math.round(top), at, up, "sineOut");
+  this.set(actor, "y", Math.round(to[1]), at + up, dur - up, "sineIn");
+}
+
+/** The clip a rig lies down with, if it draws one: `sleep` to sleep (else `lie`), `lie` to lie. */
+export function lyingClip(this: BlockScene, actor: string, sleep: boolean): string | undefined {
+  return (sleep ? ["sleep", "lie"] : ["lie"]).find((c) => this.hasClip(actor, c));
+}
+
+/** Plays a lying clip and stays on its last pose until they get up (`getUp` ends it). */
+export function layDown(this: BlockScene, actor: string, clip: string, at: number, fadeIn = 0): Action {
+  const a: Action = { at: this.t(at), actor, action: "play", clip, loop: false, duration: r3(Math.max(0.5, this.t1 - at + 0.5)), fadeIn, fadeOut: 0.3 };
+  this.push(a);
+  return a;
+}
+
 /** Eyes closed ("sleep" emotion) and floating Zzz until they get up. */
-export function fallAsleep(this: BlockScene, actor: string, rest: { actor: string; sleep?: boolean }, at: number) {
+export function fallAsleep(this: BlockScene, actor: string, rest: BlockScene["rests"][number], at: number) {
   rest.sleep = true;
   if ((this.kit.characters[this.characterOf(actor)]?.controls as Record<string, { poses?: Record<string, unknown> }> | undefined)?.emotion?.poses?.sleep)
     this.push({ at: this.t(at + 0.4), actor, action: "pose", control: "emotion", value: "sleep", duration: 0.5 });
@@ -283,22 +392,50 @@ export function fallDown(this: BlockScene, actor: string, at: number, side: "fro
   this.knockDown(actor, at, side, this.facing(actor, at) ? 1 : -1, 0.4);
 }
 
+/**
+ * Who turned to another view to lie down turns back to how they stood, at `t` of a getting up that
+ * starts at `at` — unless a beat turned them since, or turns them before that.
+ */
+export function unturn(this: BlockScene, actor: string, rest: BlockScene["rests"][number], at: number, t: number) {
+  if (!rest.turned || this.viewAt(actor, at) !== rest.turned.to) return;
+  const n = this.script.length;
+  this.view(actor, rest.turned.from, t);
+  for (const a of this.script.slice(n)) this.turnBack.add(a);
+  this.views[this.views.length - 1].back = true;
+}
+
 /** Stands back up: from furniture, a set seat, the ground or after a fall. */
 export function getUp(this: BlockScene, actor: string, at: number) {
   const l = this.restAt(actor, at);
   if (!l) return this.issue("warning", `${actor} is not sitting or lying to get up`);
+  // (Still getting there — into the shell, up onto the sofa: that ends first.)
+  at = Math.max(at, l.own?.down ?? at);
   l.t1 = at + 0.6;
   if (l.sleep) l.woke = at;
   if (l.kind === "lie" && l.on) this.uncover(l.on, actor, at);
   if (l.sleep && this.hasControl(actor, "emotion")) this.push({ at: this.t(at), actor, action: "pose", control: "emotion", value: "happy", duration: 0.3 });
-  if (l.tuck) {
-    this.push({ at: this.t(at), actor, action: "pose", control: "tuck", value: "out", duration: 0.4 });
-    if (l.on && this.furnitureOf.has(l.on)) {
-      this.push({ at: this.t(at + 0.3), actor, action: "mount", on: null, duration: 0.5 });
-      this.slide(actor, this.xAt(l.on, at) + (this.facing(l.on, at) ? 1 : -1) * 60 * this.scaleOf(actor), at + 0.3, 0.5);
-    } else this.set(actor, "y", Math.round(l.y ?? this.groundY(actor, at)), at + 0.2, 0.4, "sineInOut");
+  if (l.own) {
+    // Lying in a way of their own: off the place first, in one hop, still tucked in (never standing
+    // on top of it), then out — an animal stands up as it goes.
+    const y = l.y ?? this.groundY(actor, at), up = l.own.up;
+    if (l.clip) {
+      l.clip.duration = r3(Math.max(0.1, this.t(at) + 0.3 - (l.clip.at as number)));
+      l.clip.fadeOut = 0.3;
+    }
+    let t = at;
+    if (up) {
+      const seat = l.on && this.furnitureOf.has(l.on) ? l.on : undefined;
+      if (seat) this.push({ at: this.t(at), actor, action: "mount", on: null, duration: 0 });
+      this.hop(actor, up, [seat ? this.xAt(seat, at) + (this.facing(seat, at) ? 1 : -1) * 60 * this.scaleOf(actor) : up[0], y], at, 0.3);
+      t += 0.3;
+      if (!l.tuck) this.touchDown(actor, t);
+    }
+    l.t1 = l.tuck ? this.tuckTo(actor, "out", t) : t + 0.3;
+    this.unturn(actor, l, at, l.t1);
     return;
   }
+  // (Once the body is nearly upright: off a bed it comes up slower than off the ground.)
+  this.unturn(actor, l, at, at + (l.on && this.furnitureOf.has(l.on) ? 0.4 : 0.25));
   if (l.fold) {
     // A 2.5D rig that lay down in two moves gets up in two.
     l.t1 = this.foldUp(actor, at, l.fold);

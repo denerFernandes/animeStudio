@@ -26,6 +26,9 @@ export function grab(this: BlockScene, actor: string, prop: string, abs: number,
   const near = this.handFree(actor, "F", abs, prop) || !anchors.handB || !this.handFree(actor, "B", abs, prop) ? "F" : "B";
   const hand = side ?? (hang || (pulled && !up && (def?.pull || def?.tray?.hand !== "near")) ? this.hangSide(actor, abs, prop) : near);
   const pull = !pulled ? undefined : def?.pull ? this.pullFit(actor, prop, hand) : this.trayFit(actor, prop, hand);
+  // (Taken, it stops where it had got to; in the hand it is the size things have where its holder stands.)
+  this.propStop(prop, abs);
+  this.propTrack(prop, "scale", [[this.t(abs), this.depthAt(actor, abs)]]);
   st.heldBy.push({ actor, t0: abs, t1: Infinity });
   this.setHand(prop, hand, abs);
   const rest = hang || pull ? undefined : this.restFit(actor, prop, hand);
