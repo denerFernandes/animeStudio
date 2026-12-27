@@ -95,6 +95,46 @@ describe("a four-legged animal sleeps as its rig draws it", () => {
   });
 });
 
+describe("Zzz", () => {
+  type Fx = { at: number; type?: string; duration?: number };
+  /** When there are Zzz over the sleeper: [from, until]. */
+  const zzz = (who: string, beats: Record<string, unknown>[]) => {
+    const staging = { blocks: [{ id: "x", set: "room", from: 0, to: 9, cast: [{ id: who, at: "mid", facing: "right" }], beats: beats.map((b) => ({ who, ...b })) }] } as unknown as Staging;
+    const out = direct(staging, lines, kit);
+    const spans = (out.scenes.x.script as Fx[]).filter((a) => a.type === "zzz").map((a) => [a.at, a.at + (a.duration ?? 2.4)] as const).sort((a, b) => a[0] - b[0]);
+    return { spans, over: (t: number) => spans.some(([a, b]) => t >= a && t < b - 1e-6), issues: out.issues };
+  };
+
+  for (const who of ["flat", "turtle"])
+    it(`${who}: none while the sleeper is quiet, up to the moment it starts and again as it ends`, () => {
+      const z = zzz(who, [{ line: 1, do: "sleep", on: "ground" }, { line: 4, do: "quiet", until: { line: 7 } }]);
+      expect(z.issues.filter((i) => i.severity !== "info" as never)).toEqual([]);
+      expect(z.over(3.8)).toBe(true);
+      for (let t = 4; t < 7; t += 0.05) expect(z.over(t), `at ${t.toFixed(2)} s`).toBe(false);
+      expect(z.over(7.05)).toBe(true);
+    });
+
+  it("a `duration`, or neither: until they wake", () => {
+    const short = zzz("flat", [{ line: 1, do: "sleep", on: "ground" }, { line: 4, do: "quiet", duration: 1 }]);
+    expect(short.over(4.5)).toBe(false);
+    expect(short.over(5.05)).toBe(true);
+    const rest = zzz("flat", [{ line: 1, do: "sleep", on: "ground" }, { line: 4, do: "quiet" }]);
+    expect(rest.spans.every(([, b]) => b <= 4.001)).toBe(true);
+  });
+
+  it("gone when they wake, and not there before they sleep", () => {
+    const z = zzz("flat", [{ line: 1, do: "lie", on: "ground" }, { line: 4, do: "sleep", on: "ground" }, { line: 7, do: "getUp" }]);
+    expect(z.spans.length).toBeGreaterThan(0);
+    expect(z.spans[0][0]).toBeGreaterThan(4);
+    expect(z.spans.at(-1)![1]).toBeLessThanOrEqual(7.001);
+  });
+
+  it("nobody asleep to go quiet: a warning", () => {
+    expect(zzz("flat", [{ line: 1, do: "quiet" }]).issues.map((i) => i.message).join()).toMatch(/not asleep/);
+    expect(zzz("flat", [{ line: 1, do: "lie", on: "ground" }, { line: 3, do: "quiet" }]).issues.map((i) => i.message).join()).toMatch(/not asleep/);
+  });
+});
+
 describe("tucked into a shell", () => {
   for (const on of ["ground", "sofa1"]) {
     it(`${on}: in and out in one drawing or the other, never see-through`, () => {

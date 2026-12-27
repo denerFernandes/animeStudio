@@ -29,6 +29,7 @@ import { actorPose, anchorPosition } from "./scene/actorPose";
 import { cameraAt, viewMatrix } from "./scene/camera";
 import { actorPlacement, actorPlacementState, placementMatrix } from "./scene/placement";
 import { propPlacement } from "./scene/props";
+import { bonesShown } from "./render";
 import { limbChains, restHeight } from "./scene/footLock";
 import { screenBox } from "./scene/targets";
 import { sampleTrack } from "./keyframes";
@@ -393,6 +394,34 @@ export function checkScene(scene: CompiledScene, opts: CheckOptions = {}): Check
   }
   const isOffFeet = (id: string, t: number) => (offFeet.get(id) ?? []).some(([a, b]) => t >= a - 0.05 && t <= b);
 
+  // Jumps: up and down again within a moment, off a walk (which may go over a hill). The body is in
+  // the air, however straight its legs are.
+  const jumps = new Map<string, [number, number][]>();
+  for (const actor of scene.actors) {
+    const list: [number, number][] = [], least = 0.03 * restHeight(actor);
+    const walks = spans.filter((s) => s.actor === actor.id && s.action === "walkTo");
+    const at = (f: number) => {
+      const st = actorPlacementState(actor, time(f));
+      return st.y / (Math.abs((st.scale as unknown as number[])[1]) || 1);
+    };
+    // (`base`: where it left the ground; `top`: the highest it has been since.)
+    let base = { f: f0, y: at(f0) }, top = base, last = base.y;
+    for (let f = f0 + 1; f <= f1; f++) {
+      const y = at(f), up = base.y - top.y >= least;
+      if (!up && y >= last) base = top = { f, y };
+      else if (y < top.y) top = { f, y };
+      // Down again: it lands on the frame it stops falling.
+      else if (up && y - top.y >= least && (y <= last || f === f1)) {
+        const from = time(base.f), to = time(f - (y <= last ? 1 : 0));
+        if (to - from <= 1.5 && !walks.some((w) => w.start < to && w.end > from)) list.push([from, to]);
+        base = top = { f, y };
+      }
+      last = y;
+    }
+    if (list.length) jumps.set(actor.id, list);
+  }
+  const inTheAir = (id: string, t: number) => (jumps.get(id) ?? []).some(([a, b]) => t > a + 1e-6 && t < b - 1e-6);
+
   // Per-actor data.
   const info = scene.actors.map((actor) => {
     // Limbs by where they rest: a chain whose tip stands on the floor is a leg (a quadruped's front
@@ -412,6 +441,9 @@ export function checkScene(scene: CompiledScene, opts: CheckOptions = {}): Check
     for (const leg of it.legs) {
       if (it.reachedChains.has(leg.id)) continue;
       let prev: { f: number; x: number; contact: boolean; side: number } | undefined;
+      // What is drawn of the leg: its bones and those that hang from them (the foot).
+      const drawn = new Set(leg.bones);
+      for (const b of it.actor.rig.bones) if (drawn.has(b.parent)) drawn.add(b.index);
       let floor = leg.restTarget[1];
       const restDrop = Math.max(1, leg.restTarget[1] - it.actor.rig.bones[leg.bones[0]].setupWorld[5]);
       let run: Run | undefined;
@@ -440,7 +472,13 @@ export function checkScene(scene: CompiledScene, opts: CheckOptions = {}): Check
         frame(fr) {
           const a = it.actor, t = fr.t;
           const st = actorPlacementState(a, t);
-          if (st.opacity < 0.05 || Math.abs(st.rotation) > 3 || isOffFeet(a.id, t)) {
+          if (st.opacity < 0.05 || Math.abs(st.rotation) > 3 || isOffFeet(a.id, t) || inTheAir(a.id, t)) {
+            close();
+            prev = undefined;
+            return;
+          }
+          // (Pulled into a shell, or not in this view's drawing: posed, but nobody sees it slide.)
+          if (!bonesShown(a.rig, fr.pose(a), drawn)) {
             close();
             prev = undefined;
             return;
@@ -456,11 +494,12 @@ export function checkScene(scene: CompiledScene, opts: CheckOptions = {}): Check
           // a few px above it are not planted yet.
           if (standing) floor = Math.max(floor, loc[1]);
           const contact = standing && loc[1] >= floor - Math.max(1.5, 0.004 * it.h);
-          const x = apply(m, loc)[0] / s;
+          const x = apply(m, loc)[0];
           const side = mirrored(m) ? -1 : 1;
           if (prev && prev.side !== side) prev = undefined; // turned round: the feet swap sides
           if (prev && prev.contact && contact) {
-            const d = Math.abs(x - prev.x);
+            // (Measured in the scene, then in the actor's own size: squashing on the spot moves nothing.)
+            const d = Math.abs(x - prev.x) / s;
             const v = d / ((fr.f - prev.f) / fps);
             if (d === 0 && a.twos > 1) return; // a held drawing
             if (v > 0.2 * it.h) {

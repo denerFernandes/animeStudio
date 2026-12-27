@@ -17,6 +17,7 @@ import * as beat from "./beat";
 import * as fixtures from "./fixtures";
 import * as lighting from "./lighting";
 import * as throws from "./throws";
+import * as propLayers from "./prop-layers";
 import * as riding from "./riding";
 import * as handHolding from "./hand-holding";
 import * as gestures from "./gestures";
@@ -87,7 +88,7 @@ export class BlockScene {
   /** Block furniture (id → kind, scale). */
   furnitureOf = new Map<string, { kind: string; scale: number; y: number; cover?: string }>();
   /** Sitting / lying (on furniture or the ground) and lying after a fall, until they get up. */
-  rests: { actor: string; kind: "sit" | "lie" | "fallen"; on: string | null; t0: number; t1: number; y?: number; front?: boolean; tuck?: boolean; sleep?: boolean; woke?: number; hipY?: number; seatX?: number; seatFront?: boolean; clip?: Action; /** Turned to another view to lie down (from which one). */ turned?: { from: string; to: string }; /** Lying in a way of the rig's own (tucked in, or its lying clip): from when it is down, and where when that is up on something. */ own?: { down: number; up?: [number, number] }; fold?: { rotation: number; dir: number; mount?: { on: string; anchor: string; point: [number, number] }; ground?: { x: number; y: number; floor: number } } }[] = [];
+  rests: { actor: string; kind: "sit" | "lie" | "fallen"; on: string | null; t0: number; t1: number; y?: number; front?: boolean; tuck?: boolean; sleep?: boolean; /** When they fell asleep and when they woke. */ slept?: number; woke?: number; hipY?: number; seatX?: number; seatFront?: boolean; clip?: Action; /** Turned to another view to lie down (from which one). */ turned?: { from: string; to: string }; /** Lying in a way of the rig's own (tucked in, or its lying clip): from when it is down, and where when that is up on something. */ own?: { down: number; up?: [number, number] }; fold?: { rotation: number; dir: number; mount?: { on: string; anchor: string; point: [number, number] }; ground?: { x: number; y: number; floor: number } } }[] = [];
   /** How high a character's tucked drawing is, as a share of the standing one, by character and view. */
   tuckShares = new Map<string, number>();
   /** Compiled rigs of the kit's characters (the lying geometry of `lyingPose`), by character. */
@@ -146,6 +147,8 @@ export class BlockScene {
   lastShot?: camera.Shot;
   /** Actors frozen by a `freeze` beat: [from, until] (episode time). */
   freezes: { actor: string; t0: number; t1: number }[] = [];
+  /** Sleepers gone quiet by a `quiet` beat (no Zzz): [from, until] (episode time). */
+  quiets: { actor: string; t0: number; t1: number }[] = [];
   /** Blinks staged on head turns (saccades keep out of them). */
   blinkLog: { actor: string; t0: number; t1: number }[] = [];
 
@@ -309,6 +312,7 @@ type BeatMethods = typeof beat;
 type FixturesMethods = typeof fixtures;
 type LightingMethods = typeof lighting;
 type ThrowsMethods = typeof throws;
+type PropLayersMethods = typeof propLayers;
 type RidingMethods = typeof riding;
 type HandHoldingMethods = typeof handHolding;
 type GesturesMethods = typeof gestures;
@@ -324,7 +328,7 @@ type DialogueMethods = typeof dialogue;
 type TimingMethods = typeof timing;
 type LifeMethods = typeof life;
 type BuildMethods = typeof build;
-export interface BlockScene extends CastMethods, MotionMethods, PropsMethods, GraphicsMethods, PropsInHandMethods, ArmsMethods, BeatMethods, FixturesMethods, LightingMethods, ThrowsMethods, RidingMethods, HandHoldingMethods, GesturesMethods, ContactMethods, HidingMethods, DoorsMethods, FlightMethods, FurnitureMethods, SittingMethods, LyingMethods, CameraMethods, DialogueMethods, TimingMethods, LifeMethods, BuildMethods {}
-for (const group of [cast, motion, props, graphics, propsInHand, arms, beat, fixtures, lighting, throws, riding, handHolding, gestures, contact, hiding, doors, flight, furniture, sitting, lying, camera, dialogue, timing, life, build]) {
+export interface BlockScene extends CastMethods, MotionMethods, PropsMethods, GraphicsMethods, PropsInHandMethods, ArmsMethods, BeatMethods, FixturesMethods, LightingMethods, ThrowsMethods, PropLayersMethods, RidingMethods, HandHoldingMethods, GesturesMethods, ContactMethods, HidingMethods, DoorsMethods, FlightMethods, FurnitureMethods, SittingMethods, LyingMethods, CameraMethods, DialogueMethods, TimingMethods, LifeMethods, BuildMethods {}
+for (const group of [cast, motion, props, graphics, propsInHand, arms, beat, fixtures, lighting, throws, propLayers, riding, handHolding, gestures, contact, hiding, doors, flight, furniture, sitting, lying, camera, dialogue, timing, life, build]) {
   for (const [name, value] of Object.entries(group)) Object.defineProperty(BlockScene.prototype, name, { value, writable: true, configurable: true });
 }

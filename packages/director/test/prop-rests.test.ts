@@ -28,7 +28,7 @@ function ball(beats: Record<string, unknown>[], prop: Record<string, unknown> = 
   const held = (t: number) => p.grabs.some((g) => t >= g.start && t < g.end);
   const at = (t: number) => {
     const q = propPlacement(scene, p, t);
-    return { x: q.x, y: q.y, scale: (q.scale as unknown as number[])[0], rotation: q.rotation };
+    return { z: q.z, x: q.x, y: q.y, scale: (q.scale as unknown as number[])[0], rotation: q.rotation };
   };
   /** From `t0` until a hand takes it (or `t1`), checked every 50 ms: never moved, grown nor turned. */
   const still = (t0: number, t1: number) => {
@@ -114,5 +114,41 @@ describe("a prop at rest stays there", () => {
     const t = b.firstHeld(1);
     expect(t).toBeLessThan(7);
     b.still(9.2, 13);
+  });
+});
+
+describe("whose drawing a prop on the floor is behind", () => {
+  // (The cast is drawn at 2, a prop at 3, the furniture at 1.9.)
+  const under = (z: number) => z < 2 && z > 1.9;
+
+  it("someone lies down over it: behind them, and still there once they are up", () => {
+    const b = ball([{ line: 1, do: "walk", who: "a", to: "mid" }, { line: 6, do: "sleep", who: "a", on: "ground" }, { line: 10, do: "getUp", who: "a" }], { at: "mid" });
+    expect(b.at(0.5).z).toBe(3);
+    // (From before they stand over it: it never changes sides in front of our eyes.)
+    for (let t = 4.75; t < 13; t += 0.25) expect(under(b.at(t).z), `at ${t} s`).toBe(true);
+  });
+
+  it("fallen over it, too", () => {
+    const b = ball([{ line: 3, do: "fall", who: "a" }], { at: "left" });
+    expect(under(b.at(5).z)).toBe(true);
+  });
+
+  it("out of the way, on somebody's lap or in a hand: as it was", () => {
+    expect(ball([{ line: 3, do: "sleep", who: "a", on: "ground" }], { at: "right" }).at(6).z).toBe(3);
+    expect(ball([{ line: 3, do: "sit", who: "a", on: "ground" }], { at: "left" }).at(6).z).toBe(3);
+    const b = ball([{ line: 3, do: "sleep", who: "a", on: "ground" }, { line: 8, do: "getUp", who: "a" }, { line: 10, do: "pick", who: "a", prop: "ball" }, { line: 12, do: "drop", who: "a", prop: "ball" }], { at: "left" });
+    expect(under(b.at(6).z)).toBe(true);
+    // (Taken and dropped, it is on this side again.)
+    expect(b.at(12.9).z).toBe(3);
+  });
+
+  it("put there while they lie: on this side of them", () => {
+    const b = ball([{ line: 2, do: "sleep", who: "a", on: "ground" }, { line: 5, do: "roll", prop: "ball", to: "left", until: { line: 7 } }], { at: "right" });
+    expect(b.at(9).z).toBe(3);
+  });
+
+  it("rolled to the far ground: behind everyone from when it leaves until it is back", () => {
+    const b = ball([{ line: 3, do: "roll", prop: "ball", to: "bank", until: { line: 5 } }, { line: 8, do: "roll", prop: "ball", to: "mid", until: { line: 10 } }], { at: "left" });
+    expect([1, 4, 6, 9, 11].map((t) => b.at(t).z)).toEqual([3, 0.5, 0.5, 0.5, 3]);
   });
 });

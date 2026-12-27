@@ -45,6 +45,43 @@ describe("checkScene: automatic checks", () => {
     expect(codes(ok)).not.toContain("foot-slide");
   });
 
+  it("a jump is not a slide: in the air no foot is planted, whatever the legs do", () => {
+    const jump = (rise: number) => run(scene([
+      { at: 1, actor: "ana", action: "set", channel: "x", value: 1200, duration: 0.6, ease: "linear" },
+      { at: 1, actor: "ana", action: "set", channel: "y", value: 900 - rise, duration: 0.3, ease: "sineOut" },
+      { at: 1.3, actor: "ana", action: "set", channel: "y", value: 900, duration: 0.3, ease: "sineIn" },
+    ]), { every: 1 });
+    expect(codes(jump(200))).not.toContain("foot-slide");
+    // (Hardly off the floor, it still skates — and so it does sliding on after it lands.)
+    expect(codes(jump(2))).toContain("foot-slide");
+    const on = run(scene([
+      { at: 1, actor: "ana", action: "set", channel: "x", value: 1400, duration: 1.2, ease: "linear" },
+      { at: 1, actor: "ana", action: "set", channel: "y", value: 700, duration: 0.3, ease: "sineOut" },
+      { at: 1.3, actor: "ana", action: "set", channel: "y", value: 900, duration: 0.3, ease: "sineIn" },
+    ]), { every: 1 }).issues.find((i) => i.code === "foot-slide");
+    expect(on!.from).toBeGreaterThanOrEqual(1.55);
+  });
+
+  it("squashing on the spot, however far from the scene's edge, is not a slide", () => {
+    const r = run(scene([
+      { at: 1, actor: "ana", action: "set", channel: "scale", value: [1.2, 0.8], duration: 0.15, ease: "easeIn" },
+      { at: 1.15, actor: "ana", action: "set", channel: "scale", value: [1, 1], duration: 0.2, ease: "easeOut" },
+    ], {}, [{ id: "ana", character: "kid", x: 1700, y: 900, scale: [1, 1] }]), { every: 1 });
+    expect(codes(r)).not.toContain("foot-slide");
+  });
+
+  it("feet that are not drawn do not slide", () => {
+    const legs = kid.parts.filter((p) => /leg|foot|shoe/i.test(p.id));
+    expect(legs.length).toBeGreaterThan(0);
+    const shell = { ...kid, controls: { ...kid.controls, tuck: { type: "pose", default: "out", poses: { out: {}, in: Object.fromEntries(kid.parts.map((p) => [`parts.${p.id}.opacity`, -1])) } } } } as unknown as ToonDoc;
+    const slide = (tuck: string) => checkScene(compileScene(scene([
+      { at: 0, actor: "ana", action: "pose", control: "tuck", value: tuck, duration: 0 },
+      { at: 0.5, actor: "ana", action: "set", channel: "x", value: 1400, duration: 1, ease: "linear" },
+    ]), { characters: { kid: shell } }), { every: 1 });
+    expect(codes(slide("in"))).not.toContain("foot-slide");
+    expect(codes(slide("out"))).toContain("foot-slide");
+  });
+
   it("a reach whose target is out of the arm's length stops short: reach-miss", () => {
     const r = run(scene([{ at: 0.5, actor: "ana", action: "reach", chain: "handF", target: [1700, 300] }]));
     const miss = r.issues.find((i) => i.code === "reach-miss");

@@ -13,7 +13,7 @@ export function addProp(this: BlockScene, id: string, kind: string, color: strin
   }
   this.props.push({ id, art: def.art({ color }), ...(def.back ? { back: def.back({ color }) } : {}), x: Math.round(x), y: Math.round(y), z });
   this.propKinds.set(id, kind);
-  this.propStates.set(id, { id, radius: def.radius, x: [], y: [], scale: [], rotation: [], heldBy: [] });
+  this.propStates.set(id, { id, radius: def.radius, x: [], y: [], scale: [], rotation: [], heldBy: [], depths: [] });
 }
 
 /** Scene y of a prop at a moment (on its tracks, else where it was put). */

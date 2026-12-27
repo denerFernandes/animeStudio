@@ -1072,7 +1072,7 @@ actor they move to the other side but stay readable. Each pops in, animates and 
 | `sparkle` | Twinkling four-point stars | Admiration, magic, cleanliness | 1.2 s |
 | `dust` | Puffs expanding from the feet (use `anchor: "origin"`) | Landing, braking, running off | 0.6 s |
 | `hearts` | Hearts floating up | Love, delight | 1.6 s |
-| `zzz` | Rising "Z"s | Sleep, boredom | 2.4 s |
+| `zzz` | Rising "Z"s, at the same pace whatever the duration | Sleep, boredom | 2.4 s |
 | `anger` | Pulsing cross vein | Annoyance | 1.0 s |
 | `impact` | Burst of rays | Hits, bumps | 0.35 s |
 | `gloom` | Wavy lines hanging over the head | Exhaustion, sadness | 1.8 s |
@@ -1600,7 +1600,7 @@ landing), a `getUp` its `duration`; any other its `duration` (0: an instant).
 
 | Code | Severity | What |
 |---|---|---|
-| `foot-slide` | warning; error past 15% of the height or with a jump of 8% in one frame | A foot flat on the floor (within 0.4% of the height of the lowest it stands) under a standing body (the hip at least ¾ of its rest height above the foot) moving along the floor faster than 0.2 heights/s, over more than 4% of the height. Legs are the IK chains resting on the floor — a quadruped's front legs too. Not counted: a turn-round, a `fall` until its `getUp`, riding, a held drawing on twos, a rotated or invisible actor |
+| `foot-slide` | warning; error past 15% of the height or with a jump of 8% in one frame | A foot flat on the floor (within 0.4% of the height of the lowest it stands) under a standing body (the hip at least ¾ of its rest height above the foot) moving along the floor faster than 0.2 heights/s, over more than 4% of the height. Legs are the IK chains resting on the floor — a quadruped's front legs too. Not counted: a turn-round, a `fall` until its `getUp`, riding, a held drawing on twos, a rotated or invisible actor, a jump (`y` up and down again within 1.5 s, off a `walkTo`), a leg that is not drawn (pulled into a shell, left out of a view) |
 | `reach-miss` | error | A `reach` whose chain tip stays more than max(6 px, 4% of the height) from its target for 0.1 s after the blend; the message says when the target is beyond the limb's length |
 | `walk-backward` | warning | An actor turned round (`face`, a flip) against the way a `walkTo` is taking it, for 0.3 s: it steps backwards. The path names the turn. Meant (backing away from something)? `checks.ignore` it |
 | `look-behind` | warning | A `lookAt` target more than 0.3 heights behind an actor facing a side, for 0.4 s (after the 0.35 s blend). A 2.5D rig seen from the front or the back faces no side |

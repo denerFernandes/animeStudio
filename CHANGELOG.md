@@ -9,6 +9,9 @@ change defaults and drawings; documents written for an earlier version keep vali
 ### Added
 
 - **`view` on the `lie` and `sleep` beats** (director): the view a flat rig lies in.
+- **`quiet` beat** (director): a sleeper stops snoring — no Zzz `until` a moment, for a `duration`, or until
+  they wake. The Zzz went on rising through a silence.
+- `bonesShown(rig, pose, bones)` (core): whether anything is drawn on some bones in a pose.
 
 ### Changed
 
@@ -17,6 +20,14 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ### Fixed
 
+- **A prop on the floor goes under whoever lies down on it** (director), or falls on it: it was drawn across
+  them. It changes sides while nobody stands over it, and is in front again once picked up and put down.
+- **A prop rolled to the far ground is behind everyone from when it leaves** (director), until it is back; it
+  was all through the scene, before the roll too.
+- **Zzz rise while they sleep** (director): from when the eyes shut, not from when they lay down, and none
+  is left over them as they get up. An effect cut short rises at the same pace.
+- **`foot-slide` knows a jump from a slide** (core): feet in the air, legs that are not drawn (a turtle
+  in its shell) and a squash on the spot were reported as sliding along the floor.
 - **A prop at rest stays where it is** (director). One dropped, rolled or thrown, or put on the floor by the
   block, slid slowly towards the place of its next `drop`, `roll`, `throw`, `fly` or `dribble` — or was
   there from the start of the scene. Its height, size and rotation too: a ball rose before it was thrown,

@@ -163,7 +163,8 @@ describe("walks, entrances and props", () => {
     ] }] }, k);
     expect(script.find((x) => x.action === "fx")).toMatchObject({ x: 1300, y: 700 });
     expect((out.scenes.x.actors as { id: string; y: number; x: number }[]).find((x) => x.id === "c1")).toMatchObject({ x: 1400, y: 700 });
-    expect((out.scenes.x.props as { id: string; z: number }[]).find((p) => p.id === "bola")!.z).toBe(0.5);
+    // (Behind everyone from when it leaves, not from the start of the scene.)
+    expect((out.scenes.x.tracks as Record<string, unknown[][]>)["props.bola.z"]).toEqual([[0, 3], [expect.closeTo(lines[1].s, 2), 0.5, "step"]]);
   });
 
   it("B31: a drive-by on the far lane rides the far ground; a farLane mark without y is never NaN", () => {

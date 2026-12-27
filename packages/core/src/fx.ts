@@ -469,9 +469,11 @@ export function fxMarkup(type: FxType, u: number, t: number, style: FxStyle): st
       }).join("");
     }
     case "zzz": {
+      // (They rise at their own pace however long it lasts: one cut short fades out where it is.)
+      const rise = (t / FX_DURATIONS.zzz) * 1.6;
       return [0, 1, 2]
         .map((i) => {
-          const v = (u * 1.6 + i / 3) % 1;
+          const v = (rise + i / 3) % 1;
           const x = 20 + v * 40 + i * 4;
           const y = -60 - v * 70;
           const s = 10 + i * 4;

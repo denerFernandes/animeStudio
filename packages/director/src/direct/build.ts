@@ -101,6 +101,7 @@ export function build(this: BlockScene): SceneDoc {
     for (const [ch, keys] of [["x", st.x], ["y", st.y], ["scale", st.scale], ["rotation", st.rotation]] as const)
       if (keys.length) this.tracks[`props.${st.id}.${ch}`] = [...keys].sort((a, b) => a[0] - b[0]);
   }
+  this.propLayers();
   const layers = typeof this.setDef.layers === "function" ? this.setDef.layers() : this.setDef.layers;
   const usedChars = new Set(this.actors.map((a) => a.character as string));
   // Who is drawn on their own timing (a clock's hand on ones under characters on twos).

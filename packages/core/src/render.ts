@@ -69,35 +69,62 @@ function partMatrix(rig: Rig, world: Mat[], bone: number, space: "setup" | "bone
   return space === "bone" ? world[bone] : multiply(world[bone], rig.bones[bone].setupWorldInv);
 }
 
+/** Whether a part is on in a pose: not faded out, nor hidden by what another part shows. */
+function partOn(rig: Rig, s: EvaluatedPose["state"], part: RigPart): boolean {
+  if (!part.visible) return false;
+  const w = part.visibleWhen;
+  if (!w) return true;
+  const shows = (c: { part: number; variants: string[] }) => {
+    const v = currentVariant(rig, s, c.part);
+    return v !== undefined && c.variants.includes(v);
+  };
+  return shows(w) && (!w.and || shows(w.and));
+}
+
+/** The markup a switch part shows in a pose (nothing: an empty variant). */
+function switchMarkup(rig: Rig, s: EvaluatedPose["state"], part: RigPart & { type: "switch" }): string {
+  const variant = currentVariant(rig, s, part.index)!;
+  for (const a of part.alt ?? []) {
+    if (!(variant in a.variants)) continue;
+    const v = currentVariant(rig, s, a.part);
+    if (v !== undefined && a.when.includes(v)) return a.variants[variant];
+  }
+  return part.variants[variant] ?? "";
+}
+
+/** The bones a part is drawn on. */
+const partBones = (part: RigPart): number[] => {
+  switch (part.type) {
+    case "skinned": return part.influences;
+    case "hose": return part.bones;
+    case "hull": return part.points.map((p) => p.bone);
+    // (A body without a fill only hides others.)
+    case "solid": return part.bodies.flatMap((b) => (b.fill ? b.shapes.flatMap((s) => (s.kind === "cone" ? [s.from.bone, s.to.bone] : [s.at.bone])) : []));
+    default: return [part.bone];
+  }
+};
+
+/**
+ * Whether anything is drawn on these bones in a pose: a limb pulled into a shell, or left out of a
+ * view, is still posed but not on the picture.
+ */
+export function bonesShown(rig: Rig, pose: EvaluatedPose, bones: ReadonlySet<number>): boolean {
+  const s = pose.state;
+  return rig.parts.some((p) => partBones(p).some((b) => bones.has(b)) && p.opacity * s.opacity[p.index] > 0.01 && partOn(rig, s, p) && (p.type !== "switch" || !!switchMarkup(rig, s, p)));
+}
+
 /** (`shape`: for the shape it clips others with, whatever its opacity.) */
 function renderPart(rig: Rig, pose: EvaluatedPose, part: RigPart, keyPrefix: string, bend?: (part: number) => SolidBend | undefined, shape = false): RenderNode | null {
   const { state: s, world } = pose;
   const opacity = shape ? 1 : part.opacity * s.opacity[part.index];
-  if (!part.visible || opacity <= 0) return null;
-  if (part.visibleWhen) {
-    const v = currentVariant(rig, s, part.visibleWhen.part);
-    if (v === undefined || !part.visibleWhen.variants.includes(v)) return null;
-    const and = part.visibleWhen.and;
-    if (and) {
-      const w = currentVariant(rig, s, and.part);
-      if (w === undefined || !and.variants.includes(w)) return null;
-    }
-  }
+  if (opacity <= 0 || !partOn(rig, s, part)) return null;
   const key = `${keyPrefix}${part.id}`;
   const op = opacity < 1 ? opacity : undefined;
   switch (part.type) {
     case "rigid":
       return { kind: "markup", key, transform: partMatrix(rig, world, part.bone, part.space), opacity: op, markup: part.markup };
     case "switch": {
-      const variant = currentVariant(rig, s, part.index)!;
-      let markup = part.variants[variant] ?? "";
-      for (const a of part.alt ?? []) {
-        if (!(variant in a.variants)) continue;
-        const v = currentVariant(rig, s, a.part);
-        if (v === undefined || !a.when.includes(v)) continue;
-        markup = a.variants[variant];
-        break;
-      }
+      const markup = switchMarkup(rig, s, part);
       if (!markup) return null;
       return { kind: "markup", key, transform: partMatrix(rig, world, part.bone, part.space), opacity: op, markup };
     }

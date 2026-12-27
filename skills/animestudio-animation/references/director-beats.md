@@ -20,7 +20,8 @@ Full table: [DIRECTOR.md → Beats](https://github.com/denerFernandes/animeStudi
 | `fall` | `who`, `side?` | Trips (standing), thrown clear (riding), slips off (carried); stars; until `getUp` |
 | `getUp` | `who` | From a seat, a bed, the ground or a fall |
 | `sit` | `who`, `on?`, `view?`, `legs?`, `hands?` | Walks there and sits: hips on the seat, feet on the floor; 2.5D rigs posed in 3D, hands on the thighs (default), `hands: "knees"` or `"lap"`; on the ground `legs: "straight" \| "hug"`. Crossed legs are not supported |
-| `lie`, `sleep` | `who`, `on?`, `view?` | Face up on the bed's `pillow`/`bed` anchor or the ground; `sleep` adds Zzz and the `sleep` emotion. 2.5D rigs sit down first, then lie back (≈1.35 s on the ground); flat rigs turn to the front to lie (`view`: another way); animals play their own `lie`/`sleep` clip; a `tuck` rig goes into its shell. `getUp` reverses it |
+| `lie`, `sleep` | `who`, `on?`, `view?` | Face up on the bed's `pillow`/`bed` anchor or the ground; `sleep` adds Zzz and the `sleep` emotion. 2.5D rigs sit down first, then lie back (≈1.35 s on the ground); flat rigs turn to the front to lie (`view`: another way); animals play their own `lie`/`sleep` clip; a `tuck` rig goes into its shell. `getUp` reverses it. A prop on the floor where they lie goes under them |
+| `quiet` | `who`, `until?` / `duration?` | A sleeper stops snoring: no Zzz until then (else until they wake). Put it where the snore sound stops |
 | `mount`, `ride`, `dismount` | `who`, `vehicle`, `to`, `wobble?` | Seat on the saddle, feet on the pedals, hands on the bars; `wobble` for a beginner |
 | `hide`, `peek` | `who`, `behind`, `until?` | Crouches behind something lower than the head; `peek` pops up and back |
 | `hold` / `release` (people) | `who` (list), `arms?: "linked"` | Hand in hand; 2.5D rigs stand side by side (taller one behind) and walk as one row; `arms: "linked"`: arm in arm |

@@ -1,7 +1,7 @@
 /**
  * Lying, sleeping, falling down and getting up.
  */
-import type { ToonDoc } from "@anime-studio/core";
+import { FX_DURATIONS, type ToonDoc } from "@anime-studio/core";
 import { drawnBounds } from "@anime-studio/kit";
 import type { BlockScene } from "./scene";
 import { r3, type Action } from "./shared";
@@ -368,19 +368,32 @@ export function layDown(this: BlockScene, actor: string, clip: string, at: numbe
 /** Eyes closed ("sleep" emotion) and floating Zzz until they get up. */
 export function fallAsleep(this: BlockScene, actor: string, rest: BlockScene["rests"][number], at: number) {
   rest.sleep = true;
+  rest.slept = at;
   if ((this.kit.characters[this.characterOf(actor)]?.controls as Record<string, { poses?: Record<string, unknown> }> | undefined)?.emotion?.poses?.sleep)
     this.push({ at: this.t(at + 0.4), actor, action: "pose", control: "emotion", value: "sleep", duration: 0.5 });
 }
 
-/** Zzz over every sleeper, one after the other, while they sleep. */
+/**
+ * Zzz over every sleeper, one after the other, while they sleep. They stop when the snoring does — a
+ * `quiet` beat, waking up —, the last one cut short to be gone by then, and start again with it.
+ */
 export function snores(this: BlockScene) {
   for (const r of this.rests.filter((x) => x.sleep)) {
-    const end = Math.min(r.woke ?? r.t1, this.t1);
+    const woke = r.woke ?? r.t1;
     // Tucked in: from the rig's `tuck` anchor, else just above the tucked body.
     const tuckAnchor = r.tuck && ((this.kit.characters[this.characterOf(r.actor)]?.anchors ?? {}) as Record<string, unknown>).tuck;
-    for (let t = r.t0 + 0.9; t + 0.5 < end; t += 2.6) {
-      if (!r.tuck || tuckAnchor) this.push({ at: this.t(t), action: "fx", type: "zzz", actor: r.actor, ...(tuckAnchor ? { anchor: "tuck" } : {}) });
-      else this.push({ at: this.t(t), action: "fx", type: "zzz", x: Math.round(this.xAt(r.actor, t)), y: Math.round(this.groundY(r.actor, t) - (this.member(r.actor)?.rig.height ?? 200) * 0.35 * this.scaleOf(r.actor)) });
+    // From when the eyes are shut; between the silences.
+    const spans: [number, number][] = [];
+    let from = (r.slept ?? r.t0) + 0.9;
+    for (const q of this.quiets.filter((q) => q.actor === r.actor && q.t1 > from && q.t0 < woke).sort((a, b) => a.t0 - b.t0)) {
+      if (q.t0 > from) spans.push([from, q.t0]);
+      from = Math.max(from, q.t1);
+    }
+    if (from < woke) spans.push([from, woke]);
+    for (const [a, end] of spans) for (let t = a; t + 0.5 < Math.min(end, this.t1); t += 2.6) {
+      const cut = t + FX_DURATIONS.zzz > end ? { duration: r3(end - t) } : {};
+      if (!r.tuck || tuckAnchor) this.push({ at: this.t(t), action: "fx", type: "zzz", actor: r.actor, ...(tuckAnchor ? { anchor: "tuck" } : {}), ...cut });
+      else this.push({ at: this.t(t), action: "fx", type: "zzz", ...cut, x: Math.round(this.xAt(r.actor, t)), y: Math.round(this.groundY(r.actor, t) - (this.member(r.actor)?.rig.height ?? 200) * 0.35 * this.scaleOf(r.actor)) });
     }
   }
 }

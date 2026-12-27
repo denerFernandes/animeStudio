@@ -103,7 +103,8 @@ export function roll(this: BlockScene, prop: string, to: Place, at: number, unti
   }
   this.release(prop, at);
   this.propKeys(prop, keys);
-  if (far) this.props.find((p) => p.id === prop)!.z = 0.5;
+  // (Behind everyone from when it leaves for the far ground, until it is back on the near one.)
+  st.depths.push({ at: far ? at : at + T, far });
 }
 
 /** Bouncing a prop in sync with the `dribble` clip: the palm meets it at the top of each bounce. */

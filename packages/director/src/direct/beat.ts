@@ -231,6 +231,16 @@ export function beat(this: BlockScene, b: Beat) {
       }
       break;
     }
+    case "quiet": {
+      // A sleeper stops snoring: no Zzz until `until` (or `duration`; else until they wake).
+      const end = until ?? (b.duration !== undefined ? at + (b.duration as number) : Infinity);
+      for (const w of who) {
+        const rest = this.restAt(w, at);
+        if (rest?.sleep && (rest.slept ?? rest.t0) <= at + 1e-6) this.quiets.push({ actor: w, t0: at, t1: end });
+        else this.issue("warning", `line ${b.line}: ${w} is not asleep to go "quiet" (put them to "sleep" first)`);
+      }
+      break;
+    }
     case "fx":
       // At someone, at a prop (following it), at a scene point [x, y], or at a mark.
       if (one) this.push({ at: this.t(at - 0.05), action: "fx", type: b.type, actor: one, ...(b.type === "dust" ? { anchor: "origin" } : {}) });
