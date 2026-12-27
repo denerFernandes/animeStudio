@@ -6,6 +6,78 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-27
+
+### Changed
+
+- **Hair is drawn lock by lock**, in every style (it was one smooth volume with a few lines on it, a
+  helmet from the sides and the back):
+  - all 24 haircuts are redrawn: tapered locks that grow from a parting, the whorl or a tie and end in a
+    point, each with its own line and shadow, over the volume of the hair. A cartoon face gets a few broad
+    locks, an anime face more and finer ones, with a ring of light round the crown;
+  - from the side and from behind too: the hair falls from the crown to its ends, combed to the nape on
+    short cuts, over the back on long ones; behind the neck the inner side of long hair is darker;
+  - one recipe for every style: `long` and `animeLong` are one cut, `ponytail` and `animePonytail` another,
+    and `animeShort` is a layered cut on a man, a bob on a woman. In the anime styles `spiky` is still
+    drawn as `animeSpiky`;
+  - a hat covers every cut down to its band — braids, long and permed hair and afros came through it — and
+    is as wide as the head it is on; a veil goes round the hair, a pencil behind the ear lies on it;
+  - a character's document grows with its hair: up to 1.9 MB in the cartoon style (was 1.4; a `buzz` cut is
+    still 1.2), up to 4 MB in the anime styles (was 2).
+- **One anime style, and chibi.** `style: "anime"` is the only anime look; `style: "chibi"` is the same
+  drawing with a big round head, bigger eyes and rosy cheeks on a small body. The `tv`, `adventure` and
+  `film` registers are gone, with the `anime` option (`CartoonOptions`, `CartoonStyle`), `ANIME_REGISTERS`
+  and `AnimeRegister`; `animeStyle()` takes no argument.
+
+  | Before | Now |
+  |---|---|
+  | `{ style: "anime" }`, `{ style: "anime", anime: "tv" }` | `{ style: "anime" }` |
+  | `{ style: "anime", anime: "adventure" }` | `{ style: { ...animeStyle(), line: 2.9, ink: "#16121a" } }` (a thick black line; its eyes and grin are gone) |
+  | `{ style: "anime", anime: "film" }` | `{ style: "chibi" }`, or `{ style: { ...animeStyle(), blush: true } }` |
+  | `animeStyle("tv")` | `animeStyle()` |
+
+- **Anime faces redrawn**: they were the cartoon head with other eyes.
+  - The face has an outline of its own from every angle: cheeks that run in to a small chin (rounder on a
+    child, longer on a man, fuller on a heavy character), a drawn profile from the side (forehead, a small
+    nose, lips, chin, the turn of the jaw under the ear), small flat ears, a neck to see under it.
+  - Taller, rounder eyes (22 % of the head on a child, 20 % on a girl, 18 % on a woman, 16 % on a boy, 14 %
+    on a man) with a tall iris, dark under the lid and glowing at the bottom, one big shine and a spark; the
+    nose is a touch of shadow.
+  - Anger and sorrow are in the eyes, not only in the brows: the lids come down towards the nose (eye variant
+    `mad`: `angry`, `fuming`, `determined`) or at the outer corners (`droop`: `sad`). Darker brows, tapering at
+    both ends, that tilt further.
+  - A finer line (1.7, was 2.2), and red blush marks (they were in the outline's ink, like lashes).
+- The `proportions` control's `chibi` keeps the head's size on a figure that is already a few heads tall (the
+  `cartoon` and `chibi` styles) and shrinks the body only: it made the head smaller.
+- **The first frame of a scene comes in less than half the time** (a minute with two cartoon characters:
+  5.9 s → 2.7 s), and so does every process that renders a part of it: the springs' and the foot
+  locking's bakes step through the whole scene without working out what only a drawing needs
+  (`EvaluatedPose.drawOrder` is made when read), without clearing the arms where only the legs are
+  looked at (`CharacterInput.clearArms`), and without making an object per part per step. The frames
+  are the same to the last digit. Whoever writes to `PoseState.morph` goes through `morphOf`.
+- Building a character: the anime ones take about a third less time; a big head of curls or of locks in the
+  cartoon style takes up to a second more (it is drawn lock by lock).
+- A `seamless` body keeps its outline where it passes well in front of an occluder (more than 9 rig
+  units); it was left out whatever the depth. `fieldStroke`'s `core` may return a number: how many
+  points that one counts for.
+
+### Added
+
+- `style: "chibi"`, `chibiStyle()` and `proportions: "chibi"`. In the desktop app: a Chibi preset and style in
+  the cast.
+- Solid bodies: `hem` (the level a drawing goes over to the body's own cloth: a shirt over trousers),
+  `end` (an occluder's drawing is cut flat there) and `joinAt.to` (a limb's next joint: past the joint
+  its line is left out only where it is level with what it joins) and `crease` (a line between two
+  bodies of one piece that run into each other). See FORMAT.md, "solid".
+- `clip` on `rigid` and `switch` parts: drawn only inside other parts' current drawings, posed and
+  deformed. Solid bodies: `drawing` (an occluder bends with the part it stands for). API: `nodePaths`,
+  `nodeShapes`, `SolidBend` and `drawSolid`'s `bendOf`.
+- `until` on a solid's cones: only a part of the way between two bones. `rig3d.shoulders`: round bars of the
+  torso the body clearance keeps a hand and the end of its forearm out of. A solid's occluder on a
+  foreshortened drawing has its cones squashed with it.
+- `clip` and `covers` on `hull` parts: drawn only over what a solid behind it shows in the hull's own
+  colour (the skin over a wrist, never over a sleeve). `cartoonHands`: `heel`.
+
 ### Fixed
 
 - The line of a fold between two bodies of one piece (a forearm over its upper arm) joins the outline it
@@ -49,79 +121,6 @@ change defaults and drawings; documents written for an earlier version keep vali
 - **Lines of one thickness**: a border two bodies share (a sleeve's hem on the arm, the shorts' on the
   thigh, a shoe under the trousers) is one line; it was two, a hair apart. Specks of a body seen through
   a gap no longer leave a dot of ink.
-
-### Changed
-
-- **Hair is drawn lock by lock**, in every style (it was one smooth volume with a few lines on it, a
-  helmet from the sides and the back):
-  - all 24 haircuts are redrawn: tapered locks that grow from a parting, the whorl or a tie and end in a
-    point, each with its own line and shadow, over the volume of the hair. A cartoon face gets a few broad
-    locks, an anime face more and finer ones, with a ring of light round the crown;
-  - from the side and from behind too: the hair falls from the crown to its ends, combed to the nape on
-    short cuts, over the back on long ones; behind the neck the inner side of long hair is darker;
-  - one recipe for every style: `long` and `animeLong` are one cut, `ponytail` and `animePonytail` another,
-    and `animeShort` is a layered cut on a man, a bob on a woman. In the anime styles `spiky` is still
-    drawn as `animeSpiky`;
-  - a hat covers every cut down to its band — braids, long and permed hair and afros came through it — and
-    is as wide as the head it is on; a veil goes round the hair, a pencil behind the ear lies on it;
-  - a character's document grows with its hair: up to 1.9 MB in the cartoon style (was 1.4; a `buzz` cut is
-    still 1.2), up to 4 MB in the anime styles (was 2).
-- **One anime style, and chibi.** `style: "anime"` is the only anime look; `style: "chibi"` is the same
-  drawing with a big round head, bigger eyes and rosy cheeks on a small body. The `tv`, `adventure` and
-  `film` registers are gone, with the `anime` option (`CartoonOptions`, `CartoonStyle`), `ANIME_REGISTERS`
-  and `AnimeRegister`; `animeStyle()` takes no argument.
-
-  | Before | Now |
-  |---|---|
-  | `{ style: "anime" }`, `{ style: "anime", anime: "tv" }` | `{ style: "anime" }` |
-  | `{ style: "anime", anime: "adventure" }` | `{ style: { ...animeStyle(), line: 2.9, ink: "#16121a" } }` (a thick black line; its eyes and grin are gone) |
-  | `{ style: "anime", anime: "film" }` | `{ style: "chibi" }`, or `{ style: { ...animeStyle(), blush: true } }` |
-  | `animeStyle("tv")` | `animeStyle()` |
-
-- **Anime faces redrawn**: they were the cartoon head with other eyes.
-  - The face has an outline of its own from every angle: cheeks that run in to a small chin (rounder on a
-    child, longer on a man, fuller on a heavy character), a drawn profile from the side (forehead, a small
-    nose, lips, chin, the turn of the jaw under the ear), small flat ears, a neck to see under it.
-  - Taller, rounder eyes (22 % of the head on a child, 20 % on a girl, 18 % on a woman, 16 % on a boy, 14 %
-    on a man) with a tall iris, dark under the lid and glowing at the bottom, one big shine and a spark; the
-    nose is a touch of shadow.
-  - Anger and sorrow are in the eyes, not only in the brows: the lids come down towards the nose (eye variant
-    `mad`: `angry`, `fuming`, `determined`) or at the outer corners (`droop`: `sad`). Darker brows, tapering at
-    both ends, that tilt further.
-  - A finer line (1.7, was 2.2), and red blush marks (they were in the outline's ink, like lashes).
-- The `proportions` control's `chibi` keeps the head's size on a figure that is already a few heads tall (the
-  `cartoon` and `chibi` styles) and shrinks the body only: it made the head smaller.
-
-### Added
-
-- `style: "chibi"`, `chibiStyle()` and `proportions: "chibi"`. In the desktop app: a Chibi preset and style in
-  the cast.
-- Solid bodies: `hem` (the level a drawing goes over to the body's own cloth: a shirt over trousers),
-  `end` (an occluder's drawing is cut flat there) and `joinAt.to` (a limb's next joint: past the joint
-  its line is left out only where it is level with what it joins) and `crease` (a line between two
-  bodies of one piece that run into each other). See FORMAT.md, "solid".
-- `clip` on `rigid` and `switch` parts: drawn only inside other parts' current drawings, posed and
-  deformed. Solid bodies: `drawing` (an occluder bends with the part it stands for). API: `nodePaths`,
-  `nodeShapes`, `SolidBend` and `drawSolid`'s `bendOf`.
-- `until` on a solid's cones: only a part of the way between two bones. `rig3d.shoulders`: round bars of the
-  torso the body clearance keeps a hand and the end of its forearm out of. A solid's occluder on a
-  foreshortened drawing has its cones squashed with it.
-- `clip` and `covers` on `hull` parts: drawn only over what a solid behind it shows in the hull's own
-  colour (the skin over a wrist, never over a sleeve). `cartoonHands`: `heel`.
-
-### Changed
-
-- **The first frame of a scene comes in less than half the time** (a minute with two cartoon characters:
-  5.9 s → 2.7 s), and so does every process that renders a part of it: the springs' and the foot
-  locking's bakes step through the whole scene without working out what only a drawing needs
-  (`EvaluatedPose.drawOrder` is made when read), without clearing the arms where only the legs are
-  looked at (`CharacterInput.clearArms`), and without making an object per part per step. The frames
-  are the same to the last digit. Whoever writes to `PoseState.morph` goes through `morphOf`.
-- Building a character: the anime ones take about a third less time; a big head of curls or of locks in the
-  cartoon style takes up to a second more (it is drawn lock by lock).
-- A `seamless` body keeps its outline where it passes well in front of an occluder (more than 9 rig
-  units); it was left out whatever the depth. `fieldStroke`'s `core` may return a number: how many
-  points that one counts for.
 
 ## [0.7.1] — 2026-12-25
 
@@ -1112,7 +1111,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/denerFernandes/animeStudio/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/denerFernandes/animeStudio/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/denerFernandes/animeStudio/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/denerFernandes/animeStudio/compare/v0.6.1...v0.6.2
