@@ -12,6 +12,9 @@ change defaults and drawings; documents written for an earlier version keep vali
 - **`quiet` beat** (director): a sleeper stops snoring — no Zzz `until` a moment, for a `duration`, or until
   they wake. The Zzz went on rising through a silence.
 - `bonesShown(rig, pose, bones)` (core): whether anything is drawn on some bones in a pose.
+- Documentation: a short README with pictures drawn by the engine as it is now (`pnpm readme:images`); what it
+  held in detail is in [docs/FEATURES.md](docs/FEATURES.md), [docs/CLI.md](docs/CLI.md) and
+  [examples/README.md](examples/README.md).
 
 ### Changed
 

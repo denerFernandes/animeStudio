@@ -7,6 +7,8 @@ out
 .env*
 # Local experiments (never committed)
 apps/video/sandbox/
+# Comparison sheets made while working
+.claude/*.png
 # Patch leftovers
 *.orig
 *.rej

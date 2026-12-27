@@ -682,7 +682,7 @@ rubric.json` — else the rubric goes to stdout), `debug`
 (library-side diagnostics over a frame range) and `doctor` (analyzes a rendered video: flickers,
 whether the library output was stable at those frames, and — for `debug` renders — exactly which
 nodes the browser did not paint; transparent or strongly blurred nodes are counted as
-`strip.unverifiable` instead) — see the README. `toon --help` / `-h` print the usage (exit 0);
+`strip.unverifiable` instead) — see [CLI.md](CLI.md#checking-and-debugging). `toon --help` / `-h` print the usage (exit 0);
 an unknown command exits 1. `validate` checks the schema first, then loads a scene's assets —
 every file it cannot load is an issue at `characters.<id>` / `lipsync.<id>` — and goes on with
 the next file; `debug` exits 1 on error findings in both the text and the `--json` report;

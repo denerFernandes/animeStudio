@@ -75,9 +75,11 @@ function firstHeading(md: string): string | undefined {
 }
 
 const pages: Page[] = [
+  { src: "docs/FEATURES.md", title: "Features", group: "Guides" },
   { src: "docs/FORMAT.md", title: "Format specification", group: "Guides" },
   { src: "docs/API.md", title: "API overview", group: "Guides" },
   { src: "docs/AI_GUIDE.md", title: "Authoring guide for AI agents", group: "Guides" },
+  { src: "docs/CLI.md", title: "Command line and rendering", group: "Guides" },
   { src: "docs/DIRECTOR.md", title: "Director: staging whole episodes", group: "Guides" },
   { src: "docs/EDITOR.md", title: "Editor guide", group: "Guides" },
   { src: "gallery.md", title: "Gallery", group: "Guides" },

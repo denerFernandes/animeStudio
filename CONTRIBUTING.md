@@ -31,6 +31,7 @@ Useful commands:
 | `pnpm run docs` | Builds the documentation site into `site/` (see [The documentation site](#the-documentation-site)) |
 | `pnpm examples` | Rebuilds the example character, scene, audio and lip sync |
 | `pnpm promo` | Renders the feature promo (`examples/promo`) |
+| `pnpm readme:images` | Draws the pictures of the README with the engine as it is now (`docs/images`) |
 | `pnpm bench` | Per-frame cost of `evaluateScene` and `frameToSVG` on shots of the example videos (see [Performance](#performance)) |
 | `pnpm --dir apps/playground dev` | Live playground |
 | `pnpm --dir apps/editor dev` | Visual editor |
@@ -49,7 +50,8 @@ Useful commands:
 | `examples/` | Example character and scene, the feature promo |
 | `docs/` | Format spec, API reference, director and editor guides, AI authoring guide |
 
-`apps/video/sandbox/` is git-ignored: use it for local experiments and throwaway render scripts.
+`apps/video/sandbox/` is git-ignored: use it for local experiments and throwaway render scripts. The repository holds
+only the library, its apps, its documentation and its examples: cartoons and series made with it live elsewhere.
 
 ### Where things are: the scene engine
 
@@ -95,7 +97,9 @@ A change is not done until it is documented, in English:
   then `pnpm schemas`.
 - New **director beats or options** → [docs/DIRECTOR.md](docs/DIRECTOR.md); things an AI author
   should know → [docs/AI_GUIDE.md](docs/AI_GUIDE.md).
-- User-visible features → a line in the [README](README.md) highlights.
+- User-visible features → a line in [docs/FEATURES.md](docs/FEATURES.md). The [README](README.md) stays short: change it
+  only for something a newcomer has to know. New command line options → [docs/CLI.md](docs/CLI.md).
+- A change to how characters look → `pnpm readme:images`, which draws the README's pictures again.
 - Changes to how the library is used (a new action, a renamed option, a new clip) → the matching
   agent skill in [skills/](skills) and its examples; `packages/cli/test/skills.test.ts` checks their
   frontmatter and links, and every example must still run.

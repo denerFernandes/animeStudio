@@ -5,7 +5,33 @@ the cast, the sets, the scenes and the episodes (sequences), edited with the sam
 renders them. It runs as a native app on macOS, Windows and Linux (Tauri 2), and in a plain
 browser for development and review (files kept in memory).
 
-## Running it
+## Download
+
+Get the installer for your system from the
+**[latest release](https://github.com/denerFernandes/animeStudio/releases/latest)**:
+
+| System | File |
+|---|---|
+| macOS, Apple silicon (M1 and later) | `animeStudio_<version>_aarch64.dmg` |
+| macOS, Intel | `animeStudio_<version>_x64.dmg` |
+| Windows 10/11, 64-bit | `animeStudio_<version>_x64-setup.exe` (or the `.msi`) |
+| Linux, x86-64 | `animeStudio_<version>_amd64.AppImage`, `.deb` or `.rpm` |
+
+### First run
+
+The builds are not signed with an Apple or Microsoft certificate, so the system warns the first
+time:
+
+- **macOS**: drag animeStudio to Applications, then right-click it and choose **Open** (on macOS 15
+  and later: **System Settings → Privacy & Security → Open Anyway**). If macOS says the app "is
+  damaged", run `xattr -dr com.apple.quarantine /Applications/animeStudio.app`.
+- **Windows**: on "Windows protected your PC", click **More info**, then **Run anyway**.
+- **Linux**: `chmod +x animeStudio_*_amd64.AppImage` and run it (some distributions need
+  `libfuse2`), or install the `.deb` / `.rpm`.
+
+Video export needs [ffmpeg](https://ffmpeg.org/download.html) on the machine.
+
+## Running it from source
 
 | Command (from the repository root) | What it does |
 |---|---|

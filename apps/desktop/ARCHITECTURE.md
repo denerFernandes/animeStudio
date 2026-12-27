@@ -275,7 +275,7 @@ unit tests for the archive (round trip, zip slip) and path handling.
 - Pure logic (project operations, set application, id renames, shot layout, render planning)
   is unit tested.
 - Nothing in the lib packages changes behaviour for existing users. A new lib function or field
-  must land with its `docs/API.md` / `docs/FORMAT.md` / README entry.
+  must land with its `docs/API.md` / `docs/FORMAT.md` / `docs/FEATURES.md` entry.
 - User-facing text in English. No `any` without a reason in a comment.
 - Documentation: `docs/DESKTOP.md` (user guide, kept current by whoever adds a feature) and a
   section in the root `README.md`.
