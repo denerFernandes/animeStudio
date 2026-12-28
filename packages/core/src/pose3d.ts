@@ -281,6 +281,8 @@ export interface IkHold {
   weight: number;
   /** Where the forearm comes from at the grip (a unit vector in character space). */
   from?: Vec2;
+  /** The side the elbow goes to on a limb of 3D bones, body space (over `from`): the pose's own, turned little by little into another. */
+  pole?: V3;
   /**
    * How far the target is from the camera (view space: `viewPoint`'s depth, of the body at rest size);
    * left out, on the plane through the chain's root parallel to the picture.
@@ -487,7 +489,7 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
       slides.set(k.bones[1], [sight[0] * way, sight[1] * way, sight[2] * way]);
     }
     // The elbow: towards where the forearm comes from at a grip, else the way it bends in the pose.
-    const pole = held.from ? fromView(held.from, 0, yaw, pitch) : elbowPole(r3, rot, pos, ia, ib, 0.1);
+    const pole = held.pole ?? (held.from ? fromView(held.from, 0, yaw, pitch) : elbowPole(r3, rot, pos, ia, ib, 0.1));
     const v = solveLimb3d(rig, r3, s, rot, pos, ia, ib, target, pole);
     if (!v) return;
     const U = r3.bones[ia].index, L = r3.bones[ib].index;
@@ -777,7 +779,7 @@ export function carryRig3d(r3: CompiledRig3d, frame: Rig3dFrame, before: Mat[], 
 }
 
 /** Body space of a view-space point (`viewPoint` inverted): screen x, y (without the offset) and depth. */
-function fromView(q: Vec2, depth: number, yaw: number, pitch: number): V3 {
+export function fromView(q: Vec2, depth: number, yaw: number, pitch: number): V3 {
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
   const Z = q[1] * sp + depth * cp;
   return [q[0] * cy - Z * sy, q[1] * cp - depth * sp, q[0] * sy + Z * cy];

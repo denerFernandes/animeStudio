@@ -16,6 +16,7 @@ import { actorPose } from "./actorPose";
 import { cameraAt, viewMatrix } from "./camera";
 import { afterimageNodes, applyLook, boilFilter, cullOffFrame, type FrameItem, fxTargetScreen, impactItems, smearAmount, stretchWarp, transitionCenter } from "./drawing";
 import { actorPlacement, actorPlacementState, drawingTime, inSmoothTime, placementMatrix, samplePlacement } from "./placement";
+import { drawnBehind, underHeld } from "./hands";
 import { carryHold, cordPath, propPlacement } from "./props";
 import { type ActorSmear, ghostNodes, limbGhosts, limbSpeeds, poseHeight, SMEAR_BODY, SMEAR_PROP, smearAlong } from "./smears";
 import { behindRidden, screenBox } from "./targets";
@@ -142,17 +143,12 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
     // Holding a prop: the prop is drawn just above the actor and the holding hand above the prop
     // (the fingers wrap around it).
     // A 2.5D rig's hand drawn before the body (behind it, from this view): what it holds goes behind too.
-    if (actor.rig.rig3d) {
-      const ord = pose.drawOrder ?? actor.rig.drawOrder;
-      const body = new Set(actor.rig.rig3d.body);
-      const start = ord.findIndex((pt) => "bone" in pt && body.has((pt as { bone: number }).bone));
-      for (const pr of scene.props) for (const g of pr.grabs) {
-        if (g.actor !== actor.id || t < g.start || t >= g.end || g.hang) continue;
-        const bone = actor.rig.anchors[g.anchor]?.bone;
-        const at = ord.findIndex((pt) => "bone" in pt && (pt as { bone: number }).bone === bone);
-        if (start >= 0 && at >= 0 && at < start) heldBehind.add(pr.id);
-      }
+    if (actor.rig.rig3d) for (const pr of scene.props) for (const g of pr.grabs) {
+      if (g.actor !== actor.id || t < g.start || t >= g.end || g.hang) continue;
+      if (drawnBehind(actor.rig, pose, actor.rig.anchors[g.anchor]?.bone)) heldBehind.add(pr.id);
     }
+    // (Nor the palm of a hand seen from its palm: the prop goes through it, over the palm and under the
+    // fingers and the thumb.)
     // (Not over a flat prop's front: the hand holds it from behind, only its back is wrapped by the
     // fingers; nor over a prop held behind the body.)
     // (Nor a carrying hand on the far side of what it carries: `carryHold`'s `behind`.)
@@ -160,7 +156,7 @@ export function evaluateScene(scene: CompiledScene, t: number): RenderFrame {
       const behind = carryHold(scene, pr, g, t)?.behind ?? [];
       return [g.anchor, ...(g.also ?? [])].filter((an) => !behind.includes(an)).map((an) => actor.rig.anchors[an]?.bone);
     })).filter((b): b is number => b !== undefined));
-    const overParts = new Set(holdBones.size ? actor.rig.parts.filter((pt) => "bone" in pt && holdBones.has((pt as { bone: number }).bone)).map((pt) => pt.id) : []);
+    const overParts = new Set(holdBones.size ? actor.rig.parts.filter((pt) => "bone" in pt && holdBones.has((pt as { bone: number }).bone) && !underHeld(actor.rig, pose, pt)).map((pt) => pt.id) : []);
     // The boil follows the actor's drawings; the held hand and the parts behind a mount share it.
     const boiled = boil > 0 ? boilFilter(`actor-${actor.id}`, boil, drawingTime(scene, actor, t), scene.fps, m) : undefined;
     if (boiled) boilDefs += boiled.def;

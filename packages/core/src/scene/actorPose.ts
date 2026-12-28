@@ -5,7 +5,9 @@ import { bakePhysics, type PhysicsBake, samplePhysics } from "../physics";
 import { applyPhysicsSample, type CharacterInput, type EvaluatedPose, evaluatePose } from "../pose";
 import type { FaceCarry, FaceClear } from "../pose3d";
 import { RigError } from "../rig";
+import { drinkPose } from "./drink";
 import { SceneError } from "./errors";
+import { closeHands } from "./hands";
 import { FOOT_LOCK_RATE, type FootLockBake, bakeFootLock, footLockAt } from "./footLock";
 import { actorPlacement, actorPlacementState, drawnAt, inSmoothTime, resolvingMount } from "./placement";
 import { carryHolds } from "./props";
@@ -96,7 +98,7 @@ function prePhysicsPose(scene: CompiledScene, actor: CompiledActor, t: number, c
   // the same chain, which wins.
   const carrying = carryHolds(scene, actor, t);
   if (carrying) for (const [chain, h] of Object.entries(carrying)) if (!reach?.[chain]?.weight) (reach ??= {})[chain] = h;
-  return evaluatePose(actor.rig, { ...input(), ikTarget: reach });
+  return drinkPose(scene, actor, t, evaluatePose(actor.rig, { ...input(), ikTarget: reach }), (chain, hold) => evaluatePose(actor.rig, { ...input(), ikTarget: { ...reach, [chain]: hold } }));
 }
 
 /** Actors whose foot locking bake is running (their poses meanwhile are the clips' own). */
@@ -161,16 +163,21 @@ function armsAtTheFace(scene: CompiledScene, actor: CompiledActor, t: number): n
   let out: number[] | undefined;
   for (const prop of scene.props) {
     for (const g of prop.grabs) {
-      if (g.actor !== actor.id || t <= g.start - FACE_FREE || t >= g.end + FACE_FREE) continue;
-      const on = g.fit?.[0] && "anchor" in g.fit[0] ? actor.rig.anchors[g.fit[0].anchor]?.bone : undefined;
-      if (on === undefined) continue;
-      for (const name of [g.anchor, ...(g.also ?? [])]) {
-        const hand = actor.rig.anchors[name]?.bone;
-        if (hand === undefined) continue;
-        const i = r3.clear.findIndex((cl) => under(hand, cl.lower) && cl.keepOut.some((k) => under(on, r3.keepOut[k].bone)));
-        if (i < 0) continue;
-        const u = clamp(t < g.start ? (t - (g.start - FACE_FREE)) / FACE_FREE : t > g.end ? 1 - (t - g.end) / FACE_FREE : 1, 0, 1);
-        (out ??= r3.clear.map(() => 0))[i] = Math.max(out[i], u * u * (3 - 2 * u));
+      if (g.actor !== actor.id) continue;
+      // (Fitted to the face for as long as it is held, or on its way there and back for a drink.)
+      const spans = [{ start: g.start, end: g.end, to: g.fit?.[0] && "anchor" in g.fit[0] ? g.fit[0].anchor : undefined }, ...(g.drinks ?? []).map((d) => ({ start: d.start + FACE_FREE / 2, end: d.end - FACE_FREE / 2, to: "mouth" }))];
+      for (const { start, end, to } of spans) {
+        if (to === undefined || t <= start - FACE_FREE || t >= end + FACE_FREE) continue;
+        const on = actor.rig.anchors[to]?.bone;
+        if (on === undefined) continue;
+        for (const name of [g.anchor, ...(g.also ?? [])]) {
+          const hand = actor.rig.anchors[name]?.bone;
+          if (hand === undefined) continue;
+          const i = r3.clear.findIndex((cl) => under(hand, cl.lower) && cl.keepOut.some((k) => under(on, r3.keepOut[k].bone)));
+          if (i < 0) continue;
+          const u = clamp(t < start ? (t - (start - FACE_FREE)) / FACE_FREE : t > end ? 1 - (t - end) / FACE_FREE : 1, 0, 1);
+          (out ??= r3.clear.map(() => 0))[i] = Math.max(out[i], u * u * (3 - 2 * u));
+        }
       }
     }
   }
@@ -301,6 +308,7 @@ export function actorPose(scene: CompiledScene, actor: CompiledActor, t: number)
   const td = drawnAt(scene, actor, t);
   const pose = prePhysicsPose(scene, actor, td);
   applyPhysicsSample(actor.rig, pose, samplePhysics(actorBake(scene, actor), td));
+  closeHands(scene, actor, td, pose);
   return pose;
 }
 

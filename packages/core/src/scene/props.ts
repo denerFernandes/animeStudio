@@ -9,6 +9,7 @@ import { surfaceY } from "../surface";
 import { actorPose, anchorPosition, anchorTurn, baking, resolvingAim } from "./actorPose";
 import { cameraAt } from "./camera";
 import { transitionCenter } from "./drawing";
+import { drinkAt, drinkPlacement, gripOf, mouthFit } from "./drink";
 import { actorPlacement, actorPlacementState, drawnAt, inSmoothTime, type Placement, placementMatrix, resolvingMount, samplePlacement } from "./placement";
 import type { CompiledActor, CompiledProp, CompiledScene, Grab } from "./types";
 
@@ -117,7 +118,7 @@ export interface CarryHold {
 }
 
 /** The IK chain a hand anchor is the end of (its bone hangs from the chain's last bone), if any. */
-function anchorChain(actor: CompiledActor, anchor: string) {
+export function anchorChain(actor: CompiledActor, anchor: string) {
   const a = actor.rig.anchors[anchor];
   if (!a) return undefined;
   const parent = actor.rig.bones[a.bone]?.parent;
@@ -361,8 +362,8 @@ function keptPlacement(scene: CompiledScene, prop: CompiledProp, grab: Grab): Pl
   return ownPlacement(scene, prop, grab.end - 1e-4);
 }
 
-/** A prop's placement of its own: held, kept where it was let go, or its rigid body / tracks. */
-function ownPlacement(scene: CompiledScene, prop: CompiledProp, t: number, poses?: Map<string, EvaluatedPose>): Placement {
+/** A prop's placement of its own: held, kept where it was let go, or its rigid body / tracks (`way` 1: at the lips it is on its way to). */
+export function ownPlacement(scene: CompiledScene, prop: CompiledProp, t: number, poses?: Map<string, EvaluatedPose>, way?: 1): Placement {
   const base = samplePlacement(prop.placement, prop.def, t);
   const grab = prop.grabs.find((g) => t >= g.start && t < g.end);
   // Held, it is as visible as the hand that holds it: it fades with its holder, and is not drawn
@@ -375,6 +376,17 @@ function ownPlacement(scene: CompiledScene, prop: CompiledProp, t: number, poses
     // Let go with `keep` (and not grabbed since): where the hand left it.
     const kept = prop.grabs.filter((g) => g.keep && g.end <= t).sort((x, y) => y.end - x.end)[0];
     if (kept && !prop.def.body) return keptPlacement(scene, prop, kept);
+  }
+  if (grab?.drinks) {
+    // On its way to the lips, or there (`drink`): between its place in the hand and its place at the mouth.
+    const actor = scene.actors.find((a) => a.id === grab.actor)!, d = drinkAt(grab, drawnAt(scene, actor, t));
+    if (d) {
+      const pose = poses?.get(grab.actor) ?? actorPose(scene, actor, t);
+      const atMouth = { ...base, ...fittedPlacement(scene, prop, { ...grab, fit: mouthFit(actor, grab, d.drink, d.tip, pose) }, t, base.scale, base.flip, pose) };
+      if (way === 1) return atMouth;
+      const inHand = ownPlacement(scene, { ...prop, grabs: [{ ...grab, drinks: undefined }] }, t, new Map([[actor.id, pose]]));
+      return drinkPlacement({ ...inHand, opacity: base.opacity }, atMouth, gripOf(actor, grab).point, d.drink.lip, d.way);
+    }
   }
   if (grab?.fit) return { ...base, ...fittedPlacement(scene, prop, grab, t, base.scale, base.flip, poses?.get(grab.actor)) };
   if (grab?.hang) return hungPlacement(scene, prop, grab, t, base, poses?.get(grab.actor));

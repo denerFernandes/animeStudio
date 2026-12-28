@@ -2916,6 +2916,81 @@
                 "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
                 "type": "string"
               },
+              "actor": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "const": "drink"
+              },
+              "prop": {
+                "type": "string",
+                "description": "The prop drunk from: one this actor is holding by then (`grab`)"
+              },
+              "lip": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "The point of the prop's art that goes to the lips: a glass's rim on the drinker's side, a bottle's mouth, a straw's end"
+              },
+              "bottom": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "The point of its art at the other end from `lip`, raised as it empties: the bottom's edge under the same side, the bottle's base"
+              },
+              "duration": {
+                "description": "Seconds from the hand setting off to it being back where it was (default 2; the way there and back take 0.5 s each, a third of it at most)",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "tip": {
+                "description": "How far above the lips the bottom ends, in degrees (default 20: a glass emptied; -15 a sip, 50 a bottle finished)",
+                "type": "number",
+                "minimum": -60,
+                "maximum": 80
+              }
+            },
+            "required": [
+              "at",
+              "actor",
+              "action",
+              "prop",
+              "lip",
+              "bottom"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Start time in seconds"
+              },
+              "id": {
+                "description": "A name for this action, for the scene's `checks.expect` to refer to (its time span) — any action may have one; ids are unique in a scene",
+                "type": "string"
+              },
               "action": {
                 "type": "string",
                 "const": "put"

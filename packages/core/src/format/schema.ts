@@ -129,6 +129,14 @@ export const SwitchPartSchema = z.strictObject({
     )
     .optional()
     .describe("Other drawings of the variants while another switch part shows a given variant (a hand mirrored in the views it is seen from the other side); the first that holds is used"),
+  palm: z
+    .strictObject({
+      variant: z.string().describe("The variant shown then"),
+      hand: z.enum(["right", "left"]).describe("Which hand of the character it is"),
+      over: z.boolean().optional().describe("Drawn over what the hand holds (the fingers and the thumb), not under it (the palm)"),
+    })
+    .optional()
+    .describe("A hand seen from its palm while it holds a prop (a `grab` with a two-point `fit`): the engine shows `variant` instead of `grip` whenever the palm faces the camera, worked out from the forearm and the prop's axis, and draws it under the prop — or over it with `over`. Two parts on the hand's bone, the palm and the fingers, have the prop go through the hand"),
   clip: z
     .union([z.string(), z.array(z.string()).min(1)])
     .optional()
@@ -962,6 +970,16 @@ export const ActionSchema = z.discriminatedUnion("action", [
     prop: z.string(),
     velocity: Vec2Schema.optional(),
     keep: z.boolean().optional().describe("A prop without a body stays where it was let go (put down on a table, left on a shelf) instead of going back to its tracks — until it is grabbed again"),
+  }),
+  z.strictObject({
+    ...At,
+    ...ActorRef,
+    action: z.literal("drink"),
+    prop: z.string().describe("The prop drunk from: one this actor is holding by then (`grab`)"),
+    lip: Vec2Schema.describe("The point of the prop's art that goes to the lips: a glass's rim on the drinker's side, a bottle's mouth, a straw's end"),
+    bottom: Vec2Schema.describe("The point of its art at the other end from `lip`, raised as it empties: the bottom's edge under the same side, the bottle's base"),
+    duration: z.number().positive().optional().describe("Seconds from the hand setting off to it being back where it was (default 2; the way there and back take 0.5 s each, a third of it at most)"),
+    tip: z.number().min(-60).max(80).optional().describe("How far above the lips the bottom ends, in degrees (default 20: a glass emptied; -15 a sip, 50 a bottle finished)"),
   }),
   z.strictObject({
     ...At,

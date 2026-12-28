@@ -21,7 +21,7 @@ import {
   hashString,
 } from "./math";
 import { type ChannelRef, type Rig, type RigBone, type RigPart, type RigTrack, boneLocalMatrix, composeWorld, visemeVariant } from "./rig";
-import { type FaceCarry, type Rig3dFrame, applyRig3d, carryRig3d, rig3dDrawOrder } from "./pose3d";
+import { type FaceCarry, type IkHold, type Rig3dFrame, applyRig3d, carryRig3d, rig3dDrawOrder } from "./pose3d";
 import { NO_MORPH, applyDrivers, morphOf } from "./drivers";
 
 /** Mutable per-frame state of all character channels. */
@@ -614,7 +614,7 @@ export interface CharacterInput {
    * parallel to the picture, or at `depth` (view space, `viewPoint`'s third coordinate: a hand kept
    * as far in front of the body as it was).
    */
-  ikTarget?: Record<string, { point: Vec2; weight: number; from?: Vec2; depth?: number }>;
+  ikTarget?: Record<string, IkHold>;
   /** Control values set from outside the tracks (the scene sets `side` from the actor's facing). */
   controls?: Record<string, Value>;
   /**

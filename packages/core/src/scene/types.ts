@@ -114,6 +114,20 @@ export interface Grab {
   keep?: boolean;
   /** The hung prop's swing over the grab, lazily computed (`hangBake`). */
   hangBake?: HangBake;
+  /** Drinks taken from it while it is held (the `drink` action). */
+  drinks?: GrabDrink[];
+}
+
+/** A `drink` from a held prop, with its defaults resolved. */
+export interface GrabDrink {
+  /** From the hand setting off to it being back. */
+  start: number;
+  end: number;
+  /** The points of the prop's art at the lips, and at its other end. */
+  lip: Vec2;
+  bottom: Vec2;
+  /** How far above the lips the bottom ends, in degrees. */
+  tip: number;
 }
 
 /** A `grab`'s `hang`, with its defaults resolved. */

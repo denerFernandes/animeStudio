@@ -256,6 +256,18 @@ export function compileAction(ctx: CompileContext, a: ActionDef, path: string): 
       if (a.keep) grab.keep = true;
       return;
     }
+    case "drink": {
+      const { rig } = requireActor(ctx, a.actor, path);
+      const prop = props.find((p) => p.id === a.prop);
+      if (!prop) throw new SceneError(`unknown prop "${a.prop}"`, path);
+      const grab = prop.grabs.find((g) => g.actor === a.actor && g.start <= a.at && a.at < g.end);
+      if (!grab) throw new SceneError(`drink: actor "${a.actor}" is not holding "${a.prop}" at ${a.at} s (grab it first)`, path);
+      if (!rig.anchors.mouth) throw new SceneError(`drink: "${rig.name}" has no "mouth" anchor`, path);
+      const hand = rig.anchors[grab.anchor].bone;
+      if (!rig.ik.some((k) => k.bones[k.bones.length - 1] === rig.bones[hand].parent)) throw new SceneError(`drink: "${a.prop}" is held at "${grab.anchor}", which is not a hand at the end of an arm (an IK chain)`, path);
+      (grab.drinks ??= []).push({ start: a.at, end: a.at + (a.duration ?? 2), lip: a.lip as Vec2, bottom: a.bottom as Vec2, tip: a.tip ?? 20 });
+      return;
+    }
     case "put": {
       const prop = props.find((p) => p.id === a.prop);
       if (!prop) throw new SceneError(`unknown prop "${a.prop}"`, path);

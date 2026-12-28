@@ -161,7 +161,7 @@ part shows one of these variants; `and: { part, variant }` adds a second conditi
 | `type` | Purpose | Fields |
 |---|---|---|
 | `rigid` | Art rigidly attached to a bone (cut-out style) | `bone`, `art`, `space`, `clip?` (below) |
-| `switch` | Swappable variants (mouths, eyes, hands, views) | `bone`, `variants: {name → art}`, `default`, `space`, `alt?` (`[{ when: { part, variant }, variants: {name → art} }]`: other drawings of some variants while another switch part shows one of `when.variant` — a hand drawn mirrored in the views it is seen from the other side; the first entry that holds and draws the current variant is used, the variant itself — what tracks, controls and holds set — does not change), `clip?` (below) |
+| `switch` | Swappable variants (mouths, eyes, hands, views) | `bone`, `variants: {name → art}`, `default`, `space`, `alt?` (`[{ when: { part, variant }, variants: {name → art} }]`: other drawings of some variants while another switch part shows one of `when.variant` — a hand drawn mirrored in the views it is seen from the other side; the first entry that holds and draws the current variant is used, the variant itself — what tracks, controls and holds set — does not change), `clip?` (below), `palm?` (`{ variant, hand: "right" \| "left", over? }`: the variant of a hand holding something with its palm towards the camera, 2.6) |
 | `skinned` | Path whose points are deformed by several bones (bending limbs) | `path`, `bones`, `weights?`, `falloff`, style |
 | `hose` | Procedural "rubber hose" limb through a bone chain | `bones`, `width`, `cap`, `smooth`, style |
 | `hull` | A soft shape stretched over points of the skeleton: the rounded convex hull of circles (a skirt over the waist and the knees, a cape) | `points: [{ bone, at, r }]` (setup space), style, `clip?`, `covers?` |
@@ -325,7 +325,16 @@ A held prop is drawn just above its holder, and the parts on the holding anchor'
 above the prop: the fingers wrap around it — a `switch` part on that bone (and on the bones of the
 grab's `also` anchors: every hand holding it) shows its `grip` variant
 while the prop is held (or the variant named after the anchor when it has one: a prop held at `fist`),
-over whatever the clips and controls chose for the hand, and goes back to them on release. A `grab` action may `fit` the prop to the body: `fit: [{ point, anchor }, { point, anchor }?]` puts the
+over whatever the clips and controls chose for the hand, and goes back to them on release.
+**A hand seen from its palm.** A `switch` part on a hand may say `palm: { variant, hand: "right" | "left", over? }`
+(2.4): while a prop fitted to that hand's anchor by two points (`fit`) is held with the palm towards the camera, the
+part shows that variant, drawn under the prop, and a part whose `palm` has `over: true` shows its own above the
+prop — the palm behind the handle, the fingers and the thumb closed in front of it. Which side is seen follows from
+the hand, the way the fingers point and the way the prop's thumb end points (the top of its art, or the `fit`'s second
+point for a prop drawn lying), mirrored with the actor. The hand also turns at the wrist, 50° at most, so that the
+fingers lie across the prop. Left as they were: a hand behind the body, a two-handed carry, a hung prop, one with a `back`,
+one held by one point, and one held at an anchor that names a variant. The kit's characters have it on both hands.
+A `grab` action may `fit` the prop to the body: `fit: [{ point, anchor }, { point, anchor }?]` puts the
 prop's first point (its art's coordinates, scaled and mirrored as the prop is drawn — a flipped prop keeps its
 point on the anchor) on the first anchor, turned so its second point points at the second anchor, every frame; with one point it turns with that anchor's bone.
 **Two-handed carry.** When both points are on hands that end IK chains (`hand` and `handB`: the kit's
@@ -970,6 +979,7 @@ takes over from wherever the first has got to.
 | `say` | `audio?`, `lipsync?` (cues id), `cues?` (inline), `text?` + `duration?`, `control` (first `viseme` control), `bubble?` (`true` = `say`, or `think` / `shout`) | Plays audio and lip syncs; with `bubble`, also shows the line's `text` in a speech balloon over the speaker for the line's length (+0.5 s) — dialogue without voices |
 | `grab` | `prop`, `anchor`, `also?` (other anchors holding it too: their hands close on it and are drawn over it — a two-handed hold; under it when on its far side in a carry), `fit?`, `hang?` | Attaches a prop to an actor anchor. With `fit`, the prop is fitted to the body (2.6). With `hang`, it hangs from the hand by its handle and swings (below) |
 | `release` | `prop`, `velocity?`, `keep?` | Releases a grabbed prop. With `keep`, a prop without a body stays where the hand let go of it (put down on a table) instead of going back to its tracks, until it is grabbed again |
+| `drink` | `prop` (one this actor is holding), `lip` and `bottom` (points of its art), `duration` (2), `tip` (20) | Drinks from it: the hand takes the prop to the lips — `lip` on the `mouth` anchor —, tips it as it empties until `bottom` is `tip` degrees above the lips (-15 a sip, 50 a bottle finished) and brings it back to where the clip or the `reach` has the hand. The hand stays on the prop all the way and the elbow goes down by its own side, not across the face. The way there and the way back take 0.5 s each, a third of `duration` at most. Needs a `mouth` anchor, and the prop in a hand at the end of an IK chain. The face is the scene's: close the eyes with a `pose` |
 | `put` | `prop`, `on` (another prop id, or `null`) | The prop rests on another from now (eyes on a tray, a cup on a tray carried away, things in a drawer): carried with it, keeping where it sat on it at that moment (turning with it); `null` leaves it where its carrier brought it. A hand grabbing it later takes it off |
 | `impulse` | `prop`, `vector` | Changes a dynamic prop's velocity by `vector` (px/s) |
 | `camera` | `x?`, `y?`, `zoom?`, `rotation?`, `duration` (1), `ease` (`sineInOut`) | Camera move |

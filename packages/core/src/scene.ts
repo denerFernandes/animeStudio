@@ -17,6 +17,7 @@ export {
   type CompiledStretch,
   type CompiledTransition,
   type Grab,
+  type GrabDrink,
   type GrabHang,
   type MountKey,
   type ReachKey,

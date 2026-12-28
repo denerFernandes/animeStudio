@@ -47,7 +47,7 @@ sequences). Characters, sets, scripts and motion have their own sibling skills.
 
 Every action has `at` (seconds); actor actions have `actor`. Valid `action` values:
 `play`, `set`, `pose`, `walkTo`, `face`, `fall`, `getUp`, `mount`, `reach`, `lookAt`, `say`,
-`grab`, `release`, `put`, `impulse`, `camera`, `transition`, `fx`, `shake`, `sound`, `light`.
+`grab`, `release`, `drink`, `put`, `impulse`, `camera`, `transition`, `fx`, `shake`, `sound`, `light`.
 
 | Intent | Action (main fields) |
 |---|---|

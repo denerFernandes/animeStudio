@@ -175,7 +175,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
   const handR = (side: "F" | "B") => Math.max(b.hand, tv ? 0 : wristR * 1.9) * (side === "F" ? 1.2 : 1.16);
   const handOpts = (side: "F" | "B") => weld ? { wrist: wristR, cuff: longSleeves, heel: !longSleeves, dir: r((Math.atan2(j[`hand${side}`][1] - j[`elbow${side}`][1], j[`hand${side}`][0] - j[`elbow${side}`][0]) * 180) / Math.PI) } : {};
   // (Both hands in the skin's own colour, as the arms they end: a darker far hand reads as a glove.)
-  const handArt = (side: "F" | "B", mirror = false) => cartoonHands(j[`hand${side}`], { r: handR(side), fill: "palette(skin)", line: "palette(skinLine)", stroke: lw(2.2), detail: lw(2.2 * 0.7), merged: style.limbs === "tube" && style.proportions === "cartoon", ...handOpts(side), ...(mirror ? { mirror } : {}) });
+  const handArt = (side: "F" | "B", mirror = false) => cartoonHands(j[`hand${side}`], { r: handR(side), fill: "palette(skin)", line: "palette(skinLine)", stroke: lw(2.2), detail: lw(2.2 * 0.7), merged: style.limbs === "tube" && style.proportions === "cartoon", ...handOpts(side), ...(mirror ? { mirror } : {}), left: side === "B" });
   // The forearm's skin over the heel of the hand (welded hands, bare wrists): a hand bent at the
   // wrist (a limp hand, a wave, a tipped glass) lies over the end of its own forearm there, and its
   // outline would show as a line inside the arm. Only where that skin is seen (`clip`): where a
@@ -197,7 +197,7 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     ...Object.fromEntries(Object.entries(handArt("B")).map(([k, v]) => [`handB_${k}`, v])),
     // TV proportions: each hand also drawn as the other one (its thumb across the fingers), for the
     // angles it is seen from its other side (`HAND_MIRROR`).
-    ...(weld ? Object.fromEntries((["F", "B"] as const).flatMap((side) => Object.entries(handArt(side, true)).filter(([k]) => k !== "grip").map(([k, v]) => [`hand${side}_${k}M`, v]))) : {}),
+    ...(weld ? Object.fromEntries((["F", "B"] as const).flatMap((side) => Object.entries(handArt(side, true)).filter(([k]) => !k.startsWith("grip")).map(([k, v]) => [`hand${side}_${k}M`, v]))) : {}),
   };
 
   // Asymmetric details: a second drawing of the hair and the torso, mirrored on the body, shown when
@@ -452,11 +452,16 @@ function buildCartoon(look: CartoonLook, opts: CartoonOptions, style: Required<C
     armsSolid,
     ...watchSolids,
     ...(["B", "F"] as const).map((side) => ({
-      id: `hand${side}`, type: "switch", bone: `hand${side}`, variants: { open: `hand${side}_open`, fist: `hand${side}_fist`, point: `hand${side}_point`, grip: `hand${side}_grip`, cup: `hand${side}_cup` }, default: style.hands,
+      id: `hand${side}`, type: "switch", bone: `hand${side}`, variants: { open: `hand${side}_open`, fist: `hand${side}_fist`, point: `hand${side}_point`, grip: `hand${side}_grip`, cup: `hand${side}_cup`, gripPalm: `hand${side}_gripPalm` }, default: style.hands,
+      // Holding something with its palm to the camera: the palm under it, the fingers (the next part) over it.
+      palm: { variant: "gripPalm", hand: side === "F" ? "right" : "left" },
       // The thumbs towards the body from the front and from behind: the hand on the far side of the
       // picture there is drawn as its mirror image (a hand holding something keeps its grip's drawing).
       ...(weld ? { alt: [{ when: { part: "view", variant: [...HAND_MIRROR[side]] }, variants: { open: `hand${side}_openM`, fist: `hand${side}_fistM`, point: `hand${side}_pointM`, cup: `hand${side}_cupM` } }] } : {}),
-    })).flatMap((p, i) => (wristPatch ? [p, wristPart(i ? "F" : "B")] : [p])),
+    })).flatMap((p, i) => {
+      const side = i ? "F" : "B";
+      return [p, ...(wristPatch ? [wristPart(side)] : []), { id: `fingers${side}`, type: "switch", bone: `hand${side}`, variants: { none: "", gripPalm: `hand${side}_gripFingers` }, default: "none", palm: { variant: "gripPalm", hand: side === "F" ? "right" : "left", over: true } }];
+    }),
   ];
 
   // Secondary motion, as in hand-drawn animation: the body jiggles, forearms and the head drag a

@@ -11,6 +11,7 @@ Worked example: [examples/hold.ts](../examples/hold.ts).
 |---|---|---|
 | `grab` | `prop`, `anchor`, `also?`, `fit?`, `hang?` | Attaches the prop to the anchor every frame; the hand closes (`grip`) and is drawn over it |
 | `release` | `prop`, `velocity?`, `keep?` | Lets go. A body prop flies with the hand's velocity; `keep: true` leaves a body-less prop where the hand put it |
+| `drink` | `prop`, `lip`, `bottom`, `duration?` (2), `tip?` (20) | The held prop goes to the lips, tips and comes back, the hand on it all the way |
 | `put` | `prop`, `on` | The prop rides on another prop (cup on a tray); `null` leaves it there |
 | `reach` | `chain`, `target`, `duration` | An IK chain (`handF`, `handB`, `footF`, `footB`) to an anchor, a prop point or a scene point |
 
@@ -71,6 +72,22 @@ tray. Give the `carry` clip a `duration` that ends just after the release, or th
 `gravity`. It swings back on setting off and forward on the stop; it restarts at rest on a flip.
 `hang` and `fit` cannot be combined. Use the far hand for carried bags so the near hand stays free
 for gestures.
+
+**A handle in the fist** (a knife, a sword, a wand, a mug): fit it by two points, the second along its
+long axis. The kit's hand then shows its back or its palm as the camera sees it; from the palm the
+handle passes between the palm and the fingers. Draw the handle about 0.5–0.7 of the hand's radius thick.
+
+```ts
+{ at: 0, actor: "ana", action: "grab", prop: "knife", anchor: "hand",
+  fit: [{ point: [0, 0], anchor: "palm" }, { point: [0, -40], dir: [0, -1, 0], fixed: true }] },   // upright
+```
+
+**Drinking**: grab the glass as above, hold it with a clip or a `reach`, then `drink`. `lip` is the rim
+on the drinker's side, `bottom` the same side of its base. Add the closed eyes yourself.
+
+```ts
+{ at: 2, actor: "ben", action: "drink", prop: "glass", lip: [4, -42], bottom: [4, 28], duration: 2, tip: 20 },
+```
 
 **Held to the face** (phone at the ear, cigarette, bottle): `fit` with two anchors
 (`[{ point: EAR_PT, anchor: "ear" }, { point: MOUTH_PT, anchor: "mouth" }]`) or a 3D `dir`, then

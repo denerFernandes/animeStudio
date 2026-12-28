@@ -132,6 +132,10 @@ angles). Every clip, emotion and view name used here exists on them; check other
   - box/tray in both hands: `fit: boxFit(left, right)`, `also: holdBoth`, play `carry` (both hands
     go onto the two points; the far hand is drawn behind the prop when the body turns).
   - bag, bucket, lantern: `grab` with `hang` (swings like a pendulum with the walk).
+  - knife, sword, mug: `fit` by two points (grip on `palm`, the second along the handle): the handle
+    goes between the palm and the fingers when the palm is seen.
+- Drinking from a held glass or bottle: the `drink` action (`prop`, `lip`, `bottom`), not a `reach` to
+  the mouth, which can put the elbow across the face.
 - **Size a held thing on the hand, not on the body.** The kit's hands are small: a closed hand is
   1.27 hand radii long (about 14 px on a `man` at scale 0.55). Draw the prop no wider than that
   where it is held (a takeaway cup: about 0.7 of the hand's radius across at the grip) and put its

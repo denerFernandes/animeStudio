@@ -86,6 +86,8 @@ export type RigPart =
       space: "setup" | "bone";
       /** Other drawings of the variants while another switch part shows one of `variants` (first match). */
       alt?: { part: number; when: string[]; variants: Record<string, string> }[];
+      /** The variant shown while the hand holds a prop with its palm to the camera (`palmGrips`): under the prop, or `over` it. */
+      palm?: { variant: string; hand: "right" | "left"; over: boolean };
       /** Parts inside whose current drawings this one is drawn (as on a rigid part). */
       clip?: number[];
     })
@@ -528,13 +530,14 @@ export function compileRig(doc: ToonDoc, options: CompileRigOptions = {}): Rig {
       case "switch": {
         const variants = Object.fromEntries(Object.entries(def.variants).map(([k, v]) => [k, art(v, `${path}.variants.${k}`)]));
         if (!(def.default in variants)) throw new RigError(`default variant "${def.default}" is not in variants`, path);
+        if (def.palm && !(def.palm.variant in variants)) throw new RigError(`palm shows variant "${def.palm.variant}", which is not in variants`, path);
         const alt = def.alt?.map((a, n) => {
           const target = partIndex.get(a.when.part);
           if (target === undefined) throw new RigError(`alt[${n}].when references unknown part "${a.when.part}"`, path);
           for (const k of Object.keys(a.variants)) if (!(k in variants)) throw new RigError(`alt[${n}] draws variant "${k}", which is not in variants`, path);
           return { part: target, when: Array.isArray(a.when.variant) ? a.when.variant : [a.when.variant], variants: Object.fromEntries(Object.entries(a.variants).map(([k, v]) => [k, art(v, `${path}.alt[${n}].variants.${k}`)])) };
         });
-        return { ...base, type: "switch", bone: boneRef(def.bone, path), variants, default: def.default, space: def.space ?? "setup", ...(alt?.length ? { alt } : {}) };
+        return { ...base, type: "switch", bone: boneRef(def.bone, path), variants, default: def.default, space: def.space ?? "setup", ...(alt?.length ? { alt } : {}), ...(def.palm ? { palm: { variant: def.palm.variant, hand: def.palm.hand, over: !!def.palm.over } } : {}) };
       }
       case "skinned": {
         const influences = def.bones.map((b) => boneRef(b, path));

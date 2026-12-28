@@ -1618,7 +1618,39 @@ function smoothLoop(p: [number, number, boolean?][], at: (x: number, y: number) 
  * — that goes on back into the forearm as wide as it (`wrist`: the forearm's half width there) with
  * no line across the wrist: the arm's outline runs on into the hand's. Fingers along +x, then turned.
  */
-function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; stroke?: number; dir?: number; wrist: number; cuff?: boolean; heel?: boolean; mirror?: boolean }) {
+/**
+ * The fingers and the thumb of a hand closed round what it holds, seen from its palm: drawn over the
+ * thing, with the palm (`gripPalm`) under it, so the thing goes through the hand. Reference: a hand
+ * holding a sword, palm to the viewer, the forearm from the right (animeoutline.com, "6 ways to draw
+ * anime hands holding something"; the same as one's own right hand held out to the side with a stick
+ * upright in it). Right hand, the fingers along +x, so the thumb is on +y: the four fingers come round
+ * the thing's far edge, side by side, each a round roll ending on its near face; the thumb comes from
+ * the heel of the palm and crosses it above them. No nails, no line along the knuckles. (`left`: the
+ * left hand, its thumb on -y.)
+ */
+function palmFingers(at: P, o: { r: number; fill: string; line?: string; stroke?: number; detail?: number; left?: boolean }): string {
+  const [x, y] = at, R = o.r, w = o.stroke ?? 2.6, wd = o.detail ?? w * 0.7, s = o.left ? -1 : 1;
+  const P_ = (dx: number, dy: number) => `${r(x + dx * R)} ${r(y + s * dy * R)}`;
+  const ink = o.line ?? "palette(ink)", round = `stroke-linejoin="round" stroke-linecap="round"`;
+  // The index first, the little finger last: its middle line, its tip, its far end, its half width.
+  const FINGERS = [[0.37, 0.4, 1.1, 0.135], [0.1, 0.34, 1.18, 0.135], [-0.17, 0.37, 1.15, 0.135], [-0.43, 0.46, 1.04, 0.125]] as const;
+  const rolls = FINGERS.map(([v, tip, far, h]) =>
+    `M${P_(tip + h, v + h)} L${P_(far - h, v + h)} C${P_(far + h * 0.4, v + h)} ${P_(far + h * 0.4, v - h)} ${P_(far - h, v - h)} L${P_(tip + h, v - h)} C${P_(tip - h * 0.35, v - h)} ${P_(tip - h * 0.35, v + h)} ${P_(tip + h, v + h)} Z`).join(" ");
+  // (One pad: the outline round all four, thinner lines between them — at a hand's size full lines
+  // leave little skin —, or each in the one line of a style that draws every line alike.)
+  const between = FINGERS.slice(1).map(([v, tip, far, h], i) => {
+    const [, tip0, far0] = FINGERS[i];
+    return `M${P_(Math.max(tip, tip0) + 0.03, v + h)} L${P_(Math.min(far, far0) - 0.02, v + h)}`;
+  }).join(" ");
+  const pad = wd >= w ? `<path d="${rolls}" fill="${o.fill}" stroke="${ink}" stroke-width="${r(w)}" ${round}/>` : `<path d="${rolls}" fill="${o.fill}" stroke="${ink}" stroke-width="${r(w * 1.7)}" ${round}/><path d="${rolls}" fill="${o.fill}"/><path d="${between}" fill="none" stroke="${ink}" stroke-width="${r(wd)}" ${round}/>`;
+  // (Its root goes back over the wrist, skin on skin, so that on a wide thing — a glass — it comes round its near edge.)
+  const thumb = `M${P_(-0.06, 0.32)} C${P_(0.1, 0.56)} ${P_(0.32, 0.76)} ${P_(0.58, 0.8)} L${P_(0.84, 0.83)} C${P_(1.08, 0.84)} ${P_(1.1, 0.56)} ${P_(0.88, 0.54)} L${P_(0.66, 0.52)} C${P_(0.48, 0.5)} ${P_(0.32, 0.36)} ${P_(0.2, 0.12)}`;
+  return `${pad}<path d="${thumb} L${P_(0, 0)} L${P_(-0.2, 0.02)} L${P_(-0.2, 0.2)} Z" fill="${o.fill}"/><path d="${thumb}" fill="none" stroke="${ink}" stroke-width="${r(w)}" ${round}/>`;
+}
+/** The palm under what a hand holds (see `palmFingers`): the hand's outline from the wrist round to the wrist, fingers +x. */
+const PALM_PTS: [number, number][] = [[0.1, -0.4], [0.28, -0.53], [0.56, -0.58], [0.88, -0.55], [1.04, -0.36], [1.08, 0], [1.04, 0.36], [0.86, 0.56], [0.54, 0.6], [0.28, 0.54], [0.1, 0.4]];
+
+function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; stroke?: number; detail?: number; dir?: number; wrist: number; cuff?: boolean; heel?: boolean; mirror?: boolean; left?: boolean }) {
   const [x, y] = at, R = o.r, ink = o.line ?? "palette(ink)", w = o.stroke ?? 2.6;
   const P_ = (dx: number, dy: number) => `${r(x + dx * R)} ${r(y + dy * R)}`;
   // The wrist's half width (hand radii) where the hand's outline starts: on the forearm's outline.
@@ -1627,8 +1659,8 @@ function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; str
   const ws = Math.max(0.05, (o.wrist - w * 0.5) / R);
   type Pt = [number, number, boolean?];
   // (`inner`: lines inside the hand — the ones between fingers —, in the outline's ink and weight.)
-  const draw = (pts: Pt[], inner = "") => {
-    const body: Pt[] = [[-0.1, -ww, true], ...pts, [-0.1, ww, true]];
+  const draw = (pts: Pt[], inner = "", from = -0.1) => {
+    const body: Pt[] = [[from, -ww, true], ...pts, [from, ww, true]];
     // A disc on the wrist, so a bent wrist (a limp hand, a tipped glass) stays a round joint inside
     // the forearm's end: a square stub would stick out of the arm as a cut-off corner. (`heel`:
     // outlined, under the hand: its line shows round the back of it, up to the forearm's outline.)
@@ -1686,14 +1718,19 @@ function silhouetteHands(at: P, o: { r: number; fill: string; line?: string; str
     point: turn(draw(pointPts, thumbLine)),
     grip: turn(draw(gripPts, gripLines)),
     cup: turn(draw(cupPts, cupLines)),
+    // (Its outline from the wrist joint on: this hand bends across what it holds, and any line behind the joint
+    // would come out of the side of the forearm.)
+    gripPalm: turn(draw(PALM_PTS, "", -0.02)),
+    gripFingers: turn(palmFingers(at, o)),
   };
 }
 
-export function cartoonHands(at: P, o: { r: number; fill: string; line?: string; stroke?: number; dir?: number; shade?: string; detail?: number; merged?: boolean; wrist?: number; cuff?: boolean; heel?: boolean; mirror?: boolean }) {
+export function cartoonHands(at: P, o: { r: number; fill: string; line?: string; stroke?: number; dir?: number; shade?: string; detail?: number; merged?: boolean; wrist?: number; cuff?: boolean; heel?: boolean; mirror?: boolean; left?: boolean }) {
   // `wrist` (the forearm's half width at the wrist): one silhouette welded into the forearm (`cuff`:
   // out of a sleeve, a line across the wrist; `heel`: a line round the heel of the hand, for a rig
   // that draws the forearm's skin over it; `mirror`: drawn as the other hand, the thumb across the
-  // fingers' axis).
+  // fingers' axis; `left`: the character's left hand, for its grip seen from the palm — `gripPalm`
+  // under what it holds, `gripFingers` over it).
   if (o.wrist !== undefined) return silhouetteHands(at, { ...o, wrist: o.wrist });
   // (`detail`: the knuckle lines' weight, thinner than the outline unless a style draws every line alike.)
   const [x, y] = at, R = o.r, ink = o.line ?? "palette(ink)", w = o.stroke ?? 2.6, wd = o.detail ?? w * 0.7;
@@ -1725,5 +1762,7 @@ export function cartoonHands(at: P, o: { r: number; fill: string; line?: string;
     // Cupped: the fingers together as one long curve from the knuckles round towards the palm.
     cup: turn(one(palm + `<path d="M${P_(0.3, -0.55)} Q${P_(1.3, -0.5)} ${P_(1.34, 0.1)} Q${P_(1.3, 0.6)} ${P_(0.98, 0.62)} Q${P_(0.92, 0.3)} ${P_(0.3, 0.5)}" fill="${o.fill}" ${st}/>` + thumb(-8),
       `<path d="M${P_(0.9, -0.22)} Q${P_(1.1, 0)} ${P_(1.08, 0.34)}" stroke="${ink}" stroke-width="${r(wd)}" stroke-linecap="round" fill="none"/>`)),
+    gripPalm: turn(one(`<path d="${smoothLoop([[-0.5, -0.42], ...PALM_PTS, [-0.5, 0.42]], P_)}" fill="${o.fill}" ${st}/>`)),
+    gripFingers: turn(palmFingers(at, o)),
   };
 }

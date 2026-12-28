@@ -37,6 +37,7 @@ Every action has `at` (seconds from the scene's start, ≥ 0) and `action`. Acto
 | `sound` | `audio` (id in the scene's `audio`), `volume?`, `from?` (seconds into the file), `duration?`, `loop?`, `fadeIn?`, `fadeOut?`, `duck?` | Sound effects, ambiences and music beds: `{ "at": 0, "action": "sound", "audio": "music", "loop": true, "fadeIn": 1, "fadeOut": 2, "duck": 0.3 }` plays music under the whole scene, dipping to 30 % under every line |
 | `light` | `channel` (lighting channel), `value`, `duration?`, `ease?` | Lamps on, sunrise (`lights.<id>.intensity`, `lighting.ambient.opacity`) |
 | `impulse` | `prop`, `vector` (`[vx, vy]` px/s) | Kicking a physics prop |
+| `drink` | `actor`, `prop` (held), `lip`, `bottom` (points of its art), `duration?` (2), `tip?` (20°) | A glass or a bottle to the lips, tipped, and back |
 | `put` | `prop`, `on` (prop id or `null`) | A prop resting on another (a cup on a tray) |
 
 **`fx` types:** `surprise`, `exclaim`, `question`, `sweat`, `sparkle`, `dust`, `hearts`, `zzz`,

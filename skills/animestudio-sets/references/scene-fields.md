@@ -94,7 +94,7 @@ item's own art). Shapes are sanitized; all of it renders the same in `toon video
 `world`: `gravity` (`[0, 1800]` default, px/s²), `ground` (a flat floor y for bodies only),
 `walls` (true: invisible walls just outside both frame edges), `rate` (simulation Hz, 120),
 `surfaces` (below; bodies collide with them too). Actions: `impulse` (`prop`, `vector` px/s),
-`grab`, `release` (`velocity?`, `keep?`), `put`. Character bones with `colliders` push bodies.
+`grab`, `release` (`velocity?`, `keep?`), `drink`, `put`. Character bones with `colliders` push bodies.
 An invisible static floor or wall is a prop with `art: ""` and a static `body`.
 
 ### cord

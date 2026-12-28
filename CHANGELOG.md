@@ -6,6 +6,18 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- **`drink`** (core, a script action): an actor takes the glass or the bottle in their hand to their lips, tips it and
+  brings it back. The hand stays on it all the way and the elbow goes down by its own side, not across the face.
+- **A hand seen from its palm** (core `palm` on a `switch` part, the kit's characters): a knife, a sword or a wand held
+  with the palm towards the camera passes between the palm and the fingers. It was drawn wholly behind the hand.
+- `fromView` (core): view space to body space, the inverse of `viewPoint`.
+
+### Changed
+
+- A hand holding something fitted by two points turns at the wrist, 50° at most, so that its fingers lie across the thing.
+
 ## [0.8.2] — 2026-12-28
 
 ### Added

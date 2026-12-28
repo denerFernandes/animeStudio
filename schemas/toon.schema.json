@@ -426,6 +426,33 @@
                   "additionalProperties": false
                 }
               },
+              "palm": {
+                "description": "A hand seen from its palm while it holds a prop (a `grab` with a two-point `fit`): the engine shows `variant` instead of `grip` whenever the palm faces the camera, worked out from the forearm and the prop's axis, and draws it under the prop — or over it with `over`. Two parts on the hand's bone, the palm and the fingers, have the prop go through the hand",
+                "type": "object",
+                "properties": {
+                  "variant": {
+                    "type": "string",
+                    "description": "The variant shown then"
+                  },
+                  "hand": {
+                    "type": "string",
+                    "enum": [
+                      "right",
+                      "left"
+                    ],
+                    "description": "Which hand of the character it is"
+                  },
+                  "over": {
+                    "description": "Drawn over what the hand holds (the fingers and the thumb), not under it (the palm)",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "variant",
+                  "hand"
+                ],
+                "additionalProperties": false
+              },
               "clip": {
                 "description": "Drawn only inside the current drawings of these parts (`rigid`, `switch` or `morph`: the shapes they fill, posed and deformed), those of them that are shown — an `opacity` of 0 does not count as hidden: a part that is only there to clip. A shirt over the hair that falls behind the shoulders",
                 "anyOf": [
