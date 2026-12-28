@@ -6,6 +6,8 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+## [0.8.2] — 2026-12-28
+
 ### Added
 
 - Documentation: a [video tutorial](https://youtu.be/NhwuAEDXeuY) for beginners, from an empty folder to a cartoon with voices made with
@@ -1177,7 +1179,8 @@ at twelve angles; `cartoonCharacter` from a description; emotions and lip sync; 
 rigid bodies and cartoon FX; lighting and camera; the director, editor, playground, CLI and the
 React and Remotion renderers.
 
-[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/denerFernandes/animeStudio/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/denerFernandes/animeStudio/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/denerFernandes/animeStudio/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/denerFernandes/animeStudio/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/denerFernandes/animeStudio/compare/v0.7.0...v0.7.1
