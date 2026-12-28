@@ -60,7 +60,7 @@ export interface SitFront {
 }
 
 export interface Walk { actor: string; t0: number; t1: number; x0: number; x1: number }
-export interface PropState { id: string; radius: number; x: Key[]; y: Key[]; scale: Key[]; rotation: Key[]; heldBy: { actor: string; t0: number; t1: number }[]; /** Rolls that ended on the far ground, or came back from it: from when it is drawn there (episode time). */ depths: { at: number; far: boolean }[] }
+export interface PropState { id: string; radius: number; x: Key[]; y: Key[]; scale: Key[]; rotation: Key[]; heldBy: { actor: string; t0: number; t1: number; /** On their head, not in a hand. */ onHead?: boolean }[]; /** Rolls that ended on the far ground, or came back from it: from when it is drawn there (episode time). */ depths: { at: number; far: boolean }[] }
 
 /** Camera beats that are a moment, not a shot: the conversation framing comes back `MOMENTARY_HOLD` s after them (unless timed). */
 export const MOMENTARY_CAMERA = ["crash", "whip", "shake"];

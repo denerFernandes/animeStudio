@@ -232,6 +232,11 @@ export function release(this: BlockScene, prop: string, abs: number) {
   if (!h) return;
   h.t1 = abs;
   this.endCarry(prop, abs);
+  // (In use until later — at the ear, at the mouth —: nothing to put back in the hand then.)
+  for (const g of this.regrabs.filter((g) => g.prop === prop && g.t > abs)) {
+    this.regrabs.splice(this.regrabs.indexOf(g), 1);
+    for (const a of [g.action, this.script.find((a) => a.action === "release" && a.prop === prop && a.at === g.action.at)]) if (a) this.script.splice(this.script.indexOf(a), 1);
+  }
   this.push({ at: this.t(abs), action: "release", actor: h.actor, prop });
 }
 

@@ -93,7 +93,7 @@ export function dropOn(this: BlockScene, prop: string, who: string, at: number) 
   const size = this.propOwn(prop, "scale", at);
   this.propKeys(prop, [[at, x0, y0, size], [land, this.xAt(who, land), top, size]], "easeIn");
   const kind = this.kit.props[this.propKinds.get(prop) ?? ""];
-  st.heldBy.push({ actor: who, t0: land, t1: Infinity });
+  st.heldBy.push({ actor: who, t0: land, t1: Infinity, onHead: true });
   this.push({ at: this.t(land), action: "grab", actor: who, prop, anchor: "top", fit: [{ point: kind?.points?.bottom ?? [0, (kind?.radius ?? 20) * 0.5], anchor: "top" }] });
   this.push({ at: this.t(land), action: "fx", type: "stars", actor: who, duration: 1.4 });
   this.push({ at: this.t(land), action: "shake", duration: 0.35, amount: 7, frequency: 22 });

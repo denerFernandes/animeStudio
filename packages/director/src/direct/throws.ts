@@ -1,7 +1,8 @@
 /**
  * Props in flight and on the ground: keyed moves, throws, rolls and dribbles.
  */
-import { makeTrack, sampleTrack, type Key as TrackKey } from "@anime-studio/core";
+import { type CompiledScene, type SceneDoc, type ToonDoc, compileScene, makeTrack, propPlacement, sampleTrack, type Key as TrackKey } from "@anime-studio/core";
+import { drawnBounds } from "@anime-studio/kit";
 import type { Place } from "../types";
 import type { BlockScene } from "./scene";
 import { r3, type Key } from "./shared";
@@ -55,6 +56,58 @@ export function propKeys(this: BlockScene, prop: string, keys: [number, number, 
 /** How large things are drawn where someone stands: 1 on the near ground, the set's `depthScale` across on the far one. */
 export function depthAt(this: BlockScene, actor: string, abs: number): number {
   return this.groundY(actor, abs) !== this.setDef.ground.near ? (this.setDef.depthScale ?? 0.6) : 1;
+}
+
+/**
+ * What someone has in their hands falls to the floor beside them, clear of their tucked body: a shell
+ * has no hands to hold it. What hangs on the body, or sits on the head, stays there.
+ */
+export function emptyHands(this: BlockScene, actor: string, at: number) {
+  const s = this.depthAt(actor, at), dir = this.facing(actor, at) ? 1 : -1;
+  const character = this.characterOf(actor), box = drawnBounds(this.kit.characters[character] as ToonDoc, this.viewAt(actor, at), { controls: { tuck: "in" } });
+  const half = (box ? Math.max(-box[0], box[2]) : (this.member(actor)?.rig.extent.front ?? 60)) * this.scaleOf(actor);
+  for (const [id, st] of this.propStates) {
+    if (!st.heldBy.some((h) => h.actor === actor && h.t0 <= at && h.t1 === Infinity && !h.onHead) || this.hung.get(id)?.actor === actor) continue;
+    this.fallTo(id, at, this.xAt(actor, at) + dir * (half + st.radius * s), this.groundY(actor, at) - st.radius * s, s);
+  }
+}
+
+/** Slips out of the hand that holds it and falls to a scene point, turning the way it was drawn; from where the hand is then, known once the block is staged (`settleFalls`). */
+export function fallTo(this: BlockScene, prop: string, at: number, x: number, y: number, scale: number) {
+  const st = this.propStates.get(prop)!, t = this.t(at);
+  this.release(prop, at);
+  // (As the block opens there is nothing to see it fall from: it lies there.)
+  if (t < 0.05) return this.propKeys(prop, [[at, x, y, scale]]);
+  this.propTrack(prop, "scale", [[t, r3(scale)]]);
+  const keys = {} as (typeof this.pendingFalls)[number]["keys"];
+  for (const [ch, to] of [["x", Math.round(x)], ["y", Math.round(y)], ["rotation", this.propOwn(prop, "rotation", at)]] as const) {
+    this.propStop(prop, at, [ch]);
+    if (!st[ch].length && t > 0) st[ch].push([0, this.propOwn(prop, ch, this.t0)]);
+    keys[ch] = [[t, ch === "y" ? to - 100 : to, "step"], [r3(t + 0.35), to, ch === "y" ? "easeIn" : "linear"]];
+    st[ch].push(...keys[ch]);
+  }
+  this.pendingFalls.push({ prop, at, keys });
+}
+
+/** Where the props that fell out of a hand fell from, as the staged scene has them the moment before; the higher, the longer the fall. */
+export function settleFalls(this: BlockScene, doc: SceneDoc) {
+  if (!this.pendingFalls.length) return;
+  let scene: CompiledScene;
+  try {
+    scene = compileScene(doc, { characters: this.kit.characters } as never);
+  } catch {
+    return; // (A scene with a mistake in it: the checks say which.)
+  }
+  for (const { prop, at, keys } of this.pendingFalls) {
+    const from = propPlacement(scene, scene.props.find((p) => p.id === prop)!, this.t(at) - 0.001);
+    const to = { y: keys.y[1][1] as number, rotation: keys.rotation[1][1] as number };
+    keys.x[0][1] = Math.round(from.x);
+    keys.y[0][1] = Math.round(from.y);
+    // (The short way round.)
+    keys.rotation[0][1] = r3(to.rotation + ((((from.rotation - to.rotation) % 360) + 540) % 360) - 180);
+    const dur = Math.min(0.5, Math.max(0.1, Math.sqrt(Math.max(0, to.y - from.y) / 900)));
+    for (const k of Object.values(keys)) k[1][0] = r3(k[0][0] + dur);
+  }
 }
 
 /** Throw up and land in front of the thrower (or at a place). */

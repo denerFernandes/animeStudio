@@ -11,6 +11,23 @@ change defaults and drawings; documents written for an earlier version keep vali
 - Documentation: a [video tutorial](https://youtu.be/NhwuAEDXeuY) for beginners, from an empty folder to a cartoon with voices made with
   Claude Code; its source is in [examples/getting-started](examples/getting-started).
 
+### Changed
+
+- **Whoever sits on a place lies down there from their seat** (director): `lie` and `sleep` on the sofa, the bed, the set
+  seat or the ground somebody sits on no longer make them stand up first. The body goes back from the hips, the legs come
+  up or out along the floor, a shell or a curled-up body takes their own seat; they get up where they sat.
+- **Things fall out of the hands of whoever tucks in** (director): a book in a turtle's hand stayed stuck on its shell.
+  It falls to the floor beside it and lies there.
+- `lie` and `sleep` without `on` mean the place somebody sits or lies on already, not the ground next to it (director).
+
+### Fixed
+
+- Someone who sits down takes the first free seat of a sofa (director): when the one on the first seat had left, the next
+  one sat on top of the other.
+- A prop let go of while in use (`use … until` later) no longer breaks the scene, nor do sounds in a block with front-view
+  gestures (director).
+- Getting up puts back a rig's `seat` pose control (director).
+
 ## [0.8.1] — 2026-12-27
 
 ### Added

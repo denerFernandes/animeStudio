@@ -33,11 +33,12 @@ export function sit(this: BlockScene, actor: string, on: string | null, at: numb
   // A 2.5D rig sits in 3D and is drawn from whatever angle the seat is turned to.
   const front = !d3 && (seatView === "front" || seatView === "half");
   // Someone already sitting there (or settling there, their walk over still under way): the next
-  // seat (furniture `seat2`, `seat3`…; along a set seat).
-  const taken = on && on !== "ground" ? this.rests.filter((r) => r.kind === "sit" && r.on === on && r.t1 > at).length : 0;
+  // free seat (furniture `seat2`, `seat3`…; along a set seat).
+  let taken = 0;
+  if (on && on !== "ground") while (this.rests.some((r) => r.on === on && r.seat === taken && r.t1 > at)) taken++;
   let sitX: number, seatY: number, floor: number, dir: number;
   if ("furniture" in place) {
-    const anchor = taken ? `seat${taken + 1}` : "seat";
+    const anchor = seatAnchor(taken);
     const seat = this.furniturePoint(place.furniture, anchor);
     if (!seat) return this.issue("error", taken ? `"${place.furniture}" has no free seat for ${actor} (anchor "${anchor}" missing)` : `"${place.furniture}" has no "seat" anchor to sit on`);
     dir = seatYaw !== undefined ? (seatYaw < 0 ? -1 : 1) : this.facing(place.furniture, at) ? 1 : -1;
@@ -75,13 +76,18 @@ export function sit(this: BlockScene, actor: string, on: string | null, at: numb
   else if (!d3) this.feetDown(actor, sitX + dir * thigh * (floor - seatY > hipY * 0.3 ? 0.95 : 1.3), dir, Math.min(floor, seatY + (legs ?? 0) * 0.6), at, 0.5);
   // (Getting up, each one stands in front of their own seat; facing the camera, right where they sat.)
   const seatX = "furniture" in place ? { seatX: sitX, seatFront: seatView === "front" || seatView === "half" } : {};
-  this.rests.push({ actor, kind: "sit", on, t0: at, t1: Infinity, y: floor, front, ...seatX, hipY: seatY + (front && "furniture" in place ? (this.sitFrontOf(actor)?.sink ?? 0) * s : 0) });
+  this.rests.push({ actor, kind: "sit", on, t0: at, t1: Infinity, y: floor, front, seat: taken, ...seatX, hipY: seatY + (front && "furniture" in place ? (this.sitFrontOf(actor)?.sink ?? 0) * s : 0) });
 }
 
 /**
  * Sitting seen from the front: the thighs point at the camera (foreshortened: shorter and rounder),
  * the shins hang straight down to the floor under the knees; on the ground both are foreshortened.
  */
+/** The anchor of a seat of some furniture (0: the first). */
+export function seatAnchor(n: number) {
+  return n ? `seat${n + 1}` : "seat";
+}
+
 /** A 2.5D rig (`rig3d`): poses are 3D, drawn from any angle. */
 export function is3d(this: BlockScene, actor: string) {
   return !!(this.kit.characters[this.characterOf(actor)] as { rig3d?: unknown } | undefined)?.rig3d;
@@ -236,15 +242,39 @@ export function handsOnLegs(this: BlockScene, actor: string, at: number, values:
 }
 
 /**
+ * Lets go of what sitting had set, over `dur` seconds: the hands off the knees, the lap, the legs
+ * their full length, the feet free (`feet: false`: the feet and a 2.5D rig's legs are left to
+ * whoever moves them next). `rise`: see `unsit3d`.
+ */
+export function unseat(this: BlockScene, actor: string, rest: BlockScene["rests"][number], at: number, dur = 0.45, o: { feet?: boolean; rise?: Parameters<typeof unsit3d>[2] } = {}) {
+  const k = dur / 0.45, feet = o.feet ?? true;
+  const character = this.kit.characters[this.characterOf(actor)];
+  if (this.is3d(actor)) this.unsit3d(actor, at, o.rise, { dur, legs: feet });
+  if (rest.front && this.hasChain(actor, "handF") && this.sitFrontOf(actor)?.hands === "knees") {
+    for (const side of ["F", "B"]) {
+      this.push({ at: this.t(at), actor, action: "reach", chain: `hand${side}`, target: null, duration: 0.4 * k });
+      this.set(actor, `bones.arm${side}2.squash`, 0, at, 0.4 * k);
+    }
+    this.set(actor, "ik.handF.bend", 1, at + 0.4 * k);
+  }
+  const seat = character?.controls?.seat as { type: string; default?: string } | undefined;
+  if (rest.front && seat?.default !== undefined) this.push({ at: this.t(at + 0.15 * k), actor, action: "pose", control: "seat", value: seat.default, duration: 0 });
+  else if (rest.front) for (const side of ["F", "B"]) if (this.hasPart(actor, `lap${side}`)) this.set(actor, `parts.lap${side}.variant`, "off", at + 0.15 * k);
+  if (feet) for (const c of ["footF", "footB"]) if (this.hasChain(actor, c)) this.push({ at: this.t(at), actor, action: "reach", chain: c, target: null, duration: dur });
+  if (rest.front) for (const b of ["legF1", "legF2", "legB1", "legB2"]) this.set(actor, `bones.${b}.squash`, 0, at, dur, "easeOut");
+}
+
+/**
  * A 2.5D rig stands up. With `rise` (off a seat seen from the side: where the body's origin is
  * seated and where it will stand, the seat's height in rig units, the way it faces) the legs are
  * solved along the way so the feet stay where they were on the floor while the hips come up and
- * forward over them; else they just straighten.
+ * forward over them; else they just straighten (`legs: false`: only their turning out goes).
  */
-export function unsit3d(this: BlockScene, actor: string, at: number, rise?: { from: [number, number]; to: [number, number]; seatH: number; dir: number; dur: number }) {
+export function unsit3d(this: BlockScene, actor: string, at: number, rise?: { from: [number, number]; to: [number, number]; seatH: number; dir: number; dur: number }, o: { dur?: number; legs?: boolean } = {}) {
   this.pose3d.delete(actor);
   this.restArms.delete(actor);
-  const set = (ch: string, v: number) => this.set(actor, ch, v, at, 0.45, "easeOut");
+  const legs = o.legs ?? true;
+  const set = (ch: string, v: number) => this.set(actor, ch, v, at, o.dur ?? 0.45, "easeOut");
   const rig = this.member(actor)?.rig, s = this.scaleOf(actor);
   const keys: { leg1: number; leg2: number }[] = [];
   if (rise && rig?.legLength) {
@@ -266,7 +296,7 @@ export function unsit3d(this: BlockScene, actor: string, at: number, rise?: { fr
       this.set(actor, `bones.leg${side}1.rotation`, k.leg1, t, dur);
       this.set(actor, `bones.leg${side}2.rotation`, k.leg2, t, dur);
     });
-    else for (const b of [`leg${side}1`, `leg${side}2`]) set(`bones.${b}.rotation`, 0);
+    else if (legs) for (const b of [`leg${side}1`, `leg${side}2`]) set(`bones.${b}.rotation`, 0);
     for (const b of [`leg${side}1`, `leg${side}2`]) {
       set(`bones.${b}.turn`, 0);
       set(`bones.${b}.spread`, 0);
@@ -275,8 +305,8 @@ export function unsit3d(this: BlockScene, actor: string, at: number, rise?: { fr
     set(`bones.arm${side}2.turn`, 0);
     set(`bones.arm${side}1.turn`, 0);
     set(`bones.arm${side}2.spread`, 0);
-    if (this.hasBone(actor, `foot${side}`)) set(`bones.foot${side}.rotation`, 0);
-    if (this.hasChain(actor, `foot${side}`)) this.set(actor, `ik.foot${side}.mix`, 1, at + (rise ? rise.dur : 0.3), rise ? 0.1 : 0.3);
+    if (legs && this.hasBone(actor, `foot${side}`)) set(`bones.foot${side}.rotation`, 0);
+    if (legs && this.hasChain(actor, `foot${side}`)) this.set(actor, `ik.foot${side}.mix`, 1, at + (rise ? rise.dur : 0.3), rise ? 0.1 : 0.3);
   }
   set("bones.body.rotation", 0);
 }

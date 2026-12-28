@@ -128,10 +128,8 @@ export function beat(this: BlockScene, b: Beat) {
       for (const w of who) this.sit(w, (b.on as string | undefined) ?? null, at, b.view as string | undefined, { legs: b.legs as string | undefined, hands: b.hands as "knees" | "lap" | undefined });
       break;
     case "lie":
-      for (const w of who) this.lie(w, (b.on as string | undefined) ?? null, at, false, b.view as string | undefined);
-      break;
     case "sleep":
-      for (const w of who) this.lie(w, (b.on as string | undefined) ?? null, at, true, b.view as string | undefined);
+      for (const w of who) this.lie(w, (b.on as string | undefined) ?? this.lyingWhere(w, at), at, b.do === "sleep", b.view as string | undefined);
       break;
     case "getUp":
       for (const w of who) this.getUp(w, at);

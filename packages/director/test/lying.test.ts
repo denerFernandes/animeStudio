@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { type CompiledScene, type ToonDoc, actorPlacement, actorPose, compileScene } from "@anime-studio/core";
-import { animalCharacter, animalInfo, drawnBounds } from "@anime-studio/kit";
-import { direct, type Kit, type Line, type Staging } from "../src";
+import { type CompiledScene, type ToonDoc, actorPlacement, actorPose, anchorPosition, compileScene, propPlacement } from "@anime-studio/core";
+import { animalCharacter, animalInfo, cartoonCharacter, cartoonInfo, drawnBounds, humanClassic, rigInfo } from "@anime-studio/kit";
+import { check, direct, type Kit, type Line, type Staging } from "../src";
 import { stick } from "../../core/test/fixtures";
 
 // Lying down and sleeping, each rig in its own way: a flat rig turns to the camera, a four-legged
@@ -189,5 +189,133 @@ describe("tucked into a shell", () => {
     const s = stage("turtle", [{ line: 2, do: "sleep", on: "ground" }, { line: 2, offset: 0.4, do: "walk", to: "right" }]);
     const out = s.script.find((a) => a.control === "tuck" && a.value === "out")!, walk = s.script.find((a) => a.action === "walkTo")!;
     expect(walk.at).toBeGreaterThan(out.at);
+  });
+});
+
+describe("lying down from a seat", () => {
+  const look = { name: "kid", build: "kid", skin: "#f6d3b5", hair: "bowl", hairColor: "#5a3a22", top: "tee", topColor: "#2d8f4e", bottom: "shorts", bottomColor: "#3a62b0", shoes: "sneakers" } as never;
+  const kid = cartoonCharacter(look), ana = humanClassic({ name: "ana", skin: "#fc9", hair: "ponytail", hairColor: "#5a3a22", iris: "#3a7", outfit: "tee", top: "#e8414f", pants: "#345", shoes: "#222" });
+  const sofa2 = { ...sofa, anchors: { seat: { bone: "root", at: [0, -40] }, seat2: { bone: "root", at: [-140, -40] } } } as unknown as ToonDoc;
+  const top = (doc: ToonDoc) => ({ ...doc, anchors: { ...doc.anchors, top: { bone: "head", at: [0, -160] } } }) as ToonDoc;
+  const room: Kit = {
+    ...kit,
+    characters: { ...kit.characters, sofa: sofa2, kid, ana, turtle: top(turtle), other: top({ ...flat, name: "other" } as ToonDoc) },
+    cast: { ...kit.cast, kid: cast("Kid", cartoonInfo(kid, look)), ana: cast("Ana", rigInfo(ana)), other: cast("Other") },
+    sets: { room: { ...kit.sets.room, marks: { ...kit.sets.room.marks, bank: { x: 700, seat: 40, lie: true }, stool: { x: 700, seat: 40 } } } },
+    props: { ball: { art: () => "<circle r='20'/>", radius: 20, points: { grip: [0, 0] } } },
+    sounds: { bonk: "sfx:bonk" },
+  };
+  /** Who (with "other" there too) in a block 9 s long, and where they are at any moment of it. */
+  const run = (who: string, beats: Record<string, unknown>[], props: Record<string, unknown>[] = []) => {
+    const staging = { blocks: [{ id: "x", set: "room", from: 0, to: 9, cast: [{ id: who, at: "mid", facing: "right" }, { id: "other", at: "right", facing: "left" }], furniture: [{ id: "sofa1", kind: "sofa", at: "mid" }], props, beats: beats.map((b) => ({ who, ...b })) }] } as unknown as Staging;
+    const out = direct(staging, lines, room);
+    expect(out.issues.filter((i) => i.severity === "error")).toEqual([]);
+    const scene = compileScene(out.scenes.x, { characters: room.characters } as never);
+    const actor = scene.actors.find((a) => a.id === who)!;
+    return {
+      script: (out.scenes.x.script as (Act & { chain?: string; target?: unknown; on?: string | null; anchor?: string })[]).filter((a) => a.actor === who),
+      head: (t: number) => anchorPosition(scene, who, "head", t),
+      at: (t: number) => { const m = actorPlacement(actor, t); return { x: m[4], y: m[5] }; },
+      shell: (t: number) => actorPose(scene, actor, t).state.variant[actor.rig.parts.findIndex((p) => p.id === "shell")] === "in",
+      prop: (id: string, t: number) => propPlacement(scene, scene.props.find((p) => p.id === id)!, t),
+      held: (id: string, t: number) => scene.props.find((p) => p.id === id)!.grabs.some((g) => t >= g.start && t < g.end),
+    };
+  };
+  const tall: Record<string, number> = { flat: 160, turtle: 160, hedgehog: 160, ana: 455, kid: cartoonInfo(kid, look).height };
+
+  for (const who of ["flat", "ana", "kid", "turtle", "hedgehog"])
+    for (const on of ["ground", "sofa1", "bank"])
+      it(`${who} on ${on}: never stands up in between, moves without a jump and stands up where it sat`, () => {
+        const s = run(who, [{ line: 1, do: "sit", on }, { line: 4, do: "sleep", on }, { line: 6, do: "getUp" }]);
+        const seated = s.head(3.5)[1], standing = on === "bank" ? s.head(8.9)[1] : s.head(0.1)[1];
+        expect(standing).toBeLessThan(seated - 0.1 * tall[who]);
+        // (Inside the shell there is no head to look at; this hedgehog has no legs to fold under it.)
+        for (let t = 2.2; t < 5.9; t += 0.02) if (who !== "hedgehog" && !s.shell(t)) expect(s.head(t)[1], `head at ${t.toFixed(2)} s`).toBeGreaterThan(seated - 0.06 * tall[who]);
+        let was = s.head(4);
+        for (let t = 4; t < 5.9; t += 1 / 30) {
+          const p = s.head(t);
+          if (!s.shell(t)) expect(Math.hypot(p[0] - was[0], p[1] - was[1]), `head at ${t.toFixed(2)} s`).toBeLessThan(0.2 * tall[who]);
+          was = p;
+        }
+        const never = run(who, [{ line: 1, do: "sit", on }, { line: 6, do: "getUp" }]);
+        expect(Math.abs(s.at(8.9).x - never.at(8.9).x)).toBeLessThan(on === "sofa1" ? 80 : 2);
+        expect(s.at(8.9).y).toBeCloseTo(900, 0);
+      });
+
+  it("the hips stay where they are on the ground, the feet go along it", () => {
+    const s = run("ana", [{ line: 1, do: "sit", on: "ground" }, { line: 4, do: "sleep", on: "ground" }]);
+    const feet = s.script.filter((a) => a.action === "reach" && a.chain === "footF" && a.at > 3.9);
+    expect(feet.map((a) => a.target === null)).toEqual([false, true]);
+    expect((feet[0].target as number[])[1]).toBeLessThanOrEqual(900);
+    // (Ahead of where they sat, by about a leg.)
+    expect((feet[0].target as number[])[0]).toBeGreaterThan(s.at(3.9).x + 100);
+  });
+
+  it("turned round since they sat, the feet behind them: no leg goes round", () => {
+    for (const who of ["ana", "kid"]) {
+      const beats = [{ line: 1, do: "sit", on: "ground" }, { line: 3, do: "face", dir: "left" }, { line: 5, do: "sleep", on: "ground" }].map((b) => ({ who, ...b }));
+      const issues = check({ blocks: [{ id: "x", set: "room", from: 0, to: 9, cast: [{ id: who, at: "mid", facing: "right" }], beats }] } as unknown as Staging, lines, room);
+      expect(issues.filter((i) => i.severity === "error").map((i) => i.message)).toEqual([]);
+    }
+  });
+
+  it("with no place given they sleep where they sit; on a seat that is no place to lie, on the ground", () => {
+    expect(run("flat", [{ line: 1, do: "sit", on: "sofa1" }, { line: 4, do: "sleep" }]).script.some((a) => a.action === "mount" && a.on === null)).toBe(false);
+    expect(run("flat", [{ line: 1, do: "sit", on: "stool" }, { line: 4, do: "sleep" }, { line: 7, do: "getUp" }]).at(8.9).y).toBeCloseTo(900, 0);
+  });
+
+  it("somewhere else they get up and go there, as before", () => {
+    const s = run("flat", [{ line: 1, do: "sit", on: "sofa1" }, { line: 4, do: "sleep", on: "ground" }]);
+    expect(s.script.some((a) => a.action === "mount" && a.on === null)).toBe(true);
+  });
+
+  it("everyone on their own seat, the shell too; a seat left is free again", () => {
+    const s = run("turtle", [{ line: 0, do: "sit", who: "other", on: "sofa1" }, { line: 2, do: "sit", on: "sofa1" }, { line: 5, do: "sleep", on: "sofa1" }]);
+    expect(s.shell(6)).toBe(true);
+    expect(s.at(6)).toMatchObject({ x: 820, y: 860 });
+    const back = run("turtle", [{ line: 0, do: "sit", who: "other", on: "sofa1" }, { line: 2, do: "sit", on: "sofa1" }, { line: 3, do: "walk", who: "other", to: "right", until: { line: 5 } }, { line: 5, do: "getUp" }, { line: 7, do: "sit", on: "sofa1" }]);
+    expect(back.script.filter((a) => a.action === "mount" && a.on === "sofa1").map((a) => a.anchor)).toEqual(["seat2", "seat"]);
+  });
+
+  describe("into a shell with something in hand", () => {
+    const ball = [{ id: "ball", kind: "ball", heldBy: "turtle" }];
+    for (const [name, sit] of [["standing", []], ["from the sofa", [{ line: 1, do: "sit", on: "sofa1" }]]] as const)
+      it(`${name}: it falls from the hand and lies beside the shell`, () => {
+        const s = run("turtle", [...sit, { line: 4, do: "sleep", on: sit.length ? "sofa1" : "ground" }, { line: 7, do: "getUp" }], ball);
+        const out = s.script.find((a) => a.action === "release")!.at;
+        expect(out).toBeCloseTo(4, 1);
+        for (let t = out + 0.02; t < 9; t += 0.1) expect(s.held("ball", t)).toBe(false);
+        let was = s.prop("ball", out - 0.01);
+        for (let t = out; t < out + 1; t += 1 / 60) {
+          const p = s.prop("ball", t);
+          expect(Math.hypot(p.x - was.x, p.y - was.y), `ball at ${t.toFixed(2)} s`).toBeLessThan(30);
+          was = p;
+        }
+        // On the floor, clear of the shell (50 wide each side), and still.
+        for (const t of [5, 6, 8.9]) {
+          expect(s.prop("ball", t).y).toBeCloseTo(880, 0);
+          expect(s.prop("ball", t).x).toBeGreaterThanOrEqual(s.at(5).x + 69);
+          expect(s.prop("ball", t).x).toBeCloseTo(s.prop("ball", 5).x, 5);
+        }
+      });
+
+    it("in use at that moment, or with sounds in the block, too", () => {
+      const s = run("turtle", [{ line: 3, do: "use", prop: "ball", at: { grip: "head" }, until: { line: 6 } }, { line: 4, do: "sleep", on: "ground" }, { line: 1, do: "dropOn", who: "other", prop: "hat" }], [...ball, { id: "hat", kind: "ball", at: [1500, 200] }]);
+      expect(s.held("ball", 6.5)).toBe(false);
+      expect(s.prop("ball", 6.5).y).toBeCloseTo(880, 0);
+    });
+
+    it("a `drop` in the middle of a use ends the use; sounds go with a gesture measured on the face", () => {
+      const s = run("flat", [{ line: 1, do: "use", prop: "ball", at: { grip: "head" }, until: { line: 6 } }, { line: 3, do: "drop", prop: "ball" }], [{ id: "ball", kind: "ball", heldBy: "flat" }]);
+      expect([s.held("ball", 2), s.held("ball", 4), s.held("ball", 7)]).toEqual([true, false, false]);
+      const beats = [{ line: 0, do: "view", value: "front" }, { line: 1, do: "dropOn", prop: "hat" }, { line: 4, do: "gesture", clip: "facepalm" }];
+      expect(run("turtle", beats, [{ id: "hat", kind: "ball", at: [960, 200] }]).held("hat", 5)).toBe(true);
+    });
+
+    it("what sits on the head stays with them, and lying down holds on to things", () => {
+      const s = run("turtle", [{ line: 1, do: "dropOn", prop: "hat" }, { line: 4, do: "sleep", on: "ground" }], [{ id: "hat", kind: "ball", at: [960, 200] }]);
+      expect(s.held("hat", 6)).toBe(true);
+      expect(run("flat", [{ line: 4, do: "sleep", on: "ground" }], [{ id: "ball", kind: "ball", heldBy: "flat" }]).held("ball", 6)).toBe(true);
+    });
   });
 });

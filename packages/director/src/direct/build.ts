@@ -133,10 +133,15 @@ export function build(this: BlockScene): SceneDoc {
     script: [...this.script].sort((a, b) => a.at - b.at),
     ...(this.block.checks ? { checks: this.block.checks } : {}),
   } as unknown as SceneDoc;
+  // Every sound the script plays is declared in the scene's audio (its src is its id: a file or
+  // a logical id the pipeline resolves).
+  const sounds = [...new Set(this.script.filter((a) => (a.action === "sound" || a.action === "say") && a.audio).map((a) => a.audio as string))];
+  if (sounds.length) (doc as { audio?: Record<string, string> }).audio = Object.fromEntries(sounds.map((s) => [s, s]));
   if (this.pendingGestures.length) {
     this.resolveGestures(doc);
     (doc as { script: unknown[] }).script = [...this.script].sort((a, b) => a.at - b.at);
   }
+  this.settleFalls(doc);
   // What the checks must know of the staging: who is close on purpose and who sits, in scene time.
   const scene = (a: number) => a - this.t0;
   // (Brought close, they stay where the beat left them until one of them walks off.)
@@ -146,9 +151,5 @@ export function build(this: BlockScene): SceneDoc {
     seated: this.rests.filter((r) => r.kind === "sit").map((r) => ({ actor: r.actor, t0: scene(r.t0), t1: scene(r.t1) })),
     doors: this.throughDoor.map((d) => ({ actor: d.actor, t: scene(d.t) })),
   });
-  // Every sound the script plays is declared in the scene's audio (its src is its id: a file or
-  // a logical id the pipeline resolves).
-  const sounds = [...new Set(this.script.filter((a) => (a.action === "sound" || a.action === "say") && a.audio).map((a) => a.audio as string))];
-  if (sounds.length) (doc as { audio?: Record<string, string> }).audio = Object.fromEntries(sounds.map((s) => [s, s]));
   return doc;
 }

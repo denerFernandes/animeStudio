@@ -78,6 +78,8 @@ export class BlockScene {
   crossed = new Map<string, number>();
   /** Front-view gestures waiting for the posed face positions (resolved at the end of the build). */
   pendingGestures: { actor: string; clip: string; at: number; until: number }[] = [];
+  /** Props that fall out of a hand: their keys, from where the hand is then (known once the block is staged). */
+  pendingFalls: { prop: string; at: number; keys: Record<"x" | "y" | "rotation", [Key, Key]> }[] = [];
   /** IK reach targets set by the staging, per actor and chain (to come back to after a gesture). */
   reachLog: { actor: string; chain: string; t: number; target: unknown }[] = [];
   /** Riding: who is on which vehicle, and when. */
@@ -88,7 +90,7 @@ export class BlockScene {
   /** Block furniture (id → kind, scale). */
   furnitureOf = new Map<string, { kind: string; scale: number; y: number; cover?: string }>();
   /** Sitting / lying (on furniture or the ground) and lying after a fall, until they get up. */
-  rests: { actor: string; kind: "sit" | "lie" | "fallen"; on: string | null; t0: number; t1: number; y?: number; front?: boolean; tuck?: boolean; sleep?: boolean; /** When they fell asleep and when they woke. */ slept?: number; woke?: number; hipY?: number; seatX?: number; seatFront?: boolean; clip?: Action; /** Turned to another view to lie down (from which one). */ turned?: { from: string; to: string }; /** Lying in a way of the rig's own (tucked in, or its lying clip): from when it is down, and where when that is up on something. */ own?: { down: number; up?: [number, number] }; fold?: { rotation: number; dir: number; mount?: { on: string; anchor: string; point: [number, number] }; ground?: { x: number; y: number; floor: number } } }[] = [];
+  rests: { actor: string; kind: "sit" | "lie" | "fallen"; on: string | null; t0: number; t1: number; y?: number; front?: boolean; tuck?: boolean; sleep?: boolean; /** When they fell asleep and when they woke. */ slept?: number; woke?: number; hipY?: number; seatX?: number; seatFront?: boolean; /** Which seat of the place they are on (0: the first). */ seat?: number; /** Lying back from a seat on the ground or in the set: where they sat, and stand up again (x). */ stand?: number; clip?: Action; /** Turned to another view to lie down (from which one). */ turned?: { from: string; to: string }; /** Lying in a way of the rig's own (tucked in, or its lying clip): from when it is down, and where when that is up on something. */ own?: { down: number; up?: [number, number] }; fold?: { rotation: number; dir: number; mount?: { on: string; anchor: string; point: [number, number] }; ground?: { x: number; y: number; floor: number; stand?: number } } }[] = [];
   /** How high a character's tucked drawing is, as a share of the standing one, by character and view. */
   tuckShares = new Map<string, number>();
   /** Compiled rigs of the kit's characters (the lying geometry of `lyingPose`), by character. */

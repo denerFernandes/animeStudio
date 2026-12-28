@@ -5,17 +5,19 @@ import { FX_DURATIONS, type ToonDoc } from "@anime-studio/core";
 import { drawnBounds } from "@anime-studio/kit";
 import type { BlockScene } from "./scene";
 import { r3, type Action } from "./shared";
+import { seatAnchor } from "./sitting";
 
 /**
  * Lies down face up on furniture (`bed` anchor, else `seat`), a set place (mark with `seat` and
  * `lie`) or the ground; head towards the back. A flat rig seen from the side turns to the camera for
  * it: its profile head, drawn straight ahead of the body, would stick up across it, muzzle in the
  * air. A rig with a lying clip lies side-on, as the clip draws it. `view`: another view to lie in.
+ * Whoever sits there already lies down from their seat, without standing up first.
  */
 export function lie(this: BlockScene, actor: string, on: string | null, at: number, sleep = false, view?: string) {
   if (this.ridingAt(actor, at)) return this.issue("error", `${actor} cannot lie down: riding then (dismount first)`);
   const rest = this.restAt(actor, at);
-  if (rest?.kind === "lie" && rest.on === on) {
+  if (rest?.kind === "lie" && samePlace(rest.on, on)) {
     if (sleep && !rest.sleep) {
       // (Lying in its own clip already: into the sleeping one, from its end — down already.)
       const clip = rest.clip && this.lyingClip(actor, true);
@@ -30,7 +32,11 @@ export function lie(this: BlockScene, actor: string, on: string | null, at: numb
   }
   const place = this.restPlace(actor, on, "lie");
   if (!place) return;
-  this.standUp(actor, at, 1.6);
+  // (Once they have settled on it.)
+  const sat = rest?.kind === "sit" && rest.t1 === Infinity && samePlace(rest.on, on) ? rest : undefined;
+  if (sat) sat.t1 = at = Math.max(at, sat.t0 + 0.6);
+  else this.standUp(actor, at, 1.6);
+  const seated = sat && { seat: sat.seat, seatX: sat.seatX, seatFront: sat.seatFront };
   // Characters with a way of their own do that instead: tucked in (a turtle into its shell, a
   // hedgehog curling up), or lying as their rig draws it (a four-legged animal, on its belly).
   const clip = this.tucks(actor) ? undefined : this.lyingClip(actor, sleep);
@@ -39,22 +45,32 @@ export function lie(this: BlockScene, actor: string, on: string | null, at: numb
   const turned = !this.is3d(actor) && !this.tucks(actor) && to !== before && this.drawsView(actor, to) && this.drawsView(actor, before) ? { from: before, to } : undefined;
   if (this.tucks(actor) || clip) {
     const s = this.scaleOf(actor);
+    // (Who sits there tucks in or lies down on their own seat — and goes to the `bed` from it.)
+    const seat = sat && this.seatOf(actor, sat, at);
     let spot: [number, number] | undefined, mount: { on: string; anchor: string } | undefined;
     if ("furniture" in place) {
-      const anchor = this.furniturePoint(place.furniture, "bed") ? "bed" : "seat";
+      const anchor = this.furniturePoint(place.furniture, "bed") ? "bed" : (seat?.mount?.anchor ?? "seat");
       spot = this.furniturePoint(place.furniture, anchor);
       if (!spot) return this.issue("error", `"${place.furniture}" has no "bed" or "seat" anchor to lie on`);
       mount = { on: place.furniture, anchor };
-    } else if (place.x !== undefined) spot = [place.x, this.groundY(actor, at) - place.h];
-    if (spot && Math.abs(this.xAt(actor, at - 0.9) - spot[0]) > 30) at = Math.max(at, this.walk(actor, spot[0], at - 0.9, 0.8) + 0.1);
+    } else if (place.x !== undefined) spot = seat?.spot ?? [place.x, this.groundY(actor, at) - place.h];
+    if (!sat && spot && Math.abs(this.xAt(actor, at - 0.9) - spot[0]) > 30) at = Math.max(at, this.walk(actor, spot[0], at - 0.9, 0.8) + 0.1);
     const y = this.groundY(actor, at), up = spot && y - spot[1] > 1 ? spot : undefined;
-    const r: BlockScene["rests"][number] = { actor, kind: "lie", on, t0: at, t1: Infinity, y, ...(turned ? { turned } : {}) };
+    const r: BlockScene["rests"][number] = { actor, kind: "lie", on, t0: at, t1: Infinity, y, ...seated, ...(turned ? { turned } : {}) };
     if (turned) this.view(actor, turned.to, at);
     // Tucked in on the floor, then up onto the place in one hop; an animal gets up there and lies down.
     let t = at;
-    if (this.tucks(actor)) [r.tuck, t] = [true, this.tuckTo(actor, "in", at)];
-    if (up) {
-      this.hop(actor, [this.xAt(actor, at), y], up, t, 0.35);
+    if (this.tucks(actor)) {
+      this.emptyHands(actor, at);
+      [r.tuck, t] = [true, sat ? this.tuckSeated(actor, sat, at) : this.tuckTo(actor, "in", at)];
+    } else if (sat) {
+      this.offHips(actor, sat, at, 0.3);
+      t = at + 0.3;
+    }
+    const from: [number, number] = seat?.spot ?? [this.xAt(actor, at), y];
+    if (up && Math.hypot(up[0] - from[0], up[1] - from[1]) > 1) {
+      if (seat?.mount) this.push({ at: this.t(t), actor, action: "mount", on: null, duration: 0 });
+      this.hop(actor, from, up, t, 0.35);
       t += 0.35;
       this.set(actor, "scale", [r3(s * 1.08), r3(s * 0.9)], t, 0.06, "easeOut");
       this.set(actor, "scale", s, t + 0.06, 0.12, "sineInOut");
@@ -72,28 +88,32 @@ export function lie(this: BlockScene, actor: string, on: string | null, at: numb
   const hip = this.hipOf(actor);
   // The back rests on the surface, not the spine: about half the body's depth.
   const back = this.depthOf(actor, "back");
+  let stand: number | undefined;
   if ("furniture" in place) {
     // With a `pillow` anchor the head goes on it (any body length); else the hips go on `bed` / `seat`.
     const head = ((this.kit.characters[this.characterOf(actor)]?.anchors ?? {}) as Record<string, { at: [number, number] }>).head?.at;
-    const anchor = this.furniturePoint(place.furniture, "pillow") && head ? "pillow" : this.furniturePoint(place.furniture, "bed") ? "bed" : "seat";
+    const anchor = this.furniturePoint(place.furniture, "pillow") && head ? "pillow" : this.furniturePoint(place.furniture, "bed") ? "bed" : seatAnchor(sat?.seat ?? 0);
     const bed = this.furniturePoint(place.furniture, anchor);
     if (!bed) return this.issue("error", `"${place.furniture}" has no "bed" or "seat" anchor to lie on`);
-    const dir = this.facing(place.furniture, at) ? 1 : -1;
-    if (Math.abs(this.xAt(actor, at - 0.9) - bed[0]) > 30) at = Math.max(at, this.walk(actor, bed[0], at - 0.9, 0.8) + 0.1);
+    // (On a plain seat, back the way they sit.)
+    const dir = this.facing(sat && anchor.startsWith("seat") ? actor : place.furniture, at) ? 1 : -1;
+    if (!sat && Math.abs(this.xAt(actor, at - 0.9) - bed[0]) > 30) at = Math.max(at, this.walk(actor, bed[0], at - 0.9, 0.8) + 0.1);
     this.face(actor, dir > 0 ? "right" : "left", at);
     const g = this.lying(actor, dir, "back");
     // On the pillow: the back of the head; on the bed: the back at the hips.
     const point: [number, number] = anchor === "pillow" ? [g.head[0] + g.normal[0] * back, g.head[1] + g.normal[1] * back] : g.contact;
+    if (sat) this.unseat(actor, sat, at, 0.45, { feet: false });
     if (this.is3d(actor)) {
       const settled = this.foldDown(actor, at, g.rotation, dir, g.neck, { on: place.furniture, anchor, point });
       this.coverUp(place.furniture, settled - 0.5);
-      const r = { actor, kind: "lie" as const, on, t0: at, t1: Infinity, y: this.groundY(actor, at), fold: { rotation: g.rotation, dir, mount: { on: place.furniture, anchor, point } } };
+      const r = { actor, kind: "lie" as const, on, t0: at, t1: Infinity, y: this.groundY(actor, at), ...seated, fold: { rotation: g.rotation, dir, mount: { on: place.furniture, anchor, point } } };
       this.rests.push(r);
       if (sleep) this.fallAsleep(actor, r, settled - 0.4);
       return;
     }
     if (turned) this.view(actor, turned.to, at);
     this.set(actor, "rotation", g.rotation, at, 0.6, "sineInOut");
+    if (sat) this.legsAlong(actor, this.seatOf(actor, sat, at).spot, bed, point, g.rotation, dir, at, 0.6);
     this.bendNeck(actor, g.neck, at, 0.6);
     this.push({ at: this.t(at), actor, action: "mount", on: place.furniture, anchor, point, duration: 0.6 });
     this.shadow(actor, at, { hide: true }, 0.4);
@@ -102,14 +122,17 @@ export function lie(this: BlockScene, actor: string, on: string | null, at: numb
     const dir = this.facing(actor, at) ? 1 : -1;
     const g = this.lying(actor, dir, "back");
     // Rotated about the feet, the back (at the hips) must land on the place.
-    if (place.x !== undefined) {
+    if (place.x !== undefined && !sat) {
       const x = place.x - g.offset[0];
       if (Math.abs(this.xAt(actor, at - 0.9) - x) > 30) at = Math.max(at, this.walk(actor, x, at - 0.9, 0.8) + 0.1);
       this.face(actor, dir > 0 ? "right" : "left", at);
     }
-    const y = this.groundY(actor, at);
+    const y = this.groundY(actor, at), flat = Math.round(y - place.h - g.offset[1]);
+    // (From a seat the hips stay where they are: the body lies back from them, the feet ahead.)
+    const back = sat && this.lainBack(actor, at, g.rotation, dir, flat, y);
+    if (sat) this.unseat(actor, sat, at, 0.45, { feet: false });
     if (this.is3d(actor)) {
-      const lain = { x: this.xAt(actor, at), y: Math.round(y - place.h - g.offset[1]), floor: y };
+      const lain = back ?? { x: this.xAt(actor, at), y: flat, floor: y };
       const settled = this.foldDown(actor, at, g.rotation, dir, g.neck, lain);
       const r = { actor, kind: "lie" as const, on, t0: at, t1: Infinity, y, fold: { rotation: g.rotation, dir, ground: lain } };
       this.rests.push(r);
@@ -117,19 +140,131 @@ export function lie(this: BlockScene, actor: string, on: string | null, at: numb
       return;
     }
     if (turned) this.view(actor, turned.to, at);
-    this.set(actor, "rotation", g.rotation, at, 0.6, "sineInOut");
-    this.set(actor, "y", Math.round(y - place.h - g.offset[1]), at, 0.6, "sineInOut");
+    if (back) {
+      stand = back.stand;
+      this.legsAlong(actor, [back.stand + hip[0] * dir * s, this.seatedY(actor, sat!, at) + hip[1] * s], [back.x, back.y], [0, 0], g.rotation, dir, at, 0.6);
+      this.walks.push({ actor, t0: at, t1: at + 0.6, x0: back.stand, x1: back.x });
+      // (Sitting, the hips are lower than the back is thick: they come up by that much on the way.)
+      const low = this.seatedY(actor, sat!, at) - this.foldAt(actor, back, g.rotation, dir, 0)[1];
+      for (let k = 1; k <= 6; k++) {
+        const u = (1 - Math.cos((k / 6) * Math.PI)) / 2, p = this.foldAt(actor, back, g.rotation, dir, g.rotation * u), t = at + (k - 1) * 0.1;
+        this.set(actor, "x", p[0], t, 0.1, "linear");
+        this.set(actor, "y", Math.round(p[1] + low * (1 - u)), t, 0.1, "linear");
+        this.set(actor, "rotation", r3(g.rotation * u), t, 0.1, "linear");
+      }
+    } else {
+      this.set(actor, "rotation", g.rotation, at, 0.6, "sineInOut");
+      this.set(actor, "y", flat, at, 0.6, "sineInOut");
+    }
     this.bendNeck(actor, g.neck, at, 0.6);
     this.shadow(actor, at, { hide: true }, 0.4);
   }
-  const r = { actor, kind: "lie" as const, on, t0: at, t1: Infinity, y: this.groundY(actor, at), ...(turned ? { turned } : {}) };
+  const r = { actor, kind: "lie" as const, on, t0: at, t1: Infinity, y: this.groundY(actor, at), ...seated, ...(stand !== undefined ? { stand } : {}), ...(turned ? { turned } : {}) };
   this.rests.push(r);
   if (sleep) this.fallAsleep(actor, r, at);
 }
 
+/** Whether two places to rest on are the same one (nothing and `"ground"` are both the ground). */
+export function samePlace(a: string | null, b: string | null) {
+  return (a || "ground") === (b || "ground");
+}
+
+/** Where someone told to lie down with no place given does: where they sit or lie already — unless it is only a seat —, else on the ground. */
+export function lyingWhere(this: BlockScene, actor: string, at: number): string | null {
+  const rest = this.restAt(actor, at);
+  if (!rest || rest.kind === "fallen" || rest.t1 !== Infinity || !rest.on) return null;
+  return this.furnitureOf.has(rest.on) || this.setDef.marks[rest.on]?.lie ? rest.on : null;
+}
+
+/** Where someone sits: the point under their hips and, on furniture, the anchor of their seat. */
+export function seatOf(this: BlockScene, actor: string, sat: BlockScene["rests"][number], at: number): { spot: [number, number]; mount?: { on: string; anchor: string } } {
+  if (sat.on && this.furnitureOf.has(sat.on)) {
+    const anchor = seatAnchor(sat.seat ?? 0);
+    return { spot: this.furniturePoint(sat.on, anchor)!, mount: { on: sat.on, anchor } };
+  }
+  const h = (sat.on && this.setDef.marks[sat.on]?.seat) || 0;
+  return { spot: [this.xAt(actor, at), this.groundY(actor, at) - h] };
+}
+
+/** How far down the body's origin (its feet, standing) is while they sit on the ground or on a seat of the set: under it, the hips on the seat. */
+export function seatedY(this: BlockScene, actor: string, sat: BlockScene["rests"][number], at: number) {
+  const { spot } = this.seatOf(actor, sat, at), hip = Math.abs(this.hipOf(actor)[1]) * this.scaleOf(actor);
+  return Math.round(spot[1] + hip * (spot[1] < this.groundY(actor, at) ? 1 : 0.9));
+}
+
+/** From sitting on the hips to resting on the feet of the drawing — the underside of a shell, an animal's belly — on the same seat. */
+export function offHips(this: BlockScene, actor: string, sat: BlockScene["rests"][number], at: number, dur: number) {
+  const { spot, mount } = this.seatOf(actor, sat, at);
+  this.unseat(actor, sat, at, dur);
+  if (mount) {
+    this.push({ at: this.t(at), actor, action: "mount", ...mount, point: [0, 0], duration: dur, facing: "own" });
+    this.walks.push({ actor, t0: at, t1: at + 0.01, x0: this.xAt(actor, at), x1: spot[0] });
+    this.set(actor, "x", Math.round(spot[0]), at + dur);
+  }
+  this.set(actor, "y", Math.round(spot[1]), mount ? at + dur : at, mount ? 0 : dur, "sineInOut");
+  this.shadow(actor, at, { drop: 0, hide: false }, dur);
+}
+
+/**
+ * Tucks in where they sit. The hips stay on the seat while the body comes down to the height of the
+ * shell, which is there in its place the next moment. Returns when it is done.
+ */
+export function tuckSeated(this: BlockScene, actor: string, sat: BlockScene["rests"][number], at: number): number {
+  if (!this.tuckSwaps(actor)) {
+    this.offHips(actor, sat, at, 0.3);
+    return this.tuckTo(actor, "in", at);
+  }
+  const { spot, mount } = this.seatOf(actor, sat, at);
+  // (What shows over the seat is what is over the hips; on the ground the body's origin is under it.)
+  const hip = Math.abs(this.hipOf(actor)[1]), over = Math.max(0.3, 1 - hip / Math.max(1, this.member(actor)?.rig.height ?? 200));
+  const low = Math.min(1, this.tuckedHeight(actor, at) / over);
+  if (!mount) this.set(actor, "y", Math.round(spot[1] + (this.seatedY(actor, sat, at) - spot[1]) * low), at, 0.16, "easeIn");
+  const end = this.tuckTo(actor, "in", at, low);
+  this.offHips(actor, sat, at + 0.16, 0);
+  return end;
+}
+
+/**
+ * Where someone who sits (on the ground, on a seat of the set) lies once they have lain back: the
+ * hips stay, so the body's origin, at the feet, goes ahead of them. `stand`: where they sat.
+ */
+export function lainBack(this: BlockScene, actor: string, at: number, R: number, dir: number, y: number, floor: number) {
+  const x = this.xAt(actor, at);
+  return { x: Math.round(x - this.foldAt(actor, { x: 0, y, floor }, R, dir, 0)[0]), y, floor, stand: Math.round(x) };
+}
+
+/**
+ * The feet of a flat rig that lies back from sitting: along the ground or up onto the seat to where
+ * they end, straight out from the hips (`point`, a point of the drawing, on the scene point `on`,
+ * turned by `R`) — never down through what the body lies on, as legs that just straighten would go.
+ * Feet that are behind the hips (`hips`, scene px; they turned round since they sat down) would pass
+ * under them there, and the leg folded up on itself go round: those legs do just straighten.
+ */
+export function legsAlong(this: BlockScene, actor: string, hips: [number, number], on: [number, number], point: [number, number], R: number, dir: number, at: number, dur: number) {
+  const s = this.scaleOf(actor), a = (R * Math.PI) / 180, skeleton = this.kit.characters[this.characterOf(actor)]!.skeleton as { id: string; from?: [number, number]; to?: [number, number] }[];
+  for (const side of ["F", "B"]) {
+    const foot = skeleton.find((b) => b.id === `foot${side}`)?.from ?? skeleton.find((b) => b.id === `leg${side}2`)?.to;
+    if (!foot || !this.hasChain(actor, `foot${side}`)) continue;
+    const x = (foot[0] - point[0]) * dir * s, y = (foot[1] - point[1]) * s;
+    const to = [Math.round(on[0] + x * Math.cos(a) - y * Math.sin(a)), Math.round(on[1] + x * Math.sin(a) + y * Math.cos(a))];
+    const from = this.script.filter((k) => k.action === "reach" && k.actor === actor && k.chain === `foot${side}` && k.at <= this.t(at)).pop()?.target as number[] | null | undefined;
+    if (from) {
+      // How close to the hips the way there goes, and how far along it.
+      const d = [to[0] - from[0], to[1] - from[1]], u = Math.min(1, ((hips[0] - from[0]) * d[0] + (hips[1] - from[1]) * d[1]) / Math.max(1, d[0] ** 2 + d[1] ** 2));
+      const near = Math.hypot(from[0] + d[0] * u - hips[0], from[1] + d[1] * u - hips[1]), leg = (this.member(actor)?.rig.legLength?.[side as "F" | "B"] ?? Math.abs(this.hipOf(actor)[1])) * s;
+      if (u > 0.05 && near < 0.5 * leg) {
+        this.push({ at: this.t(at), actor, action: "reach", chain: `foot${side}`, target: null, duration: dur });
+        continue;
+      }
+    }
+    this.push({ at: this.t(at), actor, action: "reach", chain: `foot${side}`, target: to, duration: dur });
+    this.push({ at: this.t(at + dur), actor, action: "reach", chain: `foot${side}`, target: null, duration: 0.15 });
+  }
+}
+
 /** How long a 2.5D rig takes to sit down where it will lie (`FOLD[0]`) and to lie back (`FOLD[1]`), s. */
 const FOLD = [0.5, 0.6] as const;
-type Lain = { on: string; anchor: string; point: [number, number] } | { x: number; y: number; floor: number };
+type Lain = { on: string; anchor: string; point: [number, number] } | { x: number; y: number; floor: number; /** Where they sat before lying back, and stand up again (default `x`). */ stand?: number };
 
 /**
  * The placement of a body lying with its hip joint where it ends, turned by `theta` (degrees; the
@@ -156,16 +291,17 @@ export function foldAt(this: BlockScene, actor: string, lain: Lain, R: number, d
  * Sitting down on the ground where the hips will rest, the feet planted where they stood: the hips
  * go down first (a squat) and then back, the legs solved to keep the ankles in place and ending
  * straight out along the floor. `n` keys: the origin, the leg rotations, the toes (up at the end)
- * and the body's lean (forward over the feet on the way).
+ * and the body's lean (forward over the feet on the way). Standing somewhere else than where the feet
+ * lie (`lain.stand`), the feet go there on the way.
  */
-export function squatKeys(this: BlockScene, actor: string, lain: { x: number; y: number; floor: number }, R: number, dir: number, n = 6) {
+export function squatKeys(this: BlockScene, actor: string, lain: { x: number; y: number; floor: number; stand?: number }, R: number, dir: number, n = 6) {
   const s = this.scaleOf(actor), L = this.member(actor)?.rig.legLength?.F ?? Math.abs(this.hipOf(actor)[1]) * 0.9, l = L / 2;
-  const end = this.foldAt(actor, lain, R, dir, 0), deg = 180 / Math.PI;
+  const end = this.foldAt(actor, lain, R, dir, 0), x0 = lain.stand ?? lain.x, deg = 180 / Math.PI;
   return Array.from({ length: n }, (_, i) => {
     const w = (1 - Math.cos((Math.PI * (i + 1)) / n)) / 2, down = 1 - (1 - w) ** 2, back = w * w;
-    const x = lain.x + (end[0] - lain.x) * back, y = lain.floor + (end[1] - lain.floor) * down;
+    const x = x0 + (end[0] - x0) * back, y = lain.floor + (end[1] - lain.floor) * down;
     // (The ankle from the hip: ahead by what the hips went back, below by what is left of the height.)
-    const F = (-(x - lain.x) * dir) / s, D = L - (y - lain.floor) / s, d = Math.min(Math.hypot(F, D), L);
+    const F = (-(x - (x0 + (lain.x - x0) * w)) * dir) / s, D = L - (y - lain.floor) / s, d = Math.min(Math.hypot(F, D), L);
     const phi = Math.atan2(F, D) * deg, beta = Math.acos(d / (2 * l)) * deg;
     const last = i === n - 1;
     return { w, x: Math.round(x), y: Math.round(y), leg1: last ? -90 : r3(-(phi + beta)), leg2: last ? 0 : r3(2 * beta), foot: r3(-70 * w ** 3), lean: r3(-14 * Math.sin(Math.PI * w)) };
@@ -176,12 +312,23 @@ export function squatKeys(this: BlockScene, actor: string, lain: { x: number; y:
  * A 2.5D rig lies down the way people do, not like a falling plank: it sits down where its hips
  * will rest — on the ground a squat, the feet planted, the legs then out along the floor; on a bed
  * the legs swing up onto it — then lies back, the torso turning round the hips while the legs stay
- * flat. Returns when it has settled.
+ * flat. Someone who sits there already (`lain.stand`) only lies back. Returns when it has settled.
  */
 export function foldDown(this: BlockScene, actor: string, at: number, R: number, dir: number, neck: { bone: string; rotation: number; spread?: number } | undefined, lain: Lain): number {
-  const ground = !("on" in lain), A = ground ? FOLD[0] + 0.25 : FOLD[0], B = FOLD[1], N = 4;
+  const ground = !("on" in lain), sat = !("on" in lain) && lain.stand !== undefined, A = sat ? 0.3 : ground ? FOLD[0] + 0.25 : FOLD[0], B = FOLD[1], N = 4;
   for (const side of ["F", "B"]) if (this.hasChain(actor, `foot${side}`)) this.set(actor, `ik.foot${side}.mix`, 0, at, 0.1);
-  if (ground) {
+  if (!("on" in lain) && lain.stand !== undefined) {
+    // (The legs out along the floor, then back.)
+    const p = this.foldAt(actor, lain, R, dir, 0);
+    this.walks.push({ actor, t0: at, t1: at + A + B, x0: lain.stand, x1: lain.x });
+    this.set(actor, "x", p[0], at, A);
+    this.set(actor, "y", p[1], at, A);
+    for (const side of ["F", "B"]) {
+      this.set(actor, `bones.leg${side}1.rotation`, -90, at, A);
+      this.set(actor, `bones.leg${side}2.rotation`, 0, at, A);
+      if (this.hasBone(actor, `foot${side}`)) this.set(actor, `bones.foot${side}.rotation`, -70, at, A);
+    }
+  } else if (!("on" in lain)) {
     const keys = this.squatKeys(actor, lain, R, dir), dur = A / keys.length;
     keys.forEach((k, i) => {
       const t = at + i * dur;
@@ -239,7 +386,9 @@ export function foldUp(this: BlockScene, actor: string, at: number, fold: { rota
   if (!("on" in lain)) {
     // (The squat backwards: the legs come in under the hips, which rise over the feet.)
     const keys = this.squatKeys(actor, lain, R, fold.dir), dur = A / keys.length;
-    const back = [...keys.slice(0, -1).reverse(), { x: lain.x, y: lain.floor, leg1: 0, leg2: 0, foot: 0, lean: 0 }];
+    const x = lain.stand ?? lain.x;
+    if (x !== lain.x) this.walks.push({ actor, t0: at, t1: t + A, x0: lain.x, x1: x });
+    const back = [...keys.slice(0, -1).reverse(), { x, y: lain.floor, leg1: 0, leg2: 0, foot: 0, lean: 0 }];
     back.forEach((k, i) => {
       const tk = t + i * dur;
       this.set(actor, "x", k.x, tk, dur);
@@ -315,15 +464,17 @@ export function tuckedHeight(this: BlockScene, actor: string, abs: number): numb
 /**
  * Tucks in or comes out, where they are. Limbs that fold, fold. A drawing that changes, changes at
  * once, as high as the other at that moment: in, the body squashes down to the height of the shell;
- * out, it pops up from it, a little past its height, and settles. Returns when it is done.
+ * out, it pops up from it, a little past its height, and settles. `low`: the share of its own height
+ * it comes down to, when that is not the shell's to the whole body. Returns when it is done.
  */
-export function tuckTo(this: BlockScene, actor: string, value: "in" | "out", at: number): number {
+export function tuckTo(this: BlockScene, actor: string, value: "in" | "out", at: number, low?: number): number {
   const pose = (t: number, duration: number) => this.push({ at: this.t(t), actor, action: "pose", control: "tuck", value, duration });
   if (!this.tuckSwaps(actor)) {
     pose(at, 0.3);
     return at + 0.3;
   }
-  const { base } = this.scaleAt(actor, at), low = this.tuckedHeight(actor, at), wide = 1 + (1 - low) * 0.3;
+  low ??= this.tuckedHeight(actor, at);
+  const { base } = this.scaleAt(actor, at), wide = 1 + (1 - low) * 0.3;
   const size = (w: number, h: number, t: number, dur: number, ease?: string) => this.set(actor, "scale", [r3(base[0] * w), r3(base[1] * h)], t, dur, ease);
   // (A pair from here on: a number would step to a pair instead of easing into it.)
   size(1, 1, at - 0.002, 0);
@@ -439,7 +590,7 @@ export function getUp(this: BlockScene, actor: string, at: number) {
     if (up) {
       const seat = l.on && this.furnitureOf.has(l.on) ? l.on : undefined;
       if (seat) this.push({ at: this.t(at), actor, action: "mount", on: null, duration: 0 });
-      this.hop(actor, up, [seat ? this.xAt(seat, at) + (this.facing(seat, at) ? 1 : -1) * 60 * this.scaleOf(actor) : up[0], y], at, 0.3);
+      this.hop(actor, up, [seat ? (l.seatX ?? this.xAt(seat, at)) + (l.seatFront ? 0 : (this.facing(seat, at) ? 1 : -1) * 60 * this.scaleOf(actor)) : (l.stand ?? up[0]), y], at, 0.3);
       t += 0.3;
       if (!l.tuck) this.touchDown(actor, t);
     }
@@ -472,17 +623,7 @@ export function getUp(this: BlockScene, actor: string, at: number) {
   const off = l.kind === "sit" && this.is3d(actor) && l.on && this.furnitureOf.has(l.on) && !l.seatFront && l.seatX !== undefined && l.hipY !== undefined && l.y !== undefined
     ? { dir: this.facing(l.on, at) ? 1 : -1, hip: this.hipOf(actor) } : undefined;
   const rise = off && { from: [l.seatX! - off.dir * off.hip[0] * sc, l.hipY! + Math.abs(off.hip[1]) * sc] as [number, number], to: [l.seatX! + off.dir * ((rig3?.legLength?.F ?? 80) / 2) * sc, l.y!] as [number, number], seatH: (l.y! - l.hipY!) / sc, dir: off.dir, dur: 0.5 };
-  if (l.kind === "sit" && this.is3d(actor)) this.unsit3d(actor, at, rise || undefined);
-  if (l.kind === "sit" && l.front && this.hasChain(actor, "handF") && (this.kit.characters[this.characterOf(actor)]?.meta as { sitFront?: { hands?: string } } | undefined)?.sitFront?.hands === "knees") {
-    for (const side of ["F", "B"]) {
-      this.push({ at: this.t(at), actor, action: "reach", chain: `hand${side}`, target: null, duration: 0.4 });
-      this.set(actor, `bones.arm${side}2.squash`, 0, at, 0.4);
-    }
-    this.set(actor, "ik.handF.bend", 1, at + 0.4);
-  }
-  if (l.kind === "sit" && l.front) for (const side of ["F", "B"]) if (this.hasPart(actor, `lap${side}`)) this.set(actor, `parts.lap${side}.variant`, "off", at + 0.15);
-  if (l.kind === "sit") for (const c of ["footF", "footB"]) if (this.hasChain(actor, c)) this.push({ at: this.t(at), actor, action: "reach", chain: c, target: null, duration: 0.45 });
-  if (l.front) for (const b of ["legF1", "legF2", "legB1", "legB2"]) this.set(actor, `bones.${b}.squash`, 0, at, 0.45, "easeOut");
+  if (l.kind === "sit") this.unseat(actor, l, at, 0.45, { rise });
   if (l.on && this.furnitureOf.has(l.on)) {
     // Off the seat (or the bed), standing in front of it.
     const dir = this.facing(l.on, at) ? 1 : -1;
@@ -499,5 +640,7 @@ export function getUp(this: BlockScene, actor: string, at: number) {
   } else {
     this.set(actor, "y", Math.round(l.y ?? this.groundY(actor, at)), at, 0.5, "backOut");
     if (l.kind === "lie") this.set(actor, "rotation", 0, at, 0.6, "backOut");
+    // (Who lay back from sitting there gets their feet under them where they sat.)
+    if (l.stand !== undefined) this.slide(actor, l.stand, at, 0.5);
   }
 }
