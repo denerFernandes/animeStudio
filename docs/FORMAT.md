@@ -407,7 +407,7 @@ tenth of the skeleton's height of the lowest 3D point); arms hang too but end at
 picture, as is a leg held on an absolute target (a pedal). A placed leg keeps its IK mix: springs on it give way.
 A two-bone IK chain of 3D bones held on a target (a scene `reach`, `ikTarget`) that is not a leg is
 solved in 3D too, before the projection: the target (character space) is put on the plane through the
-chain's root joint parallel to the picture (the root's view depth; a hold's `depth`, when given: a carrying hand kept in front of the body), and the limb reaches it bending
+chain's root joint parallel to the picture (the root's view depth; a hold's `depth`, when given: a carrying hand kept in front of the body) — brought along the line of sight as far as the arm needs to go round the body (the body clearance, below) — and the limb reaches it bending
 towards the grip's `from` (that direction in the picture), else the way its middle joint bends in the
 pose (else down and back) — the upper bone's `rotation`/`spread` and the lower one's `rotation`/`turn`
 solved (the upper's `turn` and the lower's `spread` kept), of the two solutions the one nearest the
@@ -452,11 +452,17 @@ wrist; where it is closer to the ellipsoids than 0.7 of `torsoGap` (the wrist: 0
 lie on them. `shoulders` (`[{ bone, from, to, r }]`: round bars on bones, offsets from the joint in body space)
 are the torso's shoulders as drawn: the arm comes out of them, so only the wrist and the forearm's half
 next to it are kept out of them, as out of the ellipsoids (a hand at the ear over thick shoulders). First the
-hand, along the way out of the torso (a hand held on a target stays there); then the
+hand, along the way out of the torso; then the
 elbow, turned about the line from the shoulder to the hand towards the arm's own side by the least
 that takes the arm out (3° steps, bisected); then, if that is not enough, the hand by what is left. An
 arm that is clear is left exactly as posed, and one that touches slides along the body: each step is
-only as large as the arm is deep.
+only as large as the arm is deep. A hand held on a target stays on its point of the picture and moves
+along the line of sight only: as far as takes the straight line from the shoulder to it past the torso
+(easing in over a rim round its outline, 0.35 of its radius, so a hand moving across does not jump),
+then by the steps above. It passes in front of the body — a hand sent to the other side lies across
+the chest, not through it — or, turned from about three quarters to the side, on the arm's own side:
+the near arm over the body, the far one behind it. An arm too short to go round falls short of the
+point in its direction. A hold with a `depth` of its own keeps it.
 
 **Face clearance.** After the 3D pose and the 3D reaches every arm is kept off the face, in two
 stages. An arm is a `chains` entry whose last bone and that bone's 3D parent make a two-bone limb
@@ -960,7 +966,7 @@ takes over from wherever the first has got to.
 | `getUp` | `duration` (1.2), `clip?` (`"rise"`) | Brings a fallen actor back up on its feet: sitting up about the hips into a crouch, then standing. See below |
 | `lookAt` | `target` (actor id, prop id, `[x, y]` scene point, or `null`), `control` (first `aim` control) | Aims eyes/head until the next `lookAt`; target changes blend smoothly (0.35 s) and moving targets are tracked |
 | `mount` | `on` (actor id, or `null` to get off), `anchor` (`"seat"`), `point` (this actor's point, character space, placed on the anchor; default the origin — e.g. the hip joint), `duration` (blend, 0.3), `behind?` (part ids), `facing?` (`"ridden"` / `"own"`) | Rides another actor (a bicycle, a horse, a chair): this actor's `point` follows the ridden actor's **posed** anchor every frame, with its rotation added and its facing (`facing: "own"` keeps this actor's own: seated on furniture drawn turned, facing the way the seat is turned, not the way its unflipped drawing faces); its own `x`/`y` are kept for when it gets off (blended back over `duration`). Parts in `behind` are drawn just under the ridden actor (the far leg behind a bicycle's frame) |
-| `reach` | `chain` (IK chain id), `target` (`{ actor, anchor }`, `[x, y]` scene point, or `null`), `duration` (blend, 0.3) | Holds an IK chain's tip on another actor's anchor, followed every frame (feet on turning pedals, hands on a handlebar), or on a scene point (feet on the floor while sitting); `null` lets go. The chain's mix is raised to the blend weight. A reach taking over a blend under way continues from where the hand is, no jump (from the point and weight the blend had reached). With `animation.arcs` (3.8) the blend travels along an arc away from the chain's root instead of a straight line. On a 2.5D rig a chain of 3D bones (an arm) is reached in 3D (2.6b): the target on the plane through the shoulder parallel to the picture, the arm's channels blended with the pose's by the blend weight; a target inside the head is moved out of it (the face clearance) |
+| `reach` | `chain` (IK chain id), `target` (`{ actor, anchor }`, `[x, y]` scene point, or `null`), `duration` (blend, 0.3) | Holds an IK chain's tip on another actor's anchor, followed every frame (feet on turning pedals, hands on a handlebar), or on a scene point (feet on the floor while sitting); `null` lets go. The chain's mix is raised to the blend weight. A reach taking over a blend under way continues from where the hand is, no jump (from the point and weight the blend had reached). With `animation.arcs` (3.8) the blend travels along an arc away from the chain's root instead of a straight line. On a 2.5D rig a chain of 3D bones (an arm) is reached in 3D (2.6b): the target on the plane through the shoulder parallel to the picture, the arm's channels blended with the pose's by the blend weight; the arm goes round the body, not through it (the body clearance); a target inside the head is moved out of it (the face clearance) |
 | `say` | `audio?`, `lipsync?` (cues id), `cues?` (inline), `text?` + `duration?`, `control` (first `viseme` control), `bubble?` (`true` = `say`, or `think` / `shout`) | Plays audio and lip syncs; with `bubble`, also shows the line's `text` in a speech balloon over the speaker for the line's length (+0.5 s) — dialogue without voices |
 | `grab` | `prop`, `anchor`, `also?` (other anchors holding it too: their hands close on it and are drawn over it — a two-handed hold; under it when on its far side in a carry), `fit?`, `hang?` | Attaches a prop to an actor anchor. With `fit`, the prop is fitted to the body (2.6). With `hang`, it hangs from the hand by its handle and swings (below) |
 | `release` | `prop`, `velocity?`, `keep?` | Releases a grabbed prop. With `keep`, a prop without a body stays where the hand let go of it (put down on a table) instead of going back to its tracks, until it is grabbed again |

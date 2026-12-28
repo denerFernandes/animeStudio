@@ -118,6 +118,53 @@ describe("arms and the body", () => {
       }
   });
 
+  // A hand held on a point of the picture (a `reach`) was put at its shoulder's depth: sent to the other
+  // side of the body its arm went through it, the forearm coming out beyond.
+  const held = (rig: Rig, view: string, chain: string, point: [number, number]) => evaluatePose(rig, { time: 0, controls: { view }, ikTarget: { [chain]: { point, weight: 1 } } });
+  const tip = (rig: Rig, pose: EvaluatedPose, chain: string) => pose.frame3d!.tipView.get(rig.ik.find((k) => k.id === chain)!.bones[1])!;
+  const heights = (rig: Rig) => {
+    const r3 = rig.rig3d!, y = (id: string, end: "from" | "to") => r3.bones[r3.byIndex.get(rig.boneIndex.get(id)!)!][end];
+    const S = y("armB1", "from"), hip = y("body", "from")[1];
+    return { x: Math.abs(S[0]), chest: S[1] + (hip - S[1]) * 0.3, belly: S[1] + (hip - S[1]) * 0.65 };
+  };
+  it.each(Object.entries(LOOKS))("%s: a hand sent to the other side of the body goes round its front, on its point", (_, look) => {
+    const rig = compileRig(cartoonCharacter(look) as never), { x, chest, belly } = heights(rig);
+    for (const view of ["front", "half"])
+      for (const [chain, arm, side] of [["handF", "arms", 1], ["handB", "armsB", -1]] as const)
+        for (const y of [chest, belly]) {
+          const pose = held(rig, view, chain, [side * x * 0.5, y]), t = tip(rig, pose, chain), at = `${view} ${chain} ${y.toFixed(0)}`, o = pose.drawOrder?.map((p) => p.id);
+          expect(depth(rig, pose), at).toBeGreaterThan(0.97);
+          // (A short arm round a big belly falls short of it.)
+          expect(Math.hypot(t[0] - side * x * 0.5, t[1] - y), at).toBeLessThan(x * 0.65);
+          // (In front of the body's middle, and drawn there.)
+          expect(t[2], at).toBeGreaterThan(rig.rig3d!.torso[0].radii[2]);
+          if (o) expect(o.indexOf(arm), at).toBeGreaterThan(o.indexOf("body"));
+          // Sent farther than the arm gets round the body, it falls short, still in front of it.
+          expect(depth(rig, held(rig, view, chain, [side * x * 1.6, y])), `${at}, far`).toBeGreaterThan(0.95);
+        }
+  });
+  it("a hand moved from one side of the body to the other goes round it without a jump", () => {
+    for (const look of Object.values(LOOKS)) {
+      const rig = compileRig(cartoonCharacter(look) as never), { x, belly } = heights(rig), n = 80, step = (x * 3) / n;
+      for (const view of ["front", "half"])
+        for (const [chain, side] of [["handF", 1], ["handB", -1]] as const) {
+          const bone = rig.ik.find((k) => k.id === chain)!.bones[1];
+          let last: number[] | undefined;
+          for (let i = 0; i <= n; i++) {
+            const pose = held(rig, view, chain, [side * (step * i - x * 1.5), belly]), t = tip(rig, pose, chain), p = [t[0], t[1], pose.world[bone][4], pose.world[bone][5]];
+            if (last) expect(Math.max(Math.hypot(p[0] - last[0], p[1] - last[1]), Math.hypot(p[2] - last[2], p[3] - last[3])) / step, `${look.name} ${view} ${chain} ${i}`).toBeLessThan(10);
+            last = p;
+          }
+        }
+    }
+  });
+  it("turned three quarters, the far hand gets to a point behind the body: the arm goes behind it", () => {
+    const rig = compileRig(cartoonCharacter(LOOKS.man) as never), { x, chest } = heights(rig), to: [number, number] = [-x * 1.4, chest];
+    const pose = held(rig, "q50", "handB", to), t = tip(rig, pose, "handB");
+    expect(Math.hypot(t[0] - to[0], t[1] - to[1])).toBeLessThan(x * 0.5);
+    expect(depth(rig, pose)).toBeGreaterThan(0.97);
+  });
+
   it("a far arm brought round in front of the body is drawn in front of it", () => {
     const rig = compileRig(cartoonCharacter(LOOKS.man) as never), order = (clip: string) => {
       const d = rig.clips[clip].duration, o = evaluatePose(rig, { time: d * 0.4, clips: [play(clip, d, true)], controls: { view: "front" } }).drawOrder!.map((p) => p.id);

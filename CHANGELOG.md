@@ -27,6 +27,9 @@ change defaults and drawings; documents written for an earlier version keep vali
 - A prop let go of while in use (`use … until` later) no longer breaks the scene, nor do sounds in a block with front-view
   gestures (director).
 - Getting up puts back a rig's `seat` pose control (director).
+- **A hand held on a point across the body goes round it** (core, `reach`): the arm lies over the chest or the belly instead
+  of going through it, the hand lost inside or coming out on the other side. Turned three quarters, the far arm goes behind
+  the body; an arm too short to go round a big belly falls short of the point.
 
 ## [0.8.1] — 2026-12-27
 

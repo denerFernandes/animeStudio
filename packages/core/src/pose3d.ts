@@ -459,6 +459,9 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   };
   // 3D reaches: a held limb of 3D bones (not a leg: those keep the 2D pass on an absolute target).
   const ik3d: number[] = [];
+  // (A hand held on a point of the picture has no depth of its own, but for a hold that gives one: the
+  // body clearance slides it along the line of sight, by the lower bone, towards the side given here.)
+  const slides = new Map<number, V3>();
   let moved = false;
   rig.ik.forEach((k, c) => {
     const held = ikTargets?.[k.id];
@@ -477,6 +480,12 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
     // On the plane through the root joint parallel to the picture (or at the hold's own depth).
     const depth = held.depth ?? viewPoint(pos[ia], yaw, pitch)[2];
     const target = fromView([aim[0] - off[0], aim[1] - off[1]], depth, yaw, pitch);
+    if (held.depth === undefined) {
+      // Round the front of the body; turned from about three quarters to the side, past the arm's own
+      // side (the far arm behind the body, as it cannot get round its front).
+      const sight = fromView([0, 0], 1, yaw, pitch), way = sight[2] + 1.2 * sight[0] * Math.sign(r3.bones[ia].from[0] - r3.bones[0].from[0]) < 0 ? -1 : 1;
+      slides.set(k.bones[1], [sight[0] * way, sight[1] * way, sight[2] * way]);
+    }
     // The elbow: towards where the forearm comes from at a grip, else the way it bends in the pose.
     const pole = held.from ? fromView(held.from, 0, yaw, pitch) : elbowPole(r3, rot, pos, ia, ib, 0.1);
     const v = solveLimb3d(rig, r3, s, rot, pos, ia, ib, target, pole);
@@ -557,7 +566,7 @@ export function applyRig3d(rig: Rig, r3: CompiledRig3d, s: PoseState, world: Mat
   // would come back over the face.)
   const clearBody3d = (cl: CompiledRig3d["clear"][number], off = 1) => {
     const ia = r3.byIndex.get(cl.upper)!, ib = r3.byIndex.get(cl.lower)!;
-    const to = clearBody(r3, rot, pos, ia, ib, held.has(cl.lower), off);
+    const to = clearBody(r3, rot, pos, ia, ib, held.has(cl.lower), off, slides.get(cl.lower));
     const v = to && solveLimb3d(rig, r3, s, rot, pos, ia, ib, to.target, to.pole);
     if (!v) return;
     set(ia, ib, v);
@@ -939,6 +948,10 @@ const BODY_FOREARM = [0, 0.25, 0.5, 0.75];
 const BODY_SHOULDERS = 0.5;
 /** The search step of the elbow's turn out (degrees). */
 const BODY_STEP = 3;
+/** Where the line from the shoulder to a held hand goes round the torso (fractions of it: nearer the shoulder it comes out of the body). */
+const BODY_LINE = [0.45, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+/** How wide the rim round the torso's outline is where a held hand begins to go round it (of the torso's radius). */
+const BODY_RIM = 0.35;
 
 /**
  * The body clearance of one arm (3D bones `ia` → `ib`) against the torso as drawn (`rig3d.torso`): an
@@ -946,14 +959,16 @@ const BODY_STEP = 3;
  * before a belly, a body leaning over its arm — comes out to lie on it. (The shoulders, `rig3d.shoulders`,
  * the arm comes out of: only its hand and the forearm's half next to it are kept out of them — a hand
  * at the ear over thick shoulders.) The hand first, along the
- * way out of the torso (not a held one: it stays where it is held); then the elbow, turned about the line
+ * way out of the torso (not a held one: it stays where it is held — on its point of the picture, but
+ * with `slide`, the line of sight, it comes along it as far as the arm needs to go round the
+ * body: a hand sent across the chest goes over it, not through it); then the elbow, turned about the line
  * from the shoulder to the hand towards the arm's own side by the least that takes the whole arm out
  * (all the way out at most); and where that is not enough, the hand out by what is left, and the elbow
  * again. Each step is as small as the arm is deep, so an arm that touches the body slides on it
  * without a jump. `k` scales how far off the body the arm is kept (0: just not in it). The hand
  * target and elbow pole for `solveLimb3d`, undefined when the arm is clear.
  */
-function clearBody(r3: CompiledRig3d, rot: M3[], pos: V3[], ia: number, ib: number, held: boolean, k = 1): { target: V3; pole: V3 } | undefined {
+function clearBody(r3: CompiledRig3d, rot: M3[], pos: V3[], ia: number, ib: number, held: boolean, k = 1, slide?: V3): { target: V3; pole: V3 } | undefined {
   if (!r3.torso.length || !r3.torsoGap) return undefined;
   const gap = r3.torsoGap * k, S = pos[ia], E0 = pos[ib], L = r3.bones[ib], U = r3.bones[ia];
   const H0 = add3(E0, mv(rot[ib], sub3(L.to, L.from)));
@@ -997,7 +1012,7 @@ function clearBody(r3: CompiledRig3d, rot: M3[], pos: V3[], ia: number, ib: numb
     return { deep, n, f };
   };
   const wrist = (H: V3) => Math.max(0, offHand - out(H, true).d);
-  if (deepest(E0, H0).deep <= 1e-6 && (held || wrist(H0) <= 1e-6)) return undefined;
+  if (!slide && deepest(E0, H0).deep <= 1e-6 && (held || wrist(H0) <= 1e-6)) return undefined;
   const l1 = Math.hypot(...sub3(L.from, U.from)), l2 = Math.hypot(...sub3(L.to, L.from));
   if (l1 < 1e-6 || l2 < 1e-6) return undefined;
   // The arm's own side: the shoulders' axis of what it hangs from.
@@ -1012,13 +1027,8 @@ function clearBody(r3: CompiledRig3d, rot: M3[], pos: V3[], ia: number, ib: numb
     return add3(S, [d[0] * k, d[1] * k, d[2] * k]);
   };
   const move = (p: V3, n: V3, k: number): V3 => reach([p[0] + n[0] * k, p[1] + n[1] * k, p[2] + n[2] * k]);
-  for (let round = 0; round < 5; round++) {
-    if (!held)
-      for (let i = 0; i < 4; i++) {
-        const w = wrist(H);
-        if (w <= 1e-6) break;
-        H = move(H, out(H, true).n, w);
-      }
+  /** The elbow turned out for a hand at `H` (its bend towards `pole`): the bend it ends with and what is left inside. */
+  const turnOut = (H: V3, pole: V3) => {
     // The elbow's circle about the line to the hand: from where it is (`a`) towards the side (`b`).
     const d = sub3(H, S), dl = Math.hypot(...d) || 1, dh: V3 = [d[0] / dl, d[1] / dl, d[2] / dl];
     const flat = (v: V3): V3 => {
@@ -1054,10 +1064,55 @@ function clearBody(r3: CompiledRig3d, rot: M3[], pos: V3[], ia: number, ib: numb
         if (th >= full) break;
       }
     }
-    pole = at(best);
-    if (left.deep <= 1e-6 || held) break;
+    return { pole: at(best), left };
+  };
+  // A held hand's slide: how far along the line of sight it comes for the straight line from the
+  // shoulder to it to pass on that side of the torso (`off` off it), as seen from there. Nothing past
+  // the torso's outline — but for a rim round it (`BODY_RIM`) where it eases out to that, so a hand
+  // moved across the body goes round it without a jump.
+  const past = (v: V3): number => {
+    let most = 0;
+    for (const e of ells) {
+      // In the ellipsoid's own measure (1: on its surface, grown by `off`).
+      const inside = (q: V3): V3 => {
+        const l = mv(T3(e.R), q);
+        return [l[0] / (e.rad[0] + off), l[1] / (e.rad[1] + off), l[2] / (e.rad[2] + off)];
+      };
+      const w = inside(v), a = dot3(w, w);
+      for (const t of BODY_LINE) {
+        const q = inside(sub3(lerp3(S, H0, t), e.c)), mid = -dot3(q, w) / a, far2 = dot3(q, q) - mid * mid * a;
+        const z = far2 < 1 ? mid + Math.sqrt((1 - far2) / a) : mid * clamp(1 - (Math.sqrt(far2) - 1) / BODY_RIM, 0, 1);
+        most = Math.max(most, z / t);
+      }
+    }
+    return most;
+  };
+  // (Where the arm is too short to go all the way round, the hand falls short of its point, on the way there.)
+  let slid = 0;
+  const slideBy = (k: number) => {
+    slid += k;
+    H = move(H0, slide!, slid);
+  };
+  if (slide) {
+    const k = past(slide);
+    if (k <= 1e-6 && deepest(E0, H0).deep <= 1e-6 && wrist(H0) <= 1e-6) return undefined;
+    slideBy(k);
+  }
+  for (let pass = 0; pass < 5; pass++) {
+    if (!held || slide)
+      for (let i = 0; i < 4; i++) {
+        const w = wrist(H);
+        if (w <= 1e-6) break;
+        if (slide) slideBy(w);
+        else H = move(H, out(H, true).n, w);
+      }
+    const { pole: turned, left } = turnOut(H, pole);
+    pole = turned;
+    if (left.deep <= 1e-6 || (held && !slide)) break;
     // (The hand carries the forearm out: farther than the place that is in, as it is farther along.)
-    H = move(H, left.n, left.deep / Math.max(0.5, left.f));
+    const k = left.deep / Math.max(0.5, left.f);
+    if (slide) slideBy(k);
+    else H = move(H, left.n, k);
   }
   return { target: H, pole };
 }
