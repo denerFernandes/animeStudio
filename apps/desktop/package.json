@@ -24,18 +24,18 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "fflate": "^0.8.4",
-    "lucide-react": "^1.89.0",
+    "lucide-react": "^1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0",
-    "@types/react": "^19.3.3",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
-    "playwright-core": "^1.65.2",
-    "vite": "^8.4.1"
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
   }
 }
