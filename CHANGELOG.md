@@ -6,6 +6,11 @@ change defaults and drawings; documents written for an earlier version keep vali
 
 ## [Unreleased]
 
+### Added
+
+- Documentation: a [video tutorial](https://youtu.be/NhwuAEDXeuY) for beginners, from an empty folder to a cartoon with voices made with
+  Claude Code; its source is in [examples/getting-started](examples/getting-started).
+
 ## [0.8.1] — 2026-12-27
 
 ### Added

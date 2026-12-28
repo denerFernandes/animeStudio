@@ -10,7 +10,7 @@
  *   npx tsx examples/getting-started/build.ts cartoon            (the three versions → out/cartoon)
  *   npx tsx examples/getting-started/build.ts preview 1.5,20,60  (global times → contact sheet)
  *   npx tsx examples/getting-started/build.ts frames 10,20 name  (the same from the last build, without building it again)
- *   npx tsx examples/getting-started/build.ts thumbnail          (→ thumbnail.jpg, 1280 × 720)
+ *   npx tsx examples/getting-started/build.ts thumbnail          (→ thumbnail.jpg, 1280 × 720, and poster-play.jpg for the README)
  *   npx tsx examples/getting-started/build.ts video              (→ getting-started.mp4 and .srt)
  */
 import { execFileSync, spawn } from "node:child_process";
@@ -472,8 +472,8 @@ function endCard(): SceneDoc {
 }
 
 // --- Build ------------------------------------------------------------------------------------------
-/** The thumbnail: Maya pointing at the film, and what the video teaches in six words. */
-function thumbnail(): SceneDoc {
+/** The thumbnail: Maya pointing at the film, and what the video teaches in six words. `button` adds a play button. */
+function thumbnail(button = false): SceneDoc {
   const still = join(out, "thumb-film.jpg");
   execFileSync("ffmpeg", ["-y", "-v", "error", "-ss", "8.6", "-i", join(cartoon, "v2", "bus-stop.mp4"), "-frames:v", "1", "-q:v", "2", still]);
   const line = (t: string, y: number, size: number, fill: string) => `<text x="0" y="${y}" font-family="${FONT}" font-weight="800" font-size="${size}" fill="${fill}" stroke="${C.ink}" stroke-width="${size / 7}" stroke-linejoin="round" paint-order="stroke">${t}</text>`;
@@ -484,6 +484,7 @@ function thumbnail(): SceneDoc {
     props: [
       { id: "film", art: `<g><rect x="-548" y="-312" width="1096" height="624" rx="30" fill="${C.ink}"/>${picture(still, -532, -299, 1064, 598)}<rect x="-540" y="-306" width="1080" height="612" rx="24" fill="none" stroke="${C.sun}" stroke-width="16"/></g>`, x: 1310, y: 700, rotation: 2, z: 20, parallax: 0 },
       { id: "title", art: `<g>${line("Your first cartoon", 0, 138, "#ffffff")}${line("with Claude", 150, 138, C.sun)}</g>`, x: 640, y: 170, z: 80, parallax: 0 },
+      ...(button ? [{ id: "play", art: `<g><rect x="-98" y="-68" width="196" height="136" rx="38" fill="#ff0033"/><path d="M-29,-39 L42,0 L-29,39 Z" fill="#fff"/></g>`, x: 1310, y: 700, z: 90, parallax: 0 }] : []),
     ],
     script: [idle("maya"), pose(0, "maya", "view", "profile", 0), pose(0, "maya", "emotion", "excited", 0), play(0, "maya", "point", { loop: true, fadeIn: 0 })],
   } as SceneDoc;
@@ -515,10 +516,12 @@ if (mode === "cartoon") process.exit(0);
 for (const [id, doc] of Object.entries(characters)) writeFileSync(join(out, "chars", `${id}.toon.json`), JSON.stringify(doc));
 for (const k of KEYS) writeFileSync(join(out, "cues", `${k}.cues.json`), JSON.stringify({ mouthCues: cuesFromAlignment(LINES[k].alignment) }));
 if (mode === "thumbnail") {
-  const f = join(out, "thumbnail.scene.json");
-  writeFileSync(f, JSON.stringify(thumbnail()));
-  writeFileSync(join(out, "thumbnail.png"), new Rasterizer({ width: 1280, height: 720 }).png(frameToSVG((await loadEvaluable(f)).frameAtTime(0.5))));
-  execFileSync("ffmpeg", ["-y", "-v", "error", "-i", join(out, "thumbnail.png"), "-q:v", "2", join(dir, "thumbnail.jpg")]);
+  for (const [file, button] of [["thumbnail", false], ["poster-play", true]] as const) {
+    const f = join(out, `${file}.scene.json`);
+    writeFileSync(f, JSON.stringify(thumbnail(button)));
+    writeFileSync(join(out, `${file}.png`), new Rasterizer({ width: 1280, height: 720 }).png(frameToSVG((await loadEvaluable(f)).frameAtTime(0.5))));
+    execFileSync("ffmpeg", ["-y", "-v", "error", "-i", join(out, `${file}.png`), "-q:v", "2", join(dir, `${file}.jpg`)]);
+  }
   process.exit(0);
 }
 const studioDoc = lesson();

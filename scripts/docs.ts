@@ -202,6 +202,13 @@ const EXAMPLES: { section: string; intro: string; items: Example[] }[] = [
     intro: "Each video is rendered from a script in this repository: the scripts are the examples.",
     items: [
       {
+        path: "examples/getting-started/build.ts",
+        title: "Your first cartoon, a tutorial",
+        poster: "examples/getting-started/thumbnail.jpg",
+        watch: "https://youtu.be/NhwuAEDXeuY",
+        text: "From an empty folder to a cartoon with voices, asking Claude Code for it, in under 3 minutes. Maya presents it, and every element on screen appears on the word she says.",
+      },
+      {
         path: "examples/story-0.5/build.ts",
         title: "Out of Line (0.5), a short film",
         poster: "examples/story-0.5/poster.jpg",

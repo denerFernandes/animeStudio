@@ -6,7 +6,7 @@ are not in the repository (`*.mp4` is git-ignored): they are on YouTube or attac
 
 ## Videos
 
-[`getting-started`](getting-started) is the tutorial "Your first cartoon" (1920 × 1080, 2:40): from an
+[`getting-started`](getting-started) is the tutorial "Your first cartoon" (2:40, [YouTube](https://youtu.be/NhwuAEDXeuY)): from an
 empty folder to a cartoon with voices, asking Claude Code for it. Maya presents it, and every element on
 screen appears on the word she says (from the voice's character timings). The cartoon it makes is
 [`cartoon/make.mjs`](getting-started/cartoon/make.mjs), a scene of two friends at a bus stop in the three

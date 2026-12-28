@@ -23,6 +23,7 @@ drawing, no browser and no keyframes by hand.
 
 [Documentation](https://denerfernandes.github.io/animeStudio/) ·
 [Quick start](#quick-start) ·
+[Video tutorial](https://youtu.be/NhwuAEDXeuY) ·
 [Desktop app](#desktop-app) ·
 [AI agents](#use-it-with-an-ai-agent) ·
 [Changelog](CHANGELOG.md)
@@ -135,6 +136,12 @@ export const Root = () => (
 
 animeStudio ships [agent skills](skills) that teach Claude Code, and any agent that reads `SKILL.md`, to make
 cartoons with it. Install them, then ask for something like "make a 10-second cartoon of two friends at a bus stop".
+
+This tutorial goes from an empty folder to a cartoon with voices, in under 3 minutes ([source](examples/getting-started)):
+
+<p align="center">
+  <a href="https://youtu.be/NhwuAEDXeuY"><img src="examples/getting-started/poster-play.jpg" alt="Your first cartoon with Claude, a video tutorial on YouTube" width="70%"></a>
+</p>
 
 ```bash
 # Claude Code plugin (from this repository)
