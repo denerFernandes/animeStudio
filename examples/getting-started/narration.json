@@ -1,0 +1,29 @@
+{
+  "model": "eleven_v4_turbo",
+  "language": "en",
+  "seed": 11,
+  "voices": {
+    "maya": { "id": "hpp4J3VqNfWAUOO0d1Us", "name": "Bella", "settings": { "stability": 0.5, "similarity_boost": 0.8, "style": 0.2, "use_speaker_boost": true, "speed": 1 } },
+    "zoe": { "id": "cgSgspJ2msm6clMCkdW9", "name": "Jessica", "settings": { "stability": 0.4, "similarity_boost": 0.8, "style": 0.4, "use_speaker_boost": true, "speed": 1 } },
+    "leo": { "id": "bIHbv24MWmeRgasZH58o", "name": "Will", "settings": { "stability": 0.4, "similarity_boost": 0.8, "style": 0.4, "use_speaker_boost": true, "speed": 1 } }
+  },
+  "lines": {
+    "hook": { "text": "This cartoon started as one sentence, typed to Claude." },
+    "hello": { "text": "Hi, I'm Maya! In about three minutes, you'll know how to make your first cartoon, from zero." },
+    "what": { "text": "animeStudio is a free, open source library. It builds the characters, makes them act, and renders the video. Claude does the writing. You're the director." },
+    "need": { "text": "You need three things. Node, version twenty-two or later. FFmpeg, which makes the video file. And Claude Code, which needs a paid Claude plan or a Console account." },
+    "folder": { "text": "Step one. Open a terminal, make a folder for your cartoon, and go into it." },
+    "skills": { "text": "Step two. Install the animeStudio skills. They're guides that teach Claude to use the library: characters, sets, scripts, and animation. You only do this once." },
+    "ask": { "text": "Step three. Start Claude, and ask for a cartoon, the way you'd ask a friend." },
+    "work": { "text": "Now Claude designs the characters, draws the street, and writes the scene. Then it checks the animation, looks at a few frames, and renders the video. If it asks before running a command, read it first, then say yes." },
+    "first": { "text": "And here it is: your first cartoon!" },
+    "direct": { "text": "Step four is the fun part: directing. You don't edit any files. Just say what you'd like to change." },
+    "second": { "text": "Same friends, same street, and now, a sunset and a bus." },
+    "voice": { "text": "Step five. Give them a voice. Put your recordings in the folder, tell Claude who says what, and it syncs the lips." },
+    "tips": { "text": "Three tips. One: say who's in it, where they are, and what happens. Two: start short. Ten seconds is plenty. Three: when something looks wrong, just describe what you see." },
+    "next": { "text": "From here, try the anime style, talking animals, or a vertical video. And if you'd rather work by hand, the desktop app opens the same files." },
+    "end": { "text": "animeStudio is free, and the link is right here. Oh, and me? I'm made with it, too." },
+    "zoe": { "voice": "zoe", "text": "Leo! You're early!" },
+    "leo": { "voice": "leo", "text": "First time ever!" }
+  }
+}

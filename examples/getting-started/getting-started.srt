@@ -1,0 +1,153 @@
+1
+00:00:00,350 --> 00:00:04,210
+This cartoon started as one
+sentence, typed to Claude.
+
+2
+00:00:05,500 --> 00:00:08,500
+Hi, I'm Maya! In about three minutes,
+
+3
+00:00:08,500 --> 00:00:11,920
+you'll know how to make your
+first cartoon, from zero.
+
+4
+00:00:12,190 --> 00:00:15,330
+animeStudio is a free,
+open source library.
+
+5
+00:00:15,630 --> 00:00:19,330
+It builds the characters, makes
+them act, and renders the video.
+
+6
+00:00:19,710 --> 00:00:22,530
+Claude does the writing.
+You're the director.
+
+7
+00:00:22,800 --> 00:00:27,060
+You need three things. Node,
+version twenty-two or later.
+
+8
+00:00:27,440 --> 00:00:30,060
+FFmpeg, which makes the video file.
+
+9
+00:00:30,160 --> 00:00:34,660
+And Claude Code, which needs a paid
+Claude plan or a Console account.
+
+10
+00:00:35,030 --> 00:00:40,490
+Step one. Open a terminal, make a folder
+for your cartoon, and go into it.
+
+11
+00:00:41,410 --> 00:00:44,870
+Step two. Install the animeStudio skills.
+
+12
+00:00:45,250 --> 00:00:49,970
+They're guides that teach Claude to
+use the library: characters, sets,
+
+13
+00:00:49,970 --> 00:00:53,430
+scripts, and animation.
+You only do this once.
+
+14
+00:00:53,980 --> 00:00:59,520
+Step three. Start Claude, and ask for
+a cartoon, the way you'd ask a friend.
+
+15
+00:01:02,520 --> 00:01:06,940
+Now Claude designs the characters,
+draws the street, and writes the scene.
+
+16
+00:01:07,320 --> 00:01:11,660
+Then it checks the animation, looks at
+a few frames, and renders the video.
+
+17
+00:01:12,040 --> 00:01:16,860
+If it asks before running a command,
+read it first, then say yes.
+
+18
+00:01:17,080 --> 00:01:20,060
+And here it is: your first cartoon!
+
+19
+00:01:28,330 --> 00:01:33,590
+Step four is the fun part:
+directing. You don't edit any files.
+
+20
+00:01:33,690 --> 00:01:35,630
+Just say what you'd like to change.
+
+21
+00:01:39,790 --> 00:01:45,010
+Same friends, same street,
+and now, a sunset and a bus.
+
+22
+00:01:47,690 --> 00:01:49,818
+Step five. Give them a voice.
+
+23
+00:01:49,818 --> 00:01:54,130
+Put your recordings in the folder,
+tell Claude who says what,
+
+24
+00:01:54,130 --> 00:01:55,710
+and it syncs the lips.
+
+25
+00:01:59,200 --> 00:02:00,900
+ZOE: Leo! You're early!
+
+26
+00:02:00,900 --> 00:02:02,680
+LEO: First time ever!
+
+27
+00:02:06,850 --> 00:02:12,470
+Three tips. One: say who's in it,
+where they are, and what happens.
+
+28
+00:02:12,690 --> 00:02:16,530
+Two: start short. Ten seconds is plenty.
+
+29
+00:02:16,530 --> 00:02:20,630
+Three: when something looks wrong,
+just describe what you see.
+
+30
+00:02:20,950 --> 00:02:25,770
+From here, try the anime style,
+talking animals, or a vertical video.
+
+31
+00:02:26,150 --> 00:02:30,810
+And if you'd rather work by hand, the
+desktop app opens the same files.
+
+32
+00:02:31,830 --> 00:02:36,330
+animeStudio is free, and the
+link is right here. Oh, and me?
+
+33
+00:02:36,630 --> 00:02:38,010
+I'm made with it, too.

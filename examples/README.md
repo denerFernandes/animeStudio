@@ -6,6 +6,13 @@ are not in the repository (`*.mp4` is git-ignored): they are on YouTube or attac
 
 ## Videos
 
+[`getting-started`](getting-started) is the tutorial "Your first cartoon" (1920 × 1080, 2:40): from an
+empty folder to a cartoon with voices, asking Claude Code for it. Maya presents it, and every element on
+screen appears on the word she says (from the voice's character timings). The cartoon it makes is
+[`cartoon/make.mjs`](getting-started/cartoon/make.mjs), a scene of two friends at a bus stop in the three
+versions of the lesson. `pnpm tutorial` renders the video and its subtitles (`.srt`);
+`narration.mjs` generates the voices.
+
 [`story-0.5`](story-0.5) is "Out of Line", a 3-minute short film ([YouTube](https://youtu.be/uuXYDwaCGdM)):
 a doodle girl chases her dog through the worlds of the engine, and every world redraws her in its own
 style. Voices, score and sound effects are generated with ElevenLabs (`eleven.ts`, cached); the
@@ -71,6 +78,9 @@ the app. It is the app's own UI, recorded with a script (see its [README](deskto
     [`examples/desktop-demo/story/sound.ts`](desktop-demo/story/sound.ts), and
     `examples/desktop-demo/audio/` — the demo video's narration, from the ElevenLabs
     text-to-speech API. The same terms apply.
+  - `examples/getting-started/audio/*.mp3` — the tutorial's narration and the two lines of its
+    cartoon, from the ElevenLabs text-to-speech API with the stock voices named in
+    [`narration.json`](getting-started/narration.json). The same terms apply.
 - **What you render is your responsibility**: animeStudio draws whatever characters, voices and
   music you give it. Make sure you have the rights to the characters, voices (real people's
   voices included), music and other material in your scenes, and to publish the videos you make.

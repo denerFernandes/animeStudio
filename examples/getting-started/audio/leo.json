@@ -1,0 +1,67 @@
+{
+ "hash": "a64bab9e8c384210",
+ "key": "leo",
+ "voice": {
+  "id": "bIHbv24MWmeRgasZH58o",
+  "name": "Will"
+ },
+ "text": "First time ever!",
+ "alignment": {
+  "characters": [
+   "F",
+   "i",
+   "r",
+   "s",
+   "t",
+   " ",
+   "t",
+   "i",
+   "m",
+   "e",
+   " ",
+   "e",
+   "v",
+   "e",
+   "r",
+   "!"
+  ],
+  "character_start_times_seconds": [
+   0,
+   0.24,
+   0.28,
+   0.32,
+   0.36,
+   0.4,
+   0.48,
+   0.54,
+   0.6,
+   0.66,
+   0.72,
+   0.88,
+   1,
+   1.12,
+   1.24,
+   1.36
+  ],
+  "character_end_times_seconds": [
+   0.24,
+   0.28,
+   0.32,
+   0.36,
+   0.4,
+   0.48,
+   0.54,
+   0.6,
+   0.66,
+   0.72,
+   0.88,
+   1,
+   1.12,
+   1.24,
+   1.36,
+   1.68
+  ]
+ },
+ "duration": 1.6,
+ "speech": 1.68
+}
